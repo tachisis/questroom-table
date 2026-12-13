@@ -25,3 +25,10 @@ dist-ssr
 
 # Supabase keys
 .env
+
+# Database schema, no secrets: overrides a global *.sql ignore
+!supabase/*.sql
+
+# Playwright output
+test-results
+playwright-report
