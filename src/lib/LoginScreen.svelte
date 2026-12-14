@@ -244,6 +244,7 @@
     </p>
 
     <PrimaryButton
+      size="large"
       type="submit"
       loading={phase === 'loading' || phase === 'restore'}
       ok={phase === 'ok'}

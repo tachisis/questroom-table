@@ -1,9 +1,10 @@
 <script>
   // Main action, one per screen. The caller passes the label and icon.
-  let { loading = false, ok = false, type = 'button', children, ...rest } = $props()
+  // size: large (full panel width, login), medium (default), small
+  let { size = 'medium', loading = false, ok = false, type = 'button', children, ...rest } = $props()
 </script>
 
-<button class="primary-button" class:is-loading={loading} class:is-success={ok} {type} {...rest}>
+<button class="primary-button" data-size={size} class:is-loading={loading} class:is-success={ok} {type} {...rest}>
   <span class="iridescent-border is-red" aria-hidden="true"></span>
   {@render children?.()}
 </button>
@@ -11,20 +12,19 @@
 <style>
   .primary-button {
     position: relative;
-    width: 100%;
-    height: 52px;
-    display: flex;
+    height: 44px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    padding: 0;
+    gap: 12px;
+    padding: 0 22px;
     border: 0;
     border-radius: var(--radius-m);
     background: var(--button);
     color: var(--text-strong);
     cursor: pointer;
-    font: 600 15px/1 var(--font-mono);
-    letter-spacing: 0.24em;
+    font: 600 13px/1 var(--font-mono);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     animation: button-pulse 2.6s ease-in-out infinite;
     transition:
@@ -33,14 +33,49 @@
   }
 
   .primary-button :global(svg) {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
     transition: transform 0.25s;
+  }
+
+  .primary-button[data-size='large'] {
+    width: 100%;
+    height: 52px;
+    gap: 14px;
+    padding: 0;
+    font-size: 15px;
+    letter-spacing: 0.24em;
+  }
+
+  .primary-button[data-size='large'] :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .primary-button[data-size='small'] {
+    height: 36px;
+    gap: 10px;
+    padding: 0 16px;
+    border-radius: var(--radius-s);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+  }
+
+  .primary-button[data-size='small'] :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* invisible hit area: the small button is 36 px tall, the tap target stays 44 px */
+  .primary-button[data-size='small']::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
 
   .primary-button:hover {
