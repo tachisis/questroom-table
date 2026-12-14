@@ -1,5 +1,5 @@
 /* Questroom Table: design tokens, the background scene and shared layers.
-   Component styles live in their .svelte files. Tokens are described in docs/DESIGN_SYSTEM.md.
+   Component styles live in their .svelte files. Tokens are described in docs/design-system.md.
    Translucent neon: color-mix(in srgb, var(--cyan) 30%, transparent). */
 
 @property --angle {

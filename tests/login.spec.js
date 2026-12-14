@@ -1,4 +1,4 @@
-// Login screen and session lifecycle against the test Supabase project. States: docs/LOGIN.md
+// Login screen and session lifecycle against the test Supabase project. States: docs/login.md
 import { test, expect } from '@playwright/test'
 
 const PASSWORD = process.env.TEST_PASSWORD_DEN

@@ -1,43 +1,119 @@
-# Svelte + Vite
+# Questroom Table
 
-This template should help get you started developing with Svelte in Vite.
+Общий онлайн-стол для авторской DND-игры Questroom: один мастер и четыре игрока заходят под своими профилями и видят одно состояние стола. Подробно — в [спецификации](docs/spec.md).
 
-## Recommended IDE Setup
+Стек: Vite + Svelte 5 на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+## Supabase
 
-## Need an official Svelte framework?
+Владелец: [tachisis](https://github.com/tachisis). Доступ к проектам, ключи и пароли выдаёт владелец.
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+Два готовых проекта, оба уже настроены: таблица `profiles` и пять пользователей Auth.
 
-## Technical considerations
+| Проект | Для чего | Ключи в файле |
+| --- | --- | --- |
+| `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
+| `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-**Why use this over SvelteKit?**
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема таблицы `profiles` — в [supabase/profiles.sql](supabase/profiles.sql), её уже применили к обоим проектам.
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+## Запуск локально
 
-This template contains as little as possible to get started with Vite + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
+Нужен Node.js 22 (как в CI).
 
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
+1. Установить зависимости. Заодно включится pre-commit-хук с Prettier.
 
-**Why include `.vscode/extensions.json`?**
+   ```sh
+   npm install
+   ```
 
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
+2. Создать в корне файл `.env` с ключами `questroom-prod`. Файл в `.gitignore`, в репозиторий не попадает.
 
-**Why enable `checkJs` in the JS template?**
+   ```sh
+   VITE_SUPABASE_URL=https://<project>.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+   ```
 
-It is likely that most cases of changing variable types in runtime are likely to be accidental, rather than deliberate. This provides advanced typechecking out of the box. Should you like to take advantage of the dynamically-typed nature of JavaScript, it is trivial to change the configuration.
+3. Запустить:
 
-**Why is HMR not preserving my local component state?**
+   ```sh
+   npm run dev
+   ```
 
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/sveltejs/svelte-hmr/tree/master/packages/svelte-hmr#preservation-of-local-state).
+   Сайт откроется на http://localhost:5173/questroom-table/. Окно должно быть не меньше 1280 × 720, иначе вместо входа будет заглушка.
 
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
+## Команды
 
-```js
-// store.js
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+| Команда | Что делает |
+| --- | --- |
+| `npm run dev` | дев-сервер с рабочим Supabase из `.env` |
+| `npm run dev:test` | дев-сервер с тестовым Supabase из `.env.test.local` |
+| `npm test` | Playwright-тесты (сами поднимают `dev:test` на порту 5174) |
+| `npm run build` | сборка в `dist/` |
+| `npm run preview` | посмотреть собранный `dist/` |
+| `npm run format` / `format:check` | отформатировать / проверить Prettier |
+
+## Тесты
+
+Тесты ходят в **тестовый** Supabase-проект, а прод не трогают.
+
+1. Создать `.env.test.local` с ключами `questroom-test` и паролями его пользователей. Файл игнорируется через `*.local`:
+
+   ```sh
+   VITE_SUPABASE_URL=https://<test-project>.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+
+   # Пароли тестовых пользователей. Без VITE_: в сборку не попадают, их читают только тесты.
+   TEST_PASSWORD_MASTER=…
+   TEST_PASSWORD_DEN=…
+   TEST_PASSWORD_KOLYA=…
+   TEST_PASSWORD_KOSTYA=…
+   TEST_PASSWORD_VADIM=…
+   ```
+
+2. Один раз поставить браузер и запустить:
+
+   ```sh
+   npx playwright install chromium
+   npm test
+   ```
+
+## Как устроен проект
+
 ```
+index.html               точка входа, шрифты Google Fonts
+src/
+  main.js                монтирует App
+  App.svelte             переключает экраны: вход ↔ стол, слушает выход из Supabase
+  app.css                токены дизайн-системы, фон и общие слои
+  assets/bg.webp         фон сцены
+  lib/
+    supabase.js          клиент Supabase (таймаут запросов 10 с → «нет связи»)
+    viewport.svelte.js   проверка минимального размера окна
+    profiles.js          пять профилей: id, имя, иконка
+    SceneLayout.svelte   общая сцена: фон, логотип, бегущая строка, заглушка маленького окна
+    LoginScreen.svelte   экран входа: выбор профиля, пароль, восстановление сессии
+    TableScreen.svelte   игровой стол (пока заглушка с кнопкой «Выйти»)
+    DialogPanel.svelte   панель-диалог поверх сцены
+    PrimaryButton.svelte основная кнопка
+    NewsTicker.svelte    бегущая строка «Срочные новости» и часы
+supabase/profiles.sql    схема таблицы профилей (уже применена в обоих проектах)
+tests/                   Playwright-тесты
+docs/                    спецификации, дизайн-система, журнал решений
+```
+
+**Вход.** Пароли в коде не хранятся. Экран входа читает из таблицы `profiles` email выбранного профиля и вызывает `signInWithPassword`. Сессию Supabase хранит в браузере, поэтому после перезагрузки участник сразу возвращается на стол. «Выйти» вызывает `signOut`, а `App.svelte` по событию `SIGNED_OUT` возвращает на экран входа.
+
+**Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md).
+
+**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → сборка → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.js](vite.config.js)).
+
+## Документация
+
+- [docs/spec.md](docs/spec.md) — что строим, роли, этапы
+- [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
+- [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
+- [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/design-system.md](docs/design-system.md) — дизайн-система
+- [docs/decisions.md](docs/decisions.md) — журнал решений
+- [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование

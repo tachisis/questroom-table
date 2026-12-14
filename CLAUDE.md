@@ -1,6 +1,6 @@
 @AGENTS.md
 
-Спецификация проекта: @docs/SPEC.md
-Дизайн-система: @docs/DESIGN_SYSTEM.md
-Стартовая страница: @docs/LOGIN.md
-Решения: @docs/DECISIONS.md
+Спецификация проекта: @docs/spec.md
+Дизайн-система: @docs/design-system.md
+Стартовая страница: @docs/login.md
+Решения: @docs/decisions.md

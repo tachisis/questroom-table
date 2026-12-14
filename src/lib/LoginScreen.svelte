@@ -1,5 +1,5 @@
 <script>
-  // Login screen. States and transitions: docs/LOGIN.md
+  // Login screen. States and transitions: docs/login.md
   import { tick } from 'svelte'
   import { isAuthRetryableFetchError } from '@supabase/supabase-js'
   import { supabase } from './supabase.js'
