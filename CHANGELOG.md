@@ -14,7 +14,7 @@
 - Общие правила для Claude и Codex в `AGENTS.md`, журнал решений [docs/decisions.md](docs/decisions.md).
 - Спецификация стола: жизненный цикл сцены, восстановление истории сцены, шаг изменения характеристик, прокрутка панели фото.
 - Лог изменений (этот файл).
-- Storybook с историями общих компонентов (`DialogPanel`, `PrimaryButton`, `NewsTicker`, `SceneLayout`): `npm run storybook`.
+- Storybook с историями общих компонентов (`DialogPanel`, `PrimaryButton`, `NewsTicker`): `npm run storybook`.
 
 ### Изменено
 
