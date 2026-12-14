@@ -6,6 +6,8 @@
   import { PLAYERS, MASTER, NAMES } from './profiles.js'
   import { isSmall } from './viewport.svelte.js'
   import Shell from './Shell.svelte'
+  import Panel from './Panel.svelte'
+  import Button from './Button.svelte'
 
   let { onenter } = $props()
 
@@ -173,8 +175,7 @@
 {/snippet}
 
 <Shell {leaving}>
-  <form class="panel" class:is-err={bad} aria-labelledby="title" onsubmit={submit}>
-    <span class="irid" class:red={bad} aria-hidden="true"></span>
+  <Panel as="form" err={bad} aria-labelledby="title" onsubmit={submit}>
 
     {#if restored}
       <h2 id="title" class="title alert">С возвращением</h2>
@@ -222,14 +223,12 @@
       {#if message.text}<span>{message.text}</span>{/if}
     </p>
 
-    <button
-      class="btn"
-      class:is-load={phase === 'loading' || phase === 'restore'}
-      class:is-ok={phase === 'ok'}
+    <Button
       type="submit"
+      loading={phase === 'loading' || phase === 'restore'}
+      ok={phase === 'ok'}
       disabled={phase !== 'server' && (!selected || !password || locked)}
     >
-      <span class="irid red" aria-hidden="true"></span>
       {#if phase === 'loading' || phase === 'restore'}
         <span class="spin" aria-hidden="true"></span><span class="dots">Подключение<i>.</i><i>.</i><i>.</i></span>
       {:else if phase === 'ok'}
@@ -239,6 +238,58 @@
       {:else}
         <span>Войти</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
       {/if}
-    </button>
-  </form>
+    </Button>
+  </Panel>
 </Shell>
+
+<style>
+  /* плитки профилей */
+  .tiles{display:grid;grid-template-columns:repeat(4,92px);gap:12px}
+  .tile{position:relative;width:92px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0;border:0;border-radius:var(--radius-m);background:var(--surface-tile);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cyan) 30%,transparent);color:var(--text-2);cursor:pointer;font:500 13px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;transition:box-shadow .25s,transform .25s,color .25s,background .25s}
+  .tile svg{width:34px;height:34px;fill:currentColor;transition:filter .25s}
+  .tile .irid{opacity:0;transition:opacity .3s}
+  .tile:hover{color:var(--text-strong);transform:translateY(-2px);box-shadow:0 0 18px color-mix(in srgb,var(--cyan) 25%,transparent)}
+  .tile:hover .irid{opacity:1}
+  .tile:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+  .tile.master{width:196px;height:84px;background:var(--surface-tile-master);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red-mid) 40%,transparent);color:var(--text-master)}
+  .tile.master:hover{box-shadow:0 0 18px color-mix(in srgb,var(--red) 25%,transparent)}
+  .tile.master .irid{background:conic-gradient(from var(--angle),var(--irid-master))}
+  /* выбрана */
+  .tile.is-sel,.tile.is-sel:hover{color:var(--text-strong);transform:none;background:var(--surface-selected);animation:sel 2.4s ease-in-out infinite}
+  .tile.is-sel .irid{opacity:1;background:conic-gradient(from var(--angle),var(--irid-red));animation-duration:4s}
+  .tile.is-sel svg{filter:drop-shadow(0 0 6px var(--red))}
+  @keyframes sel{0%,100%{box-shadow:0 0 12px color-mix(in srgb,var(--red-glow) 50%,transparent),0 0 26px color-mix(in srgb,var(--red-deep) 35%,transparent),inset 0 0 16px color-mix(in srgb,var(--red-deep) 35%,transparent)}50%{box-shadow:0 0 18px color-mix(in srgb,var(--red-glow) 70%,transparent),0 0 40px color-mix(in srgb,var(--red-deep) 55%,transparent),inset 0 0 22px color-mix(in srgb,var(--red-deep) 50%,transparent)}}
+  /* недоступна */
+  .tile:disabled:not(.is-sel){opacity:.45;cursor:default;transform:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cyan) 15%,transparent)}
+  .tile:disabled .irid{opacity:0}
+  .tile.is-sel:disabled{cursor:default;animation:none;box-shadow:0 0 12px color-mix(in srgb,var(--red-glow) 40%,transparent),inset 0 0 14px color-mix(in srgb,var(--red-deep) 35%,transparent)}
+  .tile.is-sel:disabled .irid{opacity:1}
+
+  /* поле пароля */
+  .field{width:100%;display:flex;flex-direction:column;gap:8px}
+  .label{display:flex;justify-content:space-between;align-items:baseline;font:500 11px/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--text-muted)}
+  .label b{font-weight:500;color:var(--cyan-text)}
+  .input{position:relative;display:flex;align-items:center;height:48px;border-radius:var(--radius-s);background:var(--surface-input);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s,opacity .2s}
+  .input input{flex:1;min-width:0;height:100%;padding:0 4px 0 14px;border:0;background:transparent;outline:none;color:var(--text);font:500 16px/1 var(--font-mono);letter-spacing:.24em}
+  .input input::placeholder{color:var(--text-faint);font:400 13px/1 var(--font-mono);letter-spacing:.06em}
+  .input:focus-within{box-shadow:inset 0 0 0 1px var(--cyan),0 0 0 3px color-mix(in srgb,var(--cyan) 15%,transparent)}
+  .input.is-err{box-shadow:inset 0 0 0 1px var(--red),0 0 0 3px color-mix(in srgb,var(--red) 16%,transparent);animation:shake .4s}
+  .input.is-off{opacity:.5}
+  @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+  .eye{flex:none;width:44px;height:44px;margin-right:2px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--radius-xs);background:transparent;color:var(--text-muted);cursor:pointer}
+  .eye:hover,.eye:focus-visible{color:var(--text);outline:none;background:#ffffff0d}
+  .eye:disabled{cursor:default;opacity:.6}
+
+  /* строка сообщения */
+  .msg{width:100%;min-height:20px;display:flex;align-items:flex-start;gap:8px;margin:-4px 0 -2px;font:400 13px/1.45 var(--font-text);color:var(--text-muted)}
+  .msg svg{flex:none;width:16px;height:16px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .msg.err{color:var(--red-text)}
+  .msg.info{color:var(--cyan-text)}
+
+  /* содержимое кнопки при загрузке */
+  .spin{width:18px;height:18px;border-radius:50%;border:2px solid #ffffff40;border-top-color:#fff;animation:rot .8s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .dots i{font-style:normal;animation:dot 1.2s steps(1) infinite}
+  .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+  @keyframes dot{0%,100%{opacity:.2}50%{opacity:1}}
+</style>

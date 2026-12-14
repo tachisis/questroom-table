@@ -52,3 +52,19 @@
   </div>
   <div class="tk-clock">{time}</div>
 </div>
+
+<style>
+  .ticker{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:stretch;height:52px;background:color-mix(in srgb,var(--bg) 90%,transparent);border-top:1px solid var(--red-deep)}
+  .tk-label{flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--red-deep);color:var(--text-strong);font:600 13px/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase}
+  .tk-label b{width:8px;height:8px;border-radius:50%;background:var(--text-strong);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .tk-view{flex:1;overflow:hidden;display:flex;align-items:center}
+  .tk-track{display:flex;width:max-content;animation:marquee 90s linear infinite}
+  .ticker:hover .tk-track{animation-play-state:paused}
+  @keyframes marquee{to{transform:translateX(-50%)}}
+  .tk-item{display:flex;align-items:center;gap:28px;padding:0 28px;white-space:nowrap;font:400 15px/1 var(--font-mono);color:var(--text)}
+  .tk-item span{color:var(--red-mid);font-weight:500}
+  .tk-clock{flex:none;display:flex;align-items:center;padding:0 18px;border-left:1px solid var(--line);font:500 13px/1 var(--font-mono);letter-spacing:.1em;color:var(--text-2)}
+  @media (max-width:560px){:global(.app.is-small) .tk-clock{display:none}:global(.app.is-small) .tk-label{padding:0 12px;font-size:11px}}
+  @media (prefers-reduced-motion:reduce){.tk-track{animation:none!important}}
+</style>
