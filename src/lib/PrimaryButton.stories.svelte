@@ -8,10 +8,12 @@
     component: PrimaryButton,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,
-    args: { label: 'Войти', loading: false, ok: false, disabled: false },
+    argTypes: { size: { control: 'inline-radio', options: ['large', 'medium', 'small'] } },
+    args: { label: 'Войти', size: 'medium', loading: false, ok: false, disabled: false },
   })
 </script>
 
+<!-- the 412 px column is the panel width, where the large button stretches -->
 {#snippet template({ label, ...args })}
   <div style="width: 412px">
     <PrimaryButton {...args}>
@@ -20,7 +22,9 @@
   </div>
 {/snippet}
 
-<Story name="Активна" />
+<Story name="Большая" args={{ size: 'large' }} />
+<Story name="Средняя" />
+<Story name="Маленькая" args={{ size: 'small' }} />
 <Story name="Неактивна" args={{ disabled: true }} />
 <!-- ponytail: the spinner and dots are styled in LoginScreen, move them into PrimaryButton when a second screen needs them -->
 <Story name="Загрузка" args={{ loading: true, label: 'Подключение…' }} />
