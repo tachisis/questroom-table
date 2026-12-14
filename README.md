@@ -51,6 +51,8 @@
 | `npm test` | Playwright-тесты (сами поднимают `dev:test` на порту 5174) |
 | `npm run build` | сборка в `dist/` |
 | `npm run preview` | посмотреть собранный `dist/` |
+| `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
+| `npm run build-storybook` | собрать Storybook в `storybook-static/` |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
 
 ## Тесты
@@ -97,6 +99,8 @@ src/
     DialogPanel.svelte   панель-диалог поверх сцены
     PrimaryButton.svelte основная кнопка
     NewsTicker.svelte    бегущая строка «Срочные новости» и часы
+    *.stories.svelte     истории Storybook рядом с компонентом
+.storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/profiles.sql    схема таблицы профилей (уже применена в обоих проектах)
 tests/                   Playwright-тесты
 docs/                    спецификации, дизайн-система, журнал решений
