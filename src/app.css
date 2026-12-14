@@ -50,29 +50,10 @@
   /* iridescent border: color stops only, .iridescent-border supplies the angle
      (a whole conic-gradient in a variable would freeze at angle 0) */
   --iridescent-cyan:
-    var(--cyan),
-    var(--blue) 16%,
-    var(--cyan) 30%,
-    var(--cyan-light) 42%,
-    var(--red) 52%,
-    var(--cyan) 62%,
-    var(--cyan-deep) 82%,
-    var(--cyan);
-  --iridescent-red:
-    var(--red),
-    #ff9a6b 14%,
-    var(--red) 30%,
-    var(--red-deep) 50%,
-    #ff5f8a 68%,
-    var(--red) 82%,
-    #c0161f;
-  --iridescent-master:
-    var(--red),
-    #ff9a6b 14%,
-    var(--red) 30%,
-    var(--blue) 50%,
-    var(--red) 70%,
-    #c0161f;
+    var(--cyan), var(--blue) 16%, var(--cyan) 30%, var(--cyan-light) 42%, var(--red) 52%, var(--cyan) 62%,
+    var(--cyan-deep) 82%, var(--cyan);
+  --iridescent-red: var(--red), #ff9a6b 14%, var(--red) 30%, var(--red-deep) 50%, #ff5f8a 68%, var(--red) 82%, #c0161f;
+  --iridescent-master: var(--red), #ff9a6b 14%, var(--red) 30%, var(--blue) 50%, var(--red) 70%, #c0161f;
 
   /* fonts */
   --font-display: 'Oswald', sans-serif;
@@ -144,7 +125,7 @@ body {
     transform: scale(1) translate(0, 0);
   }
   to {
-    transform: scale(1.05) translate(-1%, -.6%);
+    transform: scale(1.05) translate(-1%, -0.6%);
   }
 }
 
@@ -160,7 +141,7 @@ body {
     transform: none;
   }
   61% {
-    transform: translate(2px, -2px) skewX(.5deg);
+    transform: translate(2px, -2px) skewX(0.5deg);
   }
   61.4% {
     transform: none;
@@ -208,20 +189,20 @@ body {
     opacity: 0;
   }
   38.6% {
-    opacity: .85;
+    opacity: 0.85;
   }
   39.4% {
-    opacity: .1;
+    opacity: 0.1;
   }
   40% {
-    opacity: .7;
+    opacity: 0.7;
   }
   41.5%,
   74% {
     opacity: 0;
   }
   74.4% {
-    opacity: .9;
+    opacity: 0.9;
   }
   76% {
     opacity: 0;
@@ -230,7 +211,7 @@ body {
     opacity: 0;
   }
   92.3% {
-    opacity: .5;
+    opacity: 0.5;
   }
   92.8%,
   100% {
@@ -244,20 +225,20 @@ body {
     opacity: 0;
   }
   21.5% {
-    opacity: .8;
+    opacity: 0.8;
   }
   22.5% {
     opacity: 0;
   }
   23% {
-    opacity: .6;
+    opacity: 0.6;
   }
   24%,
   63% {
     opacity: 0;
   }
   63.3% {
-    opacity: .7;
+    opacity: 0.7;
   }
   63.9%,
   100% {
@@ -268,7 +249,7 @@ body {
 @keyframes sign-glow {
   0%,
   100% {
-    opacity: .55;
+    opacity: 0.55;
   }
   50% {
     opacity: 1;
@@ -289,13 +270,13 @@ body {
     opacity: 0;
   }
   70.6% {
-    opacity: .45;
+    opacity: 0.45;
   }
   71.2% {
-    opacity: .06;
+    opacity: 0.06;
   }
   72% {
-    opacity: .6;
+    opacity: 0.6;
   }
   74.5%,
   100% {
@@ -306,7 +287,12 @@ body {
 .vignette {
   background:
     radial-gradient(ellipse at 50% 46%, transparent 35%, color-mix(in srgb, var(--bg) 70%, transparent) 100%),
-    linear-gradient(color-mix(in srgb, var(--bg) 45%, transparent), transparent 24%, transparent 70%, color-mix(in srgb, var(--bg) 80%, transparent));
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 45%, transparent),
+      transparent 24%,
+      transparent 70%,
+      color-mix(in srgb, var(--bg) 80%, transparent)
+    );
 }
 
 .scanlines {
@@ -316,13 +302,15 @@ body {
 .film-grain {
   inset: -50%;
   mix-blend-mode: overlay;
-  opacity: .55;
+  opacity: 0.55;
   background-image:
-    radial-gradient(#ffffff26 1px, #0000 1.2px),
-    radial-gradient(#00000059 1px, #0000 1.3px),
+    radial-gradient(#ffffff26 1px, #0000 1.2px), radial-gradient(#00000059 1px, #0000 1.3px),
     radial-gradient(#ffffff1a 1px, #0000 1.4px);
-  background-size: 3px 3px, 5px 4px, 7px 6px;
-  animation: film-grain .45s steps(4) infinite;
+  background-size:
+    3px 3px,
+    5px 4px,
+    7px 6px;
+  animation: film-grain 0.45s steps(4) infinite;
 }
 
 @keyframes film-grain {
@@ -351,22 +339,22 @@ body {
 }
 
 .app.is-leaving .transition-flash {
-  animation: transition-flash .6s steps(5) forwards;
+  animation: transition-flash 0.6s steps(5) forwards;
 }
 
 .app.is-leaving .camera-shake {
-  animation: transition-kick .6s steps(3);
+  animation: transition-kick 0.6s steps(3);
 }
 
 @keyframes transition-flash {
   0% {
-    opacity: .9;
+    opacity: 0.9;
   }
   40% {
-    opacity: .2;
+    opacity: 0.2;
   }
   60% {
-    opacity: .55;
+    opacity: 0.55;
   }
   100% {
     opacity: 0;
@@ -406,7 +394,9 @@ body {
   padding: 1.5px;
   pointer-events: none;
   background: conic-gradient(from var(--angle), var(--iridescent-cyan));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   animation: iridescent-spin 7s linear infinite;
@@ -427,8 +417,8 @@ body {
   .app *,
   .app *::before,
   .app *::after {
-    animation-duration: .001ms!important;
-    animation-iteration-count: 1!important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
   }
   .sign-blackout-left,
   .sign-blackout-right,

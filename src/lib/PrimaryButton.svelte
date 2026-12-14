@@ -24,10 +24,12 @@
     color: var(--text-strong);
     cursor: pointer;
     font: 600 15px/1 var(--font-mono);
-    letter-spacing: .24em;
+    letter-spacing: 0.24em;
     text-transform: uppercase;
     animation: button-pulse 2.6s ease-in-out infinite;
-    transition: transform .2s, background .2s;
+    transition:
+      transform 0.2s,
+      background 0.2s;
   }
 
   .primary-button :global(svg) {
@@ -38,7 +40,7 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform .25s;
+    transition: transform 0.25s;
   }
 
   .primary-button:hover {

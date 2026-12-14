@@ -11,11 +11,25 @@
 
   // Place from the device time zone, no geolocation prompt. Unknown zone → "GMT+1".
   const CITY_BY_TIME_ZONE = {
-    'Europe/Rome': 'Рим', 'Europe/Moscow': 'Москва', 'Europe/Kaliningrad': 'Калининград', 'Europe/Samara': 'Самара',
-    'Asia/Yekaterinburg': 'Екатеринбург', 'Asia/Novosibirsk': 'Новосибирск', 'Asia/Vladivostok': 'Владивосток',
-    'Europe/Berlin': 'Берлин', 'Europe/Paris': 'Париж', 'Europe/London': 'Лондон', 'Europe/Madrid': 'Мадрид',
-    'Europe/Kiev': 'Киев', 'Europe/Kyiv': 'Киев', 'Europe/Minsk': 'Минск', 'Asia/Tbilisi': 'Тбилиси',
-    'Asia/Yerevan': 'Ереван', 'Asia/Almaty': 'Алматы', 'Europe/Istanbul': 'Стамбул', 'Asia/Dubai': 'Дубай',
+    'Europe/Rome': 'Рим',
+    'Europe/Moscow': 'Москва',
+    'Europe/Kaliningrad': 'Калининград',
+    'Europe/Samara': 'Самара',
+    'Asia/Yekaterinburg': 'Екатеринбург',
+    'Asia/Novosibirsk': 'Новосибирск',
+    'Asia/Vladivostok': 'Владивосток',
+    'Europe/Berlin': 'Берлин',
+    'Europe/Paris': 'Париж',
+    'Europe/London': 'Лондон',
+    'Europe/Madrid': 'Мадрид',
+    'Europe/Kiev': 'Киев',
+    'Europe/Kyiv': 'Киев',
+    'Europe/Minsk': 'Минск',
+    'Asia/Tbilisi': 'Тбилиси',
+    'Asia/Yerevan': 'Ереван',
+    'Asia/Almaty': 'Алматы',
+    'Europe/Istanbul': 'Стамбул',
+    'Asia/Dubai': 'Дубай',
   }
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -24,7 +38,9 @@
     const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
     const place =
       CITY_BY_TIME_ZONE[tz] ??
-      new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' }).formatToParts(now).find((p) => p.type === 'timeZoneName')?.value ??
+      new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' })
+        .formatToParts(now)
+        .find((p) => p.type === 'timeZoneName')?.value ??
       ''
     return `${time} ${place}`.trim().toUpperCase()
   }
@@ -34,7 +50,8 @@
   // Tick on each minute boundary
   $effect(() => {
     let t
-    const scheduleNextTick = () => (t = setTimeout(() => ((time = formatClock()), scheduleNextTick()), 60000 - (Date.now() % 60000)))
+    const scheduleNextTick = () =>
+      (t = setTimeout(() => ((time = formatClock()), scheduleNextTick()), 60000 - (Date.now() % 60000)))
     scheduleNextTick()
     return () => clearTimeout(t)
   })
@@ -76,7 +93,7 @@
     background: var(--red-deep);
     color: var(--text-strong);
     font: 600 13px/1 var(--font-mono);
-    letter-spacing: .16em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
   }
 
@@ -139,7 +156,7 @@
     padding: 0 18px;
     border-left: 1px solid var(--line);
     font: 500 13px/1 var(--font-mono);
-    letter-spacing: .1em;
+    letter-spacing: 0.1em;
     color: var(--text-2);
   }
 
@@ -155,7 +172,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ticker-track {
-      animation: none!important;
+      animation: none !important;
     }
   }
 </style>

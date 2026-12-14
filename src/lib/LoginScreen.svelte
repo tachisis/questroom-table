@@ -67,7 +67,10 @@
       }
       emails = Object.fromEntries(data.map((p) => [p.id, p.email.toLowerCase()]))
 
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession()
       if (sessionError && isAuthRetryableFetchError(sessionError)) throw sessionError
       if (!session) return (phase = 'idle')
 
@@ -176,7 +179,6 @@
 
 <SceneLayout {leaving}>
   <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
-
     {#if restored}
       <h2 id="title" class="dialog-title is-info">С возвращением</h2>
     {:else}
@@ -207,8 +209,24 @@
             aria-describedby="msg"
             oninput={() => phase === 'error' && (phase = 'idle')}
           />
-          <button class="password-toggle" type="button" onclick={() => (show = !show)} disabled={locked} aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            class="password-toggle"
+            type="button"
+            onclick={() => (show = !show)}
+            disabled={locked}
+            aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>
               {#if show}<path d="M4 4l16 16"></path>{/if}
             </svg>
@@ -218,7 +236,9 @@
     {/if}
 
     <p id="msg" class="status-message {message.cls ?? ''}" aria-live="polite">
-      {#if message.alert}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V13M12 16.5h.01"></path></svg>{/if}
+      {#if message.alert}<svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V13M12 16.5h.01"></path>
+        </svg>{/if}
       {#if message.check}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{/if}
       {#if message.text}<span>{message.text}</span>{/if}
     </p>
@@ -230,11 +250,17 @@
       disabled={phase !== 'server' && (!selected || !password || locked)}
     >
       {#if phase === 'loading' || phase === 'restore'}
-        <span class="spinner" aria-hidden="true"></span><span class="loading-dots">Подключение<i>.</i><i>.</i><i>.</i></span>
+        <span class="spinner" aria-hidden="true"></span><span class="loading-dots">
+          Подключение<i>.</i><i>.</i><i>.</i>
+        </span>
       {:else if phase === 'ok'}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Доступ открыт</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>
+          Доступ открыт
+        </span>
       {:else if phase === 'server'}
-        <span>Повторить</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>
+        <span>Повторить</span><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path>
+        </svg>
       {:else}
         <span>Войти</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
       {/if}
@@ -267,21 +293,25 @@
     color: var(--text-2);
     cursor: pointer;
     font: 500 13px/1 var(--font-mono);
-    letter-spacing: .14em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    transition: box-shadow .25s, transform .25s, color .25s, background .25s;
+    transition:
+      box-shadow 0.25s,
+      transform 0.25s,
+      color 0.25s,
+      background 0.25s;
   }
 
   .profile-tile svg {
     width: 34px;
     height: 34px;
     fill: currentColor;
-    transition: filter .25s;
+    transition: filter 0.25s;
   }
 
   .profile-tile .iridescent-border {
     opacity: 0;
-    transition: opacity .3s;
+    transition: opacity 0.3s;
   }
 
   .profile-tile:hover {
@@ -352,7 +382,7 @@
 
   /* disabled */
   .profile-tile:disabled:not(.is-selected) {
-    opacity: .45;
+    opacity: 0.45;
     cursor: default;
     transform: none;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 15%, transparent);
@@ -387,7 +417,7 @@
     justify-content: space-between;
     align-items: baseline;
     font: 500 11px/1 var(--font-mono);
-    letter-spacing: .2em;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
@@ -405,7 +435,9 @@
     border-radius: var(--radius-s);
     background: var(--surface-input);
     box-shadow: inset 0 0 0 1px var(--line);
-    transition: box-shadow .2s, opacity .2s;
+    transition:
+      box-shadow 0.2s,
+      opacity 0.2s;
   }
 
   .password-input input {
@@ -418,13 +450,13 @@
     outline: none;
     color: var(--text);
     font: 500 16px/1 var(--font-mono);
-    letter-spacing: .24em;
+    letter-spacing: 0.24em;
   }
 
   .password-input input::placeholder {
     color: var(--text-faint);
     font: 400 13px/1 var(--font-mono);
-    letter-spacing: .06em;
+    letter-spacing: 0.06em;
   }
 
   .password-input:focus-within {
@@ -437,11 +469,11 @@
     box-shadow:
       inset 0 0 0 1px var(--red),
       0 0 0 3px color-mix(in srgb, var(--red) 16%, transparent);
-    animation: shake .4s;
+    animation: shake 0.4s;
   }
 
   .password-input.is-disabled {
-    opacity: .5;
+    opacity: 0.5;
   }
 
   @keyframes shake {
@@ -480,7 +512,7 @@
 
   .password-toggle:disabled {
     cursor: default;
-    opacity: .6;
+    opacity: 0.6;
   }
 
   /* message line */
@@ -522,7 +554,7 @@
     border-radius: 50%;
     border: 2px solid #ffffff40;
     border-top-color: #fff;
-    animation: spinner-rotate .8s linear infinite;
+    animation: spinner-rotate 0.8s linear infinite;
   }
 
   @keyframes spinner-rotate {
@@ -537,17 +569,17 @@
   }
 
   .loading-dots i:nth-child(2) {
-    animation-delay: .2s;
+    animation-delay: 0.2s;
   }
 
   .loading-dots i:nth-child(3) {
-    animation-delay: .4s;
+    animation-delay: 0.4s;
   }
 
   @keyframes loading-dot {
     0%,
     100% {
-      opacity: .2;
+      opacity: 0.2;
     }
     50% {
       opacity: 1;

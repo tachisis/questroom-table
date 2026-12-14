@@ -34,10 +34,14 @@
   @keyframes panel-breath {
     0%,
     100% {
-      box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent), 0 30px 80px #000000b3;
+      box-shadow:
+        0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent),
+        0 30px 80px #000000b3;
     }
     50% {
-      box-shadow: 0 0 36px color-mix(in srgb, var(--cyan) 35%, transparent), 0 30px 80px #000000b3;
+      box-shadow:
+        0 0 36px color-mix(in srgb, var(--cyan) 35%, transparent),
+        0 30px 80px #000000b3;
     }
   }
 
@@ -48,17 +52,21 @@
   @keyframes panel-breath-red {
     0%,
     100% {
-      box-shadow: 0 0 22px color-mix(in srgb, var(--red) 18%, transparent), 0 30px 80px #000000b3;
+      box-shadow:
+        0 0 22px color-mix(in srgb, var(--red) 18%, transparent),
+        0 30px 80px #000000b3;
     }
     50% {
-      box-shadow: 0 0 36px color-mix(in srgb, var(--red) 35%, transparent), 0 30px 80px #000000b3;
+      box-shadow:
+        0 0 36px color-mix(in srgb, var(--red) 35%, transparent),
+        0 30px 80px #000000b3;
     }
   }
 
   .dialog-panel :global(.dialog-title) {
     margin: 0;
     font: 500 22px/1.2 var(--font-display);
-    letter-spacing: .14em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--text-title);
     text-align: center;
