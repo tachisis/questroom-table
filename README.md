@@ -117,7 +117,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/spec.md](docs/spec.md) — что строим, роли, этапы
 - [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
-- [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/game-table.md](docs/game-table.md) — игровой стол; [docs/characters.md](docs/characters.md) — вкладка «Персонажи»
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование
