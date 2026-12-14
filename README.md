@@ -121,3 +121,5 @@ docs/                    спецификации, дизайн-система, 
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование
+
+- [docs/scene-editor.md](docs/scene-editor.md) — редактор сцен
