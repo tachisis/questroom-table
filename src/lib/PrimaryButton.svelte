@@ -3,13 +3,13 @@
   let { loading = false, ok = false, type = 'button', children, ...rest } = $props()
 </script>
 
-<button class="btn" class:is-load={loading} class:is-ok={ok} {type} {...rest}>
-  <span class="irid red" aria-hidden="true"></span>
+<button class="primary-button" class:is-loading={loading} class:is-success={ok} {type} {...rest}>
+  <span class="iridescent-border is-red" aria-hidden="true"></span>
   {@render children?.()}
 </button>
 
 <style>
-  .btn {
+  .primary-button {
     position: relative;
     width: 100%;
     height: 52px;
@@ -20,17 +20,17 @@
     padding: 0;
     border: 0;
     border-radius: var(--radius-m);
-    background: var(--btn);
+    background: var(--button);
     color: var(--text-strong);
     cursor: pointer;
     font: 600 15px/1 var(--font-mono);
     letter-spacing: .24em;
     text-transform: uppercase;
-    animation: btn 2.6s ease-in-out infinite;
+    animation: button-pulse 2.6s ease-in-out infinite;
     transition: transform .2s, background .2s;
   }
 
-  .btn :global(svg) {
+  .primary-button :global(svg) {
     width: 20px;
     height: 20px;
     fill: none;
@@ -41,30 +41,30 @@
     transition: transform .25s;
   }
 
-  .btn:hover {
+  .primary-button:hover {
     transform: translateY(-1px);
-    background: var(--btn-hover);
+    background: var(--button-hover);
   }
 
-  .btn:hover :global(svg) {
+  .primary-button:hover :global(svg) {
     transform: translateX(4px);
   }
 
-  .btn:hover::after {
+  .primary-button:hover::after {
     content: '';
     position: absolute;
     inset: -6px;
     border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--red) 53%, transparent);
-    animation: ring 1.2s ease-out infinite;
+    animation: hover-ring 1.2s ease-out infinite;
   }
 
-  .btn:focus-visible {
+  .primary-button:focus-visible {
     outline: 2px solid var(--text-strong);
     outline-offset: 3px;
   }
 
-  @keyframes btn {
+  @keyframes button-pulse {
     0%,
     100% {
       box-shadow:
@@ -78,7 +78,7 @@
     }
   }
 
-  @keyframes ring {
+  @keyframes hover-ring {
     from {
       opacity: 1;
       inset: -2px;
@@ -89,7 +89,7 @@
     }
   }
 
-  .btn:disabled {
+  .primary-button:disabled {
     cursor: not-allowed;
     transform: none;
     background: var(--surface-disabled);
@@ -98,28 +98,28 @@
     animation: none;
   }
 
-  .btn:disabled::after {
+  .primary-button:disabled::after {
     display: none;
   }
 
-  .btn:disabled .irid {
+  .primary-button:disabled .iridescent-border {
     display: none;
   }
 
-  .btn:disabled :global(svg) {
+  .primary-button:disabled :global(svg) {
     transform: none;
   }
 
-  .btn.is-load,
-  .btn.is-load:disabled {
+  .primary-button.is-loading,
+  .primary-button.is-loading:disabled {
     cursor: progress;
-    background: var(--btn-loading);
-    color: var(--btn-loading-text);
+    background: var(--button-loading);
+    color: var(--button-loading-text);
     box-shadow: inset 0 0 0 1px var(--red-deep);
   }
 
-  .btn.is-ok,
-  .btn.is-ok:disabled {
+  .primary-button.is-success,
+  .primary-button.is-success:disabled {
     background: var(--success);
     color: var(--text-strong);
     box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 60%, transparent);

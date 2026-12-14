@@ -42,14 +42,14 @@
   --red-deep: #a3121a;
   --red-mid: #d9353b;
   --red-text: #ff8a8d;
-  --btn: linear-gradient(#b3141d, #7d0e14);
-  --btn-hover: linear-gradient(#d0182a, #8d1017);
-  --btn-loading: linear-gradient(#5b0b10, #3a070b);
-  --btn-loading-text: #f0c9cb;
+  --button: linear-gradient(#b3141d, #7d0e14);
+  --button-hover: linear-gradient(#d0182a, #8d1017);
+  --button-loading: linear-gradient(#5b0b10, #3a070b);
+  --button-loading-text: #f0c9cb;
 
-  /* iridescent border: color stops only, .irid supplies the angle
+  /* iridescent border: color stops only, .iridescent-border supplies the angle
      (a whole conic-gradient in a variable would freeze at angle 0) */
-  --irid-cyan:
+  --iridescent-cyan:
     var(--cyan),
     var(--blue) 16%,
     var(--cyan) 30%,
@@ -58,7 +58,7 @@
     var(--cyan) 62%,
     var(--cyan-deep) 82%,
     var(--cyan);
-  --irid-red:
+  --iridescent-red:
     var(--red),
     #ff9a6b 14%,
     var(--red) 30%,
@@ -66,7 +66,7 @@
     #ff5f8a 68%,
     var(--red) 82%,
     #c0161f;
-  --irid-master:
+  --iridescent-master:
     var(--red),
     #ff9a6b 14%,
     var(--red) 30%,
@@ -125,13 +125,13 @@ body {
 }
 
 /* ---------- background ---------- */
-.jit {
+.camera-shake {
   position: absolute;
   inset: 0;
-  animation: jit 9s steps(1) infinite;
+  animation: camera-shake 9s steps(1) infinite;
 }
 
-.bg {
+.scene-image {
   position: absolute;
   inset: -3%;
   background: var(--bg) url(./assets/bg.webp) center/cover no-repeat;
@@ -148,7 +148,7 @@ body {
   }
 }
 
-@keyframes jit {
+@keyframes camera-shake {
   0%,
   100% {
     transform: none;
@@ -174,35 +174,35 @@ body {
 }
 
 /* neon signs: "cut" blacks a sign out for a moment, "glow" lights it and the puddle */
-.fx {
+.scene-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.cut-l {
+.sign-blackout-left {
   background:
     radial-gradient(14% 30% at 8% 40%, color-mix(in srgb, var(--bg) 95%, transparent), transparent 72%),
     radial-gradient(14% 9% at 12% 85%, color-mix(in srgb, var(--bg) 85%, transparent), transparent 72%);
   opacity: 0;
-  animation: cutL 6.2s linear infinite;
+  animation: sign-blackout-left 6.2s linear infinite;
 }
 
-.cut-r {
+.sign-blackout-right {
   background: radial-gradient(18% 22% at 86% 50%, color-mix(in srgb, var(--bg) 85%, transparent), transparent 72%);
   opacity: 0;
-  animation: cutR 8.7s linear infinite;
+  animation: sign-blackout-right 8.7s linear infinite;
 }
 
-.glow-l {
+.sign-glow-left {
   background:
     radial-gradient(16% 26% at 8% 40%, color-mix(in srgb, var(--red-glow) 35%, transparent), transparent 70%),
     radial-gradient(12% 8% at 12% 85%, color-mix(in srgb, var(--red-glow) 25%, transparent), transparent 70%);
   mix-blend-mode: screen;
-  animation: glow 3.8s ease-in-out infinite;
+  animation: sign-glow 3.8s ease-in-out infinite;
 }
 
-@keyframes cutL {
+@keyframes sign-blackout-left {
   0%,
   38% {
     opacity: 0;
@@ -238,7 +238,7 @@ body {
   }
 }
 
-@keyframes cutR {
+@keyframes sign-blackout-right {
   0%,
   21% {
     opacity: 0;
@@ -265,7 +265,7 @@ body {
   }
 }
 
-@keyframes glow {
+@keyframes sign-glow {
   0%,
   100% {
     opacity: .55;
@@ -276,14 +276,14 @@ body {
 }
 
 /* lightning in the clouds */
-.flash {
+.lightning {
   background: radial-gradient(55% 40% at 58% 16%, #c8f3ffcc, transparent 70%);
   mix-blend-mode: screen;
   opacity: 0;
-  animation: flash 13s linear infinite;
+  animation: lightning-flash 13s linear infinite;
 }
 
-@keyframes flash {
+@keyframes lightning-flash {
   0%,
   70% {
     opacity: 0;
@@ -303,17 +303,17 @@ body {
   }
 }
 
-.shade {
+.vignette {
   background:
     radial-gradient(ellipse at 50% 46%, transparent 35%, color-mix(in srgb, var(--bg) 70%, transparent) 100%),
     linear-gradient(color-mix(in srgb, var(--bg) 45%, transparent), transparent 24%, transparent 70%, color-mix(in srgb, var(--bg) 80%, transparent));
 }
 
-.scan {
+.scanlines {
   background: repeating-linear-gradient(#00000000 0 2px, #0000004d 2px 3px);
 }
 
-.grain {
+.film-grain {
   inset: -50%;
   mix-blend-mode: overlay;
   opacity: .55;
@@ -322,10 +322,10 @@ body {
     radial-gradient(#00000059 1px, #0000 1.3px),
     radial-gradient(#ffffff1a 1px, #0000 1.4px);
   background-size: 3px 3px, 5px 4px, 7px 6px;
-  animation: grain .45s steps(4) infinite;
+  animation: film-grain .45s steps(4) infinite;
 }
 
-@keyframes grain {
+@keyframes film-grain {
   0% {
     transform: translate(0, 0);
   }
@@ -344,21 +344,21 @@ body {
 }
 
 /* glitch flash on the way to the table */
-.burst {
+.transition-flash {
   background: #c9ccd3;
   mix-blend-mode: overlay;
   opacity: 0;
 }
 
-.app.is-leaving .burst {
-  animation: burst .6s steps(5) forwards;
+.app.is-leaving .transition-flash {
+  animation: transition-flash .6s steps(5) forwards;
 }
 
-.app.is-leaving .jit {
-  animation: kick .6s steps(3);
+.app.is-leaving .camera-shake {
+  animation: transition-kick .6s steps(3);
 }
 
-@keyframes burst {
+@keyframes transition-flash {
   0% {
     opacity: .9;
   }
@@ -373,7 +373,7 @@ body {
   }
 }
 
-@keyframes kick {
+@keyframes transition-kick {
   0% {
     transform: translateY(-3%) skewX(3deg);
   }
@@ -399,24 +399,24 @@ body {
 }
 
 /* ---------- iridescent border (shared by the panel, tiles and button) ---------- */
-.irid {
+.iridescent-border {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1.5px;
   pointer-events: none;
-  background: conic-gradient(from var(--angle), var(--irid-cyan));
+  background: conic-gradient(from var(--angle), var(--iridescent-cyan));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: spin 7s linear infinite;
+  animation: iridescent-spin 7s linear infinite;
 }
 
-.irid.red {
-  background: conic-gradient(from var(--angle), var(--irid-red));
+.iridescent-border.is-red {
+  background: conic-gradient(from var(--angle), var(--iridescent-red));
 }
 
-@keyframes spin {
+@keyframes iridescent-spin {
   to {
     --angle: 360deg;
   }
@@ -430,9 +430,9 @@ body {
     animation-duration: .001ms!important;
     animation-iteration-count: 1!important;
   }
-  .cut-l,
-  .cut-r,
-  .flash {
+  .sign-blackout-left,
+  .sign-blackout-right,
+  .lightning {
     display: none;
   }
 }

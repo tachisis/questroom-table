@@ -8,32 +8,32 @@
   let { leaving = false, children } = $props()
 </script>
 
-<main class="app" class:is-small={isWindowTooSmall()} class:is-leaving={leaving}>
-  <div class="jit" aria-hidden="true"><div class="bg"></div></div>
-  <div class="fx cut-l" aria-hidden="true"></div>
-  <div class="fx cut-r" aria-hidden="true"></div>
-  <div class="fx glow-l" aria-hidden="true"></div>
-  <div class="fx flash" aria-hidden="true"></div>
-  <div class="fx shade" aria-hidden="true"></div>
-  <div class="fx scan" aria-hidden="true"></div>
-  <div class="fx grain" aria-hidden="true"></div>
-  <div class="fx burst" aria-hidden="true"></div>
+<main class="app" class:is-window-too-small={isWindowTooSmall()} class:is-leaving={leaving}>
+  <div class="camera-shake" aria-hidden="true"><div class="scene-image"></div></div>
+  <div class="scene-layer sign-blackout-left" aria-hidden="true"></div>
+  <div class="scene-layer sign-blackout-right" aria-hidden="true"></div>
+  <div class="scene-layer sign-glow-left" aria-hidden="true"></div>
+  <div class="scene-layer lightning" aria-hidden="true"></div>
+  <div class="scene-layer vignette" aria-hidden="true"></div>
+  <div class="scene-layer scanlines" aria-hidden="true"></div>
+  <div class="scene-layer film-grain" aria-hidden="true"></div>
+  <div class="scene-layer transition-flash" aria-hidden="true"></div>
 
   <div class="logo">
-    <span class="frame">
-      <span class="cn tl" aria-hidden="true"></span><span class="cn tr" aria-hidden="true"></span><span class="cn bl" aria-hidden="true"></span><span class="cn br" aria-hidden="true"></span>
-      <h1 class="word">Квеструм</h1>
+    <span class="logo-frame">
+      <span class="logo-corner top-left" aria-hidden="true"></span><span class="logo-corner top-right" aria-hidden="true"></span><span class="logo-corner bottom-left" aria-hidden="true"></span><span class="logo-corner bottom-right" aria-hidden="true"></span>
+      <h1 class="logo-text">Квеструм</h1>
     </span>
   </div>
 
   <div class="stage">
     {#if isWindowTooSmall()}
-      <DialogPanel class="stub" aria-labelledby="stub-title">
-        <svg class="stub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"></rect><path d="M8.5 21h7M12 17v4"></path><path d="M6 8.5V7h1.5M18 8.5V7h-1.5M6 12.5V14h1.5M18 12.5V14h-1.5"></path></svg>
-        <h2 id="stub-title" class="title">Нужен экран побольше</h2>
-        <p class="sub">Questroom Table работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни окно браузера.</p>
-        <p class="stub-size">Сейчас: {viewport.w} × {viewport.h}</p>
-        <p class="stub-lock">Вход недоступен</p>
+      <DialogPanel class="small-window-stub" aria-labelledby="stub-title">
+        <svg class="small-window-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"></rect><path d="M8.5 21h7M12 17v4"></path><path d="M6 8.5V7h1.5M18 8.5V7h-1.5M6 12.5V14h1.5M18 12.5V14h-1.5"></path></svg>
+        <h2 id="stub-title" class="dialog-title">Нужен экран побольше</h2>
+        <p class="dialog-text">Questroom Table работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни окно браузера.</p>
+        <p class="small-window-size">Сейчас: {viewport.w} × {viewport.h}</p>
+        <p class="small-window-lock">Вход недоступен</p>
       </DialogPanel>
     {:else}
       {@render children?.()}
@@ -56,51 +56,51 @@
     gap: 22px;
   }
 
-  .frame {
+  .logo-frame {
     position: relative;
     display: inline-block;
     padding: 14px 36px;
   }
 
-  .cn {
+  .logo-corner {
     position: absolute;
     width: 22px;
     height: 22px;
     border: 0 solid var(--red);
     filter: drop-shadow(0 0 6px var(--red));
-    animation: cn-flick 7s linear infinite;
+    animation: logo-corner-flicker 7s linear infinite;
     pointer-events: none;
   }
 
-  .cn.tl {
+  .logo-corner.top-left {
     top: 0;
     left: 0;
     border-top-width: 4px;
     border-left-width: 4px;
   }
 
-  .cn.tr {
+  .logo-corner.top-right {
     top: 0;
     right: 0;
     border-top-width: 4px;
     border-right-width: 4px;
   }
 
-  .cn.bl {
+  .logo-corner.bottom-left {
     bottom: 0;
     left: 0;
     border-bottom-width: 4px;
     border-left-width: 4px;
   }
 
-  .cn.br {
+  .logo-corner.bottom-right {
     bottom: 0;
     right: 0;
     border-bottom-width: 4px;
     border-right-width: 4px;
   }
 
-  @keyframes cn-flick {
+  @keyframes logo-corner-flicker {
     0%,
     30%,
     32.5%,
@@ -119,7 +119,7 @@
     }
   }
 
-  .word {
+  .logo-text {
     margin: 0;
     padding-left: .1em;
     font: 600 76px/1 var(--font-display);
@@ -129,39 +129,39 @@
   }
 
   /* "window too small" stub */
-  .app.is-small {
+  .app.is-window-too-small {
     min-width: 0;
     min-height: 0;
   }
 
-  .app.is-small .logo {
+  .app.is-window-too-small .logo {
     top: 28px;
     max-width: calc(100% - 32px);
   }
 
-  .app.is-small .word {
+  .app.is-window-too-small .logo-text {
     font-size: clamp(34px, 9vw, 76px);
   }
 
-  .app.is-small .stage {
+  .app.is-window-too-small .stage {
     top: clamp(96px, 18vh, 140px);
     padding: 12px 16px;
   }
 
-  .stage :global(.stub) {
+  .stage :global(.small-window-stub) {
     width: min(468px, 100%);
     gap: 14px;
     text-align: center;
   }
 
-  .stub-ico {
+  .small-window-icon {
     width: 44px;
     height: 44px;
     color: var(--cyan);
     filter: drop-shadow(0 0 8px var(--cyan));
   }
 
-  .stub-size {
+  .small-window-size {
     margin: 0;
     font: 500 12px/1.4 var(--font-mono);
     letter-spacing: .16em;
@@ -169,7 +169,7 @@
     color: var(--cyan-text);
   }
 
-  .stub-lock {
+  .small-window-lock {
     margin: 0;
     font: 500 11px/1.4 var(--font-mono);
     letter-spacing: .2em;

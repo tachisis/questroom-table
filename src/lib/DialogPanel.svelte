@@ -4,13 +4,13 @@
   let { as = 'section', err = false, class: cls = '', children, ...rest } = $props()
 </script>
 
-<svelte:element this={as} class="panel {cls}" class:is-err={err} {...rest}>
-  <span class="irid" class:red={err} aria-hidden="true"></span>
+<svelte:element this={as} class="dialog-panel {cls}" class:is-error={err} {...rest}>
+  <span class="iridescent-border" class:is-red={err} aria-hidden="true"></span>
   {@render children?.()}
 </svelte:element>
 
 <style>
-  .panel {
+  .dialog-panel {
     position: relative;
     width: 468px;
     display: flex;
@@ -24,14 +24,14 @@
     background: var(--surface-panel);
     -webkit-backdrop-filter: blur(6px) saturate(1.1);
     backdrop-filter: blur(6px) saturate(1.1);
-    animation: breath 4s ease-in-out infinite;
+    animation: panel-breath 4s ease-in-out infinite;
   }
 
-  .panel > .irid {
+  .dialog-panel > .iridescent-border {
     animation: none;
   }
 
-  @keyframes breath {
+  @keyframes panel-breath {
     0%,
     100% {
       box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent), 0 30px 80px #000000b3;
@@ -41,11 +41,11 @@
     }
   }
 
-  .panel.is-err {
-    animation: breathR 4s ease-in-out infinite;
+  .dialog-panel.is-error {
+    animation: panel-breath-red 4s ease-in-out infinite;
   }
 
-  @keyframes breathR {
+  @keyframes panel-breath-red {
     0%,
     100% {
       box-shadow: 0 0 22px color-mix(in srgb, var(--red) 18%, transparent), 0 30px 80px #000000b3;
@@ -55,7 +55,7 @@
     }
   }
 
-  .panel :global(.title) {
+  .dialog-panel :global(.dialog-title) {
     margin: 0;
     font: 500 22px/1.2 var(--font-display);
     letter-spacing: .14em;
@@ -64,11 +64,11 @@
     text-align: center;
   }
 
-  .panel :global(.title.alert) {
+  .dialog-panel :global(.dialog-title.is-info) {
     color: var(--cyan-text);
   }
 
-  .panel :global(.sub) {
+  .dialog-panel :global(.dialog-text) {
     margin: 0;
     max-width: 380px;
     font: 400 14px/1.45 var(--font-text);

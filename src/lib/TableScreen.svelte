@@ -6,12 +6,12 @@
 </script>
 
 <main class="app">
-  <div class="jit" aria-hidden="true"><div class="bg"></div></div>
-  <div class="fx shade" aria-hidden="true"></div>
+  <div class="camera-shake" aria-hidden="true"><div class="scene-image"></div></div>
+  <div class="scene-layer vignette" aria-hidden="true"></div>
   <div class="stage">
     <DialogPanel>
-      <h2 class="title">Стол</h2>
-      <p class="sub">Здесь будет игровой стол.</p>
+      <h2 class="dialog-title">Стол</h2>
+      <p class="dialog-text">Здесь будет игровой стол.</p>
       <!-- local scope: the same profile stays signed in on other devices -->
       <PrimaryButton onclick={() => supabase.auth.signOut({ scope: 'local' })}>Выйти</PrimaryButton>
     </DialogPanel>

@@ -40,21 +40,21 @@
   })
 </script>
 
-<div class="ticker" role="marquee" aria-label="Срочные новости">
-  <div class="tk-label"><b></b>Срочные новости</div>
-  <div class="tk-view">
+<div class="news-ticker" role="marquee" aria-label="Срочные новости">
+  <div class="ticker-label"><b></b>Срочные новости</div>
+  <div class="ticker-viewport">
     <!-- the list is doubled so the marquee loops seamlessly at -50% -->
-    <div class="tk-track">
+    <div class="ticker-track">
       {#each [...NEWS, ...NEWS] as text, i}
-        <div class="tk-item" aria-hidden={i >= NEWS.length || undefined}><span>///</span>{text}</div>
+        <div class="ticker-item" aria-hidden={i >= NEWS.length || undefined}><span>///</span>{text}</div>
       {/each}
     </div>
   </div>
-  <div class="tk-clock">{time}</div>
+  <div class="ticker-clock">{time}</div>
 </div>
 
 <style>
-  .ticker {
+  .news-ticker {
     position: absolute;
     left: 0;
     right: 0;
@@ -67,7 +67,7 @@
     border-top: 1px solid var(--red-deep);
   }
 
-  .tk-label {
+  .ticker-label {
     flex: none;
     display: flex;
     align-items: center;
@@ -80,7 +80,7 @@
     text-transform: uppercase;
   }
 
-  .tk-label b {
+  .ticker-label b {
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -94,20 +94,20 @@
     }
   }
 
-  .tk-view {
+  .ticker-viewport {
     flex: 1;
     overflow: hidden;
     display: flex;
     align-items: center;
   }
 
-  .tk-track {
+  .ticker-track {
     display: flex;
     width: max-content;
     animation: marquee 90s linear infinite;
   }
 
-  .ticker:hover .tk-track {
+  .news-ticker:hover .ticker-track {
     animation-play-state: paused;
   }
 
@@ -117,7 +117,7 @@
     }
   }
 
-  .tk-item {
+  .ticker-item {
     display: flex;
     align-items: center;
     gap: 28px;
@@ -127,12 +127,12 @@
     color: var(--text);
   }
 
-  .tk-item span {
+  .ticker-item span {
     color: var(--red-mid);
     font-weight: 500;
   }
 
-  .tk-clock {
+  .ticker-clock {
     flex: none;
     display: flex;
     align-items: center;
@@ -144,17 +144,17 @@
   }
 
   @media (max-width: 560px) {
-    :global(.app.is-small) .tk-clock {
+    :global(.app.is-window-too-small) .ticker-clock {
       display: none;
     }
-    :global(.app.is-small) .tk-label {
+    :global(.app.is-window-too-small) .ticker-label {
       padding: 0 12px;
       font-size: 11px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .tk-track {
+    .ticker-track {
       animation: none!important;
     }
   }

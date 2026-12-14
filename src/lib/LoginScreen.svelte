@@ -29,7 +29,7 @@
   const message = $derived.by(() => {
     if (phase === 'error')
       return {
-        cls: 'err',
+        cls: 'is-error',
         alert: true,
         text: rateLimited
           ? 'Слишком много попыток входа. Подожди пару минут и попробуй снова.'
@@ -37,15 +37,15 @@
       }
     if (phase === 'server')
       return {
-        cls: 'err',
+        cls: 'is-error',
         alert: true,
         text: broken
           ? 'Сервер ответил ошибкой — дело не в интернете. Сообщи мастеру.'
           : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
-    if (phase === 'restore') return { cls: 'info', text: 'Сессия сохранена — возвращаем тебя за стол без пароля…' }
-    if (phase === 'ok') return { cls: 'info', check: true, text: 'Доступ открыт. Загружаем стол…' }
+    if (phase === 'restore') return { cls: 'is-info', text: 'Сессия сохранена — возвращаем тебя за стол без пароля…' }
+    if (phase === 'ok') return { cls: 'is-info', check: true, text: 'Доступ открыт. Загружаем стол…' }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
     return { text: '' }
   })
@@ -159,14 +159,14 @@
 
 {#snippet profileTile(p, cls = '')}
   <button
-    class="tile {cls}"
-    class:is-sel={selected === p.id}
+    class="profile-tile {cls}"
+    class:is-selected={selected === p.id}
     type="button"
     disabled={locked}
     aria-pressed={selected === p.id}
     onclick={() => selectProfile(p.id)}
   >
-    <span class="irid" aria-hidden="true"></span>
+    <span class="iridescent-border" aria-hidden="true"></span>
     <svg viewBox={p.viewBox} fill-rule={p.fillRule} aria-hidden="true">
       {#each p.paths as d}<path {d}></path>{/each}
     </svg>
@@ -178,23 +178,23 @@
   <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
 
     {#if restored}
-      <h2 id="title" class="title alert">С возвращением</h2>
+      <h2 id="title" class="dialog-title is-info">С возвращением</h2>
     {:else}
-      <h2 id="title" class="title">Выбери свой профиль</h2>
+      <h2 id="title" class="dialog-title">Выбери свой профиль</h2>
     {/if}
 
-    <div class="tiles" role="group" aria-label="Игроки">
+    <div class="profile-tiles" role="group" aria-label="Игроки">
       {#each PLAYERS as p (p.id)}{@render profileTile(p)}{/each}
     </div>
-    {@render profileTile(MASTER, 'master')}
+    {@render profileTile(MASTER, 'is-master')}
 
     {#if selected && !restored}
-      <div class="field">
-        <div class="label">
+      <div class="password-field">
+        <div class="password-label">
           <label for="pwd">Пароль</label>
           <span>профиль: <b>{NAMES[selected]}</b></span>
         </div>
-        <div class="input" class:is-err={phase === 'error'} class:is-off={locked}>
+        <div class="password-input" class:is-error={phase === 'error'} class:is-disabled={locked}>
           <input
             id="pwd"
             bind:this={input}
@@ -207,7 +207,7 @@
             aria-describedby="msg"
             oninput={() => phase === 'error' && (phase = 'idle')}
           />
-          <button class="eye" type="button" onclick={() => (show = !show)} disabled={locked} aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>
+          <button class="password-toggle" type="button" onclick={() => (show = !show)} disabled={locked} aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>
               {#if show}<path d="M4 4l16 16"></path>{/if}
@@ -217,7 +217,7 @@
       </div>
     {/if}
 
-    <p id="msg" class="msg {message.cls ?? ''}" aria-live="polite">
+    <p id="msg" class="status-message {message.cls ?? ''}" aria-live="polite">
       {#if message.alert}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V13M12 16.5h.01"></path></svg>{/if}
       {#if message.check}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{/if}
       {#if message.text}<span>{message.text}</span>{/if}
@@ -230,7 +230,7 @@
       disabled={phase !== 'server' && (!selected || !password || locked)}
     >
       {#if phase === 'loading' || phase === 'restore'}
-        <span class="spin" aria-hidden="true"></span><span class="dots">Подключение<i>.</i><i>.</i><i>.</i></span>
+        <span class="spinner" aria-hidden="true"></span><span class="loading-dots">Подключение<i>.</i><i>.</i><i>.</i></span>
       {:else if phase === 'ok'}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Доступ открыт</span>
       {:else if phase === 'server'}
@@ -244,13 +244,13 @@
 
 <style>
   /* profile tiles */
-  .tiles {
+  .profile-tiles {
     display: grid;
     grid-template-columns: repeat(4, 92px);
     gap: 12px;
   }
 
-  .tile {
+  .profile-tile {
     position: relative;
     width: 92px;
     height: 92px;
@@ -272,34 +272,34 @@
     transition: box-shadow .25s, transform .25s, color .25s, background .25s;
   }
 
-  .tile svg {
+  .profile-tile svg {
     width: 34px;
     height: 34px;
     fill: currentColor;
     transition: filter .25s;
   }
 
-  .tile .irid {
+  .profile-tile .iridescent-border {
     opacity: 0;
     transition: opacity .3s;
   }
 
-  .tile:hover {
+  .profile-tile:hover {
     color: var(--text-strong);
     transform: translateY(-2px);
     box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
   }
 
-  .tile:hover .irid {
+  .profile-tile:hover .iridescent-border {
     opacity: 1;
   }
 
-  .tile:focus-visible {
+  .profile-tile:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 4px;
   }
 
-  .tile.master {
+  .profile-tile.is-master {
     width: 196px;
     height: 84px;
     background: var(--surface-tile-master);
@@ -307,34 +307,34 @@
     color: var(--text-master);
   }
 
-  .tile.master:hover {
+  .profile-tile.is-master:hover {
     box-shadow: 0 0 18px color-mix(in srgb, var(--red) 25%, transparent);
   }
 
-  .tile.master .irid {
-    background: conic-gradient(from var(--angle), var(--irid-master));
+  .profile-tile.is-master .iridescent-border {
+    background: conic-gradient(from var(--angle), var(--iridescent-master));
   }
 
   /* selected */
-  .tile.is-sel,
-  .tile.is-sel:hover {
+  .profile-tile.is-selected,
+  .profile-tile.is-selected:hover {
     color: var(--text-strong);
     transform: none;
     background: var(--surface-selected);
-    animation: sel 2.4s ease-in-out infinite;
+    animation: tile-selected-pulse 2.4s ease-in-out infinite;
   }
 
-  .tile.is-sel .irid {
+  .profile-tile.is-selected .iridescent-border {
     opacity: 1;
-    background: conic-gradient(from var(--angle), var(--irid-red));
+    background: conic-gradient(from var(--angle), var(--iridescent-red));
     animation-duration: 4s;
   }
 
-  .tile.is-sel svg {
+  .profile-tile.is-selected svg {
     filter: drop-shadow(0 0 6px var(--red));
   }
 
-  @keyframes sel {
+  @keyframes tile-selected-pulse {
     0%,
     100% {
       box-shadow:
@@ -351,18 +351,18 @@
   }
 
   /* disabled */
-  .tile:disabled:not(.is-sel) {
+  .profile-tile:disabled:not(.is-selected) {
     opacity: .45;
     cursor: default;
     transform: none;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 15%, transparent);
   }
 
-  .tile:disabled .irid {
+  .profile-tile:disabled .iridescent-border {
     opacity: 0;
   }
 
-  .tile.is-sel:disabled {
+  .profile-tile.is-selected:disabled {
     cursor: default;
     animation: none;
     box-shadow:
@@ -370,19 +370,19 @@
       inset 0 0 14px color-mix(in srgb, var(--red-deep) 35%, transparent);
   }
 
-  .tile.is-sel:disabled .irid {
+  .profile-tile.is-selected:disabled .iridescent-border {
     opacity: 1;
   }
 
   /* password field */
-  .field {
+  .password-field {
     width: 100%;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
-  .label {
+  .password-label {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -392,12 +392,12 @@
     color: var(--text-muted);
   }
 
-  .label b {
+  .password-label b {
     font-weight: 500;
     color: var(--cyan-text);
   }
 
-  .input {
+  .password-input {
     position: relative;
     display: flex;
     align-items: center;
@@ -408,7 +408,7 @@
     transition: box-shadow .2s, opacity .2s;
   }
 
-  .input input {
+  .password-input input {
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -421,26 +421,26 @@
     letter-spacing: .24em;
   }
 
-  .input input::placeholder {
+  .password-input input::placeholder {
     color: var(--text-faint);
     font: 400 13px/1 var(--font-mono);
     letter-spacing: .06em;
   }
 
-  .input:focus-within {
+  .password-input:focus-within {
     box-shadow:
       inset 0 0 0 1px var(--cyan),
       0 0 0 3px color-mix(in srgb, var(--cyan) 15%, transparent);
   }
 
-  .input.is-err {
+  .password-input.is-error {
     box-shadow:
       inset 0 0 0 1px var(--red),
       0 0 0 3px color-mix(in srgb, var(--red) 16%, transparent);
     animation: shake .4s;
   }
 
-  .input.is-off {
+  .password-input.is-disabled {
     opacity: .5;
   }
 
@@ -456,7 +456,7 @@
     }
   }
 
-  .eye {
+  .password-toggle {
     flex: none;
     width: 44px;
     height: 44px;
@@ -471,20 +471,20 @@
     cursor: pointer;
   }
 
-  .eye:hover,
-  .eye:focus-visible {
+  .password-toggle:hover,
+  .password-toggle:focus-visible {
     color: var(--text);
     outline: none;
     background: #ffffff0d;
   }
 
-  .eye:disabled {
+  .password-toggle:disabled {
     cursor: default;
     opacity: .6;
   }
 
   /* message line */
-  .msg {
+  .status-message {
     width: 100%;
     min-height: 20px;
     display: flex;
@@ -495,7 +495,7 @@
     color: var(--text-muted);
   }
 
-  .msg svg {
+  .status-message svg {
     flex: none;
     width: 16px;
     height: 16px;
@@ -507,44 +507,44 @@
     stroke-linejoin: round;
   }
 
-  .msg.err {
+  .status-message.is-error {
     color: var(--red-text);
   }
 
-  .msg.info {
+  .status-message.is-info {
     color: var(--cyan-text);
   }
 
   /* button content while loading */
-  .spin {
+  .spinner {
     width: 18px;
     height: 18px;
     border-radius: 50%;
     border: 2px solid #ffffff40;
     border-top-color: #fff;
-    animation: rot .8s linear infinite;
+    animation: spinner-rotate .8s linear infinite;
   }
 
-  @keyframes rot {
+  @keyframes spinner-rotate {
     to {
       transform: rotate(360deg);
     }
   }
 
-  .dots i {
+  .loading-dots i {
     font-style: normal;
-    animation: dot 1.2s steps(1) infinite;
+    animation: loading-dot 1.2s steps(1) infinite;
   }
 
-  .dots i:nth-child(2) {
+  .loading-dots i:nth-child(2) {
     animation-delay: .2s;
   }
 
-  .dots i:nth-child(3) {
+  .loading-dots i:nth-child(3) {
     animation-delay: .4s;
   }
 
-  @keyframes dot {
+  @keyframes loading-dot {
     0%,
     100% {
       opacity: .2;
