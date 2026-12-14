@@ -1,9 +1,9 @@
 <script>
   import { supabase } from './lib/supabase.js'
-  import { isSmall } from './lib/viewport.svelte.js'
-  import Login from './lib/Login.svelte'
-  import Shell from './lib/Shell.svelte'
-  import Table from './lib/Table.svelte'
+  import { isWindowTooSmall } from './lib/viewport.svelte.js'
+  import LoginScreen from './lib/LoginScreen.svelte'
+  import SceneLayout from './lib/SceneLayout.svelte'
+  import TableScreen from './lib/TableScreen.svelte'
 
   let inTable = $state(false)
 
@@ -14,9 +14,9 @@
 </script>
 
 {#if !inTable}
-  <Login onenter={() => (inTable = true)} />
-{:else if isSmall()}
-  <Shell />
+  <LoginScreen onenter={() => (inTable = true)} />
+{:else if isWindowTooSmall()}
+  <SceneLayout />
 {:else}
-  <Table />
+  <TableScreen />
 {/if}

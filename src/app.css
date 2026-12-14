@@ -1,112 +1,438 @@
-/* =========================================================
-   Questroom Table · токены, сцена и общие слои.
-   Стили компонентов лежат в их .svelte-файлах. Токены описаны в docs/DESIGN_SYSTEM.md.
-   Полупрозрачный неон: color-mix(in srgb, var(--cyan) 30%, transparent).
-   ========================================================= */
-@property --angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+/* Questroom Table: design tokens, the background scene and shared layers.
+   Component styles live in their .svelte files. Tokens are described in docs/DESIGN_SYSTEM.md.
+   Translucent neon: color-mix(in srgb, var(--cyan) 30%, transparent). */
 
-:root{
-  /* основа и поверхности */
-  --bg:#06070a;
-  --surface-panel:linear-gradient(#08111ad6,#05080ce6);
-  --surface-tile:linear-gradient(#0c1820cc,#070d12e6);
-  --surface-tile-master:linear-gradient(#1a080bcc,#0b0507e6);
-  --surface-selected:linear-gradient(#2a0a0ed9,#12060ae6);
-  --surface-input:#04070bd9;
-  --surface-disabled:#0d131c;
-  --line:#2b3754;
-
-  /* текст */
-  --text-strong:#fff;
-  --text:#e7e4dc;
-  --text-title:#ece8df;
-  --text-2:#c9ccd3;
-  --text-muted:#8b93a3;
-  --text-faint:#7d8597;
-  --text-master:#f0d6d7;
-
-  /* голубой неон: спокойствие, фокус, информация, успех */
-  --cyan:#39d3e6;
-  --cyan-text:#7fe9f5;
-  --cyan-light:#a9f6ff;
-  --cyan-deep:#1d8ea3;
-  --blue:#5d8bff;
-  --success:linear-gradient(#18a7b8,#0c5f6b);
-
-  /* красный неон: выбор, главное действие, ошибка, тревога */
-  --red:#ff3b42;
-  --red-glow:#ff2a33;
-  --red-deep:#a3121a;
-  --red-mid:#d9353b;
-  --red-text:#ff8a8d;
-  --btn:linear-gradient(#b3141d,#7d0e14);
-  --btn-hover:linear-gradient(#d0182a,#8d1017);
-  --btn-loading:linear-gradient(#5b0b10,#3a070b);
-  --btn-loading-text:#f0c9cb;
-
-  /* переливающаяся рамка: только цвета, угол подставляет .irid
-     (готовый conic-gradient в переменной застыл бы на угле 0) */
-  --irid-cyan:var(--cyan),var(--blue) 16%,var(--cyan) 30%,var(--cyan-light) 42%,var(--red) 52%,var(--cyan) 62%,var(--cyan-deep) 82%,var(--cyan);
-  --irid-red:var(--red),#ff9a6b 14%,var(--red) 30%,var(--red-deep) 50%,#ff5f8a 68%,var(--red) 82%,#c0161f;
-  --irid-master:var(--red),#ff9a6b 14%,var(--red) 30%,var(--blue) 50%,var(--red) 70%,#c0161f;
-
-  /* шрифты */
-  --font-display:'Oswald',sans-serif;
-  --font-mono:'IBM Plex Mono',monospace;
-  --font-text:'IBM Plex Sans',system-ui,sans-serif;
-
-  /* скругления */
-  --radius-l:14px;
-  --radius-m:10px;
-  --radius-s:8px;
-  --radius-xs:6px;
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
 }
 
-html,body{margin:0;background:var(--bg)}
-.app{position:relative;width:100%;min-width:1280px;height:100vh;min-height:720px;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font-text);-webkit-font-smoothing:antialiased;isolation:isolate}
-.app *{box-sizing:border-box}
-/* :where — нулевая специфичность, чтобы сброс не перебивал стили компонентов */
-:where(.app) button{font:inherit;color:inherit}
-.app a{color:var(--cyan-text)}.app a:hover{color:var(--text-strong)}
+:root {
+  /* base and surfaces */
+  --bg: #06070a;
+  --surface-panel: linear-gradient(#08111ad6, #05080ce6);
+  --surface-tile: linear-gradient(#0c1820cc, #070d12e6);
+  --surface-tile-master: linear-gradient(#1a080bcc, #0b0507e6);
+  --surface-selected: linear-gradient(#2a0a0ed9, #12060ae6);
+  --surface-input: #04070bd9;
+  --surface-disabled: #0d131c;
+  --line: #2b3754;
 
-/* ---------- фон ---------- */
-.jit{position:absolute;inset:0;animation:jit 9s steps(1) infinite}
-.bg{position:absolute;inset:-3%;background:var(--bg) url(./assets/bg.webp) center/cover no-repeat;animation:drift 48s ease-in-out infinite alternate;will-change:transform}
-@keyframes drift{from{transform:scale(1) translate(0,0)}to{transform:scale(1.05) translate(-1%,-.6%)}}
-@keyframes jit{0%,100%{transform:none}33%{transform:translate(-3px,1px)}33.5%{transform:none}61%{transform:translate(2px,-2px) skewX(.5deg)}61.4%{transform:none}88%{transform:translate(-1px,2px)}88.3%{transform:none}}
+  /* text */
+  --text-strong: #fff;
+  --text: #e7e4dc;
+  --text-title: #ece8df;
+  --text-2: #c9ccd3;
+  --text-muted: #8b93a3;
+  --text-faint: #7d8597;
+  --text-master: #f0d6d7;
 
-/* неон: «cut» на мгновение гасит вывеску, «glow» подсвечивает её и лужу */
-.fx{position:absolute;inset:0;pointer-events:none}
-.cut-l{background:radial-gradient(14% 30% at 8% 40%,color-mix(in srgb,var(--bg) 95%,transparent),transparent 72%),radial-gradient(14% 9% at 12% 85%,color-mix(in srgb,var(--bg) 85%,transparent),transparent 72%);opacity:0;animation:cutL 6.2s linear infinite}
-.cut-r{background:radial-gradient(18% 22% at 86% 50%,color-mix(in srgb,var(--bg) 85%,transparent),transparent 72%);opacity:0;animation:cutR 8.7s linear infinite}
-.glow-l{background:radial-gradient(16% 26% at 8% 40%,color-mix(in srgb,var(--red-glow) 35%,transparent),transparent 70%),radial-gradient(12% 8% at 12% 85%,color-mix(in srgb,var(--red-glow) 25%,transparent),transparent 70%);mix-blend-mode:screen;animation:glow 3.8s ease-in-out infinite}
-@keyframes cutL{0%,38%{opacity:0}38.6%{opacity:.85}39.4%{opacity:.1}40%{opacity:.7}41.5%,74%{opacity:0}74.4%{opacity:.9}76%{opacity:0}92%{opacity:0}92.3%{opacity:.5}92.8%,100%{opacity:0}}
-@keyframes cutR{0%,21%{opacity:0}21.5%{opacity:.8}22.5%{opacity:0}23%{opacity:.6}24%,63%{opacity:0}63.3%{opacity:.7}63.9%,100%{opacity:0}}
-@keyframes glow{0%,100%{opacity:.55}50%{opacity:1}}
-/* молния в облаках */
-.flash{background:radial-gradient(55% 40% at 58% 16%,#c8f3ffcc,transparent 70%);mix-blend-mode:screen;opacity:0;animation:flash 13s linear infinite}
-@keyframes flash{0%,70%{opacity:0}70.6%{opacity:.45}71.2%{opacity:.06}72%{opacity:.6}74.5%,100%{opacity:0}}
-.shade{background:radial-gradient(ellipse at 50% 46%,transparent 35%,color-mix(in srgb,var(--bg) 70%,transparent) 100%),linear-gradient(color-mix(in srgb,var(--bg) 45%,transparent),transparent 24%,transparent 70%,color-mix(in srgb,var(--bg) 80%,transparent))}
-.scan{background:repeating-linear-gradient(#00000000 0 2px,#0000004d 2px 3px)}
-.grain{inset:-50%;mix-blend-mode:overlay;opacity:.55;background-image:radial-gradient(#ffffff26 1px,#0000 1.2px),radial-gradient(#00000059 1px,#0000 1.3px),radial-gradient(#ffffff1a 1px,#0000 1.4px);background-size:3px 3px,5px 4px,7px 6px;animation:grain .45s steps(4) infinite}
-@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-2%,1%)}50%{transform:translate(1%,-2%)}75%{transform:translate(2%,2%)}100%{transform:translate(-1%,-1%)}}
-/* вспышка перехода на стол */
-.burst{background:#c9ccd3;mix-blend-mode:overlay;opacity:0}
-.app.is-leaving .burst{animation:burst .6s steps(5) forwards}
-.app.is-leaving .jit{animation:kick .6s steps(3)}
-@keyframes burst{0%{opacity:.9}40%{opacity:.2}60%{opacity:.55}100%{opacity:0}}
-@keyframes kick{0%{transform:translateY(-3%) skewX(3deg)}50%{transform:translateY(1.5%)}100%{transform:none}}
+  /* cyan neon: calm, focus, info, success */
+  --cyan: #39d3e6;
+  --cyan-text: #7fe9f5;
+  --cyan-light: #a9f6ff;
+  --cyan-deep: #1d8ea3;
+  --blue: #5d8bff;
+  --success: linear-gradient(#18a7b8, #0c5f6b);
 
-/* сцена: середина экрана между логотипом и бегущей строкой */
-.stage{position:absolute;left:0;right:0;top:140px;bottom:52px;z-index:3;display:grid;place-items:center;padding:12px 0}
+  /* red neon: selection, main action, error, alarm */
+  --red: #ff3b42;
+  --red-glow: #ff2a33;
+  --red-deep: #a3121a;
+  --red-mid: #d9353b;
+  --red-text: #ff8a8d;
+  --btn: linear-gradient(#b3141d, #7d0e14);
+  --btn-hover: linear-gradient(#d0182a, #8d1017);
+  --btn-loading: linear-gradient(#5b0b10, #3a070b);
+  --btn-loading-text: #f0c9cb;
 
-/* ---------- переливающаяся рамка (общий слой для панели, плиток, кнопки) ---------- */
-.irid{position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--angle),var(--irid-cyan));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 7s linear infinite}
-.irid.red{background:conic-gradient(from var(--angle),var(--irid-red))}
-@keyframes spin{to{--angle:360deg}}
+  /* iridescent border: color stops only, .irid supplies the angle
+     (a whole conic-gradient in a variable would freeze at angle 0) */
+  --irid-cyan:
+    var(--cyan),
+    var(--blue) 16%,
+    var(--cyan) 30%,
+    var(--cyan-light) 42%,
+    var(--red) 52%,
+    var(--cyan) 62%,
+    var(--cyan-deep) 82%,
+    var(--cyan);
+  --irid-red:
+    var(--red),
+    #ff9a6b 14%,
+    var(--red) 30%,
+    var(--red-deep) 50%,
+    #ff5f8a 68%,
+    var(--red) 82%,
+    #c0161f;
+  --irid-master:
+    var(--red),
+    #ff9a6b 14%,
+    var(--red) 30%,
+    var(--blue) 50%,
+    var(--red) 70%,
+    #c0161f;
 
-/* ---------- без анимаций ---------- */
-@media (prefers-reduced-motion:reduce){
-  .app *,.app *::before,.app *::after{animation-duration:.001ms!important;animation-iteration-count:1!important}
-  .cut-l,.cut-r,.flash{display:none}
+  /* fonts */
+  --font-display: 'Oswald', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --font-text: 'IBM Plex Sans', system-ui, sans-serif;
+
+  /* corner radii */
+  --radius-l: 14px;
+  --radius-m: 10px;
+  --radius-s: 8px;
+  --radius-xs: 6px;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  min-width: 1280px;
+  height: 100vh;
+  min-height: 720px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  isolation: isolate;
+}
+
+.app * {
+  box-sizing: border-box;
+}
+
+/* :where has zero specificity, so this reset never beats component styles */
+:where(.app) button {
+  font: inherit;
+  color: inherit;
+}
+
+.app a {
+  color: var(--cyan-text);
+}
+
+.app a:hover {
+  color: var(--text-strong);
+}
+
+/* ---------- background ---------- */
+.jit {
+  position: absolute;
+  inset: 0;
+  animation: jit 9s steps(1) infinite;
+}
+
+.bg {
+  position: absolute;
+  inset: -3%;
+  background: var(--bg) url(./assets/bg.webp) center/cover no-repeat;
+  animation: drift 48s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.05) translate(-1%, -.6%);
+  }
+}
+
+@keyframes jit {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translate(-3px, 1px);
+  }
+  33.5% {
+    transform: none;
+  }
+  61% {
+    transform: translate(2px, -2px) skewX(.5deg);
+  }
+  61.4% {
+    transform: none;
+  }
+  88% {
+    transform: translate(-1px, 2px);
+  }
+  88.3% {
+    transform: none;
+  }
+}
+
+/* neon signs: "cut" blacks a sign out for a moment, "glow" lights it and the puddle */
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cut-l {
+  background:
+    radial-gradient(14% 30% at 8% 40%, color-mix(in srgb, var(--bg) 95%, transparent), transparent 72%),
+    radial-gradient(14% 9% at 12% 85%, color-mix(in srgb, var(--bg) 85%, transparent), transparent 72%);
+  opacity: 0;
+  animation: cutL 6.2s linear infinite;
+}
+
+.cut-r {
+  background: radial-gradient(18% 22% at 86% 50%, color-mix(in srgb, var(--bg) 85%, transparent), transparent 72%);
+  opacity: 0;
+  animation: cutR 8.7s linear infinite;
+}
+
+.glow-l {
+  background:
+    radial-gradient(16% 26% at 8% 40%, color-mix(in srgb, var(--red-glow) 35%, transparent), transparent 70%),
+    radial-gradient(12% 8% at 12% 85%, color-mix(in srgb, var(--red-glow) 25%, transparent), transparent 70%);
+  mix-blend-mode: screen;
+  animation: glow 3.8s ease-in-out infinite;
+}
+
+@keyframes cutL {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  38.6% {
+    opacity: .85;
+  }
+  39.4% {
+    opacity: .1;
+  }
+  40% {
+    opacity: .7;
+  }
+  41.5%,
+  74% {
+    opacity: 0;
+  }
+  74.4% {
+    opacity: .9;
+  }
+  76% {
+    opacity: 0;
+  }
+  92% {
+    opacity: 0;
+  }
+  92.3% {
+    opacity: .5;
+  }
+  92.8%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes cutR {
+  0%,
+  21% {
+    opacity: 0;
+  }
+  21.5% {
+    opacity: .8;
+  }
+  22.5% {
+    opacity: 0;
+  }
+  23% {
+    opacity: .6;
+  }
+  24%,
+  63% {
+    opacity: 0;
+  }
+  63.3% {
+    opacity: .7;
+  }
+  63.9%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: .55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* lightning in the clouds */
+.flash {
+  background: radial-gradient(55% 40% at 58% 16%, #c8f3ffcc, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: flash 13s linear infinite;
+}
+
+@keyframes flash {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  70.6% {
+    opacity: .45;
+  }
+  71.2% {
+    opacity: .06;
+  }
+  72% {
+    opacity: .6;
+  }
+  74.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.shade {
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 35%, color-mix(in srgb, var(--bg) 70%, transparent) 100%),
+    linear-gradient(color-mix(in srgb, var(--bg) 45%, transparent), transparent 24%, transparent 70%, color-mix(in srgb, var(--bg) 80%, transparent));
+}
+
+.scan {
+  background: repeating-linear-gradient(#00000000 0 2px, #0000004d 2px 3px);
+}
+
+.grain {
+  inset: -50%;
+  mix-blend-mode: overlay;
+  opacity: .55;
+  background-image:
+    radial-gradient(#ffffff26 1px, #0000 1.2px),
+    radial-gradient(#00000059 1px, #0000 1.3px),
+    radial-gradient(#ffffff1a 1px, #0000 1.4px);
+  background-size: 3px 3px, 5px 4px, 7px 6px;
+  animation: grain .45s steps(4) infinite;
+}
+
+@keyframes grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-2%, 1%);
+  }
+  50% {
+    transform: translate(1%, -2%);
+  }
+  75% {
+    transform: translate(2%, 2%);
+  }
+  100% {
+    transform: translate(-1%, -1%);
+  }
+}
+
+/* glitch flash on the way to the table */
+.burst {
+  background: #c9ccd3;
+  mix-blend-mode: overlay;
+  opacity: 0;
+}
+
+.app.is-leaving .burst {
+  animation: burst .6s steps(5) forwards;
+}
+
+.app.is-leaving .jit {
+  animation: kick .6s steps(3);
+}
+
+@keyframes burst {
+  0% {
+    opacity: .9;
+  }
+  40% {
+    opacity: .2;
+  }
+  60% {
+    opacity: .55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes kick {
+  0% {
+    transform: translateY(-3%) skewX(3deg);
+  }
+  50% {
+    transform: translateY(1.5%);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* stage: the middle of the screen between the logo and the ticker */
+.stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 140px;
+  bottom: 52px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 12px 0;
+}
+
+/* ---------- iridescent border (shared by the panel, tiles and button) ---------- */
+.irid {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(from var(--angle), var(--irid-cyan));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin 7s linear infinite;
+}
+
+.irid.red {
+  background: conic-gradient(from var(--angle), var(--irid-red));
+}
+
+@keyframes spin {
+  to {
+    --angle: 360deg;
+  }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    animation-duration: .001ms!important;
+    animation-iteration-count: 1!important;
+  }
+  .cut-l,
+  .cut-r,
+  .flash {
+    display: none;
+  }
 }

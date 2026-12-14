@@ -9,4 +9,4 @@ window.addEventListener('resize', () => {
   viewport.h = window.innerHeight
 })
 
-export const isSmall = () => viewport.w < MIN_W || viewport.h < MIN_H
+export const isWindowTooSmall = () => viewport.w < MIN_W || viewport.h < MIN_H
