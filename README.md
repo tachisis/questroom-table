@@ -15,7 +15,7 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема таблицы `profiles` — в [supabase/profiles.sql](supabase/profiles.sql), её уже применили к обоим проектам.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Базовая таблица `profiles` описана в [supabase/profiles.sql](supabase/profiles.sql) и уже применена к обоим проектам. Новые изменения схемы хранятся отдельными SQL-миграциями в `supabase/`; их нужно сначала проверить и применить к тестовому проекту.
 
 ## Запуск локально
 
@@ -101,7 +101,7 @@ src/
     NewsTicker.svelte    бегущая строка «Срочные новости» и часы
     *.stories.svelte     истории Storybook рядом с компонентом
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
-supabase/profiles.sql    схема таблицы профилей (уже применена в обоих проектах)
+supabase/                базовая схема профилей и последовательные SQL-миграции
 tests/                   Playwright-тесты
 docs/                    спецификации, дизайн-система, журнал решений
 ```
