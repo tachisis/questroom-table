@@ -83,6 +83,9 @@ grant select, insert, update, delete on public.npcs to authenticated;
 grant select, insert, update, delete on public.npc_notes to authenticated;
 grant select, insert, update, delete on public.scene_photos to authenticated;
 grant select, insert, update, delete on public.scene_npcs to authenticated;
+revoke update on public.scene_photos, public.scene_npcs from authenticated;
+grant update (storage_path, caption, hidden, sort_order)
+  on public.scene_photos to authenticated;
 
 drop policy locations_write_master on public.locations;
 create policy locations_insert_master
@@ -230,22 +233,6 @@ using (
 );
 create policy scene_npcs_insert_master
 on public.scene_npcs for insert to authenticated
-with check (
-  (select public.is_master())
-  and exists (
-    select 1 from public.scenes s
-    where s.id = scene_id and s.status in ('ready', 'active')
-  )
-);
-create policy scene_npcs_update_master
-on public.scene_npcs for update to authenticated
-using (
-  (select public.is_master())
-  and exists (
-    select 1 from public.scenes s
-    where s.id = scene_id and s.status in ('ready', 'active')
-  )
-)
 with check (
   (select public.is_master())
   and exists (
