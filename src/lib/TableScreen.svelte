@@ -2,18 +2,17 @@
   // ponytail: placeholder table, just enough to test enter/exit. Real table (presence list) comes next.
   import { supabase } from './supabase.js'
   import DialogPanel from './DialogPanel.svelte'
-  import PrimaryButton from './PrimaryButton.svelte'
+  import TableHeader from './TableHeader.svelte'
 </script>
 
 <main class="app">
+  <TableHeader onlogout={() => supabase.auth.signOut({ scope: 'local' })} />
   <div class="camera-shake" aria-hidden="true"><div class="scene-image"></div></div>
   <div class="scene-layer vignette" aria-hidden="true"></div>
   <div class="stage">
     <DialogPanel>
       <h2 class="dialog-title">Стол</h2>
       <p class="dialog-text">блаблаблабла</p>
-      <!-- local scope: the same profile stays signed in on other devices -->
-      <PrimaryButton onclick={() => supabase.auth.signOut({ scope: 'local' })}>Выйти</PrimaryButton>
     </DialogPanel>
   </div>
 </main>
