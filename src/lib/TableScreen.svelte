@@ -11,7 +11,7 @@
   <div class="stage">
     <DialogPanel>
       <h2 class="dialog-title">Стол</h2>
-      <p class="dialog-text">Здесь будет игровой стол.</p>
+      <p class="dialog-text">блаблаблабла</p>
       <!-- local scope: the same profile stays signed in on other devices -->
       <PrimaryButton onclick={() => supabase.auth.signOut({ scope: 'local' })}>Выйти</PrimaryButton>
     </DialogPanel>
