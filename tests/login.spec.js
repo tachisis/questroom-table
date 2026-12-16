@@ -22,6 +22,13 @@ async function login(page) {
 test('вход с верным паролем открывает стол', async ({ page }) => {
   await login(page)
   await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeVisible()
+  await expect(page.locator('.news-ticker')).toBeVisible()
+  await expect
+    .poll(() =>
+      page.locator('.inner-layout .scene-image').evaluate((element) => getComputedStyle(element).animationName),
+    )
+    .toBe('none')
 })
 
 test('неверный пароль: ошибка, поле в фокусе, на стол не пускает', async ({ page }) => {

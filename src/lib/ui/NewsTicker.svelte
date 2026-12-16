@@ -10,6 +10,7 @@
   ]
 
   // Place from the device time zone, no geolocation prompt. Unknown zone → "GMT+1".
+  /** @type {Record<string, string>} */
   const CITY_BY_TIME_ZONE = {
     'Europe/Rome': 'Рим',
     'Europe/Moscow': 'Москва',
@@ -49,11 +50,14 @@
 
   // Tick on each minute boundary
   $effect(() => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let t
     const scheduleNextTick = () =>
       (t = setTimeout(() => ((time = formatClock()), scheduleNextTick()), 60000 - (Date.now() % 60000)))
     scheduleNextTick()
-    return () => clearTimeout(t)
+    return () => {
+      if (t !== undefined) clearTimeout(t)
+    }
   })
 </script>
 

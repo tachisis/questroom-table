@@ -1,4 +1,6 @@
 <script>
+  import GameLogo from '../ui/GameLogo.svelte'
+
   let { profileName = 'Игрок', isMaster = false, onlogout } = $props()
   const menuItems = [
     { label: 'Игровой стол', active: true },
@@ -9,8 +11,7 @@
 
 <header class="table-header">
   <a class="table-header-logo" href="/questroom-table/" aria-label="Квеструм — на главный экран">
-    <span class="logo-mark" aria-hidden="true">Q</span>
-    <span>КВЕСТРУМ</span>
+    <GameLogo variant="header" />
   </a>
   <nav class="table-header-nav" aria-label="Основная навигация">
     {#each menuItems as item}
@@ -45,23 +46,8 @@
   .table-header-logo {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
     width: fit-content;
-    color: var(--text-title);
-    font: 600 18px/1 var(--font-display);
-    letter-spacing: 0.12em;
     text-decoration: none;
-  }
-
-  .logo-mark {
-    display: grid;
-    width: 32px;
-    height: 32px;
-    place-items: center;
-    border: 1px solid var(--red-deep);
-    border-radius: var(--radius-s);
-    color: var(--red-text);
-    font: 500 22px/1 var(--font-display);
   }
 
   .table-header-nav,

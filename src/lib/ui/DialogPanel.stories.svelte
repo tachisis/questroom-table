@@ -1,6 +1,6 @@
 <script module>
   import { defineMeta } from '@storybook/svelte'
-  import StoryFrame from '../../.storybook/StoryFrame.svelte'
+  import StoryFrame from '../../../.storybook/StoryFrame.svelte'
   import DialogPanel from './DialogPanel.svelte'
 
   const { Story } = defineMeta({

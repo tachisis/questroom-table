@@ -2,12 +2,12 @@
   // Login screen. States and transitions: docs/login.md
   import { tick } from 'svelte'
   import { isAuthRetryableFetchError } from '@supabase/supabase-js'
-  import { supabase } from './supabase.js'
-  import { PLAYERS, MASTER, NAMES } from './profiles.js'
-  import { isWindowTooSmall } from './viewport.svelte.js'
-  import SceneLayout from './SceneLayout.svelte'
-  import DialogPanel from './DialogPanel.svelte'
-  import PrimaryButton from './PrimaryButton.svelte'
+  import { supabase } from '../../auth/supabase.js'
+  import { PLAYERS, MASTER, NAMES } from '../../auth/profiles.js'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.js'
+  import OuterLayout from '../../layout/OuterLayout.svelte'
+  import DialogPanel from '../../ui/DialogPanel.svelte'
+  import PrimaryButton from '../../ui/PrimaryButton.svelte'
 
   let { onenter } = $props()
 
@@ -177,7 +177,7 @@
   </button>
 {/snippet}
 
-<SceneLayout {leaving}>
+<OuterLayout {leaving}>
   <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
     {#if restored}
       <h2 id="title" class="dialog-title is-info">С возвращением</h2>
@@ -267,7 +267,7 @@
       {/if}
     </PrimaryButton>
   </DialogPanel>
-</SceneLayout>
+</OuterLayout>
 
 <style>
   /* profile tiles */

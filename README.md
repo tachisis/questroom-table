@@ -90,16 +90,26 @@ src/
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
-    supabase.js          клиент Supabase (таймаут запросов 10 с → «нет связи»)
-    viewport.svelte.js   проверка минимального размера окна
-    profiles.js          пять профилей: id, имя, иконка
-    SceneLayout.svelte   общая сцена: фон, логотип, бегущая строка, заглушка маленького окна
-    LoginScreen.svelte   экран входа: выбор профиля, пароль, восстановление сессии
-    TableScreen.svelte   игровой стол (пока заглушка с кнопкой «Выйти»)
-    DialogPanel.svelte   панель-диалог поверх сцены
-    PrimaryButton.svelte основная кнопка
-    NewsTicker.svelte    бегущая строка «Срочные новости» и часы
-    *.stories.svelte     истории Storybook рядом с компонентом
+    auth/
+      supabase.js        клиент Supabase (таймаут запросов 10 с → «нет связи»)
+      profiles.js        пять профилей: id, имя, иконка
+    viewport/
+      viewport.svelte.js проверка минимального размера окна
+    layout/
+      OuterLayout.svelte раскладка входа: анимированная сцена и бегущая строка
+      InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка
+      InnerHeader.svelte общая шапка внутренних страниц
+      SmallWindowNotice.svelte заглушка для окна меньше минимального размера
+    ui/
+      DialogPanel.svelte панель-диалог поверх сцены
+      PrimaryButton.svelte основная кнопка
+      NewsTicker.svelte  бегущая строка «Срочные новости» и часы
+      *.stories.svelte   истории Storybook рядом с компонентом
+    features/
+      login/
+        LoginScreen.svelte экран входа: выбор профиля, пароль, восстановление сессии
+      table/
+        TableScreen.svelte игровой стол
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/                базовая схема профилей и последовательные SQL-миграции
 tests/                   Playwright-тесты
