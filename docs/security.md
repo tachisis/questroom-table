@@ -1,6 +1,6 @@
 # Безопасность данных
 
-Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/)
+Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/); гранты и бакеты проверены на `questroom-test` Dec 17, 2026
 
 Чек-лист того, что защищает данные стола. Источник правды — `supabase/profiles.sql` и миграции `supabase/2026*.sql`. Статус ниже сверен с SQL, а не с живыми проектами: строки «проверить» нужно подтвердить запросами из раздела «Проверка на живом проекте».
 
@@ -10,7 +10,7 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/)
 
 - ✅ RLS включён на всех 13 таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
-- ⚠️ Гранты минимальные. Миграции выдают права только `authenticated`, а `anon` — только `select (id, email)` на `profiles`. Но Supabase по умолчанию выдаёт `anon` и `authenticated` все права на новые таблицы в `public`, и миграции их не отзывают. Данные это не открывает: все политики, кроме чтения `profiles`, написаны `to authenticated`, поэтому `anon` RLS не пускает никуда. Проверить фактические гранты запросом ниже; если лишние есть — отозвать отдельной миграцией.
+- ⚠️ Гранты почти минимальные. Проверено на `questroom-test`: `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` таких прав нет ни на одной таблице. На `profiles` обе роли читают только `id` и `email`: это колоночный грант, в `role_table_grants` его не видно. Но у `anon` и `authenticated` на всех 13 таблицах остались выданные Supabase по умолчанию `REFERENCES`, `TRIGGER`, `TRUNCATE`. Через API сайта ими не воспользоваться: PostgREST не выполняет `TRUNCATE` и DDL. RLS при этом `TRUNCATE` не останавливает, поэтому права стоит отозвать отдельной миграцией. На `questroom-prod` не проверено.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
