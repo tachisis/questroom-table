@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { supabase } from './lib/auth/supabase.ts'
+  import { supabase } from './lib/supabase/client.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
