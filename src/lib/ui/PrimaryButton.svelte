@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Main action, one per screen. The caller passes the label and icon.
+  // Main action, one per screen. The caller passes the label and icon; while loading the button shows «Подключение».
   // size: large (full panel width, login), medium (default), small
   import type { HTMLButtonAttributes } from 'svelte/elements'
 
@@ -14,7 +14,13 @@
 
 <button class="primary-button" data-size={size} class:is-loading={loading} class:is-success={ok} {type} {...rest}>
   <span class="iridescent-border is-red" aria-hidden="true"></span>
-  {@render children?.()}
+  {#if loading}
+    <span class="spinner" aria-hidden="true"></span><span class="loading-dots">
+      Подключение<i>.</i><i>.</i><i>.</i>
+    </span>
+  {:else}
+    {@render children?.()}
+  {/if}
 </button>
 
 <style>
@@ -169,5 +175,44 @@
     color: var(--text-strong);
     box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 60%, transparent);
     cursor: default;
+  }
+
+  /* button content while loading */
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--text-strong) 25%, transparent);
+    border-top-color: var(--text-strong);
+    animation: spinner-rotate 0.8s linear infinite;
+  }
+
+  @keyframes spinner-rotate {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .loading-dots i {
+    font-style: normal;
+    animation: loading-dot 1.2s steps(1) infinite;
+  }
+
+  .loading-dots i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .loading-dots i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  @keyframes loading-dot {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 </style>

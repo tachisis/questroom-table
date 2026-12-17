@@ -27,6 +27,5 @@
 <Story name="Средняя" />
 <Story name="Маленькая" args={{ size: 'small' }} />
 <Story name="Неактивна" args={{ disabled: true }} />
-<!-- ponytail: the spinner and dots are styled in LoginScreen, move them into PrimaryButton when a second screen needs them -->
-<Story name="Загрузка" args={{ loading: true, label: 'Подключение…' }} />
+<Story name="Загрузка" args={{ loading: true }} />
 <Story name="Успех" args={{ ok: true, label: 'Доступ открыт' }} />

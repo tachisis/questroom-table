@@ -4,32 +4,39 @@
   interface Props {
     profileName?: string
     isMaster?: boolean
+    activeRoute: string
     onlogout: () => void
   }
 
-  let { profileName = 'Игрок', isMaster = false, onlogout }: Props = $props()
+  let { profileName, isMaster = false, activeRoute, onlogout }: Props = $props()
   const menuItems = [
-    { label: 'Игровой стол', active: true },
-    { label: 'Материалы', active: false },
-    { label: 'Персонажи', active: false },
+    { label: 'Игровой стол', route: 'table', href: '#/table' },
+    { label: 'Материалы', route: 'materials', href: '#/materials' },
+    { label: 'Персонажи', route: 'characters', href: '#/characters' },
   ]
 </script>
 
 <header class="table-header">
-  <a class="table-header-logo" href="/questroom-table/" aria-label="Квеструм — на главный экран">
+  <a class="table-header-logo" href="#/table" aria-label="Квеструм — на игровой стол">
     <GameLogo variant="header" />
   </a>
   <nav class="table-header-nav" aria-label="Основная навигация">
     {#each menuItems as item}
-      <a class:is-active={item.active} aria-current={item.active ? 'page' : undefined} href="#">{item.label}</a>
+      <a
+        class:is-active={item.route === activeRoute}
+        aria-current={item.route === activeRoute ? 'page' : undefined}
+        href={item.href}
+      >
+        {item.label}
+      </a>
     {/each}
     {#if isMaster}
-      <a href="#">Редактор сцен</a>
+      <a href="#/scene-editor">Редактор сцен</a>
     {/if}
   </nav>
   <div class="table-header-account">
     <span class:is-master={isMaster} class="status-dot" aria-hidden="true"></span>
-    <span class="profile-name">{profileName}</span>
+    {#if profileName}<span class="profile-name">{profileName}</span>{/if}
     <button class="logout-button" onclick={onlogout}>Выйти</button>
   </div>
 </header>

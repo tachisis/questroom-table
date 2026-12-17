@@ -11,5 +11,7 @@ export default defineConfig({
   testDir: 'tests',
   expect: { timeout: 10_000 },
   use: { baseURL: URL, viewport: { width: 1280, height: 800 } },
+  globalSetup: './tests/global-setup.ts',
+  projects: [{ name: 'read', testMatch: '**/*.spec.ts' }],
   webServer: { command: 'npm run dev:test -- --port 5174 --strictPort --bypass-lock', url: URL },
 })

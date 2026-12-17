@@ -11,6 +11,8 @@
 | `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `SmallWindowNotice` | `ui/`, `viewport/` |
 | `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`. Связывают клиент, репозитории и компоненты | всё выше |
+| `stores/` | реактивное состояние сессии в `auth.svelte.ts` | `supabase/`, `repositories/` |
+| `router/` | реактивный адрес раздела в `router.svelte.ts` | — |
 | `auth/`, `viewport/` | статичные данные профилей (имена, иконки) и размер окна | — |
 
 Зависимости идут сверху вниз по таблице: `features/` знают про `repositories/`, `repositories/` — про `supabase/`, а `ui/` не знает ни про то, ни про другое. Папку `components/` не заводим: общий компонент — это `ui/`.
@@ -21,7 +23,11 @@
 - **Репозиторий** принимает клиент первым аргументом (`SupabaseClient<Database>`), возвращает `Promise<T>` с готовыми данными и при ошибке бросает `AppError`. Пишем только те функции, которые нужны экрану сейчас.
 - **`ui/` без Supabase и сторов.** Поэтому компоненты из `ui/` можно показать в Storybook без сервера.
 - **Таблиц, колонок и функций, которых нет в `supabase/migrations/`, не придумываем.** Типы берём из `database.types.ts`; узкие типы (например, `scenes.status` как `'ready' | 'active' | 'completed'`) задаёт репозиторий, сверив значения с SQL.
-- **Временное исключение:** вызовы `supabase.auth.*` пока живут в `LoginScreen.svelte` и `App.svelte`. Их заберёт стор сессии в следующем PR, после этого исключение убираем.
+- `stores/auth.svelte.ts` владеет сессией, входом, выходом и единственной подпиской `onAuthStateChange`; экран входа вызывает методы стора, а раскладка читает его состояние.
+- `router/router.svelte.ts` читает хэш, следит за `hashchange` и нормализует пустые и неизвестные адреса на `#/table` через `replaceState`. Маршруты могут иметь признак `masterOnly`.
+- `initAuth()` и `initRouter()` не имеют побочных эффектов при импорте. Их вызывают из `$effect` в `App.svelte`; возвращаемые функции очистки отписывают обработчики и подписки.
+- Сохранённая сессия открывает раздел сразу, по наличию ключа `AUTH_STORAGE_KEY` в `localStorage` (`supabase/client.ts`): `getSession` с истёкшим токеном и без сети до 30 с повторяет обновление токена. Затем `getSession` и серверная проверка `verifySession()` идут в фоне. Если локальный `profileId` ещё не сохранён, шапка отображается без имени до проверки.
+- `layout/` не знает про сторы и `AppError`: `App.svelte` передаёт раскладке готовые значения (`connectionLost`, `activeRoute`).
 
 ## Ошибки: `AppError`
 
