@@ -1,5 +1,5 @@
-<script>
-  let { variant = 'default' } = $props()
+<script lang="ts">
+  let { variant = 'default' }: { variant?: 'default' | 'header' } = $props()
 </script>
 
 <div class="game-logo" class:is-header={variant === 'header'}>

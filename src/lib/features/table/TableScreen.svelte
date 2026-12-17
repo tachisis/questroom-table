@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   // Placeholder for the table content; the page shell belongs to InnerLayout.
   import DialogPanel from '../../ui/DialogPanel.svelte'
 </script>

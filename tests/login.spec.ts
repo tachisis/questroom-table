@@ -1,19 +1,19 @@
 // Login screen and session lifecycle against the test Supabase project. States: docs/login.md
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-const PASSWORD = process.env.TEST_PASSWORD_DEN
+const PASSWORD = process.env.TEST_PASSWORD_DEN!
 const HINT = 'Выбери профиль, затем введи пароль.'
 
-const field = (page) => page.getByLabel('Пароль', { exact: true })
-const table = (page) => page.getByRole('heading', { name: 'Стол' })
+const field = (page: Page) => page.getByLabel('Пароль', { exact: true })
+const table = (page: Page) => page.getByRole('heading', { name: 'Стол' })
 
-async function fillLogin(page, password = PASSWORD) {
+async function fillLogin(page: Page, password = PASSWORD) {
   await page.goto('./')
   await page.getByRole('button', { name: 'Дэн' }).click()
   await field(page).fill(password)
 }
 
-async function login(page) {
+async function login(page: Page) {
   await fillLogin(page)
   await page.getByRole('button', { name: 'Войти' }).click()
   await expect(table(page)).toBeVisible()
@@ -53,7 +53,7 @@ test('сессия переживает перезагрузку, «Выйти»
 })
 
 test('нет связи с сервером, «Повторить» возвращает выбор профиля', async ({ page }) => {
-  const blocked = (url) => url.href.startsWith(process.env.VITE_SUPABASE_URL)
+  const blocked = (url: URL) => url.href.startsWith(process.env.VITE_SUPABASE_URL!)
   await page.route(blocked, (route) => route.abort())
   await page.goto('./')
   await expect(page.getByText('Нет связи с сервером')).toBeVisible()

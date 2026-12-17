@@ -1,10 +1,11 @@
-<script>
+<script lang="ts">
+  import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
-  import { isWindowTooSmall } from '../viewport/viewport.svelte.js'
+  import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
 
-  let { onlogout, children = undefined } = $props()
+  let { onlogout, children }: { onlogout: () => void; children?: Snippet } = $props()
 </script>
 
 <main class="app inner-layout" class:is-window-too-small={isWindowTooSmall()}>

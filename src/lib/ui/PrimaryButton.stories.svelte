@@ -1,4 +1,5 @@
-<script module>
+<script module lang="ts">
+  import type { ComponentProps } from 'svelte'
   import { defineMeta } from '@storybook/svelte'
   import StoryFrame from '../../../.storybook/StoryFrame.svelte'
   import PrimaryButton from './PrimaryButton.svelte'
@@ -14,7 +15,7 @@
 </script>
 
 <!-- the 412 px column is the panel width, where the large button stretches -->
-{#snippet template({ label, ...args })}
+{#snippet template({ label, ...args }: ComponentProps<typeof PrimaryButton> & { label: string })}
   <div style="width: 412px">
     <PrimaryButton {...args}>
       <span>{label}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>

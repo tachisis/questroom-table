@@ -1,19 +1,19 @@
-<script>
+<script lang="ts">
   // Login screen. States and transitions: docs/login.md
   import { tick } from 'svelte'
   import { isAuthRetryableFetchError } from '@supabase/supabase-js'
-  import { supabase } from '../../auth/supabase.js'
-  import { PLAYERS, MASTER, NAMES } from '../../auth/profiles.js'
-  import { isWindowTooSmall } from '../../viewport/viewport.svelte.js'
+  import { supabase } from '../../auth/supabase.ts'
+  import { PLAYERS, MASTER, NAMES, type Profile } from '../../auth/profiles.ts'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
 
-  let { onenter } = $props()
+  let { onenter }: { onenter: () => void } = $props()
 
   // idle (1–3) | loading (4) | error (5) | restore (6) | server (7) | ok (success, then the table)
   let phase = $state('loading')
-  let selected = $state(null)
+  let selected: string | null = $state(null)
   let password = $state('')
   let restored = $state(false) // entering by a saved session
   let checking = $state(true) // loading is the server check, not the password check
@@ -21,8 +21,8 @@
   let broken = $state(false) // server answered with an error: retrying won't help, unlike no connection
   let show = $state(false)
   let leaving = $state(false)
-  let input = $state()
-  let emails = {} // profile id → Supabase login, from the `profiles` table
+  let input: HTMLInputElement | undefined = $state()
+  let emails: Record<string, string> = {} // profile id → Supabase login, from the `profiles` table
 
   const locked = $derived(['loading', 'restore', 'ok', 'server'].includes(phase))
   const bad = $derived(phase === 'error' || phase === 'server')
@@ -106,7 +106,7 @@
     phase = 'server'
   }
 
-  async function submitPassword(e) {
+  async function submitPassword(e: SubmitEvent) {
     e.preventDefault()
     if (isWindowTooSmall()) return
     if (phase === 'server') return connectAndRestoreSession()
@@ -121,7 +121,7 @@
     rateLimited = error.status === 429
     if (!rateLimited && error.code !== 'invalid_credentials') {
       console.error(error)
-      return showServerError(error.status < 500) // 5xx: server is down, same as no connection
+      return showServerError((error.status ?? 500) < 500) // 5xx or no status: server is down, same as no connection
     }
 
     phase = 'error'
@@ -130,7 +130,7 @@
     input?.select()
   }
 
-  async function selectProfile(id) {
+  async function selectProfile(id: string) {
     if (locked) return
     selected = id
     password = ''
@@ -160,7 +160,7 @@
   })
 </script>
 
-{#snippet profileTile(p, cls = '')}
+{#snippet profileTile(p: Profile, cls = '')}
   <button
     class="profile-tile {cls}"
     class:is-selected={selected === p.id}

@@ -1,7 +1,15 @@
-<script>
+<script lang="ts">
   // Main action, one per screen. The caller passes the label and icon.
   // size: large (full panel width, login), medium (default), small
-  let { size = 'medium', loading = false, ok = false, type = 'button', children, ...rest } = $props()
+  import type { HTMLButtonAttributes } from 'svelte/elements'
+
+  interface Props extends HTMLButtonAttributes {
+    size?: 'large' | 'medium' | 'small'
+    loading?: boolean
+    ok?: boolean
+  }
+
+  let { size = 'medium', loading = false, ok = false, type = 'button', children, ...rest }: Props = $props()
 </script>
 
 <button class="primary-button" data-size={size} class:is-loading={loading} class:is-success={ok} {type} {...rest}>

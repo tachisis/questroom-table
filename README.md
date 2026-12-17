@@ -2,7 +2,7 @@
 
 Общий онлайн-стол для авторской DND-игры Questroom: один мастер и четыре игрока заходят под своими профилями и видят одно состояние стола. Подробно — в [спецификации](docs/spec.md).
 
-Стек: Vite + Svelte 5 на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
+Стек: Vite + Svelte 5 + TypeScript на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
 
 ## Supabase
 
@@ -54,6 +54,20 @@
 | `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
 | `npm run build-storybook` | собрать Storybook в `storybook-static/` |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
+| `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
+| `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
+
+### Типы базы
+
+`src/lib/supabase/database.types.ts` генерирует Supabase CLI из схемы проекта `questroom-test`. После новой миграции, применённой к тестовому проекту, типы нужно перегенерировать:
+
+```sh
+export SUPABASE_PROJECT_ID=<ref тестового проекта>   # Project Settings → General → Project ID
+npx supabase login                                   # один раз
+npm run gen:types
+```
+
+Файл руками не правим, Prettier его не трогает (`.prettierignore`).
 
 ## Тесты
 
@@ -85,16 +99,18 @@
 ```
 index.html               точка входа, шрифты Google Fonts
 src/
-  main.js                монтирует App
+  main.ts                монтирует App
   App.svelte             переключает экраны: вход ↔ стол, слушает выход из Supabase
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
     auth/
-      supabase.js        клиент Supabase (таймаут запросов 10 с → «нет связи»)
-      profiles.js        пять профилей: id, имя, иконка
+      supabase.ts        клиент Supabase (таймаут запросов 10 с → «нет связи»)
+      profiles.ts        пять профилей: id, имя, иконка
+    supabase/
+      database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
     viewport/
-      viewport.svelte.js проверка минимального размера окна
+      viewport.svelte.ts проверка минимального размера окна
     layout/
       OuterLayout.svelte раскладка входа: анимированная сцена и бегущая строка
       InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка
@@ -120,7 +136,7 @@ docs/                    спецификации, дизайн-система, 
 
 **Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md).
 
-**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → сборка → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.js](vite.config.js)).
+**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → проверка типов → сборка → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
 ## Документация
 
