@@ -6,7 +6,7 @@ const PASSWORD = process.env.TEST_PASSWORD_DEN!
 const HINT = 'Выбери профиль, затем введи пароль.'
 
 const field = (page: Page) => page.getByLabel('Пароль', { exact: true })
-const table = (page: Page) => page.getByRole('heading', { name: 'Стол' })
+const table = (page: Page) => page.getByTestId('table-screen')
 
 async function fillLogin(page: Page, password = PASSWORD) {
   await page.goto('./')

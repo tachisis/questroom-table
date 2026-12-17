@@ -126,6 +126,8 @@ src/
       profiles.ts        пять профилей: id, имя, иконка
     stores/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
+      presence.svelte.ts участники за столом через Presence
+      table-state.svelte.ts состояние сцены и строка стола через Realtime
     router/
       router.svelte.ts   адрес раздела после #
     supabase/
@@ -134,6 +136,7 @@ src/
       database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
     repositories/
       profiles.ts        запросы к таблице profiles
+      table-state.ts     чтение единственной строки table_state
     viewport/
       viewport.svelte.ts проверка минимального размера окна
     layout/
@@ -144,6 +147,7 @@ src/
     ui/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
+      OnlinePlayers.svelte онлайн-список пяти профилей
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
@@ -156,7 +160,7 @@ supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
-tests/                   Playwright: вход, сохранённая сессия и toAppError
+tests/                   Playwright: вход, Presence, запуск сцены и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)
 .env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений
@@ -165,6 +169,8 @@ docs/                    спецификации, дизайн-система, 
 **Вход.** Пароли в коде не хранятся. Стор `auth.svelte.ts` читает email выбранного профиля из `profiles` и выполняет вход. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
 
 **Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
+
+**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 

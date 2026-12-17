@@ -29,7 +29,7 @@ export default async function globalSetup(config: FullConfig) {
       await page.getByRole('button', { name: profile.name, exact: true }).click()
       await page.getByLabel('Пароль', { exact: true }).fill(process.env[profile.passwordKey]!)
       await page.getByRole('button', { name: 'Войти', exact: true }).click()
-      await page.getByRole('heading', { name: 'Стол' }).waitFor({ state: 'visible' })
+      await page.getByTestId('table-screen').waitFor({ state: 'visible' })
       await context.storageState({ path: join(authDirectory, `${profile.id}.json`) })
       await context.close()
     }
