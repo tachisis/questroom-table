@@ -124,7 +124,7 @@ Dec 12, 2026 · @Olga · значения сверены с кодом Dec 14, 2
 
 **Отступы:** панель — внутри 26 / 28 / 24 px, между блоками 18 px; плитки — промежуток 12 px; метка и поле — 8 px.
 
-**Окно:** минимум 1280 × 720 px ([viewport.svelte.js](../src/lib/viewport.svelte.js)). Логотип отстоит от верха на 36 px, сцена с панелью занимает пространство от 140 px сверху до бегущей строки снизу (52 px) и центрирует панель.
+**Окно:** минимум 1280 × 720 px ([viewport.svelte.js](../src/lib/viewport/viewport.svelte.js)). Логотип отстоит от верха на 36 px, сцена с панелью занимает пространство от 140 px сверху до бегущей строки снизу (52 px) и центрирует панель.
 
 **Слои:** фон и эффекты — снизу, сцена с панелью — `z-index: 3`, логотип и бегущая строка — `4`.
 
@@ -141,14 +141,17 @@ Dec 12, 2026 · @Olga · значения сверены с кодом Dec 14, 2
 
 | Компонент | Где в коде | Назначение | Состояния |
 | --- | --- | --- | --- |
-| Логотип | [SceneLayout.svelte](../src/lib/SceneLayout.svelte) | название игры в неоновой рамке | одно |
-| Панель | [DialogPanel.svelte](../src/lib/DialogPanel.svelte) | контейнер для диалога поверх сцены; внутри классы `.dialog-title` и `.dialog-text` | обычная, ошибка (`err`) |
-| Плитка профиля | [LoginScreen.svelte](../src/lib/LoginScreen.svelte), `.profile-tile` | выбор участника; есть широкий вариант для Мастера | обычная, наведение и фокус, выбрана (`.is-selected`), недоступна (`:disabled`) |
-| Поле ввода | [LoginScreen.svelte](../src/lib/LoginScreen.svelte), `.password-field` | ввод текста и пароля, с меткой и кнопкой «показать» | обычное, фокус, ошибка (`.is-error`), недоступно (`.is-disabled`) |
-| Основная кнопка | [PrimaryButton.svelte](../src/lib/PrimaryButton.svelte) | главное действие на экране, одна на экран | активна, наведение, неактивна (`disabled`), загрузка (`loading`), успех (`ok`) |
-| Строка сообщения | [LoginScreen.svelte](../src/lib/LoginScreen.svelte), `.status-message` | подсказки, ошибки и статусы рядом с действием | подсказка, информация (`.is-info`), ошибка (`.is-error`) |
-| Бегущая строка | [NewsTicker.svelte](../src/lib/NewsTicker.svelte) | атмосферные «срочные новости» мира игры | идёт, пауза при наведении |
-| Заглушка | [SceneLayout.svelte](../src/lib/SceneLayout.svelte) | окно меньше 1280 × 720 | одно |
+| Внешняя раскладка | [OuterLayout.svelte](../src/lib/layout/OuterLayout.svelte) | анимированная сцена экрана входа | обычная, переход, маленькое окно |
+| Внутренняя раскладка | [InnerLayout.svelte](../src/lib/layout/InnerLayout.svelte) | статичная сцена, шапка и бегущая строка внутренних страниц | обычная, маленькое окно |
+| Шапка внутренних страниц | [InnerHeader.svelte](../src/lib/layout/InnerHeader.svelte) | навигация, профиль и выход | игрок, мастер |
+| Заглушка маленького окна | [SmallWindowNotice.svelte](../src/lib/layout/SmallWindowNotice.svelte) | сообщает о минимальном размере окна | одно |
+| Логотип | [GameLogo.svelte](../src/lib/ui/GameLogo.svelte) | название игры в неоновой рамке | обычный; размер адаптирует родительский лэйаут |
+| Панель | [DialogPanel.svelte](../src/lib/ui/DialogPanel.svelte) | контейнер для диалога поверх сцены; внутри классы `.dialog-title` и `.dialog-text` | обычная, ошибка (`err`) |
+| Плитка профиля | [LoginScreen.svelte](../src/lib/features/login/LoginScreen.svelte), `.profile-tile` | выбор участника; есть широкий вариант для Мастера | обычная, наведение и фокус, выбрана (`.is-selected`), недоступна (`:disabled`) |
+| Поле ввода | [LoginScreen.svelte](../src/lib/features/login/LoginScreen.svelte), `.password-field` | ввод текста и пароля, с меткой и кнопкой «показать» | обычное, фокус, ошибка (`.is-error`), недоступно (`.is-disabled`) |
+| Основная кнопка | [PrimaryButton.svelte](../src/lib/ui/PrimaryButton.svelte) | главное действие на экране, одна на экран | активна, наведение, неактивна (`disabled`), загрузка (`loading`), успех (`ok`) |
+| Строка сообщения | [LoginScreen.svelte](../src/lib/features/login/LoginScreen.svelte), `.status-message` | подсказки, ошибки и статусы рядом с действием | подсказка, информация (`.is-info`), ошибка (`.is-error`) |
+| Бегущая строка | [NewsTicker.svelte](../src/lib/ui/NewsTicker.svelte) | атмосферные «срочные новости» мира игры | идёт, пауза при наведении |
 
 Новые экраны собираются из этих компонентов; новый компонент добавляется сначала в макеты, потом в код (свой `.svelte`-файл со своими стилями и токенами из `app.css`), потом сюда. Плитки, поле и строка сообщения пока используются только на экране входа; их стоит вынести в отдельные компоненты, когда они понадобятся второму экрану.
 
