@@ -1,4 +1,4 @@
-import { MASTER, PLAYERS } from '../auth/profiles.ts'
+import { MASTER, PLAYERS, type ProfileId } from '../auth/profiles.ts'
 import { listProfileEmails } from '../repositories/profiles.ts'
 import { AUTH_STORAGE_KEY, supabase } from '../supabase/client.ts'
 import { AppError, toAppError } from '../supabase/errors.ts'
@@ -9,7 +9,7 @@ const PROFILE_STORAGE_KEY = 'questroom.profileId'
 const PROFILE_IDS = [MASTER, ...PLAYERS].map((profile) => profile.id)
 
 let status = $state<AuthStatus>('checking')
-let profileId = $state<string | null>(null)
+let profileId = $state<ProfileId | null>(null)
 let connectionError = $state<AppError | null>(null)
 let entryPending = $state(false)
 let profileEmails: Record<string, string> = {}
@@ -30,7 +30,7 @@ function handleSignedOut() {
 
 function getStoredProfileId() {
   const storedProfileId = localStorage.getItem(PROFILE_STORAGE_KEY)
-  return storedProfileId && PROFILE_IDS.includes(storedProfileId) ? storedProfileId : null
+  return PROFILE_IDS.find((candidate) => candidate === storedProfileId) ?? null
 }
 
 function isConnectionError(error: AppError) {
@@ -98,7 +98,7 @@ export async function verifySession(): Promise<void> {
     }
 
     const email = userResult.data.user.email.toLowerCase()
-    const matchedProfileId = Object.keys(emails).find((id) => emails[id] === email)
+    const matchedProfileId = PROFILE_IDS.find((candidate) => emails[candidate] === email)
     if (!matchedProfileId) {
       await supabase.auth.signOut({ scope: 'local' })
       handleSignedOut()
@@ -122,7 +122,7 @@ export async function verifySession(): Promise<void> {
   }
 }
 
-export async function signIn(selectedProfileId: string, password: string): Promise<void> {
+export async function signIn(selectedProfileId: ProfileId, password: string): Promise<void> {
   if (!profileEmails[selectedProfileId]) await loadProfiles()
   const email = profileEmails[selectedProfileId]
   if (!email) throw new AppError('server', 'The selected profile has no email')

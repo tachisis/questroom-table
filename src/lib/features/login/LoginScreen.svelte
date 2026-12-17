@@ -3,7 +3,7 @@
   import { tick } from 'svelte'
   import { auth, completeSignInTransition } from '../../stores/auth.svelte.ts'
   import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
-  import { PLAYERS, MASTER, NAMES, type Profile } from '../../auth/profiles.ts'
+  import { PLAYERS, MASTER, NAMES, type Profile, type ProfileId } from '../../auth/profiles.ts'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
@@ -11,7 +11,7 @@
 
   // idle (1–3) | loading (4) | error (5) | server (7) | ok (success, then the section)
   let phase = $state('loading')
-  let selected: string | null = $state(null)
+  let selected: ProfileId | null = $state(null)
   let password = $state('')
   let checking = $state(true) // loading is the profile list, not the password check
   let rateLimited = $state(false)
@@ -100,7 +100,7 @@
     input?.select()
   }
 
-  async function selectProfile(id: string) {
+  async function selectProfile(id: ProfileId) {
     if (locked) return
     selected = id
     password = ''
