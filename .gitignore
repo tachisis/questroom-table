@@ -33,6 +33,7 @@ dist-ssr
 # Playwright output
 test-results
 playwright-report
+.auth
 
 *storybook.log
 storybook-static

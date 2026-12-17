@@ -1,31 +1,26 @@
 <script lang="ts">
   // Login screen. States and transitions: docs/login.md
   import { tick } from 'svelte'
-  import { supabase } from '../../supabase/client.ts'
+  import { auth, completeSignInTransition } from '../../stores/auth.svelte.ts'
   import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
-  import { listProfileEmails } from '../../repositories/profiles.ts'
   import { PLAYERS, MASTER, NAMES, type Profile } from '../../auth/profiles.ts'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
 
-  let { onenter }: { onenter: () => void } = $props()
-
-  // idle (1–3) | loading (4) | error (5) | restore (6) | server (7) | ok (success, then the table)
+  // idle (1–3) | loading (4) | error (5) | server (7) | ok (success, then the section)
   let phase = $state('loading')
   let selected: string | null = $state(null)
   let password = $state('')
-  let restored = $state(false) // entering by a saved session
-  let checking = $state(true) // loading is the server check, not the password check
+  let checking = $state(true) // loading is the profile list, not the password check
   let rateLimited = $state(false)
   let broken = $state(false) // server answered with an error: retrying won't help, unlike no connection
   let show = $state(false)
   let leaving = $state(false)
   let input: HTMLInputElement | undefined = $state()
-  let emails: Record<string, string> = {} // profile id → Supabase login, from the `profiles` table
 
-  const locked = $derived(['loading', 'restore', 'ok', 'server'].includes(phase))
+  const locked = $derived(['loading', 'ok', 'server'].includes(phase))
   const bad = $derived(phase === 'error' || phase === 'server')
   const message = $derived.by(() => {
     if (phase === 'error')
@@ -45,49 +40,23 @@
           : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
-    if (phase === 'restore') return { cls: 'is-info', text: 'Сессия сохранена — возвращаем тебя за стол без пароля…' }
     if (phase === 'ok') return { cls: 'is-info', check: true, text: 'Доступ открыт. Загружаем стол…' }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
     return { text: '' }
   })
 
-  connectAndRestoreSession()
+  $effect(() => {
+    void loadProfiles()
+  })
 
-  // Site load and «Повторить»: load profiles (doubles as the network check), then the saved session.
-  async function connectAndRestoreSession() {
+  async function loadProfiles() {
     phase = 'loading'
     checking = true
     selected = null
     password = ''
-    restored = false
     try {
-      emails = await listProfileEmails(supabase)
-
-      const {
-        data: { session },
-        error: sessionError,
-      } = await supabase.auth.getSession()
-      if (sessionError && toAppError(sessionError).kind === 'network') throw sessionError
-      if (!session) return (phase = 'idle')
-
-      selected = Object.keys(emails).find((id) => emails[id] === session.user.email?.toLowerCase()) ?? null
-      if (!selected) {
-        // a session for a user that is not one of the five profiles
-        await supabase.auth.signOut({ scope: 'local' })
-        return (phase = 'idle')
-      }
-      restored = true
-      phase = 'restore'
-      // getSession trusts local storage; getUser asks the server whether the session still holds
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) {
-        if (toAppError(userError).kind === 'network') throw userError
-        await supabase.auth.signOut({ scope: 'local' })
-        selected = null
-        restored = false
-        return (phase = 'idle')
-      }
-      phase = 'ok'
+      await auth.loadProfiles()
+      phase = 'idle'
     } catch (e) {
       console.error(e)
       showServerError(isServerBroken(toAppError(e).kind))
@@ -101,27 +70,29 @@
     broken = isBroken
     selected = null
     password = ''
-    restored = false
     phase = 'server'
   }
 
   async function submitPassword(e: SubmitEvent) {
     e.preventDefault()
     if (isWindowTooSmall()) return
-    if (phase === 'server') return connectAndRestoreSession()
+    if (phase === 'server') return loadProfiles()
     if (!selected || !password || locked) return
 
     phase = 'loading'
     checking = false
-    if (!emails[selected]) return showServerError(true) // profile has no row in `profiles`
-    const { error } = await supabase.auth.signInWithPassword({ email: emails[selected], password })
-    if (!error) return (phase = 'ok')
-    const { kind } = toAppError(error)
-    if (kind !== 'invalid-credentials' && kind !== 'rate-limit') {
-      console.error(error)
-      return showServerError(isServerBroken(kind))
+    try {
+      await auth.signIn(selected, password)
+      phase = 'ok'
+      return
+    } catch (error) {
+      const { kind } = toAppError(error)
+      if (kind !== 'invalid-credentials' && kind !== 'rate-limit') {
+        console.error(error)
+        return showServerError(isServerBroken(kind))
+      }
+      rateLimited = kind === 'rate-limit'
     }
-    rateLimited = kind === 'rate-limit'
 
     phase = 'error'
     await tick()
@@ -138,19 +109,15 @@
     input?.focus()
   }
 
-  // Signed out elsewhere (another tab) while the success pause runs: don't enter the table, start over
   $effect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT' && phase === 'ok') connectAndRestoreSession()
-    })
-    return () => data.subscription.unsubscribe()
+    if (phase === 'ok' && auth.status === 'signed-out') void loadProfiles()
   })
 
-  // Success: short pause on «Доступ открыт», glitch flash, then the table. A small window holds it back.
+  // Success: short pause on «Доступ открыт», glitch flash, then the addressed section.
   $effect(() => {
     if (phase !== 'ok' || isWindowTooSmall()) return
     const flash = setTimeout(() => (leaving = true), 900)
-    const enter = setTimeout(onenter, 1500)
+    const enter = setTimeout(completeSignInTransition, 1500)
     return () => {
       clearTimeout(flash)
       clearTimeout(enter)
@@ -178,18 +145,14 @@
 
 <OuterLayout {leaving}>
   <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
-    {#if restored}
-      <h2 id="title" class="dialog-title is-info">С возвращением</h2>
-    {:else}
-      <h2 id="title" class="dialog-title">Выбери свой профиль</h2>
-    {/if}
+    <h2 id="title" class="dialog-title">Выбери свой профиль</h2>
 
     <div class="profile-tiles" role="group" aria-label="Игроки">
       {#each PLAYERS as p (p.id)}{@render profileTile(p)}{/each}
     </div>
     {@render profileTile(MASTER, 'is-master')}
 
-    {#if selected && !restored}
+    {#if selected}
       <div class="password-field">
         <div class="password-label">
           <label for="pwd">Пароль</label>
@@ -245,15 +208,11 @@
     <PrimaryButton
       size="large"
       type="submit"
-      loading={phase === 'loading' || phase === 'restore'}
+      loading={phase === 'loading'}
       ok={phase === 'ok'}
       disabled={phase !== 'server' && (!selected || !password || locked)}
     >
-      {#if phase === 'loading' || phase === 'restore'}
-        <span class="spinner" aria-hidden="true"></span><span class="loading-dots">
-          Подключение<i>.</i><i>.</i><i>.</i>
-        </span>
-      {:else if phase === 'ok'}
+      {#if phase === 'ok'}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>
           Доступ открыт
         </span>
@@ -545,44 +504,5 @@
 
   .status-message.is-info {
     color: var(--cyan-text);
-  }
-
-  /* button content while loading */
-  .spinner {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: 2px solid #ffffff40;
-    border-top-color: #fff;
-    animation: spinner-rotate 0.8s linear infinite;
-  }
-
-  @keyframes spinner-rotate {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .loading-dots i {
-    font-style: normal;
-    animation: loading-dot 1.2s steps(1) infinite;
-  }
-
-  .loading-dots i:nth-child(2) {
-    animation-delay: 0.2s;
-  }
-
-  .loading-dots i:nth-child(3) {
-    animation-delay: 0.4s;
-  }
-
-  @keyframes loading-dot {
-    0%,
-    100% {
-      opacity: 0.2;
-    }
-    50% {
-      opacity: 1;
-    }
   }
 </style>

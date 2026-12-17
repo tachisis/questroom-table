@@ -110,18 +110,24 @@ npm run gen:types
    npm test
    ```
 
+   Перед тестами Playwright через интерфейс входит под каждым профилем и сохраняет локальные сессии в `.auth/`. Все профили должны иметь пароли в `.env.test.local`.
+
 ## Как устроен проект
 
 ```
 index.html               точка входа, шрифты Google Fonts
 src/
   main.ts                монтирует App
-  App.svelte             переключает экраны: вход ↔ стол, слушает выход из Supabase
+  App.svelte             запускает auth и hash-роутер, выбирает экран по сессии и адресу
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
     auth/
       profiles.ts        пять профилей: id, имя, иконка
+    stores/
+      auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
+    router/
+      router.svelte.ts   адрес раздела после #
     supabase/
       client.ts          клиент Supabase (таймаут запросов 10 с → «нет связи»)
       errors.ts          AppError и toAppError: ошибки Supabase → понятный экрану kind
@@ -142,7 +148,7 @@ src/
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
       login/
-        LoginScreen.svelte экран входа: выбор профиля, пароль, восстановление сессии
+        LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
         TableScreen.svelte игровой стол
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
@@ -150,12 +156,15 @@ supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
-tests/                   Playwright-тесты: вход в браузере, toAppError без браузера
+tests/                   Playwright: вход, сохранённая сессия и toAppError
+.auth/                   storageState тестовых профилей (игнорируется Git)
 .env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений
 ```
 
-**Вход.** Пароли в коде не хранятся. Экран входа читает из таблицы `profiles` email выбранного профиля и вызывает `signInWithPassword`. Сессию Supabase хранит в браузере, поэтому после перезагрузки участник сразу возвращается на стол. «Выйти» вызывает `signOut`, а `App.svelte` по событию `SIGNED_OUT` возвращает на экран входа.
+**Вход.** Пароли в коде не хранятся. Стор `auth.svelte.ts` читает email выбранного профиля из `profiles` и выполняет вход. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
+
+**Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 
