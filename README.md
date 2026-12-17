@@ -24,11 +24,11 @@
 ```sh
 npx supabase login                         # один раз на компьютер
 npx supabase link --project-ref <ref>      # выбрать проект; спросит пароль базы
-npx supabase db push --dry-run             # показать, какие миграции не применены
-npx supabase db push                       # применить их по порядку
+npx supabase db push --remote --dry-run    # показать, какие миграции не применены
+npx supabase db push --remote              # применить их по порядку
 ```
 
-`<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --status applied <версия>`, иначе `db push` запустит её снова.
+`<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --remote --status applied <версия>`, иначе `db push` запустит её снова.
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
@@ -148,7 +148,7 @@ src/
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/
   config.jsonc           настройки Supabase CLI
-  migrations/            SQL-миграции по порядку, применяются `npx supabase db push`
+  migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 tests/                   Playwright-тесты: вход в браузере, toAppError без браузера
 .env.example             все переменные окружения с описанием, без значений

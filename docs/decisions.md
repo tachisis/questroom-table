@@ -4,7 +4,7 @@
 
 ## 2026-12-17 — миграции применяет Supabase CLI
 
-SQL лежит в `supabase/migrations/` (`ГГГГММДДччммсс_имя.sql`), `profiles.sql` стал миграцией `20261212000000_profiles.sql`. Применяем `npx supabase db push` после `supabase link`, CLI стоит в `devDependencies`. Миграции, применённые раньше через SQL Editor, один раз отмечены `supabase migration repair --status applied`.
+SQL лежит в `supabase/migrations/` (`ГГГГММДДччммсс_имя.sql`), `profiles.sql` стал миграцией `20261212000000_profiles.sql`. Применяем `npx supabase db push --remote` после `supabase link`, CLI стоит в `devDependencies`. Миграции, применённые раньше через SQL Editor, один раз отмечены `supabase migration repair --remote --status applied`.
 **Почему:** руками легко пропустить файл или запустить его дважды, а у двух проектов разный набор применённых миграций. `db push` сам ведёт учёт в `supabase_migrations.schema_migrations` и применяет только новые.
 
 ## 2026-12-17 — у `anon` и `authenticated` нет прав по умолчанию на таблицы
