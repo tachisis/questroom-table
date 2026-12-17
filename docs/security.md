@@ -10,7 +10,7 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/); �
 
 - ✅ RLS включён на всех 13 таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
-- ⚠️ Гранты почти минимальные. Проверено на `questroom-test`: `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` таких прав нет ни на одной таблице. На `profiles` обе роли читают только `id` и `email`: это колоночный грант, в `role_table_grants` его не видно. Но у `anon` и `authenticated` на всех 13 таблицах остались выданные Supabase по умолчанию `REFERENCES`, `TRIGGER`, `TRUNCATE`. Через API сайта ими не воспользоваться: PostgREST не выполняет `TRUNCATE` и DDL. RLS при этом `TRUNCATE` не останавливает. Их отзывает миграция `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц; после её применения на обоих проектах запрос на гранты ниже должен показать у `anon` пустой список, и пункт станет ✅.
+- ⚠️ Гранты почти минимальные. Проверено на `questroom-test`: `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` таких прав нет ни на одной таблице. На `profiles` обе роли читают только `id` и `email`: это колоночный грант, в `role_table_grants` его не видно. Но у `anon` и `authenticated` на всех 13 таблицах остались выданные Supabase по умолчанию `REFERENCES`, `TRIGGER`, `TRUNCATE` и `MAINTAIN`. Через API сайта ими не воспользоваться: PostgREST не выполняет `TRUNCATE`, `LOCK TABLE` и DDL. RLS при этом `TRUNCATE` не останавливает, а `MAINTAIN` разрешает `LOCK TABLE`. `MAINTAIN` (Postgres 17) в `role_table_grants` не видно, его показывает второй запрос на гранты ниже. Их отзывает миграция `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц; после её применения на обоих проектах первый запрос на гранты ниже должен показать у `anon` пустой список, второй — ни одной строки, и пункт станет ✅.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
@@ -72,6 +72,12 @@ select grantee, table_name, string_agg(privilege_type, ', ' order by privilege_t
 from information_schema.role_table_grants
 where table_schema = 'public' and grantee in ('anon', 'authenticated')
 group by grantee, table_name order by table_name, grantee;
+
+-- MAINTAIN is missing from role_table_grants: expect no rows
+select relname, r.rolname from pg_class c cross join pg_roles r
+where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  and r.rolname in ('anon', 'authenticated') and has_table_privilege(r.oid, c.oid, 'MAINTAIN')
+order by relname, r.rolname;
 
 -- Policies
 select tablename, policyname, permissive, roles, cmd from pg_policies

@@ -20,7 +20,7 @@
 
 ### Исправлено
 
-- Миграция `20261217000100_revoke_default_grants.sql` отзывает у `anon` и `authenticated` права `TRUNCATE`, `TRIGGER` и `REFERENCES` на таблицы, которые Supabase выдаёт по умолчанию.
+- Миграция `20261217000100_revoke_default_grants.sql` отзывает у `anon` и `authenticated` права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN` на таблицы, которые Supabase выдаёт по умолчанию.
 
 ## 2026-12-16
 
