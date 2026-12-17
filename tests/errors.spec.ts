@@ -17,7 +17,8 @@ const cases: [string, unknown, number | undefined, AppError['kind']][] = [
     'invalid-credentials',
   ],
   ['auth: 429', new AuthApiError('Too many', 429, 'over_request_rate_limit'), undefined, 'rate-limit'],
-  ['postgrest: 42501', postgrest('42501'), 401, 'forbidden'],
+  ['postgrest: 42501', postgrest('42501'), 403, 'forbidden'],
+  ['postgrest: 401, expired JWT', postgrest('PGRST301'), 401, 'forbidden'],
   ['postgrest: PGRST116', postgrest('PGRST116'), 406, 'not-found'],
   ['plain exception', new TypeError('x is undefined'), undefined, 'unknown'],
 ]

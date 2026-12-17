@@ -6,7 +6,7 @@ export type AppErrorKind =
   | 'server' // the server answered with an error: retrying won't help
   | 'invalid-credentials'
   | 'rate-limit'
-  | 'forbidden' // Postgres 42501: no grant or RLS refused
+  | 'forbidden' // Postgres 42501 or HTTP 401/403: no grant, RLS refused, or the token is missing or expired
   | 'not-found' // PostgREST PGRST116: .single() found no row
   | 'unknown'
 
@@ -33,7 +33,7 @@ export function toAppError(error: unknown, status?: number): AppError {
   if (isAuthRetryableFetchError(error)) return make('network')
   if (code === 'invalid_credentials') return make('invalid-credentials')
   if (httpStatus === 429) return make('rate-limit')
-  if (code === '42501') return make('forbidden')
+  if (code === '42501' || httpStatus === 401 || httpStatus === 403) return make('forbidden')
   if (code === 'PGRST116') return make('not-found')
   if (httpStatus === 0 || (httpStatus !== undefined && httpStatus >= 500)) return make('network')
   if (httpStatus !== undefined && httpStatus >= 400) return make('server')

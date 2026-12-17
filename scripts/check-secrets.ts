@@ -5,17 +5,23 @@ import { join } from 'node:path'
 const DIST = 'dist'
 const TEST_ENV = '.env.test.local'
 
-// `sb_secret_` alone is a literal inside supabase-js; a real key has characters after the prefix
+// `sb_secret_` alone is a literal inside supabase-js; a real key has characters after the prefix.
+// A bare `service_role` is not checked: any library may mention the role, a key is caught below as a JWT
 const checks: [string, (text: string) => boolean][] = [
   ['secret key sb_secret_…', (text) => /sb_secret_[A-Za-z0-9_-]{8,}/.test(text)],
-  ['service_role', (text) => text.includes('service_role')],
 ]
+
+// A short password ('master', '1234') shows up in any minified bundle by chance
+const MIN_PASSWORD_LENGTH = 8
 
 // Test passwords exist only locally; CI has no .env.test.local and checks the patterns only
 if (existsSync(TEST_ENV)) {
   process.loadEnvFile(TEST_ENV)
   for (const [name, value] of Object.entries(process.env)) {
-    if (name.startsWith('TEST_PASSWORD_') && value) checks.push([name, (text) => text.includes(value)])
+    if (!name.startsWith('TEST_PASSWORD_') || !value) continue
+    if (value.length < MIN_PASSWORD_LENGTH)
+      console.warn(`${name}: shorter than ${MIN_PASSWORD_LENGTH} characters, not checked`)
+    else checks.push([name, (text) => text.includes(value)])
   }
 }
 
