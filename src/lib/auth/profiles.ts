@@ -1,4 +1,4 @@
-// Fixed profiles. Supabase logins come from the `profiles` table (id → email), see supabase/profiles.sql.
+// Fixed profiles. Supabase logins come from the `profiles` table (id → email), see supabase/migrations/20261212000000_profiles.sql.
 // Glyphs are copied from the login mockups.
 export interface Profile {
   id: string

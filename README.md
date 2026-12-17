@@ -15,7 +15,22 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Базовая таблица `profiles` описана в [supabase/profiles.sql](supabase/profiles.sql) и уже применена к обоим проектам. Новые изменения схемы хранятся отдельными SQL-миграциями в `supabase/`; их нужно сначала проверить и применить к тестовому проекту.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
+
+### Миграции
+
+Миграции применяет Supabase CLI (стоит в `devDependencies`). Сначала на `questroom-test`, проверить, потом на `questroom-prod`.
+
+```sh
+npx supabase login                         # один раз на компьютер
+npx supabase link --project-ref <ref>      # выбрать проект; спросит пароль базы
+npx supabase db push --dry-run             # показать, какие миграции не применены
+npx supabase db push                       # применить их по порядку
+```
+
+`<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --status applied <версия>`, иначе `db push` запустит её снова.
+
+Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
 
@@ -131,7 +146,9 @@ src/
       table/
         TableScreen.svelte игровой стол
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
-supabase/                базовая схема профилей и последовательные SQL-миграции
+supabase/
+  config.jsonc           настройки Supabase CLI
+  migrations/            SQL-миграции по порядку, применяются `npx supabase db push`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 tests/                   Playwright-тесты: вход в браузере, toAppError без браузера
 .env.example             все переменные окружения с описанием, без значений
