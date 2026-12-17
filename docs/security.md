@@ -15,7 +15,7 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/); �
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
 - ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
-- ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, `service_role` (в том числе в JWT) и, если есть `.env.test.local`, тестовые пароли. CI запускает его после `npm run build`.
+- ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, JWT с ролью `service_role` и, если есть `.env.test.local`, тестовые пароли длиной от 8 символов (короткие случайно совпадают с кодом, скрипт о них предупреждает). CI запускает его после `npm run build`.
 - ✅ Регистрации нет: 5 фиксированных пользователей Auth, `profiles.id` ограничен check-ом пятью ключами.
 
 ## Таблицы
