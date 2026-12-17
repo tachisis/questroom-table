@@ -31,13 +31,19 @@
       </a>
     {/each}
     {#if isMaster}
-      <a href="#/scene-editor">Редактор сцен</a>
+      <a
+        class:is-active={activeRoute === 'scene-editor'}
+        aria-current={activeRoute === 'scene-editor' ? 'page' : undefined}
+        href="#/scene-editor"
+      >
+        Редактор сцен
+      </a>
     {/if}
   </nav>
   <div class="table-header-account">
     <span class:is-master={isMaster} class="status-dot" aria-hidden="true"></span>
     {#if profileName}<span class="profile-name">{profileName}</span>{/if}
-    <button class="logout-button" onclick={onlogout}>Выйти</button>
+    <button class="logout-button" data-testid="logout-button" onclick={onlogout}>Выйти</button>
   </div>
 </header>
 

@@ -1,16 +1,20 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { auth, initAuth } from './lib/stores/auth.svelte.ts'
-  import { initRouter, router, type Route } from './lib/router/router.svelte.ts'
+  import { initRouter, router } from './lib/router/router.svelte.ts'
   import { NAMES } from './lib/auth/profiles.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
+  import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
 
   let sectionVersion = $state(0)
 
-  $effect(() => {
+  onMount(() => {
     const unsubscribeAuth = initAuth()
-    const unsubscribeRouter = initRouter()
+    const unsubscribeRouter = initRouter({
+      canAccessMasterOnly: () => (auth.profileId ? auth.profileId === 'master' : null),
+    })
     return () => {
       unsubscribeAuth()
       unsubscribeRouter()
@@ -23,21 +27,22 @@
       router.replaceRoute('table')
   })
 
-  async function logout() {
-    router.navigateTo('table')
-    try {
-      await auth.signOut()
-    } catch (error) {
-      console.error(error)
-    }
+  // Through the leave guard: the scene editor asks about unsaved edits before the session ends
+  function logout() {
+    router.confirmLeave(async () => {
+      router.replaceRoute('table')
+      try {
+        await auth.signOut()
+      } catch (error) {
+        console.error(error)
+      }
+    })
   }
 
   async function retrySession() {
     await auth.verifySession()
     if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
   }
-
-  const sectionForRoute = (route: Route) => route === 'table'
 </script>
 
 {#if auth.status === 'checking'}
@@ -56,10 +61,12 @@
     onlogout={logout}
     onretry={retrySession}
   >
-    {#if sectionForRoute(router.route)}
-      {#key sectionVersion}
+    {#key `${router.route}-${sectionVersion}`}
+      {#if router.route === 'table'}
         <TableScreen />
-      {/key}
-    {/if}
+      {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
+        <SceneEditorScreen />
+      {/if}
+    {/key}
   </InnerLayout>
 {/if}

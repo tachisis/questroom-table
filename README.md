@@ -137,6 +137,7 @@ src/
     repositories/
       profiles.ts        запросы к таблице profiles
       table-state.ts     чтение единственной строки table_state
+      scene-editor.ts    данные и операции редактора сцен, локаций и NPC
     viewport/
       viewport.svelte.ts проверка минимального размера окна
     layout/
@@ -155,6 +156,13 @@ src/
         LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
         TableScreen.svelte игровой стол
+      scene-editor/
+        SceneEditorScreen.svelte экран редактора сцен
+        SceneEditorNavigator.svelte навигация и список записей
+        SceneEditorWorkspace.svelte формы и центральная область
+        SceneEditorSummary.svelte сводка и действия
+        validation.ts                проверка характеристик NPC
+        scene-editor.css             стили раздела редактора
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/
   config.jsonc           настройки Supabase CLI
