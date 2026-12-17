@@ -2,6 +2,11 @@
 
 Журнал решений и договорённостей по проекту. Новые записи сверху.
 
+## 2026-12-17 — миграции применяет Supabase CLI
+
+SQL лежит в `supabase/migrations/` (`ГГГГММДДччммсс_имя.sql`), `profiles.sql` стал миграцией `20261212000000_profiles.sql`. Применяем `npx supabase db push --remote` после `supabase link`, CLI стоит в `devDependencies`. Миграции, применённые раньше через SQL Editor, один раз отмечены `supabase migration repair --remote --status applied`.
+**Почему:** руками легко пропустить файл или запустить его дважды, а у двух проектов разный набор применённых миграций. `db push` сам ведёт учёт в `supabase_migrations.schema_migrations` и применяет только новые.
+
 ## 2026-12-17 — у `anon` и `authenticated` нет прав по умолчанию на таблицы
 
 Миграция `20261217000100_revoke_default_grants.sql` отзывает `TRUNCATE`, `TRIGGER`, `REFERENCES`, `MAINTAIN` на все таблицы `public` и меняет права по умолчанию для новых таблиц роли `postgres`. Новая таблица получает только те права, которые миграция выдаёт явно.

@@ -14,6 +14,7 @@
 
 ### Изменено
 
+- Миграции переехали в `supabase/migrations/` и применяются `npx supabase db push --remote`; Supabase CLI ставится вместе с `npm install`.
 - Запросы к Supabase вынесены в `repositories/`, ошибки приводятся к `AppError` с понятным `kind`; клиент переехал в `src/lib/supabase/client.ts`.
 - Если сервер при загрузке профилей отвечает 5xx, экран входа показывает «Нет связи с сервером», как и при входе по паролю.
 - Код проекта переведён на TypeScript: `npm run check` проверяет типы, CI не задеплоит код с ошибками типов, типы базы генерирует `npm run gen:types`.
