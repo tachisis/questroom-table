@@ -1,7 +1,13 @@
-<script>
+<script lang="ts">
   import GameLogo from '../ui/GameLogo.svelte'
 
-  let { profileName = 'Игрок', isMaster = false, onlogout } = $props()
+  interface Props {
+    profileName?: string
+    isMaster?: boolean
+    onlogout: () => void
+  }
+
+  let { profileName = 'Игрок', isMaster = false, onlogout }: Props = $props()
   const menuItems = [
     { label: 'Игровой стол', active: true },
     { label: 'Материалы', active: false },

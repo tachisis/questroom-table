@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   const NEWS = [
     'В лесополосе под Подольском найдено тело мужчины со следами насильственной смерти. Жители утверждают, что за неделю до этого на соснах появились камеры.',
     'В Химках пропал девятнадцатилетний студент. Последнее сообщение матери: «Мне пришло приглашение. Не жди». Заявление в полиции принять отказались.',
@@ -10,8 +10,7 @@
   ]
 
   // Place from the device time zone, no geolocation prompt. Unknown zone → "GMT+1".
-  /** @type {Record<string, string>} */
-  const CITY_BY_TIME_ZONE = {
+  const CITY_BY_TIME_ZONE: Record<string, string> = {
     'Europe/Rome': 'Рим',
     'Europe/Moscow': 'Москва',
     'Europe/Kaliningrad': 'Калининград',
@@ -50,8 +49,7 @@
 
   // Tick on each minute boundary
   $effect(() => {
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    let t
+    let t: ReturnType<typeof setTimeout> | undefined
     const scheduleNextTick = () =>
       (t = setTimeout(() => ((time = formatClock()), scheduleNextTick()), 60000 - (Date.now() % 60000)))
     scheduleNextTick()

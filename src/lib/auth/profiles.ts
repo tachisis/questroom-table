@@ -1,6 +1,14 @@
 // Fixed profiles. Supabase logins come from the `profiles` table (id → email), see supabase/profiles.sql.
 // Glyphs are copied from the login mockups.
-export const PLAYERS = [
+export interface Profile {
+  id: string
+  name: string
+  viewBox: string
+  fillRule?: 'evenodd'
+  paths: string[]
+}
+
+export const PLAYERS: Profile[] = [
   {
     id: 'den',
     name: 'Дэн',
@@ -37,7 +45,7 @@ export const PLAYERS = [
   },
 ]
 
-export const MASTER = {
+export const MASTER: Profile = {
   id: 'master',
   name: 'Мастер',
   viewBox: '0 0 512 512',

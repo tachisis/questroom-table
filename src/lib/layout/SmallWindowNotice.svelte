@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
   import DialogPanel from '../ui/DialogPanel.svelte'
-  import { viewport, MIN_W, MIN_H } from '../viewport/viewport.svelte.js'
+  import { viewport, MIN_W, MIN_H } from '../viewport/viewport.svelte.ts'
 
-  let { message = 'Вход недоступен' } = $props()
+  let { message = 'Вход недоступен' }: { message?: string } = $props()
 </script>
 
 <DialogPanel class="small-window-panel" aria-labelledby="stub-title">

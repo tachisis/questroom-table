@@ -1,7 +1,15 @@
-<script>
+<script lang="ts">
   // Dialog panel over the scene. `as` picks the element: form on the login screen, section elsewhere.
   // Inside it, .title and .sub are the panel heading and description.
-  let { as = 'section', err = false, class: cls = '', children, ...rest } = $props()
+  import type { HTMLAttributes } from 'svelte/elements'
+
+  interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class'> {
+    as?: 'section' | 'form'
+    err?: boolean
+    class?: string
+  }
+
+  let { as = 'section', err = false, class: cls = '', children, ...rest }: Props = $props()
 </script>
 
 <svelte:element this={as} class="dialog-panel {cls}" class:is-error={err} {...rest}>

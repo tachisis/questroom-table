@@ -1,11 +1,12 @@
-<script>
+<script lang="ts">
   // Animated layout for the login screen.
+  import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import GameLogo from '../ui/GameLogo.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
-  import { isWindowTooSmall } from '../viewport/viewport.svelte.js'
+  import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
 
-  let { leaving = false, children = undefined } = $props()
+  let { leaving = false, children }: { leaving?: boolean; children?: Snippet } = $props()
 </script>
 
 <main class="app" class:is-window-too-small={isWindowTooSmall()} class:is-leaving={leaving}>
