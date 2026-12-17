@@ -15,7 +15,8 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "gen:types": "npx supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > src/lib/supabase/database.types.ts"
+    "gen:types": "npx supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > src/lib/supabase/database.types.ts",
+    "check:secrets": "node scripts/check-secrets.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

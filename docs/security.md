@@ -1,0 +1,85 @@
+# Безопасность данных
+
+Dec 17, 2026 · статус сверен с SQL в [supabase/](../supabase/)
+
+Чек-лист того, что защищает данные стола. Источник правды — `supabase/profiles.sql` и миграции `supabase/2026*.sql`. Статус ниже сверен с SQL, а не с живыми проектами: строки «проверить» нужно подтвердить запросами из раздела «Проверка на живом проекте».
+
+Обозначения: ✅ — выполнено по SQL; ⚠️ — проверить на живом проекте; — — нет политики, операция запрещена.
+
+## Чек-лист
+
+- ✅ RLS включён на всех 13 таблицах.
+- ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
+- ⚠️ Гранты минимальные. Миграции выдают права только `authenticated`, а `anon` — только `select (id, email)` на `profiles`. Но Supabase по умолчанию выдаёт `anon` и `authenticated` все права на новые таблицы в `public`, и миграции их не отзывают. Данные это не открывает: все политики, кроме чтения `profiles`, написаны `to authenticated`, поэтому `anon` RLS не пускает никуда. Проверить фактические гранты запросом ниже; если лишние есть — отозвать отдельной миграцией.
+- ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
+- ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
+- ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
+- ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
+- ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, `service_role` (в том числе в JWT) и, если есть `.env.test.local`, тестовые пароли. CI запускает его после `npm run build`.
+- ✅ Регистрации нет: 5 фиксированных пользователей Auth, `profiles.id` ограничен check-ом пятью ключами.
+
+## Таблицы
+
+Кто может выполнить операцию. «Мастер» — `is_master()`, «все» — любой вошедший (`authenticated`), «активная сцена» — сцена со `status = 'active'`.
+
+| Таблица | select | insert | update | delete | Realtime |
+| --- | --- | --- | --- | --- | --- |
+| `profiles` | все и `anon`, только `id`, `email` | — | — | — | нет |
+| `characters` | все | мастер | мастер | мастер | да |
+| `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | нет |
+| `locations` | все | мастер | мастер, если у локации нет завершённых сцен | мастер | да |
+| `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонки `status` | мастер, кроме активной | да |
+| `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
+| `table_state` | все | — (RPC) | — (RPC) | — | да |
+| `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
+| `location_maps` | мастер; игрок — карту активной сцены | мастер | мастер, если карта не в истории и локация не в активной сцене | мастер; карту активной сцены не даёт удалить триггер | да |
+| `npcs` | мастер; игрок — NPC активной сцены | мастер | мастер, если NPC не в истории | мастер; NPC активной сцены — триггер | да |
+| `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
+| `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
+| `scene_npcs` | мастер; игрок — связи активной сцены | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
+
+## Storage
+
+| Бакет | Публичный | Лимит | Типы |
+| --- | --- | --- | --- |
+| `scene-photos` | нет | 50 КБ | JPEG, PNG, WebP |
+| `location-maps` | нет | 70 КБ | JPEG, PNG, WebP |
+| `portraits` | нет | 50 КБ | JPEG, PNG, WebP |
+
+- Ограничивающие (`restrictive`) политики на `storage.objects` для `select`, `insert`, `delete` пускают к этим бакетам только `authenticated` и только если `can_read_questroom_asset`, `can_insert_questroom_asset`, `can_delete_questroom_asset` вернули `true`. Так широкая политика Storage, если она когда-то появится, бакеты не откроет.
+- `update` на этих бакетах запрещён ограничивающей политикой: файлы не перезаписываются, новый файл грузится по новому пути ([decisions.md](decisions.md), 2026-12-15).
+- Функции `can_*_questroom_asset` выданы и `anon`, но сразу возвращают `false`, если роль не `authenticated`.
+
+## Realtime
+
+В публикации `supabase_realtime`: `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`.
+
+- `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots` и строк, которые ему не видны.
+- ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id` или `npc_id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.
+- Если строка после изменения стала невидимой (фото скрыли), событие игроку не придёт; клиент перечитывает список ([decisions.md](decisions.md), 2026-12-15).
+
+## Проверка на живом проекте
+
+Запускать в SQL Editor тестового проекта, затем рабочего. Ничего не меняют.
+
+```sql
+-- RLS on every public table: expect true everywhere
+select relname, relrowsecurity from pg_class
+where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname;
+
+-- Table grants of anon and authenticated: compare with the table above
+select grantee, table_name, string_agg(privilege_type, ', ' order by privilege_type)
+from information_schema.role_table_grants
+where table_schema = 'public' and grantee in ('anon', 'authenticated')
+group by grantee, table_name order by table_name, grantee;
+
+-- Policies
+select tablename, policyname, permissive, roles, cmd from pg_policies
+where schemaname in ('public', 'storage') order by tablename, cmd;
+
+-- Realtime publication
+select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename;
+
+-- Buckets: expect public = false
+select id, public, file_size_limit, allowed_mime_types from storage.buckets;
+```

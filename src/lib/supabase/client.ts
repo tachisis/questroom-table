@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Database } from '../supabase/database.types.ts'
+import type { Database } from './database.types.ts'
 
 // Requests that hang longer than this count as "no connection" (state 7)
 const TIMEOUT_MS = 10000

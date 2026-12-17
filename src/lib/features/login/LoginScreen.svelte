@@ -1,8 +1,9 @@
 <script lang="ts">
   // Login screen. States and transitions: docs/login.md
   import { tick } from 'svelte'
-  import { isAuthRetryableFetchError } from '@supabase/supabase-js'
-  import { supabase } from '../../auth/supabase.ts'
+  import { supabase } from '../../supabase/client.ts'
+  import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
+  import { listProfileEmails } from '../../repositories/profiles.ts'
   import { PLAYERS, MASTER, NAMES, type Profile } from '../../auth/profiles.ts'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
@@ -60,18 +61,13 @@
     password = ''
     restored = false
     try {
-      const { data, error, status } = await supabase.from('profiles').select('id, email')
-      if (error) {
-        console.error(error)
-        return showServerError(status > 0) // status 0 = the request never reached the server
-      }
-      emails = Object.fromEntries(data.map((p) => [p.id, p.email.toLowerCase()]))
+      emails = await listProfileEmails(supabase)
 
       const {
         data: { session },
         error: sessionError,
       } = await supabase.auth.getSession()
-      if (sessionError && isAuthRetryableFetchError(sessionError)) throw sessionError
+      if (sessionError && toAppError(sessionError).kind === 'network') throw sessionError
       if (!session) return (phase = 'idle')
 
       selected = Object.keys(emails).find((id) => emails[id] === session.user.email?.toLowerCase()) ?? null
@@ -85,7 +81,7 @@
       // getSession trusts local storage; getUser asks the server whether the session still holds
       const { error: userError } = await supabase.auth.getUser()
       if (userError) {
-        if (isAuthRetryableFetchError(userError)) throw userError
+        if (toAppError(userError).kind === 'network') throw userError
         await supabase.auth.signOut({ scope: 'local' })
         selected = null
         restored = false
@@ -94,9 +90,12 @@
       phase = 'ok'
     } catch (e) {
       console.error(e)
-      showServerError()
+      showServerError(isServerBroken(toAppError(e).kind))
     }
   }
+
+  // The server answered with an error: tell the master. No connection or an unexpected failure: retry may help.
+  const isServerBroken = (kind: AppErrorKind) => kind !== 'network' && kind !== 'unknown'
 
   function showServerError(isBroken = false) {
     broken = isBroken
@@ -117,12 +116,12 @@
     if (!emails[selected]) return showServerError(true) // profile has no row in `profiles`
     const { error } = await supabase.auth.signInWithPassword({ email: emails[selected], password })
     if (!error) return (phase = 'ok')
-    if (isAuthRetryableFetchError(error)) return showServerError()
-    rateLimited = error.status === 429
-    if (!rateLimited && error.code !== 'invalid_credentials') {
+    const { kind } = toAppError(error)
+    if (kind !== 'invalid-credentials' && kind !== 'rate-limit') {
       console.error(error)
-      return showServerError((error.status ?? 500) < 500) // 5xx or no status: server is down, same as no connection
+      return showServerError(isServerBroken(kind))
     }
+    rateLimited = kind === 'rate-limit'
 
     phase = 'error'
     await tick()

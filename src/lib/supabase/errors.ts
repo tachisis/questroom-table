@@ -1,0 +1,41 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
+
+// What went wrong, in terms the screens act on. Rules: docs/architecture.md
+export type AppErrorKind =
+  | 'network' // request never reached the server, or the server is down: retrying may help
+  | 'server' // the server answered with an error: retrying won't help
+  | 'invalid-credentials'
+  | 'rate-limit'
+  | 'forbidden' // Postgres 42501: no grant or RLS refused
+  | 'not-found' // PostgREST PGRST116: .single() found no row
+  | 'unknown'
+
+export class AppError extends Error {
+  readonly kind: AppErrorKind
+
+  constructor(kind: AppErrorKind, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'AppError'
+    this.kind = kind
+  }
+}
+
+// `status` is for PostgREST: its error object has no status, the response does
+export function toAppError(error: unknown, status?: number): AppError {
+  if (error instanceof AppError) return error
+
+  const fields = typeof error === 'object' && error !== null ? (error as { code?: unknown; status?: unknown }) : {}
+  const code = typeof fields.code === 'string' ? fields.code : undefined
+  const httpStatus = typeof fields.status === 'number' ? fields.status : status
+  const message = error instanceof Error ? error.message : String(error)
+  const make = (kind: AppErrorKind) => new AppError(kind, message, { cause: error })
+
+  if (isAuthRetryableFetchError(error)) return make('network')
+  if (code === 'invalid_credentials') return make('invalid-credentials')
+  if (httpStatus === 429) return make('rate-limit')
+  if (code === '42501') return make('forbidden')
+  if (code === 'PGRST116') return make('not-found')
+  if (httpStatus === 0 || (httpStatus !== undefined && httpStatus >= 500)) return make('network')
+  if (httpStatus !== undefined && httpStatus >= 400) return make('server')
+  return make('unknown')
+}

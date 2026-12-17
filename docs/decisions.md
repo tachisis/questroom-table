@@ -2,6 +2,11 @@
 
 Журнал решений и договорённостей по проекту. Новые записи сверху.
 
+## 2026-12-17 — слой репозиториев и `AppError`
+
+Запросы к таблицам, RPC и Storage — чистые функции в `src/lib/repositories/`: клиент первым аргументом, `Promise<T>` на выходе, при ошибке бросают `AppError`. Компоненты `.from()`, `.rpc()` и `.storage` не вызывают. `toAppError` приводит любую ошибку к `kind` (`network`, `server`, `invalid-credentials`, `rate-limit`, `forbidden`, `not-found`, `unknown`); 5xx считается `network`. Правила — в [architecture.md](architecture.md).
+**Почему:** экран входа сам разбирал статусы и коды, и каждому новому экрану пришлось бы повторять это заново. С одним местом правила одинаковы везде, проверяются тестом без браузера, а компоненты `ui/` остаются без Supabase и показываются в Storybook. 5xx для участника неотличим от пропавшей связи: повтор может помочь, мастеру писать незачем.
+
 ## 2026-12-17 — проект на TypeScript
 
 Код в `src/`, тесты и конфиги — на TypeScript со `strict: true`, `.svelte` — с `<script lang="ts">`. Типы базы генерируются Supabase CLI в `src/lib/supabase/database.types.ts` (`npm run gen:types`) и подключены к клиенту через `createClient<Database>`. CI запускает `npm run check` перед сборкой.

@@ -27,7 +27,7 @@
    npm install
    ```
 
-2. Создать в корне файл `.env` с ключами `questroom-prod`. Файл в `.gitignore`, в репозиторий не попадает.
+2. Создать в корне файл `.env` с ключами `questroom-prod`. Файл в `.gitignore`, в репозиторий не попадает. Все переменные с описанием — в [.env.example](.env.example).
 
    ```sh
    VITE_SUPABASE_URL=https://<project>.supabase.co
@@ -55,6 +55,7 @@
 | `npm run build-storybook` | собрать Storybook в `storybook-static/` |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
+| `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
 
 ### Типы базы
@@ -105,10 +106,13 @@ src/
   assets/bg.webp         фон сцены
   lib/
     auth/
-      supabase.ts        клиент Supabase (таймаут запросов 10 с → «нет связи»)
       profiles.ts        пять профилей: id, имя, иконка
     supabase/
+      client.ts          клиент Supabase (таймаут запросов 10 с → «нет связи»)
+      errors.ts          AppError и toAppError: ошибки Supabase → понятный экрану kind
       database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
+    repositories/
+      profiles.ts        запросы к таблице profiles
     viewport/
       viewport.svelte.ts проверка минимального размера окна
     layout/
@@ -128,15 +132,19 @@ src/
         TableScreen.svelte игровой стол
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/                базовая схема профилей и последовательные SQL-миграции
-tests/                   Playwright-тесты
+scripts/check-secrets.ts проверка собранного dist/ на секреты
+tests/                   Playwright-тесты: вход в браузере, toAppError без браузера
+.env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений
 ```
 
 **Вход.** Пароли в коде не хранятся. Экран входа читает из таблицы `profiles` email выбранного профиля и вызывает `signInWithPassword`. Сессию Supabase хранит в браузере, поэтому после перезагрузки участник сразу возвращается на стол. «Выйти» вызывает `signOut`, а `App.svelte` по событию `SIGNED_OUT` возвращает на экран входа.
 
+**Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
+
 **Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md).
 
-**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → проверка типов → сборка → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
+**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
 ## Документация
 
@@ -145,5 +153,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
+- [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
+- [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование
