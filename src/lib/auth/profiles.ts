@@ -1,12 +1,14 @@
 // Fixed profiles. Supabase logins come from the `profiles` table (id → email), see supabase/migrations/20261212000000_profiles.sql.
 // Glyphs are copied from the login mockups.
 export interface Profile {
-  id: string
+  id: ProfileId
   name: string
   viewBox: string
   fillRule?: 'evenodd'
   paths: string[]
 }
+
+export type ProfileId = 'master' | 'den' | 'kolya' | 'kostya' | 'vadim'
 
 export const PLAYERS: Profile[] = [
   {
@@ -56,5 +58,11 @@ export const MASTER: Profile = {
     'M402.242,233.375c-3.234-30.906-30.938-53.344-61.828-50.094c-30.922,3.25-53.328,30.906-50.094,61.828 l4.172,29.422c3.25,30.922,30.938,53.344,61.844,50.094s53.344-30.906,50.094-61.828L402.242,233.375z',
   ],
 }
+
+// Slot order of the "За столом" block, see docs/game-table.md
+const TABLE_ORDER: ProfileId[] = ['master', 'kolya', 'kostya', 'vadim', 'den']
+export const TABLE_PARTICIPANTS: Profile[] = TABLE_ORDER.flatMap((id) =>
+  [MASTER, ...PLAYERS].filter((profile) => profile.id === id),
+)
 
 export const NAMES = Object.fromEntries([...PLAYERS, MASTER].map((p) => [p.id, p.name]))

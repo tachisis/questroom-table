@@ -1,21 +1,72 @@
 <script lang="ts">
-  import { supabase } from './lib/supabase/client.ts'
+  import { onMount } from 'svelte'
+  import { auth, initAuth } from './lib/stores/auth.svelte.ts'
+  import { initRouter, router } from './lib/router/router.svelte.ts'
+  import { NAMES } from './lib/auth/profiles.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
+  import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
 
-  let inTable = $state(false)
+  let sectionVersion = $state(0)
 
-  // «Выйти», an expired or revoked session — back to the login screen from anywhere
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_OUT') inTable = false
+  onMount(() => {
+    const unsubscribeAuth = initAuth()
+    const unsubscribeRouter = initRouter({
+      canAccessMasterOnly: () => (auth.profileId ? auth.profileId === 'master' : null),
+    })
+    return () => {
+      unsubscribeAuth()
+      unsubscribeRouter()
+    }
   })
+
+  // Players leave master-only addresses; wait for the profile so the master is not sent away before the check
+  $effect(() => {
+    if (auth.status === 'signed-in' && auth.profileId && auth.profileId !== 'master' && router.masterOnly)
+      router.replaceRoute('table')
+  })
+
+  // Through the leave guard: the scene editor asks about unsaved edits before the session ends
+  function logout() {
+    router.confirmLeave(async () => {
+      router.replaceRoute('table')
+      try {
+        await auth.signOut()
+      } catch (error) {
+        console.error(error)
+      }
+    })
+  }
+
+  async function retrySession() {
+    await auth.verifySession()
+    if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
+  }
 </script>
 
-{#if !inTable}
-  <LoginScreen onenter={() => (inTable = true)} />
+{#if auth.status === 'checking'}
+  <main class="app" aria-hidden="true">
+    <div class="scene-image"></div>
+    <div class="scene-layer vignette"></div>
+  </main>
+{:else if auth.status === 'signed-out' || auth.entryPending}
+  <LoginScreen />
 {:else}
-  <InnerLayout onlogout={() => supabase.auth.signOut({ scope: 'local' })}>
-    <TableScreen />
+  <InnerLayout
+    profileName={auth.profileId ? NAMES[auth.profileId] : undefined}
+    isMaster={auth.profileId === 'master'}
+    activeRoute={router.route}
+    connectionLost={auth.connectionError !== null}
+    onlogout={logout}
+    onretry={retrySession}
+  >
+    {#key `${router.route}-${sectionVersion}`}
+      {#if router.route === 'table'}
+        <TableScreen />
+      {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
+        <SceneEditorScreen />
+      {/if}
+    {/key}
   </InnerLayout>
 {/if}

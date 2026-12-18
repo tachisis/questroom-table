@@ -59,6 +59,11 @@
 - **CSS-классы, анимации (`@keyframes`) и токены называются полными словами по смыслу:** `profile-tile`, `iridescent-border`, `camera-shake`, `--button-hover`, а не `tile`, `irid`, `jit`, `--btn-hover`. Класс элемента начинается с имени его компонента или блока (`ticker-label`, `password-toggle`, `logo-corner`). Состояния — с `is-` и тоже полными словами: `is-selected`, `is-error`, `is-loading`, а не `is-sel`, `is-err`, `is-load`.
 - **Цвета, шрифты, скругления — только токены** из `src/app.css` (`var(--…)`), см. [дизайн-систему](docs/design-system.md).
 
+## Тесты
+
+- **Элементы в тестах ищем только по data-атрибутам:** `getByTestId('table-screen')` (`data-testid`) для самого элемента, `[data-profile-id="den"]`, `data-status`, `data-scene-state` — для данных и состояния. Не по тексту, роли, подписи или CSS-классу: тексты и классы меняются при правке дизайна. Имя `data-testid` — как у CSS-класса блока: `online-players`, `online-players-title`.
+- Тесты, которые зависят от общей строки `table_state` или Presence-канала стола, называются `table-online.*.spec.ts`: Playwright запускает их по одному после остальных (проект `write`).
+
 ## Память проекта
 
 Важные решения, договорённости и неочевидные факты записывай в [docs/decisions.md](docs/decisions.md): дата, решение, почему. Личная память агента другому агенту не видна.

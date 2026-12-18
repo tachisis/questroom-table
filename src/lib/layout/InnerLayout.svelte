@@ -4,8 +4,36 @@
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
+  import DialogPanel from '../ui/DialogPanel.svelte'
+  import PrimaryButton from '../ui/PrimaryButton.svelte'
 
-  let { onlogout, children }: { onlogout: () => void; children?: Snippet } = $props()
+  let {
+    onlogout,
+    onretry,
+    profileName,
+    isMaster,
+    activeRoute,
+    connectionLost,
+    children,
+  }: {
+    onlogout: () => void
+    onretry: () => Promise<void>
+    profileName?: string
+    isMaster: boolean
+    activeRoute: string
+    connectionLost: boolean
+    children?: Snippet
+  } = $props()
+  let retrying = $state(false)
+
+  async function retryConnection() {
+    retrying = true
+    try {
+      await onretry()
+    } finally {
+      retrying = false
+    }
+  }
 </script>
 
 <main class="app inner-layout" class:is-window-too-small={isWindowTooSmall()}>
@@ -17,9 +45,24 @@
       <SmallWindowNotice message="Стол недоступен" />
     </div>
   {:else}
-    <InnerHeader {onlogout} />
+    <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
     <div class="inner-layout-content">
-      {@render children?.()}
+      <div class="inner-layout-section" inert={connectionLost}>
+        {@render children?.()}
+      </div>
+      {#if connectionLost}
+        <div class="connection-overlay" role="alert">
+          <DialogPanel err>
+            <h2 class="dialog-title">Нет связи с сервером</h2>
+            <p class="dialog-text">Проверь интернет и попробуй ещё раз.</p>
+            <PrimaryButton size="medium" loading={retrying} disabled={retrying} onclick={retryConnection}>
+              <span>Повторить</span><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path>
+              </svg>
+            </PrimaryButton>
+          </DialogPanel>
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -41,6 +84,20 @@
     inset: 64px 0 52px;
     overflow: auto;
     padding: 16px;
+  }
+
+  .inner-layout-section {
+    height: 100%;
+  }
+
+  .connection-overlay {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
   }
 
   .inner-layout-small-window {

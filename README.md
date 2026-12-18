@@ -111,24 +111,34 @@ npm run gen:types
    npm test
    ```
 
+   Перед тестами Playwright через интерфейс входит под каждым профилем и сохраняет локальные сессии в `.auth/`. Все профили должны иметь пароли в `.env.test.local`.
+
 ## Как устроен проект
 
 ```
 index.html               точка входа, шрифты Google Fonts
 src/
   main.ts                монтирует App
-  App.svelte             переключает экраны: вход ↔ стол, слушает выход из Supabase
+  App.svelte             запускает auth и hash-роутер, выбирает экран по сессии и адресу
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
     auth/
       profiles.ts        пять профилей: id, имя, иконка
+    stores/
+      auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
+      presence.svelte.ts участники за столом через Presence
+      table-state.svelte.ts состояние сцены и строка стола через Realtime
+    router/
+      router.svelte.ts   адрес раздела после #
     supabase/
       client.ts          клиент Supabase (таймаут запросов 10 с → «нет связи»)
       errors.ts          AppError и toAppError: ошибки Supabase → понятный экрану kind
       database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
     repositories/
       profiles.ts        запросы к таблице profiles
+      table-state.ts     чтение единственной строки table_state
+      scene-editor.ts    данные и операции редактора сцен, локаций и NPC
     viewport/
       viewport.svelte.ts проверка минимального размера окна
     layout/
@@ -139,25 +149,38 @@ src/
     ui/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
+      OnlinePlayers.svelte онлайн-список пяти профилей
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
       login/
-        LoginScreen.svelte экран входа: выбор профиля, пароль, восстановление сессии
+        LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
         TableScreen.svelte игровой стол
+      scene-editor/
+        SceneEditorScreen.svelte экран редактора сцен
+        SceneEditorNavigator.svelte навигация и список записей
+        SceneEditorWorkspace.svelte формы и центральная область
+        SceneEditorSummary.svelte сводка и действия
+        validation.ts                проверка характеристик NPC
+        scene-editor.css             стили раздела редактора
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
-tests/                   Playwright-тесты: вход в браузере, toAppError без браузера
+tests/                   Playwright: вход, Presence, запуск сцены и toAppError
+.auth/                   storageState тестовых профилей (игнорируется Git)
 .env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений
 ```
 
-**Вход.** Пароли в коде не хранятся. Экран входа читает из таблицы `profiles` email выбранного профиля и вызывает `signInWithPassword`. Сессию Supabase хранит в браузере, поэтому после перезагрузки участник сразу возвращается на стол. «Выйти» вызывает `signOut`, а `App.svelte` по событию `SIGNED_OUT` возвращает на экран входа.
+**Вход.** Пароли в коде не хранятся. Стор `auth.svelte.ts` читает email выбранного профиля из `profiles` и выполняет вход. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
+
+**Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
+
+**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 

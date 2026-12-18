@@ -11,5 +11,12 @@ export default defineConfig({
   testDir: 'tests',
   expect: { timeout: 10_000 },
   use: { baseURL: URL, viewport: { width: 1280, height: 800 } },
+  globalSetup: './tests/global-setup.ts',
+  // Table tests share one table_state row and one Presence channel with every open page, so they run one by one
+  // and after `read`: a parallel login would change the online count. If `read` fails, `write` is skipped.
+  projects: [
+    { name: 'read', testMatch: '**/*.spec.ts', testIgnore: '**/table-online.*.spec.ts' },
+    { name: 'write', testMatch: '**/table-online.*.spec.ts', workers: 1, dependencies: ['read'] },
+  ],
   webServer: { command: 'npm run dev:test -- --port 5174 --strictPort --bypass-lock', url: URL },
 })
