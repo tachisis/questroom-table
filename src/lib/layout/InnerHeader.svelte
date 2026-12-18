@@ -47,6 +47,11 @@
     border-bottom: 1px solid color-mix(in srgb, var(--cyan) 24%, transparent);
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(12px);
+
+    a:focus-visible {
+      outline: 2px solid var(--text-strong);
+      outline-offset: 3px;
+    }
   }
 
   .table-header-logo {
@@ -65,35 +70,34 @@
   .table-header-nav {
     height: 100%;
     gap: 28px;
-  }
 
-  .table-header-nav a {
-    position: relative;
-    display: inline-flex;
-    height: 100%;
-    align-items: center;
-    color: var(--text-muted);
-    font: 500 12px/1 var(--font-mono);
-    letter-spacing: 0.08em;
-    text-decoration: none;
-    text-transform: uppercase;
-    transition: color 0.2s;
-  }
+    a {
+      position: relative;
+      display: inline-flex;
+      height: 100%;
+      align-items: center;
+      color: var(--text-muted);
+      font: 500 12px/1 var(--font-mono);
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
 
-  .table-header-nav a:hover,
-  .table-header-nav a.is-active {
-    color: var(--text-strong);
-  }
+    a.is-active {
+      color: var(--text-strong);
+    }
 
-  .table-header-nav a.is-active::after {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 2px;
-    background: var(--red);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--red) 65%, transparent);
-    content: '';
+    a.is-active::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: var(--red);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--red) 65%, transparent);
+      content: '';
+    }
   }
 
   .table-header-account {
@@ -136,14 +140,21 @@
       color 0.2s;
   }
 
-  .logout-button:hover {
-    border-color: var(--cyan-deep);
-    color: var(--text-strong);
-  }
-
-  .logout-button:focus-visible,
-  .table-header a:focus-visible {
+  .logout-button:focus-visible {
     outline: 2px solid var(--text-strong);
     outline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    .table-header-nav {
+      a:hover {
+        color: var(--text-strong);
+      }
+    }
+
+    .logout-button:hover {
+      border-color: var(--cyan-deep);
+      color: var(--text-strong);
+    }
   }
 </style>

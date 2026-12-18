@@ -97,14 +97,14 @@
     font: 600 13px/1 var(--font-mono);
     letter-spacing: 0.16em;
     text-transform: uppercase;
-  }
 
-  .ticker-label b {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--text-strong);
-    animation: blink 1s steps(1) infinite;
+    b {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-strong);
+      animation: blink 1s steps(1) infinite;
+    }
   }
 
   @keyframes blink {
@@ -126,10 +126,6 @@
     animation: marquee 90s linear infinite;
   }
 
-  .news-ticker:hover .ticker-track {
-    animation-play-state: paused;
-  }
-
   @keyframes marquee {
     to {
       transform: translateX(-50%);
@@ -144,11 +140,11 @@
     white-space: nowrap;
     font: 400 15px/1 var(--font-mono);
     color: var(--text);
-  }
 
-  .ticker-item span {
-    color: var(--red-mid);
-    font-weight: 500;
+    span {
+      color: var(--red-mid);
+      font-weight: 500;
+    }
   }
 
   .ticker-clock {
@@ -162,19 +158,30 @@
     color: var(--text-2);
   }
 
-  @media (max-width: 560px) {
-    :global(.app.is-window-too-small) .ticker-clock {
-      display: none;
-    }
-    :global(.app.is-window-too-small) .ticker-label {
-      padding: 0 12px;
-      font-size: 11px;
+  @media (width <= 560px) {
+    :global(.app.is-window-too-small) {
+      .ticker-clock {
+        display: none;
+      }
+
+      .ticker-label {
+        padding: 0 12px;
+        font-size: 11px;
+      }
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .ticker-track {
       animation: none !important;
+    }
+  }
+
+  @media (hover: hover) {
+    .news-ticker:hover {
+      .ticker-track {
+        animation-play-state: paused;
+      }
     }
   }
 </style>

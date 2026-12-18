@@ -300,28 +300,18 @@
       transform 0.25s,
       color 0.25s,
       background 0.25s;
-  }
 
-  .profile-tile svg {
-    width: 34px;
-    height: 34px;
-    fill: currentColor;
-    transition: filter 0.25s;
-  }
+    svg {
+      width: 34px;
+      height: 34px;
+      fill: currentColor;
+      transition: filter 0.25s;
+    }
 
-  .profile-tile .iridescent-border {
-    opacity: 0;
-    transition: opacity 0.3s;
-  }
-
-  .profile-tile:hover {
-    color: var(--text-strong);
-    transform: translateY(-2px);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
-  }
-
-  .profile-tile:hover .iridescent-border {
-    opacity: 1;
+    .iridescent-border {
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
   }
 
   .profile-tile:focus-visible {
@@ -335,33 +325,28 @@
     background: var(--surface-tile-master);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red-mid) 40%, transparent);
     color: var(--text-master);
-  }
 
-  .profile-tile.is-master:hover {
-    box-shadow: 0 0 18px color-mix(in srgb, var(--red) 25%, transparent);
-  }
-
-  .profile-tile.is-master .iridescent-border {
-    background: conic-gradient(from var(--angle), var(--iridescent-master));
+    .iridescent-border {
+      background: conic-gradient(from var(--angle), var(--iridescent-master));
+    }
   }
 
   /* selected */
-  .profile-tile.is-selected,
-  .profile-tile.is-selected:hover {
+  .profile-tile.is-selected {
     color: var(--text-strong);
     transform: none;
     background: var(--surface-selected);
     animation: tile-selected-pulse 2.4s ease-in-out infinite;
-  }
 
-  .profile-tile.is-selected .iridescent-border {
-    opacity: 1;
-    background: conic-gradient(from var(--angle), var(--iridescent-red));
-    animation-duration: 4s;
-  }
+    .iridescent-border {
+      opacity: 1;
+      background: conic-gradient(from var(--angle), var(--iridescent-red));
+      animation-duration: 4s;
+    }
 
-  .profile-tile.is-selected svg {
-    filter: drop-shadow(0 0 6px var(--red));
+    svg {
+      filter: drop-shadow(0 0 6px var(--red));
+    }
   }
 
   @keyframes tile-selected-pulse {
@@ -372,6 +357,7 @@
         0 0 26px color-mix(in srgb, var(--red-deep) 35%, transparent),
         inset 0 0 16px color-mix(in srgb, var(--red-deep) 35%, transparent);
     }
+
     50% {
       box-shadow:
         0 0 18px color-mix(in srgb, var(--red-glow) 70%, transparent),
@@ -388,8 +374,10 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 15%, transparent);
   }
 
-  .profile-tile:disabled .iridescent-border {
-    opacity: 0;
+  .profile-tile:disabled {
+    .iridescent-border {
+      opacity: 0;
+    }
   }
 
   .profile-tile.is-selected:disabled {
@@ -398,10 +386,10 @@
     box-shadow:
       0 0 12px color-mix(in srgb, var(--red-glow) 40%, transparent),
       inset 0 0 14px color-mix(in srgb, var(--red-deep) 35%, transparent);
-  }
 
-  .profile-tile.is-selected:disabled .iridescent-border {
-    opacity: 1;
+    .iridescent-border {
+      opacity: 1;
+    }
   }
 
   /* password field */
@@ -420,11 +408,11 @@
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--text-muted);
-  }
 
-  .password-label b {
-    font-weight: 500;
-    color: var(--cyan-text);
+    b {
+      font-weight: 500;
+      color: var(--cyan-text);
+    }
   }
 
   .password-input {
@@ -438,25 +426,25 @@
     transition:
       box-shadow 0.2s,
       opacity 0.2s;
-  }
 
-  .password-input input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0 4px 0 14px;
-    border: 0;
-    background: transparent;
-    outline: none;
-    color: var(--text);
-    font: 500 16px/1 var(--font-mono);
-    letter-spacing: 0.24em;
-  }
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      padding: 0 4px 0 14px;
+      border: 0;
+      background: transparent;
+      outline: none;
+      color: var(--text);
+      font: 500 16px/1 var(--font-mono);
+      letter-spacing: 0.24em;
+    }
 
-  .password-input input::placeholder {
-    color: var(--text-faint);
-    font: 400 13px/1 var(--font-mono);
-    letter-spacing: 0.06em;
+    input::placeholder {
+      color: var(--text-faint);
+      font: 400 13px/1 var(--font-mono);
+      letter-spacing: 0.06em;
+    }
   }
 
   .password-input:focus-within {
@@ -480,9 +468,11 @@
     25% {
       transform: translateX(-6px);
     }
+
     50% {
       transform: translateX(5px);
     }
+
     75% {
       transform: translateX(-3px);
     }
@@ -503,7 +493,6 @@
     cursor: pointer;
   }
 
-  .password-toggle:hover,
   .password-toggle:focus-visible {
     color: var(--text);
     outline: none;
@@ -525,18 +514,18 @@
     margin: -4px 0 -2px;
     font: 400 13px/1.45 var(--font-text);
     color: var(--text-muted);
-  }
 
-  .status-message svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin-top: 1px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
   }
 
   .status-message.is-error {
@@ -563,17 +552,19 @@
     }
   }
 
-  .loading-dots i {
-    font-style: normal;
-    animation: loading-dot 1.2s steps(1) infinite;
-  }
+  .loading-dots {
+    i {
+      font-style: normal;
+      animation: loading-dot 1.2s steps(1) infinite;
+    }
 
-  .loading-dots i:nth-child(2) {
-    animation-delay: 0.2s;
-  }
+    i:nth-child(2) {
+      animation-delay: 0.2s;
+    }
 
-  .loading-dots i:nth-child(3) {
-    animation-delay: 0.4s;
+    i:nth-child(3) {
+      animation-delay: 0.4s;
+    }
   }
 
   @keyframes loading-dot {
@@ -581,8 +572,42 @@
     100% {
       opacity: 0.2;
     }
+
     50% {
       opacity: 1;
+    }
+  }
+
+  /* hover comes last: each rule below keeps the disabled, master and selected states as they were */
+  @media (hover: hover) {
+    .profile-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
+    }
+
+    /* the master tile keeps its own text color on hover */
+    .profile-tile:not(.is-master):hover {
+      color: var(--text-strong);
+    }
+
+    .profile-tile:hover:not(:disabled) {
+      .iridescent-border {
+        opacity: 1;
+      }
+    }
+
+    .profile-tile.is-master:hover:not(:disabled) {
+      box-shadow: 0 0 18px color-mix(in srgb, var(--red) 25%, transparent);
+    }
+
+    .profile-tile.is-selected:hover {
+      transform: none;
+    }
+
+    .password-toggle:hover {
+      color: var(--text);
+      outline: none;
+      background: #ffffff0d;
     }
   }
 </style>

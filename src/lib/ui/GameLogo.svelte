@@ -79,10 +79,12 @@
     100% {
       opacity: 1;
     }
+
     31%,
     33% {
       opacity: 0.25;
     }
+
     72% {
       opacity: 0.35;
     }
@@ -101,39 +103,39 @@
     position: static;
     z-index: auto;
     transform: none;
-  }
 
-  .game-logo.is-header .game-logo-frame {
-    padding: 7px 12px;
-  }
+    .game-logo-frame {
+      padding: 7px 12px;
+    }
 
-  .game-logo.is-header .game-logo-corner {
-    width: 14px;
-    height: 14px;
-    animation: none;
-  }
+    .game-logo-corner {
+      width: 14px;
+      height: 14px;
+      animation: none;
 
-  .game-logo.is-header .game-logo-corner.top-left {
-    border-top-width: 2px;
-    border-left-width: 2px;
-  }
+      &.top-left {
+        border-top-width: 2px;
+        border-left-width: 2px;
+      }
 
-  .game-logo.is-header .game-logo-corner.top-right {
-    border-top-width: 2px;
-    border-right-width: 2px;
-  }
+      &.top-right {
+        border-top-width: 2px;
+        border-right-width: 2px;
+      }
 
-  .game-logo.is-header .game-logo-corner.bottom-left {
-    border-bottom-width: 2px;
-    border-left-width: 2px;
-  }
+      &.bottom-left {
+        border-bottom-width: 2px;
+        border-left-width: 2px;
+      }
 
-  .game-logo.is-header .game-logo-corner.bottom-right {
-    border-right-width: 2px;
-    border-bottom-width: 2px;
-  }
+      &.bottom-right {
+        border-right-width: 2px;
+        border-bottom-width: 2px;
+      }
+    }
 
-  .game-logo.is-header .game-logo-text {
-    font-size: 22px;
+    .game-logo-text {
+      font-size: 22px;
+    }
   }
 </style>

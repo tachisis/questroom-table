@@ -2,6 +2,12 @@
 
 Журнал решений и договорённостей по проекту. Новые записи сверху.
 
+## 2026-12-18 — архитектурные правила CSS проверяет Stylelint
+
+Stylelint запускается в pre-commit (на версии файлов из индекса) и в CI (`npm run lint:css`), поверх `stylelint-config-standard`. Локальные правила `media-at-file-end`, `hover-media` и `nested-descendants` проверяют размещение и уникальность `@media`, использование `:hover` только внутри `@media (hover: hover)` и вложенность дочерних селекторов. CSS из блоков `<style>` в Svelte разбирается через `postcss-html`.
+Блок `@media (hover: hover)` стоит в конце файла, поэтому перебивает правила той же специфичности, которые раньше шли после наведения. Состояния, которые должны гасить наведение, исключаются явно: `:hover:not(:disabled, .is-loading, .is-success)`. `no-descending-specificity` выключено: оно сравнивает несвязанные элементы (`.profile-tile svg` и `.status-message svg`).
+**Почему:** Prettier форматирует CSS, но не проверяет его архитектуру. Stylelint позволяет держать такие ограничения рядом с обычными проверками CSS и запускать их автоматически перед коммитом.
+
 ## 2026-12-17 — миграции применяет Supabase CLI
 
 SQL лежит в `supabase/migrations/` (`ГГГГММДДччммсс_имя.sql`), `profiles.sql` стал миграцией `20261212000000_profiles.sql`. Применяем `npx supabase db push --remote` после `supabase link`, CLI стоит в `devDependencies`. Миграции, применённые раньше через SQL Editor, один раз отмечены `supabase migration repair --remote --status applied`.

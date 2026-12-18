@@ -33,6 +33,26 @@
     -webkit-backdrop-filter: blur(6px) saturate(1.1);
     backdrop-filter: blur(6px) saturate(1.1);
     animation: panel-breath 4s ease-in-out infinite;
+
+    :global(.dialog-title) {
+      margin: 0;
+      font: 500 22px/1.2 var(--font-display);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-title);
+      text-align: center;
+    }
+
+    :global(.dialog-title.is-info) {
+      color: var(--cyan-text);
+    }
+
+    :global(.dialog-text) {
+      margin: 0;
+      max-width: 380px;
+      font: 400 14px/1.45 var(--font-text);
+      color: var(--text-2);
+    }
   }
 
   .dialog-panel > .iridescent-border {
@@ -46,6 +66,7 @@
         0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent),
         0 30px 80px #000000b3;
     }
+
     50% {
       box-shadow:
         0 0 36px color-mix(in srgb, var(--cyan) 35%, transparent),
@@ -64,30 +85,11 @@
         0 0 22px color-mix(in srgb, var(--red) 18%, transparent),
         0 30px 80px #000000b3;
     }
+
     50% {
       box-shadow:
         0 0 36px color-mix(in srgb, var(--red) 35%, transparent),
         0 30px 80px #000000b3;
     }
-  }
-
-  .dialog-panel :global(.dialog-title) {
-    margin: 0;
-    font: 500 22px/1.2 var(--font-display);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-title);
-    text-align: center;
-  }
-
-  .dialog-panel :global(.dialog-title.is-info) {
-    color: var(--cyan-text);
-  }
-
-  .dialog-panel :global(.dialog-text) {
-    margin: 0;
-    max-width: 380px;
-    font: 400 14px/1.45 var(--font-text);
-    color: var(--text-2);
   }
 </style>
