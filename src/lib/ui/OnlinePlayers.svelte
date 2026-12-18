@@ -72,6 +72,11 @@
 
   .online-players-item.is-online {
     color: var(--text-2);
+
+    .online-players-status {
+      background: var(--cyan);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--cyan) 60%, transparent);
+    }
   }
 
   .online-players-item.is-self {
@@ -94,10 +99,5 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .online-players-item.is-online .online-players-status {
-    background: var(--cyan);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--cyan) 60%, transparent);
   }
 </style>

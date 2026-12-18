@@ -38,19 +38,19 @@
   .app.is-window-too-small {
     min-width: 0;
     min-height: 0;
-  }
 
-  .app.is-window-too-small :global(.game-logo) {
-    top: 28px;
-    max-width: calc(100% - 32px);
-  }
+    :global(.game-logo) {
+      top: 28px;
+      max-width: calc(100% - 32px);
+    }
 
-  .app.is-window-too-small :global(.game-logo-text) {
-    font-size: clamp(34px, 9vw, 76px);
-  }
+    :global(.game-logo-text) {
+      font-size: clamp(34px, 9vw, 76px);
+    }
 
-  .app.is-window-too-small .stage {
-    top: clamp(96px, 18vh, 140px);
-    padding: 12px 16px;
+    .stage {
+      top: clamp(96px, 18vh, 140px);
+      padding: 12px 16px;
+    }
   }
 </style>

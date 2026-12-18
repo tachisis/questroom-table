@@ -36,7 +36,7 @@ npx supabase db push --remote              # применить их по пор
 
 Нужен Node.js 22 (как в CI).
 
-1. Установить зависимости. Заодно включится pre-commit-хук с Prettier.
+1. Установить зависимости. Заодно включится pre-commit-хук: Prettier форматирует файлы в коммите, Stylelint проверяет CSS.
 
    ```sh
    npm install
@@ -69,6 +69,7 @@ npx supabase db push --remote              # применить их по пор
 | `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
 | `npm run build-storybook` | собрать Storybook в `storybook-static/` |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
+| `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
@@ -168,6 +169,7 @@ supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
+stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
 tests/                   Playwright: вход, Presence, запуск сцены и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)
 .env.example             все переменные окружения с описанием, без значений
@@ -182,9 +184,11 @@ docs/                    спецификации, дизайн-система, 
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 
-**Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md).
+**Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md). Stylelint следит за устройством CSS: `@media` в конце файла и без повторов, `:hover` только внутри `@media (hover: hover)`, дочерние селекторы вложены в блок родителя.
 
-**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
+**Проверка PR.** Каждый PR запускает [.github/workflows/check.yml](.github/workflows/check.yml): Prettier → Stylelint → проверка типов.
+
+**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → Stylelint → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
 ## Документация
 

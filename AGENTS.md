@@ -50,9 +50,16 @@
   - `npm install` включает pre-commit-хук (`.githooks/pre-commit`): он сам форматирует файлы в коммите.
   - Проверить всё: `npm run format:check`; исправить всё: `npm run format`. CI не задеплоит неотформатированный код.
   - Markdown в `docs/` Prettier не трогает.
+- **Устройство CSS проверяет Stylelint** (`stylelint.config.mjs`, правила в `stylelint/`), pre-commit-хук и CI:
+  - дочерние селекторы вкладываем в блок родителя (`.ticker-item { span { … } }`), а не пишем плоско `.ticker-item span`; `>`, `+`, `~` можно плоско;
+  - `@media` — только в конце файла, по одному блоку на условие, не внутри правил;
+  - `:hover` — только внутри `@media (hover: hover)`. Такой блок стоит после остальных правил и перебивает правила той же специфичности, поэтому состояния, которые раньше гасили наведение (`:disabled`, `.is-loading`), исключай явно: `:hover:not(:disabled)`;
+  - проверить всё: `npm run lint:css`.
+  - перед тем как сказать, что работа готова, прогони `npm run lint:css` и `npm run format:check` и исправь ошибки;
+  - проверки не обходим: без `git commit --no-verify` и без ослабления `stylelint.config.mjs`. `/* stylelint-disable-next-line правило */` — только на одну строку и с комментарием, почему иначе нельзя.
 - **Имена компонентов и функций говорят, что это и где.** Экран — `LoginScreen`, `TableScreen`; общий компонент — по роли в интерфейсе: `DialogPanel`, `PrimaryButton`, `NewsTicker`. Функция — глагол и объект: `selectProfile`, `submitPassword`, а не `choose`, `submit`, `boot`.
 - **CSS-классы, анимации (`@keyframes`) и токены называются полными словами по смыслу:** `profile-tile`, `iridescent-border`, `camera-shake`, `--button-hover`, а не `tile`, `irid`, `jit`, `--btn-hover`. Класс элемента начинается с имени его компонента или блока (`ticker-label`, `password-toggle`, `logo-corner`). Состояния — с `is-` и тоже полными словами: `is-selected`, `is-error`, `is-loading`, а не `is-sel`, `is-err`, `is-load`.
-- **Цвета, шрифты, скругления — только токены** из `src/app.css` (`var(--…)`), см. [дизайн-систему](docs/design-system.md).
+- **Цвета, шрифты, скругления — только токены** из `src/app.css` (`var(--…)`), см. [дизайн-систему](docs/design-system.md). Stylelint запрещает вне `app.css` hex, названия цветов, `rgb()`/`hsl()`, шрифт без `var(--font-…)` и скругление в `px`/`rem`/`em`. Нужного токена нет — добавь его в `app.css` и в дизайн-систему; полупрозрачный — `color-mix(in srgb, var(--token) N%, transparent)`.
 
 ## Тесты
 

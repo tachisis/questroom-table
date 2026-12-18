@@ -44,17 +44,17 @@
     transition:
       transform 0.2s,
       background 0.2s;
-  }
 
-  .primary-button :global(svg) {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.25s;
+    :global(svg) {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.25s;
+    }
   }
 
   .primary-button[data-size='large'] {
@@ -64,11 +64,11 @@
     padding: 0;
     font-size: 15px;
     letter-spacing: 0.24em;
-  }
 
-  .primary-button[data-size='large'] :global(svg) {
-    width: 20px;
-    height: 20px;
+    :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
   }
 
   .primary-button[data-size='small'] {
@@ -78,11 +78,11 @@
     border-radius: var(--radius-s);
     font-size: 12px;
     letter-spacing: 0.16em;
-  }
 
-  .primary-button[data-size='small'] :global(svg) {
-    width: 16px;
-    height: 16px;
+    :global(svg) {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   /* invisible hit area: the small button is 36 px tall, the tap target stays 44 px */
@@ -90,24 +90,6 @@
     content: '';
     position: absolute;
     inset: -4px 0;
-  }
-
-  .primary-button:hover {
-    transform: translateY(-1px);
-    background: var(--button-hover);
-  }
-
-  .primary-button:hover :global(svg) {
-    transform: translateX(4px);
-  }
-
-  .primary-button:hover::after {
-    content: '';
-    position: absolute;
-    inset: -6px;
-    border-radius: 14px;
-    border: 1px solid color-mix(in srgb, var(--red) 53%, transparent);
-    animation: hover-ring 1.2s ease-out infinite;
   }
 
   .primary-button:focus-visible {
@@ -122,6 +104,7 @@
         0 0 14px color-mix(in srgb, var(--red-glow) 50%, transparent),
         0 0 34px color-mix(in srgb, var(--red-deep) 30%, transparent);
     }
+
     50% {
       box-shadow:
         0 0 22px color-mix(in srgb, var(--red-glow) 70%, transparent),
@@ -134,6 +117,7 @@
       opacity: 1;
       inset: -2px;
     }
+
     to {
       opacity: 0;
       inset: -14px;
@@ -147,18 +131,14 @@
     color: var(--text-faint);
     box-shadow: inset 0 0 0 1px var(--line);
     animation: none;
-  }
 
-  .primary-button:disabled::after {
-    display: none;
-  }
+    .iridescent-border {
+      display: none;
+    }
 
-  .primary-button:disabled .iridescent-border {
-    display: none;
-  }
-
-  .primary-button:disabled :global(svg) {
-    transform: none;
+    :global(svg) {
+      transform: none;
+    }
   }
 
   .primary-button.is-loading,
@@ -193,17 +173,19 @@
     }
   }
 
-  .loading-dots i {
-    font-style: normal;
-    animation: loading-dot 1.2s steps(1) infinite;
-  }
+  .loading-dots {
+    i {
+      font-style: normal;
+      animation: loading-dot 1.2s steps(1) infinite;
+    }
 
-  .loading-dots i:nth-child(2) {
-    animation-delay: 0.2s;
-  }
+    i:nth-child(2) {
+      animation-delay: 0.2s;
+    }
 
-  .loading-dots i:nth-child(3) {
-    animation-delay: 0.4s;
+    i:nth-child(3) {
+      animation-delay: 0.4s;
+    }
   }
 
   @keyframes loading-dot {
@@ -211,8 +193,30 @@
     100% {
       opacity: 0.2;
     }
+
     50% {
       opacity: 1;
+    }
+  }
+
+  /* hover comes last, so it must not touch the disabled, loading and success states */
+  @media (hover: hover) {
+    .primary-button:hover:not(:disabled, .is-loading, .is-success) {
+      transform: translateY(-1px);
+      background: var(--button-hover);
+
+      :global(svg) {
+        transform: translateX(4px);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -6px;
+        border-radius: var(--radius-l);
+        border: 1px solid color-mix(in srgb, var(--red) 53%, transparent);
+        animation: hover-ring 1.2s ease-out infinite;
+      }
     }
   }
 </style>

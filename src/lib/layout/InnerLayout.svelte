@@ -70,10 +70,12 @@
 </main>
 
 <style>
-  .inner-layout :global(.scene-image) {
-    inset: 0;
-    animation: none;
-    will-change: auto;
+  .inner-layout {
+    :global(.scene-image) {
+      inset: 0;
+      animation: none;
+      will-change: auto;
+    }
   }
 
   .inner-layout-content {

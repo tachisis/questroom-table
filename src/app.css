@@ -18,6 +18,7 @@
   --surface-input: #04070bd9;
   --surface-disabled: #0d131c;
   --line: #2b3754;
+  --shadow-depth: #000000b3;
 
   /* text */
   --text-strong: #fff;
@@ -85,24 +86,22 @@ body {
   font-family: var(--font-text);
   -webkit-font-smoothing: antialiased;
   isolation: isolate;
-}
 
-.app * {
-  box-sizing: border-box;
+  * {
+    box-sizing: border-box;
+  }
+
+  a {
+    color: var(--cyan-text);
+  }
 }
 
 /* :where has zero specificity, so this reset never beats component styles */
-:where(.app) button {
-  font: inherit;
-  color: inherit;
-}
-
-.app a {
-  color: var(--cyan-text);
-}
-
-.app a:hover {
-  color: var(--text-strong);
+:where(.app) {
+  button {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 /* ---------- background ---------- */
@@ -115,7 +114,7 @@ body {
 .scene-image {
   position: absolute;
   inset: -3%;
-  background: var(--bg) url(./assets/bg.webp) center/cover no-repeat;
+  background: var(--bg) url('./assets/bg.webp') center/cover no-repeat;
   animation: drift 48s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -124,6 +123,7 @@ body {
   from {
     transform: scale(1) translate(0, 0);
   }
+
   to {
     transform: scale(1.05) translate(-1%, -0.6%);
   }
@@ -134,21 +134,27 @@ body {
   100% {
     transform: none;
   }
+
   33% {
     transform: translate(-3px, 1px);
   }
+
   33.5% {
     transform: none;
   }
+
   61% {
     transform: translate(2px, -2px) skewX(0.5deg);
   }
+
   61.4% {
     transform: none;
   }
+
   88% {
     transform: translate(-1px, 2px);
   }
+
   88.3% {
     transform: none;
   }
@@ -188,31 +194,40 @@ body {
   38% {
     opacity: 0;
   }
+
   38.6% {
     opacity: 0.85;
   }
+
   39.4% {
     opacity: 0.1;
   }
+
   40% {
     opacity: 0.7;
   }
+
   41.5%,
   74% {
     opacity: 0;
   }
+
   74.4% {
     opacity: 0.9;
   }
+
   76% {
     opacity: 0;
   }
+
   92% {
     opacity: 0;
   }
+
   92.3% {
     opacity: 0.5;
   }
+
   92.8%,
   100% {
     opacity: 0;
@@ -224,22 +239,28 @@ body {
   21% {
     opacity: 0;
   }
+
   21.5% {
     opacity: 0.8;
   }
+
   22.5% {
     opacity: 0;
   }
+
   23% {
     opacity: 0.6;
   }
+
   24%,
   63% {
     opacity: 0;
   }
+
   63.3% {
     opacity: 0.7;
   }
+
   63.9%,
   100% {
     opacity: 0;
@@ -251,6 +272,7 @@ body {
   100% {
     opacity: 0.55;
   }
+
   50% {
     opacity: 1;
   }
@@ -269,15 +291,19 @@ body {
   70% {
     opacity: 0;
   }
+
   70.6% {
     opacity: 0.45;
   }
+
   71.2% {
     opacity: 0.06;
   }
+
   72% {
     opacity: 0.6;
   }
+
   74.5%,
   100% {
     opacity: 0;
@@ -296,7 +322,7 @@ body {
 }
 
 .scanlines {
-  background: repeating-linear-gradient(#00000000 0 2px, #0000004d 2px 3px);
+  background: repeating-linear-gradient(#0000 0 2px, #0000004d 2px 3px);
 }
 
 .film-grain {
@@ -317,15 +343,19 @@ body {
   0% {
     transform: translate(0, 0);
   }
+
   25% {
     transform: translate(-2%, 1%);
   }
+
   50% {
     transform: translate(1%, -2%);
   }
+
   75% {
     transform: translate(2%, 2%);
   }
+
   100% {
     transform: translate(-1%, -1%);
   }
@@ -338,24 +368,29 @@ body {
   opacity: 0;
 }
 
-.app.is-leaving .transition-flash {
-  animation: transition-flash 0.6s steps(5) forwards;
-}
+.app.is-leaving {
+  .transition-flash {
+    animation: transition-flash 0.6s steps(5) forwards;
+  }
 
-.app.is-leaving .camera-shake {
-  animation: transition-kick 0.6s steps(3);
+  .camera-shake {
+    animation: transition-kick 0.6s steps(3);
+  }
 }
 
 @keyframes transition-flash {
   0% {
     opacity: 0.9;
   }
+
   40% {
     opacity: 0.2;
   }
+
   60% {
     opacity: 0.55;
   }
+
   100% {
     opacity: 0;
   }
@@ -365,9 +400,11 @@ body {
   0% {
     transform: translateY(-3%) skewX(3deg);
   }
+
   50% {
     transform: translateY(1.5%);
   }
+
   100% {
     transform: none;
   }
@@ -376,10 +413,7 @@ body {
 /* stage: the middle of the screen between the logo and the ticker */
 .stage {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 140px;
-  bottom: 52px;
+  inset: 140px 0 52px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -414,15 +448,26 @@ body {
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .app *,
-  .app *::before,
-  .app *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
+  .app {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+    }
   }
+
   .sign-blackout-left,
   .sign-blackout-right,
   .lightning {
     display: none;
+  }
+}
+
+@media (hover: hover) {
+  .app {
+    a:hover {
+      color: var(--text-strong);
+    }
   }
 }

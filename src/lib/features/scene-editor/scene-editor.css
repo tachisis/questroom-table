@@ -44,8 +44,7 @@
 }
 
 .scene-editor-title,
-.scene-editor-workspace-title,
-.scene-editor-summary-heading h2 {
+.scene-editor-workspace-title {
   margin: 0;
   color: var(--text-title);
   font: 500 19px/1.15 var(--font-display);
@@ -83,7 +82,6 @@
   text-transform: uppercase;
 }
 
-.scene-editor-tab:hover,
 .scene-editor-tab.is-selected {
   border-color: color-mix(in srgb, var(--red) 44%, transparent);
   background: color-mix(in srgb, var(--red-deep) 18%, transparent);
@@ -106,41 +104,31 @@
   border: 1px solid var(--line);
   background: var(--surface-input);
   color: var(--text-muted);
-}
 
-.scene-editor-search svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-}
+  svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
 
-.scene-editor-search input,
-.scene-editor-field input,
-.scene-editor-field select,
-.scene-editor-field textarea {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  background: var(--surface-input);
-  color: var(--text);
-  font: 400 13px/1.4 var(--font-text);
-}
+  input {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: 400 13px/1.4 var(--font-text);
 
-.scene-editor-search input {
-  min-width: 0;
-  padding: 7px 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-}
-
-.scene-editor-search input::placeholder,
-.scene-editor-field input::placeholder,
-.scene-editor-field textarea::placeholder {
-  color: var(--text-faint);
+    &::placeholder {
+      color: var(--text-faint);
+    }
+  }
 }
 
 .scene-editor-create-button {
@@ -157,11 +145,6 @@
   font: 500 11px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.scene-editor-create-button:hover {
-  border-color: var(--cyan-deep);
-  background: color-mix(in srgb, var(--cyan-deep) 28%, transparent);
 }
 
 .scene-editor-create-button > span {
@@ -221,12 +204,12 @@
   padding: 28px 12px;
   color: var(--text-muted);
   text-align: center;
-}
 
-.scene-editor-list-empty p {
-  max-width: 180px;
-  margin: 0;
-  font: 400 12px/1.45 var(--font-text);
+  p {
+    max-width: 180px;
+    margin: 0;
+    font: 400 12px/1.45 var(--font-text);
+  }
 }
 
 .scene-editor-empty-mark {
@@ -245,14 +228,14 @@
   color: var(--text-muted);
   font: 500 9px/1 var(--font-mono);
   letter-spacing: 0.08em;
-}
 
-.scene-editor-navigator-footer .scene-editor-status-dot {
-  width: 6px;
-  height: 6px;
-  flex-basis: 6px;
-  background: var(--cyan);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--cyan) 56%, transparent);
+  .scene-editor-status-dot {
+    width: 6px;
+    height: 6px;
+    flex-basis: 6px;
+    background: var(--cyan);
+    box-shadow: 0 0 7px color-mix(in srgb, var(--cyan) 56%, transparent);
+  }
 }
 
 .scene-editor-footer-value {
@@ -294,23 +277,23 @@
   padding: 28px;
   color: var(--text-muted);
   text-align: center;
-}
 
-.scene-editor-workspace-empty .scene-editor-empty-mark {
-  font-size: 16px;
-}
+  .scene-editor-empty-mark {
+    font-size: 16px;
+  }
 
-.scene-editor-workspace-empty h3 {
-  margin: 0;
-  color: var(--text-title);
-  font: 500 16px/1.2 var(--font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
+  h3 {
+    margin: 0;
+    color: var(--text-title);
+    font: 500 16px/1.2 var(--font-display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
 
-.scene-editor-workspace-empty p {
-  margin: 0 0 4px;
-  font: 400 13px/1.5 var(--font-text);
+  p {
+    margin: 0 0 4px;
+    font: 400 13px/1.5 var(--font-text);
+  }
 }
 
 .scene-editor-form-scroll {
@@ -331,19 +314,19 @@
   display: flex;
   align-items: center;
   gap: 10px;
+
+  h3 {
+    margin: 0;
+    color: var(--text-2);
+    font: 500 12px/1.2 var(--font-display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
 }
 
 .scene-editor-section-index {
   color: var(--cyan-deep);
   font: 500 10px/1 var(--font-mono);
-}
-
-.scene-editor-section-heading h3 {
-  margin: 0;
-  color: var(--text-2);
-  font: 500 12px/1.2 var(--font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .scene-editor-field {
@@ -354,38 +337,46 @@
   font: 500 10px/1.2 var(--font-mono);
   letter-spacing: 0.09em;
   text-transform: uppercase;
-}
 
-.scene-editor-field i {
-  color: var(--red-text);
-  font-style: normal;
-}
+  :is(input, select, textarea) {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xs);
+    background: var(--surface-input);
+    color: var(--text);
+    font: 400 13px/1.4 var(--font-text);
+  }
 
-.scene-editor-field input,
-.scene-editor-field select {
-  min-height: 38px;
-  padding: 8px 10px;
-  text-transform: none;
-}
+  :is(input, textarea)::placeholder {
+    color: var(--text-faint);
+  }
 
-.scene-editor-field textarea {
-  min-height: 74px;
-  padding: 9px 10px;
-  resize: vertical;
-  text-transform: none;
-}
+  i {
+    color: var(--red-text);
+    font-style: normal;
+  }
 
-.scene-editor-field input:focus,
-.scene-editor-field select:focus,
-.scene-editor-field textarea:focus {
-  border-color: var(--cyan-deep);
-  outline: 2px solid color-mix(in srgb, var(--cyan) 24%, transparent);
-}
+  :is(input, select) {
+    min-height: 38px;
+    padding: 8px 10px;
+    text-transform: none;
+  }
 
-.scene-editor-field input:disabled,
-.scene-editor-field select:disabled,
-.scene-editor-field textarea:disabled {
-  color: var(--text-faint);
+  textarea {
+    min-height: 74px;
+    padding: 9px 10px;
+    resize: vertical;
+    text-transform: none;
+  }
+
+  :is(input, select, textarea):focus {
+    border-color: var(--cyan-deep);
+    outline: 2px solid color-mix(in srgb, var(--cyan) 24%, transparent);
+  }
+
+  :is(input, select, textarea):disabled {
+    color: var(--text-faint);
+  }
 }
 
 .scene-editor-map-select {
@@ -411,20 +402,20 @@
   background: var(--surface-disabled);
   color: var(--text-2);
   font: 400 12px/1.4 var(--font-text);
+
+  button {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text-strong);
+    cursor: pointer;
+  }
 }
 
 .scene-editor-feedback[role='alert'] {
   border-color: color-mix(in srgb, var(--red) 46%, var(--line));
   color: var(--red-text);
-}
-
-.scene-editor-feedback button {
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--text-strong);
-  cursor: pointer;
 }
 
 .scene-editor-empty-module {
@@ -437,6 +428,23 @@
   background: color-mix(in srgb, var(--surface-input) 78%, transparent);
   color: var(--text-muted);
   text-align: left;
+
+  div {
+    min-width: 0;
+    display: grid;
+    flex: 1;
+    gap: 4px;
+  }
+
+  strong {
+    color: var(--text-2);
+    font: 500 11px/1.2 var(--font-text);
+  }
+
+  div span {
+    color: var(--text-faint);
+    font: 400 10px/1.2 var(--font-text);
+  }
 }
 
 .scene-editor-empty-module:disabled,
@@ -454,23 +462,6 @@
   border: 1px solid color-mix(in srgb, var(--cyan) 24%, transparent);
   color: var(--cyan-text);
   font-size: 14px;
-}
-
-.scene-editor-empty-module div {
-  min-width: 0;
-  display: grid;
-  flex: 1;
-  gap: 4px;
-}
-
-.scene-editor-empty-module strong {
-  color: var(--text-2);
-  font: 500 11px/1.2 var(--font-text);
-}
-
-.scene-editor-empty-module div span {
-  color: var(--text-faint);
-  font: 400 10px/1.2 var(--font-text);
 }
 
 .scene-editor-empty-count {
@@ -493,23 +484,23 @@
   border: 1px dashed color-mix(in srgb, var(--cyan) 32%, var(--line));
   background: color-mix(in srgb, var(--surface-input) 62%, transparent);
   color: var(--text-muted);
+
+  strong {
+    color: var(--text-2);
+    font: 500 11px/1.2 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  small {
+    color: var(--text-faint);
+    font: 400 10px/1.2 var(--font-text);
+  }
 }
 
 .scene-editor-map-placeholder > span {
   color: var(--cyan-text);
   font: 400 20px/1 var(--font-text);
-}
-
-.scene-editor-map-placeholder strong {
-  color: var(--text-2);
-  font: 500 11px/1.2 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.scene-editor-map-placeholder small {
-  color: var(--text-faint);
-  font: 400 10px/1.2 var(--font-text);
 }
 
 .scene-editor-portrait-placeholder {
@@ -522,33 +513,33 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-}
 
-.scene-editor-stats label {
-  display: grid;
-  gap: 6px;
-  color: var(--text-muted);
-  font: 500 9px/1.2 var(--font-mono);
-}
+  label {
+    display: grid;
+    gap: 6px;
+    color: var(--text-muted);
+    font: 500 9px/1.2 var(--font-mono);
+  }
 
-.scene-editor-stats input {
-  width: 100%;
-  min-height: 34px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  background: var(--surface-input);
-  color: var(--text);
-  text-align: center;
-}
+  input {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xs);
+    background: var(--surface-input);
+    color: var(--text);
+    text-align: center;
+  }
 
-.scene-editor-stats input:focus {
-  border-color: var(--cyan-deep);
-  outline: 2px solid color-mix(in srgb, var(--cyan) 24%, transparent);
-}
+  input:focus {
+    border-color: var(--cyan-deep);
+    outline: 2px solid color-mix(in srgb, var(--cyan) 24%, transparent);
+  }
 
-.scene-editor-stats input[aria-invalid='true'] {
-  border-color: var(--red);
+  input[aria-invalid='true'] {
+    border-color: var(--red);
+  }
 }
 
 .scene-editor-field-error {
@@ -573,10 +564,10 @@
   width: 100%;
   display: grid;
   gap: 8px;
-}
 
-.scene-editor-confirm-actions .primary-button {
-  width: 100%;
+  .primary-button {
+    width: 100%;
+  }
 }
 
 .scene-editor-summary {
@@ -593,14 +584,18 @@
   gap: 2px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
-}
 
-.scene-editor-summary-heading .scene-editor-eyebrow {
-  margin-bottom: 2px;
-}
+  .scene-editor-eyebrow {
+    margin-bottom: 2px;
+  }
 
-.scene-editor-summary-heading h2 {
-  font-size: 16px;
+  h2 {
+    margin: 0;
+    color: var(--text-title);
+    font: 500 16px/1.15 var(--font-display);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
 }
 
 .scene-editor-summary-card {
@@ -634,11 +629,11 @@
   gap: 5px;
   color: var(--text-muted);
   font: 400 10px/1.3 var(--font-text);
-}
 
-.scene-editor-summary-counts b {
-  color: var(--text-2);
-  font: 500 11px/1 var(--font-mono);
+  b {
+    color: var(--text-2);
+    font: 500 11px/1 var(--font-mono);
+  }
 }
 
 .scene-editor-save-state {
@@ -661,10 +656,10 @@
 .scene-editor-summary-actions {
   display: grid;
   gap: 9px;
-}
 
-.scene-editor-summary-actions .primary-button {
-  width: 100%;
+  .primary-button {
+    width: 100%;
+  }
 }
 
 .scene-editor-secondary-action {
@@ -696,10 +691,6 @@
   font: 400 11px/1.3 var(--font-text);
 }
 
-.scene-editor-discard-action:hover {
-  color: var(--text-strong);
-}
-
 .scene-editor-summary-footer {
   display: flex;
   justify-content: space-between;
@@ -721,12 +712,32 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   clip-path: inset(50%);
 }
 
-.scene-editor-screen :is(button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 2px;
+/* must come after the :focus outlines of fields and stats (same specificity), so it cannot join the first block */
+/* stylelint-disable-next-line no-duplicate-selectors */
+.scene-editor-screen {
+  :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: hover) {
+  .scene-editor-tab:hover {
+    border-color: color-mix(in srgb, var(--red) 44%, transparent);
+    background: color-mix(in srgb, var(--red-deep) 18%, transparent);
+    color: var(--text-strong);
+  }
+
+  .scene-editor-create-button:hover {
+    border-color: var(--cyan-deep);
+    background: color-mix(in srgb, var(--cyan-deep) 28%, transparent);
+  }
+
+  .scene-editor-discard-action:hover {
+    color: var(--text-strong);
+  }
 }
