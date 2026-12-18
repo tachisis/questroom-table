@@ -6,6 +6,7 @@
 
 Stylelint запускается в pre-commit (на версии файлов из индекса) и в CI (`npm run lint:css`), поверх `stylelint-config-standard`. Локальные правила `media-at-file-end`, `hover-media` и `nested-descendants` проверяют размещение и уникальность `@media`, использование `:hover` только внутри `@media (hover: hover)` и вложенность дочерних селекторов. CSS из блоков `<style>` в Svelte разбирается через `postcss-html`.
 Блок `@media (hover: hover)` стоит в конце файла, поэтому перебивает правила той же специфичности, которые раньше шли после наведения. Состояния, которые должны гасить наведение, исключаются явно: `:hover:not(:disabled, .is-loading, .is-success)`. `no-descending-specificity` выключено: оно сравнивает несвязанные элементы (`.profile-tile svg` и `.status-message svg`).
+Токены тоже проверяет Stylelint (`color-no-hex`, `color-named`, `function-disallowed-list`, `declaration-property-value-disallowed-list`), кроме `src/app.css`, где они определены. Размеры шрифтов и отступы токенами не стали: шкала описана в дизайн-системе, но в коде это обычные `px`. Те же проверки идут в CI на каждый PR (`check.yml`): pre-commit можно пропустить через `--no-verify`, а проверку PR — нет, если в защите ветки `main` она отмечена обязательной.
 **Почему:** Prettier форматирует CSS, но не проверяет его архитектуру. Stylelint позволяет держать такие ограничения рядом с обычными проверками CSS и запускать их автоматически перед коммитом.
 
 ## 2026-12-17 — уход с экрана с несохранёнными правками идёт через проверку роутера

@@ -64,13 +64,13 @@
     100% {
       box-shadow:
         0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent),
-        0 30px 80px #000000b3;
+        0 30px 80px var(--shadow-depth);
     }
 
     50% {
       box-shadow:
         0 0 36px color-mix(in srgb, var(--cyan) 35%, transparent),
-        0 30px 80px #000000b3;
+        0 30px 80px var(--shadow-depth);
     }
   }
 
@@ -83,13 +83,13 @@
     100% {
       box-shadow:
         0 0 22px color-mix(in srgb, var(--red) 18%, transparent),
-        0 30px 80px #000000b3;
+        0 30px 80px var(--shadow-depth);
     }
 
     50% {
       box-shadow:
         0 0 36px color-mix(in srgb, var(--red) 35%, transparent),
-        0 30px 80px #000000b3;
+        0 30px 80px var(--shadow-depth);
     }
   }
 </style>

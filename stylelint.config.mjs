@@ -13,6 +13,15 @@ export default {
     ],
     // compares unrelated elements across components (.profile-tile svg vs .status-message svg)
     'no-descending-specificity': null,
+    // colors, fonts and radii come from the tokens in src/app.css (see AGENTS.md)
+    'color-no-hex': true,
+    'color-named': 'never',
+    'function-disallowed-list': ['rgb', 'rgba', 'hsl', 'hsla'],
+    'declaration-property-value-disallowed-list': {
+      'font-family': ['/^(?!var\\(--font-)/'],
+      font: ['/^(?!.*var\\(--font-|inherit$)/'],
+      '/^border(-[a-z]+)*-radius$/': ['/\\d(px|rem|em)/'],
+    },
     'project/hover-media': true,
     'project/media-at-file-end': true,
     'project/nested-descendants': true,
@@ -21,6 +30,14 @@ export default {
     {
       files: ['**/*.svelte'],
       customSyntax: 'postcss-html',
+    },
+    {
+      // the tokens themselves are defined here
+      files: ['src/app.css'],
+      rules: {
+        'color-no-hex': null,
+        'declaration-property-value-disallowed-list': null,
+      },
     },
   ],
   ignoreFiles: ['dist/**', 'storybook-static/**'],

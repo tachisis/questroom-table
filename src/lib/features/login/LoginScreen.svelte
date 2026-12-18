@@ -455,7 +455,7 @@
   .password-toggle:focus-visible {
     color: var(--text);
     outline: none;
-    background: #ffffff0d;
+    background: color-mix(in srgb, var(--text-strong) 5%, transparent);
   }
 
   .password-toggle:disabled {
@@ -524,7 +524,7 @@
     .password-toggle:hover {
       color: var(--text);
       outline: none;
-      background: #ffffff0d;
+      background: color-mix(in srgb, var(--text-strong) 5%, transparent);
     }
   }
 </style>

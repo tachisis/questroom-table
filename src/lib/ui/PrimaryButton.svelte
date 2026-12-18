@@ -213,7 +213,7 @@
         content: '';
         position: absolute;
         inset: -6px;
-        border-radius: 14px;
+        border-radius: var(--radius-l);
         border: 1px solid color-mix(in srgb, var(--red) 53%, transparent);
         animation: hover-ring 1.2s ease-out infinite;
       }
