@@ -7,6 +7,7 @@
     title: string
     locationId: string
     selectedMapId: string
+    mapHidden: boolean
     sceneLineText: string
     masterNotes: string
     locations: LocationOption[]
@@ -36,6 +37,7 @@
     title = $bindable(''),
     locationId = $bindable(''),
     selectedMapId,
+    mapHidden = $bindable(),
     sceneLineText = $bindable(''),
     masterNotes = $bindable(''),
     locations,
@@ -93,7 +95,7 @@
       class:is-error={titleError}
       data-testid="scene-editor-title-input"
       bind:value={title}
-      placeholder="Например, «Парк аттракционов»"
+      placeholder="Например, «Испытание Вадима»"
       aria-invalid={titleError}
       oninput={onFieldInput}
       onblur={onFieldBlur}
@@ -173,6 +175,18 @@
             У локации пока нет карт. Сцена запустится с пустым центром стола; карту можно добавить и потом.
           </p>
         {/if}
+        <label class="scene-editor-map-visibility">
+          <input
+            type="checkbox"
+            data-testid="scene-editor-map-visibility"
+            checked={mapHidden}
+            onchange={(event) => {
+              mapHidden = event.currentTarget.checked
+              onFieldInput()
+            }}
+          />
+          <span>Скрыть карту от игроков</span>
+        </label>
       {:else}
         <p class="scene-editor-hint">
           {locations.length ? 'Сначала выбери локацию.' : 'Локаций пока нет. Создай локацию во вкладке «Локации».'}

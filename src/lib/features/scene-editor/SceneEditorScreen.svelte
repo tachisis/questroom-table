@@ -76,6 +76,7 @@
     masterNotes: string
     locationId: string
     selectedMapId: string
+    mapHidden: boolean
     stats: NpcStats
   }
   type PendingAction =
@@ -105,6 +106,7 @@
     masterNotes: 'заметки мастера',
     locationId: 'локация',
     selectedMapId: 'стартовая карта',
+    mapHidden: 'видимость карты',
     stats: 'показатели',
   }
 
@@ -120,6 +122,7 @@
   let masterNotes = $state('')
   let locationId = $state('')
   let selectedMapId = $state('')
+  let mapHidden = $state(false)
   let stats = $state<NpcStats>({ ...DEFAULT_STATS })
   let savedSnapshot = $state<FormSnapshot | null>(null)
   let loading = $state(true)
@@ -588,6 +591,7 @@
       masterNotes,
       locationId,
       selectedMapId,
+      mapHidden,
       stats: { ...stats },
     }
   }
@@ -600,6 +604,7 @@
       a.masterNotes === b.masterNotes &&
       a.locationId === b.locationId &&
       a.selectedMapId === b.selectedMapId &&
+      a.mapHidden === b.mapHidden &&
       a.stats.sleep === b.stats.sleep &&
       a.stats.hunger === b.stats.hunger &&
       a.stats.physical === b.stats.physical &&
@@ -984,6 +989,7 @@
     masterNotes = ''
     locationId = selectedTab === 'scenes' ? (data?.locations[0]?.id ?? '') : ''
     selectedMapId = selectedTab === 'scenes' ? getFirstMapId(data, locationId) : ''
+    mapHidden = false
     stats = { ...DEFAULT_STATS }
   }
 
@@ -1002,6 +1008,7 @@
       masterNotes = ''
       locationId = location.id
       selectedMapId = ''
+      mapHidden = false
       stats = { ...DEFAULT_STATS }
     } else if (selectedTab === 'npcs') {
       const npc = source.npcs.find((item) => item.id === id)
@@ -1012,6 +1019,7 @@
       masterNotes = source.npcNotes.get(id) ?? ''
       locationId = ''
       selectedMapId = ''
+      mapHidden = false
       stats = { sleep: npc.sleep, hunger: npc.hunger, physical: npc.physical, mental: npc.mental }
     } else {
       const scene = source.scenes.find((item) => item.id === id)
@@ -1020,6 +1028,7 @@
       occupation = ''
       locationId = scene.location_id
       selectedMapId = scene.selected_map_id ?? ''
+      mapHidden = scene.map_hidden
       sceneLineText = scene.scene_line_text
       masterNotes = source.sceneNotes.get(id) ?? ''
       stats = { ...DEFAULT_STATS }
@@ -1206,6 +1215,7 @@
         snapshot.title.trim() !== prev.title.trim() ||
         snapshot.locationId !== prev.locationId ||
         snapshot.selectedMapId !== prev.selectedMapId ||
+        snapshot.mapHidden !== prev.mapHidden ||
         snapshot.sceneLineText !== prev.sceneLineText
       const notesChanged =
         selectedId === null ? snapshot.masterNotes !== '' : snapshot.masterNotes !== prev?.masterNotes
@@ -1216,6 +1226,7 @@
           title: snapshot.title.trim(),
           location_id: snapshot.locationId,
           selected_map_id: snapshot.selectedMapId || null,
+          map_hidden: snapshot.mapHidden,
           scene_line_text: snapshot.sceneLineText,
         }
         const saved = selectedId
@@ -1229,6 +1240,7 @@
           title: saved.title,
           locationId: saved.location_id,
           selectedMapId: saved.selected_map_id ?? '',
+          mapHidden: saved.map_hidden,
           sceneLineText: saved.scene_line_text,
           masterNotes: wasNew ? '' : (prev?.masterNotes ?? ''),
         }
@@ -1521,6 +1533,7 @@
         bind:title
         bind:locationId
         {selectedMapId}
+        bind:mapHidden
         bind:sceneLineText
         bind:masterNotes
         locations={locationOptions}

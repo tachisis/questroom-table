@@ -5,7 +5,7 @@
 
   const isLive = $derived(!!status.activeTitle)
   const text = $derived.by(() => {
-    if (!status.loaded) return 'Загружаем состояние стола…'
+    if (!status.loaded) return 'Состояние стола станет доступно после подключения.'
     if (!isLive) return 'Сцена не запущена. Запусти готовую сцену отсюда или со стола.'
     const parts = [
       `«${status.activeTitle}»`,

@@ -420,6 +420,7 @@ export type Database = {
           created_at: string
           id: string
           location_id: string
+          map_hidden: boolean
           scene_line_text: string
           selected_map_id: string | null
           status: string
@@ -432,6 +433,7 @@ export type Database = {
           created_at?: string
           id?: string
           location_id: string
+          map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
           status?: string
@@ -443,6 +445,7 @@ export type Database = {
           created_at?: string
           id?: string
           location_id?: string
+          map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
           status?: string

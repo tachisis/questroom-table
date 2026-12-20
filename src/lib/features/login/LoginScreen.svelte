@@ -145,6 +145,15 @@
 
 <OuterLayout {leaving}>
   <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
+    <input
+      class="login-username"
+      type="text"
+      name="username"
+      autocomplete="username"
+      value={selected ? auth.emailFor(selected) : ''}
+      tabindex="-1"
+      aria-hidden="true"
+    />
     <h2 id="title" class="dialog-title">Выбери свой профиль</h2>
 
     <div class="profile-tiles" role="group" aria-label="Игроки">
@@ -228,6 +237,15 @@
 </OuterLayout>
 
 <style>
+  .login-username {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* profile tiles */
   .profile-tiles {
     display: grid;

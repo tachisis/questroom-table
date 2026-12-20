@@ -71,7 +71,9 @@
     gameTable.activeScene && gameTable.activeScene.scene.id === tableState.activeSceneId ? gameTable.activeScene : null,
   )
   const selectedMapId = $derived(data?.scene.selected_map_id ?? tableState.activeMapId)
-  const selectedMap = $derived(data?.maps.find((map) => map.id === selectedMapId))
+  const selectedMap = $derived(
+    data?.scene.map_hidden && !isMaster ? undefined : data?.maps.find((map) => map.id === selectedMapId),
+  )
   const selectedMapIndex = $derived(data && selectedMap ? data.maps.indexOf(selectedMap) : -1)
   const mapUrl = $derived(assets.url('location-maps', selectedMap?.storage_path))
   // RLS already hides hidden photos from players; the filter keeps an optimistic hide from flashing
@@ -83,6 +85,7 @@
 
   const mapLabel = $derived.by(() => {
     if (!data) return '…'
+    if (data.scene.map_hidden && !isMaster) return 'карта скрыта мастером'
     if (!selectedMap) return 'без карты'
     // A player reads only the selected map, so only the master knows how many there are
     return isMaster ? `карта ${selectedMapIndex + 1} из ${data.maps.length}` : selectedMap.label || 'карта'
