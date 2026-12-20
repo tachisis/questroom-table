@@ -76,7 +76,7 @@
     onlogout={logout}
     onretry={retrySession}
     tableLink={sceneEditorTableLink}
-    footer={isSceneEditor ? sceneEditorFooter : router.route === 'table' ? tableFooter : undefined}
+    footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
   >
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
@@ -88,10 +88,10 @@
   </InnerLayout>
 {/if}
 
-{#snippet sceneEditorFooter()}
-  <SceneEditorTableBar />
-{/snippet}
-
 {#snippet tableFooter()}
   <TableSceneLine />
+{/snippet}
+
+{#snippet sceneEditorFooter()}
+  <SceneEditorTableBar />
 {/snippet}

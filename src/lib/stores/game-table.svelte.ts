@@ -143,11 +143,20 @@ async function write(action: () => Promise<void>, ...affected: Reloader[]): Prom
 export function initGameTable(currentProfileId: ProfileId) {
   profileId = currentProfileId
   isMaster = currentProfileId === 'master'
+  // The previous session in this tab may have been the master's: drop everything it read
+  activeSceneId = null
   sceneData = null
   sceneLoaded = false
+  npcs = []
+  characters = []
+  characterNotes = new Map()
+  npcNotes = new Map()
   sceneNotes = null
+  rolls = []
+  readyScenes = []
   readyScenesLoaded = false
   pendingStats = {}
+  errorMessage = ''
 
   reloaders = {
     scene: createReloader(
@@ -214,7 +223,8 @@ export function initGameTable(currentProfileId: ProfileId) {
   for (const table of sceneTables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
       void current.scene.reload()
-      void current.readyScenes.reload()
+      // The ready-scene list is visible only while no scene is active; syncActiveScene reads it on scene end
+      if (!activeSceneId) void current.readyScenes.reload()
     })
   }
   channel = channel
@@ -256,6 +266,7 @@ export function syncActiveScene(sceneId: string | null) {
     sceneData = null
     sceneLoaded = sceneId === null
     sceneNotes = null
+    if (sceneId === null) void reloaders.readyScenes.reload()
   }
   void reloaders.scene.reload()
   void reloaders.sceneNotes.reload()

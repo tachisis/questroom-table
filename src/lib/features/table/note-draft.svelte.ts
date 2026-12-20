@@ -1,12 +1,15 @@
 // A text field that saves itself: about 500 ms after the last keystroke, on blur and when it switches to
-// another record. While the user types, values from the server do not overwrite the text.
+// another record. While a record has unsaved text, values from the server do not overwrite it.
 const SAVE_DELAY_MS = 500
 
 export class NoteDraft {
   value = $state('')
-  saving = $state(false)
   #key: string | null = null
-  #dirty = false
+  // Unsaved text per record. An entry leaves only after its save succeeds, so a failed save of a record
+  // the user already left is retried by the next flush.
+  #pending = new Map<string, string>()
+  // Saves run one at a time: an older text can never land after a newer one
+  #queue: Promise<void> = Promise.resolve()
   #timer: ReturnType<typeof setTimeout> | undefined
   #save: (key: string, value: string) => Promise<void>
   #onError: (error: unknown) => void
@@ -21,35 +24,36 @@ export class NoteDraft {
     if (key !== this.#key) {
       void this.flush()
       this.#key = key
-      this.#dirty = false
-      this.value = serverValue
-      return
     }
-    if (!this.#dirty && !this.saving) this.value = serverValue
+    const pending = key === null ? undefined : this.#pending.get(key)
+    this.value = pending ?? serverValue
   }
 
   input(value: string) {
     this.value = value
-    this.#dirty = true
+    if (this.#key === null) return
+    this.#pending.set(this.#key, value)
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS)
   }
 
-  async flush() {
+  flush(): Promise<void> {
     clearTimeout(this.#timer)
-    const key = this.#key
-    if (!this.#dirty || key === null) return
-    const value = this.value
-    this.#dirty = false
-    this.saving = true
-    try {
-      await this.#save(key, value)
-    } catch (error) {
-      // Keep the text and try again on the next keystroke or blur
-      if (this.#key === key) this.#dirty = true
-      this.#onError(error)
-    } finally {
-      this.saving = false
+    this.#queue = this.#queue.then(() => this.#savePending())
+    return this.#queue
+  }
+
+  async #savePending() {
+    for (const [key, value] of this.#pending) {
+      try {
+        await this.#save(key, value)
+      } catch (error) {
+        // Keep this and the remaining texts for the next keystroke or blur
+        this.#onError(error)
+        return
+      }
+      // Typing during the save left a newer text: it stays for the next save
+      if (this.#pending.get(key) === value) this.#pending.delete(key)
     }
   }
 }

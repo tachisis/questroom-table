@@ -30,7 +30,7 @@
   <a class="table-header-logo" href="#/table" aria-label="Квеструм — на игровой стол">
     <GameLogo variant="header" />
   </a>
-  <nav class="table-header-nav" aria-label="Основная навигация" data-testid="header-nav">
+  <nav class="table-header-nav" aria-label="Основная навигация">
     {#each menuItems as item}
       <a
         class:is-active={item.route === activeRoute}
@@ -45,6 +45,7 @@
         class:is-active={activeRoute === 'scene-editor'}
         aria-current={activeRoute === 'scene-editor' ? 'page' : undefined}
         href="#/scene-editor"
+        data-testid="header-scene-editor-link"
       >
         Редактор сцен
       </a>
