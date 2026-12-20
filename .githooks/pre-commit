@@ -3,6 +3,15 @@
 # Enabled by `npm install` (the prepare script sets core.hooksPath).
 # ponytail: re-staging takes the whole file, so a partly staged file gets committed whole
 files=$(git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 npx prettier --list-different --ignore-unknown 2>/dev/null)
-[ -z "$files" ] && exit 0
-echo "$files" | tr '\n' '\0' | xargs -0 npx prettier --write --log-level warn
-echo "$files" | tr '\n' '\0' | xargs -0 git add
+
+if [ -n "$files" ]; then
+  echo "$files" | tr '\n' '\0' | xargs -0 npx prettier --write --log-level warn
+  echo "$files" | tr '\n' '\0' | xargs -0 git add
+fi
+
+# Lint staged CSS: the staged copy of each file, not the working tree
+status=0
+for file in $(git diff --cached --name-only --diff-filter=ACMR -- '*.css' '*.svelte'); do
+  git show ":$file" | npx stylelint --stdin-filename "$file" || status=1
+done
+exit $status

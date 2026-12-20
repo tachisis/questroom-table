@@ -1,0 +1,78 @@
+// A text field that saves itself: about 500 ms after the last keystroke, on blur and when it switches to
+// another record. While a record has unsaved text, values from the server do not overwrite it.
+const SAVE_DELAY_MS = 500
+
+// Every draft on screen, so an action that freezes the records (ending a scene) can save them all first
+const drafts = new Set<NoteDraft>()
+
+// Resolves to false if any text could not be saved; the draft has already reported the error
+export async function flushAllDrafts(): Promise<boolean> {
+  const results = await Promise.all([...drafts].map((draft) => draft.flush()))
+  return results.every(Boolean)
+}
+
+export class NoteDraft {
+  value = $state('')
+  #key: string | null = null
+  // Unsaved text per record. An entry leaves only after its save succeeds, so a failed save of a record
+  // the user already left is retried by the next flush.
+  #pending = new Map<string, string>()
+  // Saves run one at a time: an older text can never land after a newer one
+  #queue: Promise<boolean> = Promise.resolve(true)
+  #timer: ReturnType<typeof setTimeout> | undefined
+  #save: (key: string, value: string) => Promise<void>
+  #onError: (error: unknown) => void
+
+  constructor(save: (key: string, value: string) => Promise<void>, onError: (error: unknown) => void) {
+    this.#save = save
+    this.#onError = onError
+    drafts.add(this)
+  }
+
+  // Saves what is left and forgets the draft; call when its field leaves the screen
+  // A disposed draft stays in the set until its last save ends, so flushAllDrafts still waits for it.
+  dispose(): Promise<boolean> {
+    const saved = this.flush()
+    void saved.finally(() => drafts.delete(this))
+    return saved
+  }
+
+  // Binds the draft to a record (a profile, an NPC, a scene) and takes the server's text when it is safe
+  sync(key: string | null, serverValue: string) {
+    if (key !== this.#key) {
+      void this.flush()
+      this.#key = key
+    }
+    const pending = key === null ? undefined : this.#pending.get(key)
+    this.value = pending ?? serverValue
+  }
+
+  input(value: string) {
+    this.value = value
+    if (this.#key === null) return
+    this.#pending.set(this.#key, value)
+    clearTimeout(this.#timer)
+    this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS)
+  }
+
+  flush(): Promise<boolean> {
+    clearTimeout(this.#timer)
+    this.#queue = this.#queue.then(() => this.#savePending())
+    return this.#queue
+  }
+
+  async #savePending(): Promise<boolean> {
+    for (const [key, value] of this.#pending) {
+      try {
+        await this.#save(key, value)
+      } catch (error) {
+        // Keep this and the remaining texts for the next keystroke or blur
+        this.#onError(error)
+        return false
+      }
+      // Typing during the save left a newer text: it stays for the next save
+      if (this.#pending.get(key) === value) this.#pending.delete(key)
+    }
+    return true
+  }
+}

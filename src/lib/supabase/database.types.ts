@@ -1,0 +1,677 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      character_notes: {
+        Row: {
+          content: string
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_notes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      characters: {
+        Row: {
+          hunger: number
+          id: string
+          mental: number
+          name: string
+          occupation: string
+          physical: number
+          portrait_path: string | null
+          profile_id: string
+          sleep: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          hunger?: number
+          id?: string
+          mental?: number
+          name: string
+          occupation?: string
+          physical?: number
+          portrait_path?: string | null
+          profile_id: string
+          sleep?: number
+          updated_at?: string
+        }
+        Update: {
+          hunger?: number
+          id?: string
+          mental?: number
+          name?: string
+          occupation?: string
+          physical?: number
+          portrait_path?: string | null
+          profile_id?: string
+          sleep?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "characters_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      location_maps: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          location_id: string
+          sort_order: number
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          location_id: string
+          sort_order?: number
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          location_id?: string
+          sort_order?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_maps_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      locations: {
+        Row: {
+          created_at: string
+          id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      npc_notes: {
+        Row: {
+          content: string
+          npc_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          npc_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          npc_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "npc_notes_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: true
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      npcs: {
+        Row: {
+          created_at: string
+          hunger: number
+          id: string
+          mental: number
+          name: string
+          occupation: string
+          physical: number
+          portrait_path: string | null
+          sleep: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          hunger?: number
+          id?: string
+          mental?: number
+          name: string
+          occupation?: string
+          physical?: number
+          portrait_path?: string | null
+          sleep?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          hunger?: number
+          id?: string
+          mental?: number
+          name?: string
+          occupation?: string
+          physical?: number
+          portrait_path?: string | null
+          sleep?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      phone_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          recipient_profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          recipient_profile_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          recipient_profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_messages_recipient_profile_id_fkey"
+            columns: ["recipient_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          auth_user_id: string
+          email: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_user_id: string
+          email: string
+          id: string
+        }
+        Update: {
+          auth_user_id?: string
+          email?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      rolls: {
+        Row: {
+          created_at: string
+          id: string
+          profile_id: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          profile_id: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          profile_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rolls_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_history_snapshots: {
+        Row: {
+          created_at: string
+          scene_id: string
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          scene_id: string
+          snapshot: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          scene_id?: string
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_history_snapshots_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: true
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_master_notes: {
+        Row: {
+          content: string
+          scene_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          scene_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          scene_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_master_notes_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: true
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_npcs: {
+        Row: {
+          npc_id: string
+          scene_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          npc_id: string
+          scene_id: string
+        }
+        Update: {
+          npc_id?: string
+          scene_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_npcs_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_npcs_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_photos: {
+        Row: {
+          caption: string
+          created_at: string
+          hidden: boolean
+          id: string
+          scene_id: string
+          sort_order: number
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          scene_id: string
+          sort_order?: number
+          storage_path: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          scene_id?: string
+          sort_order?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_photos_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scenes: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          location_id: string
+          map_hidden: boolean
+          scene_line_text: string
+          selected_map_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          location_id: string
+          map_hidden?: boolean
+          scene_line_text?: string
+          selected_map_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          location_id?: string
+          map_hidden?: boolean
+          scene_line_text?: string
+          selected_map_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scenes_selected_map_location_fk"
+            columns: ["selected_map_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "location_maps"
+            referencedColumns: ["id", "location_id"]
+          },
+        ]
+      }
+      table_state: {
+        Row: {
+          active_map_id: string | null
+          active_scene_id: string | null
+          id: number
+          scene_line_text: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_map_id?: string | null
+          active_scene_id?: string | null
+          id?: number
+          scene_line_text?: string
+          updated_at?: string
+        }
+        Update: {
+          active_map_id?: string | null
+          active_scene_id?: string | null
+          id?: number
+          scene_line_text?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "table_state_active_map_fk"
+            columns: ["active_map_id"]
+            isOneToOne: false
+            referencedRelation: "location_maps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "table_state_active_scene_id_fkey"
+            columns: ["active_scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      adjust_player_stat: {
+        Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
+        Returns: undefined
+      }
+      can_delete_questroom_asset: {
+        Args: { p_bucket_id: string; p_name: string }
+        Returns: boolean
+      }
+      can_insert_questroom_asset: {
+        Args: { p_bucket_id: string; p_name: string }
+        Returns: boolean
+      }
+      can_read_questroom_asset: {
+        Args: { p_bucket_id: string; p_name: string }
+        Returns: boolean
+      }
+      complete_active_scene: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      delete_scene: { Args: { p_scene_id: string }; Returns: string }
+      is_master: { Args: Record<PropertyKey, never>; Returns: boolean }
+      restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      set_npc_stat: {
+        Args: { p_npc_id: string; p_stat: string; p_value: number }
+        Returns: undefined
+      }
+      start_scene: { Args: { p_scene_id: string }; Returns: string }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

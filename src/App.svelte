@@ -1,22 +1,84 @@
-<script>
-  import { supabase } from './lib/supabase.js'
-  import { isWindowTooSmall } from './lib/viewport.svelte.js'
-  import LoginScreen from './lib/LoginScreen.svelte'
-  import SceneLayout from './lib/SceneLayout.svelte'
-  import TableScreen from './lib/TableScreen.svelte'
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { auth, initAuth } from './lib/stores/auth.svelte.ts'
+  import { initRouter, router } from './lib/router/router.svelte.ts'
+  import { NAMES } from './lib/auth/profiles.ts'
+  import LoginScreen from './lib/features/login/LoginScreen.svelte'
+  import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
+  import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
+  import InnerLayout from './lib/layout/InnerLayout.svelte'
+  import TableScreen from './lib/features/table/TableScreen.svelte'
+  import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
 
-  let inTable = $state(false)
+  let sectionVersion = $state(0)
 
-  // «Выйти», an expired or revoked session — back to the login screen from anywhere
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_OUT') inTable = false
+  onMount(() => {
+    const unsubscribeAuth = initAuth()
+    const unsubscribeRouter = initRouter({
+      canAccessMasterOnly: () => (auth.profileId ? auth.profileId === 'master' : null),
+    })
+    return () => {
+      unsubscribeAuth()
+      unsubscribeRouter()
+    }
   })
+
+  // Players leave master-only addresses; wait for the profile so the master is not sent away before the check
+  $effect(() => {
+    if (auth.status === 'signed-in' && auth.profileId && auth.profileId !== 'master' && router.masterOnly)
+      router.replaceRoute('table')
+  })
+
+  // Through the leave guard: the scene editor asks about unsaved edits before the session ends
+  function logout() {
+    router.confirmLeave(async () => {
+      router.replaceRoute('table')
+      try {
+        await auth.signOut()
+      } catch (error) {
+        console.error(error)
+      }
+    })
+  }
+
+  const isSceneEditor = $derived(router.route === 'scene-editor' && auth.profileId === 'master')
+  async function retrySession() {
+    await auth.verifySession()
+    if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
+  }
 </script>
 
-{#if !inTable}
-  <LoginScreen onenter={() => (inTable = true)} />
-{:else if isWindowTooSmall()}
-  <SceneLayout />
+{#if auth.status === 'checking'}
+  <main class="app" aria-hidden="true">
+    <div class="scene-image"></div>
+    <div class="scene-layer vignette"></div>
+  </main>
+{:else if auth.status === 'signed-out' || auth.entryPending}
+  <LoginScreen />
 {:else}
-  <TableScreen />
+  <InnerLayout
+    profileName={auth.profileId ? NAMES[auth.profileId] : undefined}
+    isMaster={auth.profileId === 'master'}
+    activeRoute={router.route}
+    connectionLost={auth.connectionError !== null}
+    onlogout={logout}
+    onretry={retrySession}
+    footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
+  >
+    {#key `${router.route}-${sectionVersion}`}
+      {#if router.route === 'table'}
+        <TableScreen />
+      {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
+        <SceneEditorScreen />
+      {/if}
+    {/key}
+  </InnerLayout>
 {/if}
+
+{#snippet tableFooter()}
+  <TableSceneLine />
+{/snippet}
+
+{#snippet sceneEditorFooter()}
+  <SceneEditorTableBar />
+{/snippet}
