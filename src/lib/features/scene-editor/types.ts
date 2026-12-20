@@ -1,0 +1,88 @@
+// Shapes the scene editor screen passes to its navigator, forms and summary
+import type { NpcStats } from './validation.ts'
+
+export type EditorTab = 'scenes' | 'locations' | 'npcs' | 'history'
+export type SceneStatus = 'ready' | 'active' | 'completed'
+
+export interface EditorTabItem {
+  id: EditorTab
+  label: string
+  count: number
+  createLabel?: string
+}
+
+export interface NavigatorEntry {
+  id: string
+  title: string
+  meta: string
+  when: string
+  live: boolean
+  status?: string
+  imageUrl?: string | null
+  showImage: boolean
+}
+
+export interface LocationOption {
+  id: string
+  title: string
+}
+
+export interface MapItem {
+  id: string
+  number: number
+  label: string
+  previewUrl: string | null
+  canEdit: boolean
+  canDelete: boolean
+  deleteReason: string
+  editReason: string
+  meta: string
+}
+
+export interface PhotoItem {
+  id: string
+  caption: string
+  previewUrl: string | null
+  hidden: boolean
+  canDelete: boolean
+  deleteReason: string
+}
+
+export interface NpcOption {
+  id: string
+  name: string
+  occupation: string
+  portraitUrl: string | null
+  selected: boolean
+}
+
+export interface UsageItem {
+  id: string
+  title: string
+  status: SceneStatus
+}
+
+export interface SaveIndicator {
+  tone: 'saved' | 'saving' | 'error' | 'draft' | 'dirty'
+  text: string
+  at: string
+}
+
+export type { NpcStats }
+
+// Right column of the editor
+export type SummaryStatus = 'active' | 'ready' | 'completed' | 'draft' | 'none'
+export interface SummaryPreview {
+  mapUrl: string | null
+  mapLabel: string
+  sceneLineText: string
+}
+export interface SummaryUsage {
+  label: string
+  items: UsageItem[]
+}
+export interface SummaryAction {
+  kind: 'start' | 'restore'
+  disabled: boolean
+  note: string
+}

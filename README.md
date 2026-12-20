@@ -145,13 +145,13 @@ src/
       viewport.svelte.ts проверка минимального размера окна
     layout/
       OuterLayout.svelte раскладка входа: анимированная сцена и бегущая строка
-      InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка
+      InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка (или своя нижняя плашка раздела)
       InnerHeader.svelte общая шапка внутренних страниц
       SmallWindowNotice.svelte заглушка для окна меньше минимального размера
     ui/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
-      SecondaryButton.svelte вторичная кнопка, 32 px, без капса
+      SecondaryButton.svelte вторичная кнопка 32 px (обычная, удаление, подтверждение) или ссылка
       OnlinePlayers.svelte онлайн-список пяти профилей
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
@@ -173,12 +173,21 @@ src/
         table.css                 общие стили стола
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
-        SceneEditorNavigator.svelte навигация и список записей
-        SceneEditorWorkspace.svelte формы и центральная область
-        SceneEditorSummary.svelte сводка и действия
+        SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
+        SceneEditorSceneForm.svelte  сцена: карта, NPC, фото, строка сцены, заметки
+        SceneEditorLocationForm.svelte локация и её карты
+        SceneEditorNpcForm.svelte    карточка NPC: портрет, показатели, заметки
+        SceneEditorHistoryView.svelte завершённая сцена в режиме чтения
+        SceneEditorSummary.svelte    сводка, сохранение и действия
+        SceneEditorTableBar.svelte   нижняя плашка: что сейчас на столе
+        SceneEditorDropTile.svelte   плитка загрузки изображений (клик и drag-and-drop)
+        SceneEditorIcon.svelte       иконки раздела
+        table-status.svelte.ts       состояние стола для шапки и нижней плашки
+        format.ts                    склонения, даты и названия статусов
+        types.ts                     общие типы раздела
         image-processing.ts          подготовка изображений под лимиты Storage
         validation.ts                проверка характеристик NPC
-        scene-editor.css             стили раздела редактора
+        scene-editor.css             общие стили раздела: панели, поля, блоки, плитки
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
 supabase/
   config.jsonc           настройки Supabase CLI
