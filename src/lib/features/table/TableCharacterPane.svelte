@@ -44,6 +44,8 @@
     shown.kind === 'npc' ? gameTable.npcNotes(shown.npcId) : gameTable.characterNotes(shown.profileId),
   )
 
+  const notesLoaded = $derived(shown.kind === 'npc' ? gameTable.npcNotesLoaded : gameTable.characterNotesLoaded)
+
   const notes = new NoteDraft(
     async (key, value) => {
       const [kind, id] = key.split(':')
@@ -64,7 +66,7 @@
     }
   })
 
-  onDestroy(() => void notes.flush())
+  onDestroy(() => void notes.dispose())
 
   function selectNpc(event: Event) {
     const npcId = (event.currentTarget as HTMLSelectElement).value
@@ -229,6 +231,9 @@
           id="character-notes-field"
           class="table-notes-box"
           data-testid="character-notes"
+          readonly={!notesLoaded}
+          aria-busy={!notesLoaded}
+          placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
           value={notes.value}
           oninput={(event) => notes.input(event.currentTarget.value)}
           onblur={() => void notes.flush()}></textarea>

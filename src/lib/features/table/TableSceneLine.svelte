@@ -18,7 +18,7 @@
     line.sync(isMaster ? sceneId : null, tableState.sceneLineText)
   })
 
-  onDestroy(() => void line.flush())
+  onDestroy(() => void line.dispose())
 
   function submitOnEnter(event: KeyboardEvent) {
     // One line of text: Enter saves instead of breaking the line

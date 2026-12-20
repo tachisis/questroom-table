@@ -40,6 +40,8 @@ import { supabase } from '../supabase/client.ts'
 // ponytail: fixed delay, no backoff, as in table-state.svelte.ts
 const RETRY_DELAY_MS = 5000
 const ERROR_VISIBLE_MS = 6000
+// supabase.removeChannel is async: a remount in the same tick would get the old, already subscribed channel back
+let channelCount = 0
 
 export type StatTarget = { kind: 'character'; profileId: string } | { kind: 'npc'; npcId: string }
 
@@ -52,11 +54,17 @@ let npcs = $state<TableNpc[]>([])
 let characters = $state<TableCharacter[]>([])
 let characterNotes = $state<Map<string, string>>(new Map())
 let npcNotes = $state<Map<string, string>>(new Map())
+// Until the notes are read, an empty field would overwrite them with the first keystroke
+let characterNotesLoaded = $state(false)
+let npcNotesLoaded = $state(false)
 let sceneNotes = $state<{ sceneId: string; content: string } | null>(null)
 let rolls = $state<TableRoll[]>([])
+let rollsLoaded = $state(false)
 let readyScenes = $state<ReadyScene[]>([])
 let readyScenesLoaded = $state(false)
 let pendingStats = $state<Record<string, number>>({})
+// Writes to one stat go one at a time, so an older click can never land after a newer one
+const statQueues = new Map<string, Promise<void>>()
 let errorMessage = $state('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -151,8 +159,11 @@ export function initGameTable(currentProfileId: ProfileId) {
   characters = []
   characterNotes = new Map()
   npcNotes = new Map()
+  characterNotesLoaded = false
+  npcNotesLoaded = false
   sceneNotes = null
   rolls = []
+  rollsLoaded = false
   readyScenes = []
   readyScenesLoaded = false
   pendingStats = {}
@@ -180,12 +191,18 @@ export function initGameTable(currentProfileId: ProfileId) {
     ),
     characterNotes: createReloader(
       () => listCharacterNotes(supabase),
-      (value) => (characterNotes = value),
+      (value) => {
+        characterNotes = value
+        characterNotesLoaded = true
+      },
     ),
     npcNotes: isMaster
       ? createReloader(
           () => listNpcNotes(supabase),
-          (value) => (npcNotes = value),
+          (value) => {
+            npcNotes = value
+            npcNotesLoaded = true
+          },
         )
       : noop,
     sceneNotes: isMaster
@@ -199,7 +216,10 @@ export function initGameTable(currentProfileId: ProfileId) {
       : noop,
     rolls: createReloader(
       () => listRecentRolls(supabase),
-      (value) => (rolls = value),
+      (value) => {
+        rolls = value
+        rollsLoaded = true
+      },
     ),
     readyScenes: isMaster
       ? createReloader(
@@ -219,7 +239,7 @@ export function initGameTable(currentProfileId: ProfileId) {
 
   // Scene contents change in many tables; one re-read of the active scene covers them all
   const sceneTables = ['scenes', 'location_maps', 'scene_photos', 'scene_npcs', 'locations'] as const
-  let channel = supabase.channel('questroom-game-table')
+  let channel = supabase.channel(`questroom-game-table-${++channelCount}`)
   for (const table of sceneTables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
       void current.scene.reload()
@@ -290,6 +310,9 @@ export const gameTable = {
   get rolls() {
     return rolls
   },
+  get rollsLoaded() {
+    return rollsLoaded
+  },
   get readyScenes() {
     return readyScenes
   },
@@ -298,6 +321,12 @@ export const gameTable = {
   },
   get sceneNotes() {
     return sceneNotes
+  },
+  get characterNotesLoaded() {
+    return characterNotesLoaded
+  },
+  get npcNotesLoaded() {
+    return npcNotesLoaded
   },
   get errorMessage() {
     return errorMessage
@@ -326,15 +355,22 @@ export const gameTable = {
     const key = statKey(target, stat)
     pendingStats[key] = clamped
     const affected = target.kind === 'character' ? reloaders.characters : reloaders.npcs
-    await write(
-      () =>
-        target.kind === 'character'
-          ? setCharacterStat(supabase, target.profileId, stat, clamped)
-          : setNpcStat(supabase, target.npcId, stat, clamped),
-      affected,
-    )
-    // A newer click on the same stat owns the pending value now
-    if (pendingStats[key] === clamped) delete pendingStats[key]
+    const queued = (statQueues.get(key) ?? Promise.resolve()).then(async () => {
+      // A newer click is already waiting: only the latest value needs to reach the server
+      if (pendingStats[key] !== clamped) return
+      await write(
+        () =>
+          target.kind === 'character'
+            ? setCharacterStat(supabase, target.profileId, stat, clamped)
+            : setNpcStat(supabase, target.npcId, stat, clamped),
+        affected,
+      )
+      // A newer click on the same stat owns the pending value now
+      if (pendingStats[key] === clamped) delete pendingStats[key]
+    })
+    statQueues.set(key, queued)
+    await queued
+    if (statQueues.get(key) === queued) statQueues.delete(key)
   },
 
   async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1): Promise<boolean> {

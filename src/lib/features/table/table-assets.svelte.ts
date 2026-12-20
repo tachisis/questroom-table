@@ -9,10 +9,14 @@ export class TableAssetUrls {
   #urls = $state<Record<string, string>>({})
   #loading = new Set<string>()
   #failedAt = new Map<string, number>()
+  // Read by url(): bumping it after a failure re-runs the callers, and their next call retries the download
+  #retryTick = $state(0)
+  #retryTimers = new Set<ReturnType<typeof setTimeout>>()
   #disposed = false
 
   // Starts the download on first use; the URL appears once it is ready
   url(bucket: TableAssetBucket, path: string | null | undefined): string | null {
+    void this.#retryTick
     if (!path) return null
     const key = `${bucket}:${path}`
     const ready = this.#urls[key]
@@ -35,6 +39,12 @@ export class TableAssetUrls {
     } catch (error) {
       console.error(error)
       this.#failedAt.set(key, Date.now())
+      if (this.#disposed) return
+      const timer = setTimeout(() => {
+        this.#retryTimers.delete(timer)
+        this.#retryTick += 1
+      }, RETRY_AFTER_MS + 100)
+      this.#retryTimers.add(timer)
     } finally {
       this.#loading.delete(key)
     }
@@ -42,6 +52,7 @@ export class TableAssetUrls {
 
   dispose() {
     this.#disposed = true
+    for (const timer of this.#retryTimers) clearTimeout(timer)
     for (const url of Object.values(this.#urls)) URL.revokeObjectURL(url)
   }
 }

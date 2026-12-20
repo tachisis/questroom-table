@@ -85,6 +85,7 @@
   }
 
   // Notes tab
+  const sceneNotesLoaded = $derived(gameTable.sceneNotes?.sceneId === data.scene.id)
   const notes = new NoteDraft(
     (sceneId, value) => gameTable.saveSceneNotes(sceneId, value),
     (error) => gameTable.reportError(error),
@@ -96,7 +97,7 @@
     notes.sync(sceneId, server?.sceneId === sceneId ? server.content : '')
   })
 
-  onDestroy(() => void notes.flush())
+  onDestroy(() => void notes.dispose())
 </script>
 
 <svelte:window onpointerdown={closeNpcMenuOutside} />
@@ -397,6 +398,9 @@
         <textarea
           id="master-panel-scene-notes"
           class="table-notes-box master-panel-notes"
+          readonly={!sceneNotesLoaded}
+          aria-busy={!sceneNotesLoaded}
+          placeholder={sceneNotesLoaded ? undefined : 'Загружаю заметки…'}
           value={notes.value}
           oninput={(event) => notes.input(event.currentTarget.value)}
           onblur={() => void notes.flush()}

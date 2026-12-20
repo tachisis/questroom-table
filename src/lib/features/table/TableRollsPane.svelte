@@ -58,9 +58,14 @@
       </svg>
       Журнал бросков<span>{gameTable.rolls.length} / {ROLL_LOG_LIMIT}</span>
     </h3>
-    <ol class="rolls-log-list table-scroll" aria-label="Журнал бросков, новые сверху" data-testid="roll-log">
+    <ol
+      class="rolls-log-list table-scroll"
+      aria-label="Журнал бросков, новые сверху"
+      data-testid="roll-log"
+      data-loaded={gameTable.rollsLoaded}
+    >
       {#each gameTable.rolls as roll, index (roll.id)}
-        <li class="rolls-log-item" class:is-last={index === 0} data-profile-id={roll.profile_id}>
+        <li class="rolls-log-item" class:is-last={index === 0} data-profile-id={roll.profile_id} data-roll-id={roll.id}>
           <span class="rolls-log-time">{formatClock(roll.created_at)}</span>
           <span class="rolls-log-entry">
             <b class:is-master={roll.profile_id === 'master'} class:is-self={roll.profile_id === profileId}>

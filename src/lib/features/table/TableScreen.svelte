@@ -17,6 +17,7 @@
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
+  import { flushAllDrafts } from './note-draft.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
   // Same limits as in the scene editor (docs/decisions.md, 2026-12-15)
@@ -120,6 +121,8 @@
     endConfirm = false
     ending = true
     try {
+      // A completed scene no longer accepts the scene line and notes: save what is still being typed first
+      if (!(await flushAllDrafts())) return
       await gameTable.completeScene()
     } finally {
       ending = false

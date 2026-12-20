@@ -171,7 +171,6 @@ export class D20Die {
     this.edges.visible = false
     this.scene.add(this.edges)
 
-    this.world.allowSleep = true
     this.world.broadphase = new CANNON.SAPBroadphase(this.world)
     ;(this.world.solver as CANNON.GSSolver).iterations = 12
     const floorMaterial = new CANNON.Material('floor')
@@ -207,9 +206,8 @@ export class D20Die {
       shape: this.shape,
       linearDamping: 0.18,
       angularDamping: 0.24,
-      allowSleep: true,
-      sleepSpeedLimit: 0.16,
-      sleepTimeLimit: 0.65,
+      // A sleeping body loses its contacts with the static tabletop in cannon-es, and the settle check needs them
+      allowSleep: false,
     })
     body.position.set(random(1.3), 3.8, random(1.0))
     body.quaternion.setFromEuler(Math.random() * 2, Math.random() * 2, Math.random() * 2)
