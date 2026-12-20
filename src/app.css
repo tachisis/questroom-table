@@ -48,6 +48,10 @@
   --button-loading: linear-gradient(#5b0b10, #3a070b);
   --button-loading-text: #f0c9cb;
 
+  /* NPC stat scale: low uses --red */
+  --stat-mid: #f2c14e;
+  --stat-high: #3fd68a;
+
   /* iridescent border: color stops only, .iridescent-border supplies the angle
      (a whole conic-gradient in a variable would freeze at angle 0) */
   --iridescent-cyan:
@@ -66,6 +70,7 @@
   --radius-m: 10px;
   --radius-s: 8px;
   --radius-xs: 6px;
+  --radius-pill: 999px;
 }
 
 html,

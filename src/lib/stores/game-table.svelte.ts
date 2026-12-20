@@ -1,0 +1,435 @@
+// Everything the game table shows besides table_state (see table-state.svelte.ts) and Presence.
+// Realtime events are a signal to re-read through the repository (docs/architecture.md).
+import type { ProfileId } from '../auth/profiles.ts'
+import {
+  addSceneNpc,
+  adjustPlayerStat,
+  completeTableScene,
+  createRoll,
+  createScenePhoto,
+  getSceneNotes,
+  listCharacterNotes,
+  listNpcNotes,
+  listReadyScenes,
+  listRecentRolls,
+  listTableCharacters,
+  listTableNpcs,
+  loadActiveScene,
+  removeSceneNpc,
+  saveCharacterNotes,
+  saveNpcNotes,
+  saveSceneLine,
+  saveSceneNotes,
+  selectSceneMap,
+  sendPhoneMessage,
+  setCharacterStat,
+  setNpcStat,
+  setScenePhotoHidden,
+  startTableScene,
+  type ActiveSceneData,
+  type ReadyScene,
+  type StatKey,
+  type TableCharacter,
+  type TableNpc,
+  type TableRoll,
+  ROLL_LOG_LIMIT,
+} from '../repositories/game-table.ts'
+import { toAppError } from '../supabase/errors.ts'
+import { supabase } from '../supabase/client.ts'
+
+// ponytail: fixed delay, no backoff, as in table-state.svelte.ts
+const RETRY_DELAY_MS = 5000
+const ERROR_VISIBLE_MS = 6000
+
+export type StatTarget = { kind: 'character'; profileId: string } | { kind: 'npc'; npcId: string }
+
+let profileId = $state<ProfileId | null>(null)
+let isMaster = $state(false)
+let activeSceneId = $state<string | null>(null)
+let sceneData = $state<ActiveSceneData | null>(null)
+let sceneLoaded = $state(false)
+let npcs = $state<TableNpc[]>([])
+let characters = $state<TableCharacter[]>([])
+let characterNotes = $state<Map<string, string>>(new Map())
+let npcNotes = $state<Map<string, string>>(new Map())
+let sceneNotes = $state<{ sceneId: string; content: string } | null>(null)
+let rolls = $state<TableRoll[]>([])
+let readyScenes = $state<ReadyScene[]>([])
+let readyScenesLoaded = $state(false)
+let pendingStats = $state<Record<string, number>>({})
+let errorMessage = $state('')
+let errorTimer: ReturnType<typeof setTimeout> | undefined
+
+interface Reloader {
+  reload: () => Promise<void>
+  dispose: () => void
+}
+
+// The latest started read wins; a failed latest read retries after a pause
+function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void): Reloader {
+  let version = 0
+  let disposed = false
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+  async function reload() {
+    clearTimeout(retryTimer)
+    const current = ++version
+    try {
+      const value = await read()
+      if (disposed || current !== version) return
+      apply(value)
+    } catch (error) {
+      if (disposed || current !== version) return
+      console.error(error)
+      retryTimer = setTimeout(() => void reload(), RETRY_DELAY_MS)
+    }
+  }
+
+  return {
+    reload,
+    dispose() {
+      disposed = true
+      version += 1
+      clearTimeout(retryTimer)
+    },
+  }
+}
+
+const noop: Reloader = { reload: async () => {}, dispose: () => {} }
+let reloaders = {
+  scene: noop,
+  npcs: noop,
+  characters: noop,
+  characterNotes: noop,
+  npcNotes: noop,
+  sceneNotes: noop,
+  rolls: noop,
+  readyScenes: noop,
+}
+
+function statKey(target: StatTarget, stat: StatKey) {
+  return target.kind === 'character' ? `character:${target.profileId}:${stat}` : `npc:${target.npcId}:${stat}`
+}
+
+function describeError(error: unknown): string {
+  const appError = toAppError(error)
+  if (appError.kind === 'network') return 'Нет связи с сервером. Изменение не сохранилось, попробуй ещё раз.'
+  if (appError.kind === 'forbidden') return 'Нет прав на это действие.'
+  if (appError.kind === 'server' || appError.kind === 'not-found') return appError.message
+  return 'Что-то пошло не так. Изменение не сохранилось.'
+}
+
+function showError(error: unknown) {
+  console.error(error)
+  errorMessage = describeError(error)
+  clearTimeout(errorTimer)
+  errorTimer = setTimeout(() => (errorMessage = ''), ERROR_VISIBLE_MS)
+}
+
+// Runs a write, shows its error and re-reads the affected data either way: success brings the server's
+// version, failure rolls an optimistic change back.
+async function write(action: () => Promise<void>, ...affected: Reloader[]): Promise<boolean> {
+  let ok = true
+  try {
+    await action()
+  } catch (error) {
+    showError(error)
+    ok = false
+  }
+  await Promise.all(affected.map((reloader) => reloader.reload()))
+  return ok
+}
+
+export function initGameTable(currentProfileId: ProfileId) {
+  profileId = currentProfileId
+  isMaster = currentProfileId === 'master'
+  sceneData = null
+  sceneLoaded = false
+  sceneNotes = null
+  readyScenesLoaded = false
+  pendingStats = {}
+
+  reloaders = {
+    scene: createReloader(
+      async () => {
+        const sceneId = activeSceneId
+        return { sceneId, data: sceneId ? await loadActiveScene(supabase, sceneId) : null }
+      },
+      ({ sceneId, data }) => {
+        if (sceneId !== activeSceneId) return
+        sceneData = data
+        sceneLoaded = true
+      },
+    ),
+    npcs: createReloader(
+      () => listTableNpcs(supabase),
+      (value) => (npcs = value),
+    ),
+    characters: createReloader(
+      () => listTableCharacters(supabase),
+      (value) => (characters = value),
+    ),
+    characterNotes: createReloader(
+      () => listCharacterNotes(supabase),
+      (value) => (characterNotes = value),
+    ),
+    npcNotes: isMaster
+      ? createReloader(
+          () => listNpcNotes(supabase),
+          (value) => (npcNotes = value),
+        )
+      : noop,
+    sceneNotes: isMaster
+      ? createReloader(
+          async () => {
+            const sceneId = activeSceneId
+            return sceneId ? { sceneId, content: await getSceneNotes(supabase, sceneId) } : null
+          },
+          (value) => (sceneNotes = value),
+        )
+      : noop,
+    rolls: createReloader(
+      () => listRecentRolls(supabase),
+      (value) => (rolls = value),
+    ),
+    readyScenes: isMaster
+      ? createReloader(
+          () => listReadyScenes(supabase),
+          (value) => {
+            readyScenes = value
+            readyScenesLoaded = true
+          },
+        )
+      : noop,
+  }
+  const current = reloaders
+
+  function reloadAll() {
+    for (const reloader of Object.values(current)) void reloader.reload()
+  }
+
+  // Scene contents change in many tables; one re-read of the active scene covers them all
+  const sceneTables = ['scenes', 'location_maps', 'scene_photos', 'scene_npcs', 'locations'] as const
+  let channel = supabase.channel('questroom-game-table')
+  for (const table of sceneTables) {
+    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+      void current.scene.reload()
+      void current.readyScenes.reload()
+    })
+  }
+  channel = channel
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'npcs' }, () => void current.npcs.reload())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'characters' }, () => {
+      void current.characters.reload()
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'character_notes' }, () => {
+      void current.characterNotes.reload()
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rolls' }, () => void current.rolls.reload())
+  if (isMaster) {
+    channel = channel
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'npc_notes' }, () => {
+        void current.npcNotes.reload()
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scene_master_notes' }, () => {
+        void current.sceneNotes.reload()
+      })
+  }
+  channel.subscribe((status) => {
+    // Events missed while disconnected are lost: read everything again
+    if (status === 'SUBSCRIBED') reloadAll()
+  })
+
+  reloadAll()
+
+  return () => {
+    for (const reloader of Object.values(current)) reloader.dispose()
+    clearTimeout(errorTimer)
+    void supabase.removeChannel(channel)
+  }
+}
+
+// TableScreen passes table_state here: a new active scene, map or line means a fresh scene read
+export function syncActiveScene(sceneId: string | null) {
+  if (sceneId !== activeSceneId) {
+    activeSceneId = sceneId
+    sceneData = null
+    sceneLoaded = sceneId === null
+    sceneNotes = null
+  }
+  void reloaders.scene.reload()
+  void reloaders.sceneNotes.reload()
+  // NPCs visible to a player depend on the active scene
+  void reloaders.npcs.reload()
+}
+
+export const gameTable = {
+  get activeScene() {
+    return sceneData
+  },
+  get sceneLoaded() {
+    return sceneLoaded
+  },
+  get npcs() {
+    return npcs
+  },
+  get characters() {
+    return characters
+  },
+  get rolls() {
+    return rolls
+  },
+  get readyScenes() {
+    return readyScenes
+  },
+  get readyScenesLoaded() {
+    return readyScenesLoaded
+  },
+  get sceneNotes() {
+    return sceneNotes
+  },
+  get errorMessage() {
+    return errorMessage
+  },
+
+  characterNotes(id: string) {
+    return characterNotes.get(id) ?? ''
+  },
+  npcNotes(id: string) {
+    return npcNotes.get(id) ?? ''
+  },
+
+  // The optimistic value while a write is on its way, otherwise the server's
+  statValue(target: StatTarget, stat: StatKey): number {
+    const pending = pendingStats[statKey(target, stat)]
+    if (pending !== undefined) return pending
+    const row =
+      target.kind === 'character'
+        ? characters.find((character) => character.profile_id === target.profileId)
+        : npcs.find((npc) => npc.id === target.npcId)
+    return row ? row[stat] : 10
+  },
+
+  async setStat(target: StatTarget, stat: StatKey, value: number) {
+    const clamped = Math.min(10, Math.max(1, value))
+    const key = statKey(target, stat)
+    pendingStats[key] = clamped
+    const affected = target.kind === 'character' ? reloaders.characters : reloaders.npcs
+    await write(
+      () =>
+        target.kind === 'character'
+          ? setCharacterStat(supabase, target.profileId, stat, clamped)
+          : setNpcStat(supabase, target.npcId, stat, clamped),
+      affected,
+    )
+    // A newer click on the same stat owns the pending value now
+    if (pendingStats[key] === clamped) delete pendingStats[key]
+  },
+
+  async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1): Promise<boolean> {
+    characters = characters.map((character) =>
+      profileIds.includes(character.profile_id)
+        ? { ...character, [stat]: Math.min(10, Math.max(1, character[stat] + delta)) }
+        : character,
+    )
+    return write(() => adjustPlayerStat(supabase, profileIds, stat, delta), reloaders.characters)
+  },
+
+  async saveCharacterNotes(id: string, content: string) {
+    await saveCharacterNotes(supabase, id, content)
+    characterNotes = new Map(characterNotes).set(id, content)
+  },
+
+  async saveNpcNotes(id: string, content: string) {
+    await saveNpcNotes(supabase, id, content)
+    npcNotes = new Map(npcNotes).set(id, content)
+  },
+
+  async saveSceneNotes(sceneId: string, content: string) {
+    await saveSceneNotes(supabase, sceneId, content)
+    if (sceneNotes?.sceneId === sceneId) sceneNotes = { sceneId, content }
+  },
+
+  async saveSceneLine(sceneId: string, text: string) {
+    await saveSceneLine(supabase, sceneId, text)
+  },
+
+  reportError(error: unknown) {
+    showError(error)
+  },
+
+  showMessage(message: string) {
+    errorMessage = message
+    clearTimeout(errorTimer)
+    errorTimer = setTimeout(() => (errorMessage = ''), ERROR_VISIBLE_MS)
+  },
+
+  async startScene(sceneId: string): Promise<boolean> {
+    return write(() => startTableScene(supabase, sceneId), reloaders.readyScenes)
+  },
+
+  async completeScene(): Promise<boolean> {
+    return write(() => completeTableScene(supabase), reloaders.readyScenes)
+  },
+
+  async selectMap(mapId: string) {
+    const data = sceneData
+    if (!data) return
+    sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId } }
+    await write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
+  },
+
+  async setNpcOnTable(npcId: string, onTable: boolean) {
+    const data = sceneData
+    if (!data) return
+    const ids = data.npcIdsOnTable.filter((id) => id !== npcId)
+    sceneData = { ...data, npcIdsOnTable: onTable ? [...ids, npcId] : ids }
+    await write(
+      () => (onTable ? addSceneNpc(supabase, data.scene.id, npcId) : removeSceneNpc(supabase, data.scene.id, npcId)),
+      reloaders.scene,
+    )
+  },
+
+  async setPhotoHidden(photoId: string, hidden: boolean) {
+    const data = sceneData
+    if (!data) return
+    sceneData = {
+      ...data,
+      photos: data.photos.map((photo) => (photo.id === photoId ? { ...photo, hidden } : photo)),
+    }
+    await write(() => setScenePhotoHidden(supabase, photoId, hidden), reloaders.scene)
+  },
+
+  async addPhoto(file: File) {
+    const data = sceneData
+    if (!data) return
+    const sortOrder = Math.max(-1, ...data.photos.map((photo) => photo.sort_order)) + 1
+    await write(async () => {
+      await createScenePhoto(supabase, data.scene.id, file, sortOrder)
+    }, reloaders.scene)
+  },
+
+  async recordRoll(value: number): Promise<TableRoll | null> {
+    if (!profileId) return null
+    try {
+      const roll = await createRoll(supabase, profileId, value)
+      rolls = [roll, ...rolls.filter((item) => item.id !== roll.id)].slice(0, ROLL_LOG_LIMIT)
+      return roll
+    } catch (error) {
+      showError(error)
+      return null
+    } finally {
+      void reloaders.rolls.reload()
+    }
+  },
+
+  async sendPhoneMessage(recipientProfileId: string, body: string): Promise<boolean> {
+    try {
+      await sendPhoneMessage(supabase, recipientProfileId, body)
+      return true
+    } catch (error) {
+      showError(error)
+      return false
+    }
+  },
+}

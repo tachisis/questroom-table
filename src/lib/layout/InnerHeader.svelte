@@ -1,14 +1,24 @@
+<script lang="ts" module>
+  // Quick link to the table with a dot that lights up while a scene is running (scene editor page)
+  export interface TableLink {
+    live: boolean
+    title: string
+  }
+</script>
+
 <script lang="ts">
   import GameLogo from '../ui/GameLogo.svelte'
+  import SecondaryButton from '../ui/SecondaryButton.svelte'
 
   interface Props {
     profileName?: string
     isMaster?: boolean
     activeRoute: string
+    tableLink?: TableLink
     onlogout: () => void
   }
 
-  let { profileName, isMaster = false, activeRoute, onlogout }: Props = $props()
+  let { profileName, isMaster = false, activeRoute, tableLink, onlogout }: Props = $props()
   const menuItems = [
     { label: 'Игровой стол', route: 'table', href: '#/table' },
     { label: 'Материалы', route: 'materials', href: '#/materials' },
@@ -41,6 +51,17 @@
     {/if}
   </nav>
   <div class="table-header-account">
+    {#if tableLink}
+      <SecondaryButton
+        href="#/table"
+        data-testid="header-table-link"
+        data-live={tableLink.live}
+        title={tableLink.title}
+        aria-label="На игровой стол. {tableLink.title}"
+      >
+        <b class="table-header-live-dot" class:is-live={tableLink.live} aria-hidden="true"></b>На стол
+      </SecondaryButton>
+    {/if}
     <span class:is-master={isMaster} class="status-dot" aria-hidden="true"></span>
     {#if profileName}<span class="profile-name">{profileName}</span>{/if}
     <button class="logout-button" data-testid="logout-button" onclick={onlogout}>Выйти</button>
@@ -129,6 +150,18 @@
   .status-dot.is-master {
     background: var(--red);
     box-shadow: 0 0 10px color-mix(in srgb, var(--red) 70%, transparent);
+  }
+
+  .table-header-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line);
+  }
+
+  .table-header-live-dot.is-live {
+    background: var(--red);
+    box-shadow: 0 0 6px var(--red);
   }
 
   .profile-name {

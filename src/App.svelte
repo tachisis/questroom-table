@@ -7,6 +7,7 @@
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
+  import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
 
   let sectionVersion = $state(0)
 
@@ -60,6 +61,7 @@
     connectionLost={auth.connectionError !== null}
     onlogout={logout}
     onretry={retrySession}
+    footer={router.route === 'table' ? tableFooter : undefined}
   >
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
@@ -70,3 +72,7 @@
     {/key}
   </InnerLayout>
 {/if}
+
+{#snippet tableFooter()}
+  <TableSceneLine />
+{/snippet}

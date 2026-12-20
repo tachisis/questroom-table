@@ -7,11 +7,11 @@
 | Папка | Что лежит | Что можно импортировать |
 | --- | --- | --- |
 | `supabase/` | `client.ts` — единственный `createClient<Database>` с таймаутом запросов 10 с; `errors.ts` — `AppError` и `toAppError`; `database.types.ts` — сгенерированные типы базы | `@supabase/supabase-js` |
-| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts` | типы и ошибки из `supabase/` |
-| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
+| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `game-table.ts` (стол) | типы и ошибки из `supabase/` |
+| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`, `SecondaryButton`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `SmallWindowNotice` | `ui/`, `viewport/` |
 | `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`. Связывают клиент, репозитории и компоненты | всё выше |
-| `stores/` | реактивное состояние сессии, Presence и стола: `auth.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts` | `supabase/`, `repositories/` |
+| `stores/` | реактивное состояние сессии, Presence и стола: `auth.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts`, `game-table.svelte.ts` | `supabase/`, `repositories/` |
 | `router/` | реактивный адрес раздела в `router.svelte.ts` | — |
 | `auth/`, `viewport/` | статичные данные профилей (имена, иконки) и размер окна | — |
 
@@ -29,7 +29,7 @@
 - Событие Realtime — сигнал перечитать данные через репозиторий, а не патчить локальный объект. По RLS событие может не прийти, если строка после изменения стала невидимой подписчику; повторное чтение вернёт разрешённый сервером снимок.
 - Результат чтения применяется, только если его `updated_at` не старше текущего состояния и запрос всё ещё последний запущенный. Так поздний ответ предыдущего перечитывания не перезапишет новый. Если последнее перечитывание не удалось, стор повторяет его через 5 с.
 - При `SUBSCRIBED` после разрыва канал перечитывает всё состояние: события за время отключения потеряны. Для Presence SDK повторно синхронизирует полный список участников.
-- Подписки добавляются вместе с экраном, который показывает эти данные. Сейчас стол подписан только на Presence и `table_state`.
+- Подписки добавляются вместе с экраном, который показывает эти данные. Стол подписан на Presence, `table_state` (`table-state.svelte.ts`) и таблицы сцены, персонажей, заметок и бросков (`game-table.svelte.ts`). Картинки стола грузятся авторизованным `download` в object URL (`features/table/table-assets.svelte.ts`), текстовые поля сохраняются через `features/table/note-draft.svelte.ts`.
 - Действия мастера и заметки используют оптимистичное обновление: интерфейс меняется сразу, при `AppError` состояние откатывается и экран показывает ошибку.
 - `router/router.svelte.ts` читает хэш, следит за `hashchange` и нормализует пустые и неизвестные адреса на `#/table` через `replaceState`. Маршруты могут иметь признак `masterOnly`.
 - `initAuth()` и `initRouter()` не имеют побочных эффектов при импорте. Их вызывают из `$effect` в `App.svelte`; возвращаемые функции очистки отписывают обработчики и подписки.

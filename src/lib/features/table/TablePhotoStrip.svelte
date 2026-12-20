@@ -1,0 +1,272 @@
+<script lang="ts">
+  // The strip of scene photos under the map. Hidden photos reach only the master and look dimmed there.
+  import type { TablePhoto } from '../../repositories/game-table.ts'
+  import type { TableAssetUrls } from './table-assets.svelte.ts'
+
+  interface Props {
+    photos: TablePhoto[]
+    isMaster: boolean
+    openPhotoId: string | null
+    uploading: boolean
+    assets: TableAssetUrls
+    onopen: (photoId: string) => void
+    onaddphoto: (file: File) => void
+  }
+
+  let { photos, isMaster, openPhotoId, uploading, assets, onopen, onaddphoto }: Props = $props()
+  let fileInput = $state<HTMLInputElement>()
+
+  function pickFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) onaddphoto(file)
+  }
+</script>
+
+<div class="photo-strip" data-testid="photo-strip">
+  <p class="table-label">
+    <span>Фотографии сцены · <b>{photos.length}</b></span>
+    {#if photos.length > 3}<span>листай →</span>{/if}
+  </p>
+  <div class="photo-strip-list" aria-label="Фотографии сцены">
+    {#each photos as photo, index (photo.id)}
+      {@const url = assets.url('scene-photos', photo.storage_path)}
+      {@const caption = photo.caption || `Фото ${index + 1}`}
+      <button
+        type="button"
+        class="photo-strip-item"
+        class:is-open={photo.id === openPhotoId}
+        class:is-hidden={photo.hidden}
+        aria-label="Открыть фото: {caption}"
+        aria-pressed={photo.id === openPhotoId}
+        data-testid="photo-thumb"
+        data-photo-id={photo.id}
+        data-hidden={photo.hidden}
+        onclick={() => onopen(photo.id)}
+      >
+        {#if url}<img src={url} alt="" />{/if}
+        <span class="photo-strip-caption">{caption}</span>
+        {#if photo.hidden}
+          <span class="photo-strip-hidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.4M6.6 7.6C4.3 9.2 3 12 3 12s3.5 6 9 6c1.5 0 2.8-.4 4-1"
+              ></path>
+            </svg>
+            Скрыто
+          </span>
+        {/if}
+      </button>
+    {:else}
+      {#if !isMaster}
+        <p class="photo-strip-empty">Фотографий в сцене пока нет.</p>
+      {/if}
+    {/each}
+    {#if isMaster}
+      <button
+        type="button"
+        class="photo-strip-add"
+        disabled={uploading}
+        onclick={() => fileInput?.click()}
+        data-testid="photo-add"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        {uploading ? 'Загружаем…' : 'Добавить фото'}
+      </button>
+      <input
+        bind:this={fileInput}
+        class="table-visually-hidden"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        tabindex="-1"
+        aria-hidden="true"
+        onchange={pickFile}
+      />
+    {/if}
+  </div>
+</div>
+
+<style>
+  .photo-strip {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .photo-strip-list {
+    height: 106px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-color: var(--cyan) var(--surface-disabled);
+    scrollbar-width: thin;
+  }
+
+  .photo-strip-item {
+    position: relative;
+    width: 156px;
+    height: 100px;
+    flex: none;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-disabled);
+    cursor: pointer;
+    outline: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent);
+    outline-offset: -1px;
+    transition:
+      box-shadow 0.2s,
+      outline-color 0.2s;
+
+    img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: saturate(0.8);
+      object-fit: cover;
+    }
+  }
+
+  /* outlines, not inset shadows: the image would cover an inset shadow */
+  .photo-strip-item:focus-visible {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+    outline-color: var(--cyan);
+  }
+
+  .photo-strip-item.is-open {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
+    outline: 2px solid var(--red);
+    outline-offset: -2px;
+
+    img {
+      filter: none;
+    }
+  }
+
+  .photo-strip-item.is-hidden {
+    img {
+      filter: grayscale(1);
+      opacity: 0.3;
+    }
+  }
+
+  .photo-strip-caption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    padding: 16px 8px 8px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent));
+    color: var(--text);
+    font: 500 11px/1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .photo-strip-hidden {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    color: var(--text-2);
+    font: 500 11px/1 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+
+    svg {
+      width: 12px;
+      height: 12px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-width: 2;
+    }
+  }
+
+  .photo-strip-empty {
+    height: 100px;
+    flex: 1;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    background: color-mix(in srgb, var(--surface-disabled) 60%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text-muted);
+    font: 500 11px/1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .photo-strip-add {
+    width: 156px;
+    height: 100px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      135deg,
+      var(--surface-disabled) 0 6px,
+      color-mix(in srgb, var(--surface-disabled) 70%, var(--line)) 6px 12px
+    );
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text-2);
+    cursor: pointer;
+    font: 500 11px/1 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+
+    svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-width: 1.6;
+    }
+  }
+
+  .photo-strip-add:focus-visible {
+    box-shadow:
+      inset 0 0 0 1px var(--cyan),
+      0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+    color: var(--text-strong);
+    outline: none;
+  }
+
+  .photo-strip-add:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  @media (hover: hover) {
+    .photo-strip-item:hover:not(.is-open) {
+      box-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+      outline-color: var(--cyan);
+    }
+
+    .photo-strip-add:hover:not(:disabled) {
+      box-shadow:
+        inset 0 0 0 1px var(--cyan),
+        0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+      color: var(--text-strong);
+    }
+  }
+</style>
