@@ -27,7 +27,7 @@
     onOpenLocation: () => void
     onPhotoFiles: (files: File[]) => void
     onUploadRejected: (message: string) => void
-    onSavePhotoCaption: (photoId: string, caption: string) => void
+    onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
     onTogglePhoto: (photoId: string, hidden: boolean) => void
     onDeletePhoto: (photoId: string) => void
     onToggleNpc: (npcId: string, selected: boolean) => void
@@ -325,7 +325,12 @@
             onkeydown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
-            onblur={(event) => onSavePhotoCaption(photo.id, event.currentTarget.value)}
+            onblur={async (event) => {
+              const input = event.currentTarget
+              await onSavePhotoCaption(photo.id, input.value)
+              // A trimmed or failed caption leaves the stored value unchanged, so Svelte would not reset the field
+              if (document.activeElement !== input) input.value = photo.caption
+            }}
           />
         </div>
       {/each}
