@@ -37,18 +37,20 @@
   let uploading = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
 
-  $effect(() => initTableState())
+  // The init functions read store state on their first reload: untracked, so a store change does not re-run
+  // them and reset the table (a scene started while the table was open stayed on «Загружаем сцену…»)
+  $effect(() => untrack(() => initTableState()))
 
   $effect(() => {
     const id = profileId
     if (!id) return
-    return initPresence(id)
+    return untrack(() => initPresence(id))
   })
 
   $effect(() => {
     const id = profileId
     if (!id) return
-    return initGameTable(id)
+    return untrack(() => initGameTable(id))
   })
 
   // A new scene, a map switch or a scene line change in table_state: re-read the scene

@@ -179,6 +179,8 @@
                   type="button"
                   class="character-stat-dot"
                   data-tone={dotIndex < value ? tone : undefined}
+                  data-testid="character-stat-dot"
+                  data-dot={dotIndex + 1}
                   aria-label="{STAT_LABELS[index]}: {dotIndex + 1}"
                   title="{dotIndex + 1} из 10"
                   onclick={() => clickDot(stat, dotIndex + 1, value)}
@@ -190,6 +192,8 @@
                 type="button"
                 class="character-stat-step"
                 aria-label="Уменьшить: {STAT_LABELS[index]}"
+                data-testid="character-stat-step"
+                data-delta="-1"
                 disabled={value <= 1}
                 onclick={() => void gameTable.setStat(statTarget, stat, value - 1)}
               >
@@ -199,6 +203,8 @@
                 type="button"
                 class="character-stat-step"
                 aria-label="Увеличить: {STAT_LABELS[index]}"
+                data-testid="character-stat-step"
+                data-delta="1"
                 disabled={value >= 10}
                 onclick={() => void gameTable.setStat(statTarget, stat, value + 1)}
               >
@@ -231,6 +237,7 @@
           id="character-notes-field"
           class="table-notes-box"
           data-testid="character-notes"
+          data-editable="true"
           readonly={!notesLoaded}
           aria-busy={!notesLoaded}
           placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
@@ -238,7 +245,7 @@
           oninput={(event) => notes.input(event.currentTarget.value)}
           onblur={() => void notes.flush()}></textarea>
       {:else}
-        <p class="table-notes-box" data-testid="character-notes">
+        <p class="table-notes-box" data-testid="character-notes" data-editable="false">
           {serverNotes || 'Игрок пока ничего не записал.'}
         </p>
       {/if}

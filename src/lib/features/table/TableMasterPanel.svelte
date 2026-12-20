@@ -179,6 +179,7 @@
                   type="button"
                   aria-label="Убрать со стола: {npc.name}"
                   title="Убрать со стола"
+                  data-testid="master-panel-npc-remove"
                   onclick={() => void gameTable.setNpcOnTable(npc.id, false)}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg>
@@ -218,6 +219,7 @@
                   class="master-panel-option"
                   class:is-selected={onTable}
                   aria-selected={onTable}
+                  data-testid="master-panel-npc-option"
                   data-npc-id={npc.id}
                   onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
                 >
@@ -293,6 +295,9 @@
             class="table-tab"
             class:is-selected={everyoneSelected}
             aria-pressed={everyoneSelected}
+            data-testid="master-panel-recipient"
+            data-profile-id="all"
+            data-selected={everyoneSelected}
             onclick={() => (recipients = everyoneSelected ? [] : [...TABLE_PLAYER_ORDER])}
           >
             Все
@@ -303,7 +308,9 @@
               class="table-tab"
               class:is-selected={recipients.includes(id)}
               aria-pressed={recipients.includes(id)}
+              data-testid="master-panel-recipient"
               data-profile-id={id}
+              data-selected={recipients.includes(id)}
               onclick={() => toggleRecipient(id)}
             >
               {NAMES[id]}
