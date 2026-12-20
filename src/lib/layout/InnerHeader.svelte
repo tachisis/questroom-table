@@ -45,6 +45,7 @@
         class:is-active={activeRoute === 'scene-editor'}
         aria-current={activeRoute === 'scene-editor' ? 'page' : undefined}
         href="#/scene-editor"
+        data-testid="header-scene-editor-link"
       >
         Редактор сцен
       </a>

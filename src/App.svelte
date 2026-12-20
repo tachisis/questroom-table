@@ -9,6 +9,7 @@
   import { sceneEditorTableStatus } from './lib/features/scene-editor/table-status.svelte.ts'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
+  import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
 
   let sectionVersion = $state(0)
 
@@ -75,7 +76,7 @@
     onlogout={logout}
     onretry={retrySession}
     tableLink={sceneEditorTableLink}
-    footer={isSceneEditor ? sceneEditorFooter : undefined}
+    footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
   >
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
@@ -86,6 +87,10 @@
     {/key}
   </InnerLayout>
 {/if}
+
+{#snippet tableFooter()}
+  <TableSceneLine />
+{/snippet}
 
 {#snippet sceneEditorFooter()}
   <SceneEditorTableBar />

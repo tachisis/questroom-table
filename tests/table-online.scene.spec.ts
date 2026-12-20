@@ -1,0 +1,305 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Page } from '@playwright/test'
+import { test, expect } from './fixtures.ts'
+import type { Database } from '../src/lib/supabase/database.types.ts'
+
+// Scenarios of an active scene on the shared table: the master changes it, Den sees the result without reload.
+// Each test starts its own e2e-* scene and restores Den's card, so the test project stays as it was.
+
+type Client = SupabaseClient<Database>
+const STATS = ['sleep', 'hunger', 'physical', 'mental'] as const
+
+// The browser's own session, so the client acts with the same rights as the page
+async function clientFor(page: Page): Promise<Client> {
+  const url = process.env.VITE_SUPABASE_URL!
+  const storageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
+  const stored = await page.evaluate((key) => localStorage.getItem(key), storageKey)
+  const session: unknown = stored ? JSON.parse(stored) : null
+  if (typeof session !== 'object' || session === null || !('access_token' in session)) {
+    throw new Error('storageState has no Supabase session')
+  }
+  const accessToken = String(session.access_token)
+  return createClient<Database>(url, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
+    accessToken: async () => accessToken,
+  })
+}
+
+async function must<T>(query: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
+  const { data, error } = await query
+  if (error) throw error
+  if (data === null || data === undefined) throw new Error('Supabase returned no data')
+  return data
+}
+
+// For writes without a returned row
+async function run(query: PromiseLike<{ error: unknown }>) {
+  const { error } = await query
+  if (error) throw error
+}
+
+interface Fixture {
+  master: Client
+  den: Client
+  sceneId: string
+  npcId: string
+  photoId: string
+}
+
+// Each test sets up a whole scene and waits for Realtime on two pages
+test.describe.configure({ timeout: 90_000 })
+
+let fixture: Fixture | null = null
+let cleanup: (() => Promise<void>)[] = []
+
+// Every step runs even if an earlier one fails: a scene left active breaks the next runs
+test.afterEach(async () => {
+  const errors: unknown[] = []
+  for (const step of cleanup.reverse()) {
+    try {
+      await step()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  cleanup = []
+  fixture = null
+  if (errors.length) throw new AggregateError(errors, 'e2e cleanup failed, remove e2e-* rows by hand')
+})
+
+// An active scene with one NPC on the table and one visible photo; Den's card and notes come back afterwards
+async function startScene(asMaster: Page, asPlayer: Page): Promise<Fixture> {
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const den = await clientFor(asPlayer)
+  const prefix = `e2e-${Date.now()}-`
+
+  const card = await must(master.from('characters').select('*').eq('profile_id', 'den').single())
+  cleanup.push(async () => {
+    await run(
+      master
+        .from('characters')
+        .update({ sleep: card.sleep, hunger: card.hunger, physical: card.physical, mental: card.mental })
+        .eq('profile_id', 'den'),
+    )
+  })
+  const { data: notes, error: notesError } = await den
+    .from('character_notes')
+    .select('content')
+    .eq('profile_id', 'den')
+    .maybeSingle()
+  if (notesError) throw notesError
+  cleanup.push(async () => {
+    await run(den.from('character_notes').upsert({ profile_id: 'den', content: notes?.content ?? '' }))
+  })
+
+  const location = await must(
+    master
+      .from('locations')
+      .insert({ title: `${prefix}location` })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(async () => {
+    await run(master.from('locations').delete().eq('id', location.id))
+  })
+  const npc = await must(
+    master
+      .from('npcs')
+      .insert({ name: `${prefix}npc`, occupation: 'e2e', sleep: 5 })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(async () => {
+    await run(master.from('npcs').delete().eq('id', npc.id))
+  })
+  const scene = await must(
+    master
+      .from('scenes')
+      .insert({ location_id: location.id, title: `${prefix}scene` })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(async () => {
+    const { data } = await master.from('scenes').select('status').eq('id', scene.id).maybeSingle()
+    if (data?.status === 'active') await run(master.rpc('complete_active_scene'))
+    if (data) await run(master.rpc('delete_scene', { p_scene_id: scene.id }))
+  })
+  await run(master.from('scene_npcs').insert({ scene_id: scene.id, npc_id: npc.id }))
+  // No file behind the path: the strip shows a placeholder, which is enough for visibility checks
+  const photo = await must(
+    master
+      .from('scene_photos')
+      .insert({ scene_id: scene.id, storage_path: `scenes/${scene.id}/e2e.webp`, caption: `${prefix}photo` })
+      .select('id')
+      .single(),
+  )
+  await run(master.rpc('start_scene', { p_scene_id: scene.id }))
+
+  await expect(asPlayer.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'active')
+  await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'active')
+  fixture = { master, den, sceneId: scene.id, npcId: npc.id, photoId: photo.id }
+  return fixture
+}
+
+function stat(page: Page, name: (typeof STATS)[number]) {
+  return page.getByTestId('character-pane').locator(`[data-testid="character-stat"][data-stat="${name}"]`)
+}
+
+async function openPanelTab(asMaster: Page, tab: 'scene' | 'characters' | 'notes') {
+  const panel = asMaster.getByTestId('master-panel')
+  if (!(await panel.isVisible())) await asMaster.getByTestId('master-panel-toggle').click()
+  await asMaster.locator(`[data-testid="master-panel-tab"][data-tab="${tab}"]`).click()
+  await expect(panel).toHaveAttribute('data-tab', tab)
+}
+
+test('«Завершить сцену» срабатывает со второго нажатия, сохраняет строку сцены и возвращает Дэна к ожиданию', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId } = await startScene(asMaster, asPlayer)
+  const line = `e2e строка ${Date.now()}`
+
+  await asMaster.getByTestId('scene-line-field').fill(line)
+  const endButton = asMaster.getByTestId('end-scene-button')
+  await endButton.click()
+  await expect(endButton).toHaveAttribute('data-confirm', 'true')
+  await expect(asPlayer.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'active')
+  // The second press comes before the 500 ms autosave: the text must still reach the scene
+  await endButton.click()
+
+  await expect(asPlayer.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')
+  await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')
+  const scene = await must(master.from('scenes').select('status, scene_line_text').eq('id', sceneId).single())
+  expect(scene).toEqual({ status: 'completed', scene_line_text: line })
+})
+
+test('строка сцены и NPC на столе доходят до Дэна без перезагрузки', async ({ asMaster, asPlayer }) => {
+  const { npcId } = await startScene(asMaster, asPlayer)
+  const line = `e2e строка ${Date.now()}`
+
+  await asMaster.getByTestId('scene-line-field').fill(line)
+  await asMaster.getByTestId('scene-line-field').press('Enter')
+  await expect(asPlayer.getByTestId('scene-line-text')).toHaveText(line)
+
+  const npcOption = asPlayer.locator(`[data-testid="character-npc-select"] option[value="${npcId}"]`)
+  await expect(npcOption).toHaveCount(0)
+  await openPanelTab(asMaster, 'scene')
+  await asMaster.locator(`[data-testid="master-panel-npc-remove"]`).first().click()
+  await expect(asMaster.locator('[data-testid="master-panel-npc-remove"]')).toHaveCount(0)
+  await asMaster.getByTestId('master-panel-npc-menu').click()
+  await asMaster.locator(`[data-testid="master-panel-npc-option"][data-npc-id="${npcId}"]`).click()
+  await expect(asMaster.locator('[data-testid="master-panel-npc-remove"]')).toHaveCount(1)
+})
+
+test('скрытое мастером фото пропадает у Дэна, даже открытое', async ({ asMaster, asPlayer }) => {
+  const { photoId } = await startScene(asMaster, asPlayer)
+  const playerThumb = asPlayer.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`)
+
+  await playerThumb.click()
+  await expect(asPlayer.getByTestId('photo-viewer')).toBeVisible()
+
+  await openPanelTab(asMaster, 'scene')
+  await asMaster.locator(`[data-photo-id="${photoId}"] [data-testid="master-panel-photo-visibility"]`).click()
+  await expect(asMaster.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`)).toHaveAttribute(
+    'data-hidden',
+    'true',
+  )
+
+  await expect(playerThumb).toHaveCount(0)
+  await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
+
+  await asMaster.locator(`[data-photo-id="${photoId}"] [data-testid="master-panel-photo-visibility"]`).click()
+  await expect(playerThumb).toBeVisible()
+})
+
+test('показатели: Дэн видит только свою карточку, мастер меняет точками, «±» и массово из панели', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  await startScene(asMaster, asPlayer)
+
+  // Den: only his own card, read-only stats
+  await expect(asPlayer.getByTestId('character-tab')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('character-npc-select')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('character-card')).toHaveAttribute('data-profile-id', 'den')
+  await expect(asPlayer.getByTestId('character-stat-dot')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('character-stat-step')).toHaveCount(0)
+
+  await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
+  await expect(asMaster.getByTestId('character-card')).toHaveAttribute('data-profile-id', 'den')
+
+  await stat(asMaster, 'sleep').locator('[data-testid="character-stat-dot"][data-dot="3"]').click()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '3')
+  await stat(asMaster, 'sleep').locator('[data-testid="character-stat-step"][data-delta="1"]').click()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '4')
+
+  // Bounds: + is unavailable at 10, − at 1
+  // A click on the dot of the current value lowers it by one, so 10 is reached from 9 with +
+  await stat(asMaster, 'physical').locator('[data-testid="character-stat-dot"][data-dot="9"]').click()
+  await expect(stat(asMaster, 'physical')).toHaveAttribute('data-value', '9')
+  await stat(asMaster, 'physical').locator('[data-testid="character-stat-step"][data-delta="1"]').click()
+  await expect(stat(asMaster, 'physical').locator('[data-testid="character-stat-step"][data-delta="1"]')).toBeDisabled()
+  await stat(asMaster, 'mental').locator('[data-testid="character-stat-dot"][data-dot="1"]').click()
+  await expect(stat(asMaster, 'mental').locator('[data-testid="character-stat-step"][data-delta="-1"]')).toBeDisabled()
+  await expect(stat(asPlayer, 'physical')).toHaveAttribute('data-value', '10')
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-value', '1')
+
+  // Mass +1 for Den only
+  await stat(asMaster, 'hunger').locator('[data-testid="character-stat-dot"][data-dot="5"]').click()
+  await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '5')
+  await openPanelTab(asMaster, 'characters')
+  await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="all"]').click()
+  await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="den"]').click()
+  await expect(asMaster.locator('[data-testid="master-panel-recipient"][data-selected="true"]')).toHaveCount(1)
+  await asMaster.locator('[data-testid="master-panel-stat-step"][data-stat="hunger"][data-delta="1"]').click()
+  await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '6')
+})
+
+test('заметки: Дэн пишет свои, мастер читает их без правки и пишет заметки NPC', async ({ asMaster, asPlayer }) => {
+  const { npcId } = await startScene(asMaster, asPlayer)
+  const text = `e2e заметка ${Date.now()}`
+
+  const playerNotes = asPlayer.getByTestId('character-notes')
+  await expect(playerNotes).toHaveAttribute('data-editable', 'true')
+  await expect(playerNotes).not.toHaveAttribute('readonly')
+  await playerNotes.fill(text)
+  await playerNotes.blur()
+
+  await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
+  const masterNotes = asMaster.getByTestId('character-notes')
+  await expect(masterNotes).toHaveAttribute('data-editable', 'false')
+  await expect(masterNotes).toHaveText(text)
+
+  await asMaster.getByTestId('character-npc-select').selectOption(npcId)
+  await expect(asMaster.getByTestId('character-card')).toHaveAttribute('data-kind', 'npc')
+  await expect(masterNotes).toHaveAttribute('data-editable', 'true')
+  await masterNotes.fill(`${text} npc`)
+  await masterNotes.blur()
+  await expect
+    .poll(async () => (await must(fixture!.master.from('npc_notes').select('content').eq('npc_id', npcId))).length)
+    .toBe(1)
+})
+
+test('права в базе: Дэн не пишет чужой бросок, не меняет показатели и не читает заметки мастера', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, den, sceneId, npcId } = await startScene(asMaster, asPlayer)
+  await run(master.from('npc_notes').upsert({ npc_id: npcId, content: 'e2e секрет NPC' }))
+  await run(master.from('scene_master_notes').upsert({ scene_id: sceneId, content: 'e2e секрет сцены' }))
+
+  const foreignRoll = await den.from('rolls').insert({ profile_id: 'master', value: 20 })
+  expect(foreignRoll.error).not.toBeNull()
+  const npcStat = await den.rpc('set_npc_stat', { p_npc_id: npcId, p_stat: 'sleep', p_value: 1 })
+  expect(npcStat.error).not.toBeNull()
+  const message = await den.from('phone_messages').insert({ recipient_profile_id: 'den', body: 'e2e' })
+  expect(message.error).not.toBeNull()
+
+  const before = await must(den.from('characters').select('sleep').eq('profile_id', 'den').single())
+  await den.rpc('adjust_player_stat', { p_profile_ids: ['den'], p_stat: 'sleep', p_delta: before.sleep > 1 ? -1 : 1 })
+  const after = await must(den.from('characters').select('sleep').eq('profile_id', 'den').single())
+  expect(after.sleep).toBe(before.sleep)
+
+  expect(await must(den.from('npc_notes').select('content'))).toEqual([])
+  expect(await must(den.from('scene_master_notes').select('content'))).toEqual([])
+})

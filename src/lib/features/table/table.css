@@ -1,0 +1,271 @@
+/* Shared pieces of the game table: panes, labels, block titles, note fields, selects and close buttons.
+   Type scale and spacing: docs/game-table.md, «Оформление». */
+
+.table-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface-panel);
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent),
+    0 30px 80px var(--shadow-depth);
+  backdrop-filter: blur(6px) saturate(1.1);
+
+  /* the login dialog border, muted and still */
+  > .iridescent-border {
+    z-index: 1;
+    opacity: 0.25;
+    animation: none;
+
+    --angle: 200deg;
+  }
+}
+
+.table-scroll {
+  overflow: hidden auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.table-label {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font: 500 11px/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  b {
+    color: var(--cyan-text);
+    font-weight: 500;
+  }
+}
+
+.table-block-title {
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-title);
+  font: 500 16px/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  b {
+    color: var(--cyan-text);
+    font-weight: 500;
+  }
+}
+
+.table-notes-box {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-input);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: 400 13px/1.45 var(--font-text);
+  white-space: pre-line;
+  outline: none;
+  resize: none;
+}
+
+textarea.table-notes-box {
+  white-space: pre-wrap;
+}
+
+textarea.table-notes-box:focus {
+  box-shadow:
+    inset 0 0 0 1px var(--cyan),
+    0 0 0 3px color-mix(in srgb, var(--cyan) 15%, transparent);
+}
+
+.table-notes-box::placeholder {
+  color: var(--text-faint);
+}
+
+.table-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  select {
+    width: 100%;
+    height: 32px;
+    padding: 0 32px 0 34px;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: var(--surface-input);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text-2);
+    cursor: pointer;
+    font: 400 13px/1 var(--font-text);
+    outline: none;
+    transition:
+      box-shadow 0.2s,
+      color 0.2s;
+    appearance: none;
+  }
+
+  select:focus-visible {
+    box-shadow:
+      inset 0 0 0 1px var(--cyan),
+      0 0 0 3px color-mix(in srgb, var(--cyan) 15%, transparent);
+  }
+
+  select.is-selected {
+    background: var(--surface-selected);
+    box-shadow:
+      inset 0 0 0 1px var(--red),
+      0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
+    color: var(--text-strong);
+  }
+
+  option {
+    background: var(--surface-disabled);
+    color: var(--text);
+  }
+
+  svg {
+    position: absolute;
+    right: 10px;
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .table-select-icon {
+    right: auto;
+    left: 10px;
+    width: 16px;
+    height: 16px;
+  }
+
+  select.is-selected ~ .table-select-icon {
+    color: var(--text-strong);
+  }
+}
+
+.table-close-button {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-2) 25%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    color 0.2s;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* the hit area reaches 44 px */
+.table-close-button::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.table-close-button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* tabs and player chips: the selected one is red */
+.table-tab {
+  height: 32px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--surface-tile);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
+  color: var(--text-2);
+  cursor: pointer;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    box-shadow 0.25s,
+    color 0.25s;
+}
+
+.table-tab:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.table-tab.is-selected {
+  background: var(--surface-selected);
+  box-shadow:
+    inset 0 0 0 1px var(--red),
+    0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
+  color: var(--text-strong);
+}
+
+.table-tab:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.table-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .table-select {
+    select:hover {
+      box-shadow: inset 0 0 0 1px var(--cyan);
+    }
+  }
+
+  .table-close-button:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--cyan),
+      0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+    color: var(--text-strong);
+  }
+
+  .table-tab:hover:not(:disabled, .is-selected) {
+    box-shadow:
+      inset 0 0 0 1px var(--cyan),
+      0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+    color: var(--text-strong);
+  }
+}

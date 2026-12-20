@@ -129,6 +129,7 @@ src/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
       presence.svelte.ts участники за столом через Presence
       table-state.svelte.ts состояние сцены и строка стола через Realtime
+      game-table.svelte.ts  данные стола: сцена, карты, фото, NPC, персонажи, заметки, броски
     router/
       router.svelte.ts   адрес раздела после #
     supabase/
@@ -139,6 +140,7 @@ src/
       profiles.ts        запросы к таблице profiles
       table-state.ts     чтение единственной строки table_state
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
+      game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
     viewport/
       viewport.svelte.ts проверка минимального размера окна
     layout/
@@ -158,7 +160,19 @@ src/
       login/
         LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
-        TableScreen.svelte игровой стол
+        TableScreen.svelte        игровой стол: три колонки, карта или фото, бросок
+        TableCharacterPane.svelte карточка персонажа, показатели и заметки
+        TableWaitingView.svelte   экран ожидания и запуск сцены
+        TablePhotoStrip.svelte    лента фото сцены
+        TableMasterPanel.svelte   панель мастера
+        TableRollsPane.svelte     бросок d20 и журнал
+        TableSceneLine.svelte     строка сцены внизу стола
+        TableDie.svelte           слой 3D-кубика поверх центра стола
+        d20-die.ts                3D-кубик d20: Three.js и физика cannon-es
+        dice.ts                   честный d20 без анимации (запасной вариант)
+        note-draft.svelte.ts      автосохранение текстовых полей
+        table-assets.svelte.ts    картинки из приватного Storage
+        table.css                 общие стили стола
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
@@ -192,7 +206,7 @@ docs/                    спецификации, дизайн-система, 
 
 **Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
 
-**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
+**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Стор `game-table.svelte.ts` так же перечитывает сцену, персонажей, заметки и броски по событиям их таблиц. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 
