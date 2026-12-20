@@ -36,6 +36,21 @@ interface MockState {
     completed_at: string | null
   }[]
   sceneNotes: { scene_id: string; content: string }[]
+  photos: {
+    id: string
+    scene_id: string
+    storage_path: string
+    caption: string
+    hidden: boolean
+    sort_order: number
+    created_at: string
+  }[]
+  photoPatches: number
+  photoPatchDelayMs: number
+  uploadedPaths: string[]
+  removedPaths: string[]
+  failNextMapInsert: boolean
+  failStorageRemove: boolean
   sceneInserts: number
   failNextSceneNotes: boolean
   failNextReload: boolean
@@ -99,6 +114,13 @@ function createMockState(): MockState {
       },
     ],
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
+    photos: [],
+    photoPatches: 0,
+    photoPatchDelayMs: 0,
+    uploadedPaths: [],
+    removedPaths: [],
+    failNextMapInsert: false,
+    failStorageRemove: false,
     sceneInserts: 0,
     failNextSceneNotes: false,
     failNextReload: false,
@@ -138,7 +160,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'scenes') return json(state.scenes)
       if (path === 'scene_master_notes') return json(state.sceneNotes)
       if (path === 'scene_history_snapshots') return json([])
-      if (path === 'scene_photos') return json([])
+      if (path === 'scene_photos') return json(state.photos)
       if (path === 'scene_npcs') return json([])
     }
 
@@ -206,6 +228,34 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json(created, 201)
     }
 
+    if (path === 'scene_photos' && method === 'PATCH') {
+      state.photoPatches += 1
+      const id = url.searchParams.get('id')?.replace('eq.', '')
+      const body = request.postDataJSON() as Partial<MockState['photos'][number]>
+      await new Promise((resolve) => setTimeout(resolve, state.photoPatchDelayMs))
+      const updated = state.photos.find((photo) => photo.id === id)
+      if (!updated) return json({ code: 'PGRST116', message: 'Not found' }, 406)
+      Object.assign(updated, body)
+      return json(updated)
+    }
+
+    if (path === 'location_maps' && method === 'POST') {
+      if (state.failNextMapInsert) {
+        state.failNextMapInsert = false
+        return json({ code: '400', message: 'Map insert failed' }, 400)
+      }
+      const body = request.postDataJSON() as Omit<MockState['maps'][number], 'created_at'>
+      const created = { ...body, created_at: new Date().toISOString() }
+      state.maps.push(created)
+      return json(created, 201)
+    }
+
+    if (path === 'location_maps' && method === 'DELETE') {
+      const id = url.searchParams.get('id')?.replace('eq.', '')
+      state.maps = state.maps.filter((map) => map.id !== id)
+      return json([])
+    }
+
     if (path === 'rpc/restore_scene' && method === 'POST') {
       const body = request.postDataJSON() as { p_scene_id: string }
       const target = state.scenes.find((scene) => scene.id === body.p_scene_id)
@@ -226,7 +276,33 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
 
     await route.continue()
   })
+
+  await page.route(`${process.env.VITE_SUPABASE_URL!}/storage/v1/**`, async (route: Route) => {
+    const request = route.request()
+    const method = request.method()
+    if (method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG_BASE64, 'base64') })
+    }
+    if (method === 'POST') {
+      const objectPath = new URL(request.url()).pathname.replace(/^.*\/storage\/v1\/object\/[^/]+\//, '')
+      state.uploadedPaths.push(objectPath)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: objectPath }) })
+    }
+    if (method === 'DELETE') {
+      if (state.failStorageRemove) {
+        return route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"Remove failed"}' })
+      }
+      const { prefixes } = request.postDataJSON() as { prefixes: string[] }
+      state.removedPaths.push(...prefixes)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    }
+    await route.continue()
+  })
 }
+
+// 4 × 4 opaque red PNG
+const TINY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP4z8AARwzEcQCukw/x0F8jngAAAABJRU5ErkJggg=='
 
 test('игрок не видит редактор по #/scene-editor даже до загрузки profileId', async ({ asPlayer }) => {
   await asPlayer.addInitScript(() => {
@@ -497,4 +573,116 @@ test('«Назад» на запись из прошлой загрузки ст
   await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   expect(beforeUnloadDialogs).toBe(0)
+})
+
+test('подпись фото и «Скрыть от игроков» сразу после неё сохраняются обе, без лишних запросов', async ({
+  asMaster,
+}) => {
+  const state = createMockState()
+  state.photos = [
+    {
+      id: 'photo-1',
+      scene_id: 'scene-1',
+      storage_path: 'scenes/scene-1/photo-1.webp',
+      caption: 'Старая подпись',
+      hidden: false,
+      sort_order: 0,
+      created_at: '2026-12-17T12:00:00.000Z',
+    },
+  ]
+  // A slow caption save used to lock the editor and swallow the click on the visibility button
+  state.photoPatchDelayMs = 400
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  const photo = asMaster.locator('[data-testid="scene-editor-photo"][data-photo-id="photo-1"]')
+
+  // Blur without a change sends nothing
+  await photo.getByTestId('scene-editor-photo-caption').focus()
+  await photo.getByTestId('scene-editor-photo-caption').blur()
+
+  await photo.getByTestId('scene-editor-photo-caption').fill('Пустой зал')
+  await photo.getByTestId('scene-editor-photo-visibility').click()
+
+  await expect(photo).toHaveAttribute('data-hidden', 'true')
+  expect(state.photos[0]).toMatchObject({ caption: 'Пустой зал', hidden: true })
+  expect(state.photoPatches).toBe(2)
+})
+
+test('карта загружается в хранилище и удаляется вместе с файлом', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-locations').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="loc-1"]').click()
+  await asMaster.getByTestId('scene-editor-map-new-label').fill('Вход')
+  await asMaster.getByTestId('scene-editor-map-upload-input').setInputFiles({
+    name: 'map.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(TINY_PNG_BASE64, 'base64'),
+  })
+
+  const map = asMaster.getByTestId('scene-editor-map')
+  await expect(map).toHaveCount(1)
+  expect(state.uploadedPaths).toHaveLength(1)
+  expect(state.uploadedPaths[0]).toMatch(/^locations\/loc-1\/[0-9a-f-]+\.(webp|jpg)$/)
+  expect(state.maps.find((item) => item.storage_path === state.uploadedPaths[0])?.label).toBe('Вход')
+
+  await map.getByTestId('scene-editor-map-delete').click()
+  await expect(map).toHaveCount(0)
+  expect(state.removedPaths).toEqual(state.uploadedPaths)
+})
+
+test('если запись карты не создалась и файл не удалился, мастер видит обе ошибки', async ({ asMaster }) => {
+  const state = createMockState()
+  state.failNextMapInsert = true
+  state.failStorageRemove = true
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-locations').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="loc-1"]').click()
+  await asMaster.getByTestId('scene-editor-map-new-label').fill('Вход')
+  await asMaster.getByTestId('scene-editor-map-upload-input').setInputFiles({
+    name: 'map.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(TINY_PNG_BASE64, 'base64'),
+  })
+
+  const message = asMaster.getByTestId('scene-editor-map-upload-message')
+  await expect(message).toHaveAttribute('data-status', 'error')
+  await expect(message).toContainText('не удалось удалить из хранилища')
+  await expect(asMaster.getByTestId('scene-editor-map')).toHaveCount(0)
+})
+
+test('prepareImage укладывает вытянутое изображение в лимит и не сжимает сторону до нуля', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const result = await asMaster.evaluate(async () => {
+    const modulePath = '/questroom-table/src/lib/features/scene-editor/image-processing.ts'
+    const { prepareImage } = (await import(
+      /* @vite-ignore */ modulePath
+    )) as typeof import('../src/lib/features/scene-editor/image-processing.ts')
+    // Random noise barely compresses, so the size loop has to shrink a 2 px high strip
+    const canvas = document.createElement('canvas')
+    canvas.width = 3000
+    canvas.height = 2
+    const context = canvas.getContext('2d')!
+    const pixels = context.createImageData(3000, 2)
+    for (let index = 0; index < pixels.data.length; index += 1) pixels.data[index] = Math.random() * 255
+    context.putImageData(pixels, 0, 0)
+    const source = await new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), 'image/png'))
+    const prepared = await prepareImage(new File([source], 'strip.png', { type: 'image/png' }), {
+      maxBytes: 1500,
+      maxDimension: 3000,
+    })
+    const bitmap = await createImageBitmap(prepared)
+    return { size: prepared.size, type: prepared.type, width: bitmap.width, height: bitmap.height }
+  })
+
+  expect(result.size).toBeLessThanOrEqual(1500)
+  expect(result.type).toMatch(/^image\/(webp|jpeg)$/)
+  expect(result.height).toBeGreaterThanOrEqual(1)
+  expect(result.width).toBeGreaterThan(result.height)
 })

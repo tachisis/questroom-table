@@ -9,6 +9,7 @@ export type SceneEditorScene = Tables<'scenes'>
 export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
 export type SceneEditorSceneNpc = Tables<'scene_npcs'>
+export type SceneEditorAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
 
 export interface SceneEditorData {
   locations: SceneEditorLocation[]
@@ -136,6 +137,57 @@ export async function updateSceneEditorLocation(
   return unwrap<SceneEditorLocation>(client.from('locations').update(changes).eq('id', id).select('*').single())
 }
 
+export async function uploadSceneEditorAsset(
+  client: SupabaseClient<Database>,
+  bucket: SceneEditorAssetBucket,
+  path: string,
+  file: File,
+): Promise<void> {
+  const { error } = await client.storage.from(bucket).upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  })
+  if (error) throw toSceneEditorError(error)
+}
+
+export async function downloadSceneEditorAsset(
+  client: SupabaseClient<Database>,
+  bucket: SceneEditorAssetBucket,
+  path: string,
+): Promise<Blob> {
+  const { data, error } = await client.storage.from(bucket).download(path)
+  if (error) throw toSceneEditorError(error)
+  return data
+}
+
+export async function removeSceneEditorAsset(
+  client: SupabaseClient<Database>,
+  bucket: SceneEditorAssetBucket,
+  path: string,
+): Promise<void> {
+  const { error } = await client.storage.from(bucket).remove([path])
+  if (error) throw toSceneEditorError(error)
+}
+
+export async function createSceneEditorMap(
+  client: SupabaseClient<Database>,
+  values: TablesInsert<'location_maps'>,
+): Promise<SceneEditorMap> {
+  return unwrap<SceneEditorMap>(client.from('location_maps').insert(values).select('*').single())
+}
+
+export async function updateSceneEditorMap(
+  client: SupabaseClient<Database>,
+  id: string,
+  changes: TablesUpdate<'location_maps'>,
+): Promise<SceneEditorMap> {
+  return unwrap<SceneEditorMap>(client.from('location_maps').update(changes).eq('id', id).select('*').single())
+}
+
+export async function deleteSceneEditorMap(client: SupabaseClient<Database>, id: string): Promise<void> {
+  await run(client.from('location_maps').delete().eq('id', id))
+}
+
 export async function createSceneEditorNpc(
   client: SupabaseClient<Database>,
   values: TablesInsert<'npcs'>,
@@ -149,6 +201,25 @@ export async function updateSceneEditorNpc(
   changes: TablesUpdate<'npcs'>,
 ): Promise<SceneEditorNpc> {
   return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*').single())
+}
+
+export async function createSceneEditorPhoto(
+  client: SupabaseClient<Database>,
+  values: TablesInsert<'scene_photos'>,
+): Promise<SceneEditorPhoto> {
+  return unwrap<SceneEditorPhoto>(client.from('scene_photos').insert(values).select('*').single())
+}
+
+export async function updateSceneEditorPhoto(
+  client: SupabaseClient<Database>,
+  id: string,
+  changes: TablesUpdate<'scene_photos'>,
+): Promise<SceneEditorPhoto> {
+  return unwrap<SceneEditorPhoto>(client.from('scene_photos').update(changes).eq('id', id).select('*').single())
+}
+
+export async function deleteSceneEditorPhoto(client: SupabaseClient<Database>, id: string): Promise<void> {
+  await run(client.from('scene_photos').delete().eq('id', id))
 }
 
 export async function saveSceneEditorNpcNotes(client: SupabaseClient<Database>, npcId: string, content: string) {

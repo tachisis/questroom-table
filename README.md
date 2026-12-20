@@ -150,6 +150,7 @@ src/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
       OnlinePlayers.svelte онлайн-список пяти профилей
+      ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
@@ -162,6 +163,7 @@ src/
         SceneEditorNavigator.svelte навигация и список записей
         SceneEditorWorkspace.svelte формы и центральная область
         SceneEditorSummary.svelte сводка и действия
+        image-processing.ts          подготовка изображений под лимиты Storage
         validation.ts                проверка характеристик NPC
         scene-editor.css             стили раздела редактора
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
