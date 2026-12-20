@@ -7,8 +7,8 @@
 | Папка | Что лежит | Что можно импортировать |
 | --- | --- | --- |
 | `supabase/` | `client.ts` — единственный `createClient<Database>` с таймаутом запросов 10 с; `errors.ts` — `AppError` и `toAppError`; `database.types.ts` — сгенерированные типы базы | `@supabase/supabase-js` |
-| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`) | типы и ошибки из `supabase/` |
-| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
+| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts` | типы и ошибки из `supabase/` |
+| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `SmallWindowNotice` | `ui/`, `viewport/` |
 | `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`. Связывают клиент, репозитории и компоненты | всё выше |
 | `stores/` | реактивное состояние сессии, Presence и стола: `auth.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts` | `supabase/`, `repositories/` |
@@ -22,6 +22,7 @@
 - **Компоненты не вызывают `.from()`, `.rpc()` и `.storage` напрямую.** Запрос к таблице, функции или бакету — функция в `repositories/`, экран вызывает её.
 - **Репозиторий** принимает клиент первым аргументом (`SupabaseClient<Database>`), возвращает `Promise<T>` с готовыми данными и при ошибке бросает `AppError`. Пишем только те функции, которые нужны экрану сейчас.
 - **`ui/` без Supabase и сторов.** Поэтому компоненты из `ui/` можно показать в Storybook без сервера.
+- `ui/ImageUpload.svelte` только выбирает файл и показывает превью; обработку, ограничения, загрузку в Storage и обновление записей выполняет feature через `repositories/`.
 - **Таблиц, колонок и функций, которых нет в `supabase/migrations/`, не придумываем.** Типы берём из `database.types.ts`; узкие типы (например, `scenes.status` как `'ready' | 'active' | 'completed'`) задаёт репозиторий, сверив значения с SQL.
 - `stores/auth.svelte.ts` владеет сессией, входом, выходом и единственной подпиской `onAuthStateChange`; экран входа вызывает методы стора, а раскладка читает его состояние.
 - Подписки Realtime — функции `initX()` в `stores/`, без побочных эффектов при импорте. Контейнер экрана вызывает их в `$effect` и возвращает cleanup-функцию стора из эффекта; компоненты `ui/` каналы не открывают.

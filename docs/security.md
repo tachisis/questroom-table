@@ -48,6 +48,7 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 
 - Ограничивающие (`restrictive`) политики на `storage.objects` для `select`, `insert`, `delete` пускают к этим бакетам только `authenticated` и только если `can_read_questroom_asset`, `can_insert_questroom_asset`, `can_delete_questroom_asset` вернули `true`. Так широкая политика Storage, если она когда-то появится, бакеты не откроет.
 - `update` на этих бакетах запрещён ограничивающей политикой: файлы не перезаписываются, новый файл грузится по новому пути ([decisions.md](decisions.md), 2026-12-15).
+- Портрет NPC загружается по пути `npcs/{npc_id}-{upload_id}.{ext}`. Политика удаления распознаёт UUID в начале имени и не позволяет удалить текущий портрет NPC, участвующего в готовой, активной или завершённой сцене.
 - Функции `can_*_questroom_asset` выданы и `anon`, но сразу возвращают `false`, если роль не `authenticated`.
 
 ## Realtime

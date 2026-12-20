@@ -1,5 +1,6 @@
 <script lang="ts">
   import { areNpcStatsValid, isValidNpcStat, type NpcStats } from './validation.ts'
+  import ImageUpload from '../../ui/ImageUpload.svelte'
 
   type EditorTab = 'scenes' | 'locations' | 'npcs' | 'history'
   interface Tab {
@@ -10,6 +11,22 @@
   interface Option {
     id: string
     title: string
+  }
+  interface MapItem {
+    id: string
+    label: string
+    storagePath: string
+    previewUrl: string | null
+    canEdit: boolean
+    canDelete: boolean
+  }
+  interface PhotoItem {
+    id: string
+    caption: string
+    storagePath: string
+    previewUrl: string | null
+    hidden: boolean
+    canDelete: boolean
   }
   type StatKey = keyof NpcStats
   interface Props {
@@ -22,15 +39,33 @@
     masterNotes: string
     locations: Option[]
     maps: Option[]
+    mapItems: MapItem[]
+    photoItems: PhotoItem[]
     locationId: string
     selectedMapId: string
     stats: NpcStats
+    isPersisted: boolean
+    imageFile: File | null
+    imageBusy: boolean
+    imageError: string
+    mapLabel: string
+    photoCaption: string
+    portraitPreviewUrl: string | null
+    portraitExists: boolean
+    canEditPortrait: boolean
     readOnly: boolean
     onCreateDraft: () => void
     onFieldInput: () => void
     onFieldBlur: (event: FocusEvent) => void
     onLocationChange: () => void
     onDiscreteChange: () => void
+    onImageSelect: (file: File) => void
+    onDeleteMap: (mapId: string) => void
+    onSaveMapLabel: (mapId: string, label: string) => void
+    onDeletePhoto: (photoId: string) => void
+    onSavePhotoCaption: (photoId: string, caption: string) => void
+    onTogglePhoto: (photoId: string, hidden: boolean) => void
+    onRemovePortrait: () => void
   }
   let {
     selectedTab,
@@ -42,15 +77,33 @@
     masterNotes = $bindable(''),
     locations,
     maps,
+    mapItems,
+    photoItems,
     locationId = $bindable(''),
     selectedMapId = $bindable(''),
     stats = $bindable<NpcStats>(),
+    isPersisted,
+    imageFile = $bindable<File | null>(null),
+    imageBusy,
+    imageError,
+    mapLabel = $bindable(''),
+    photoCaption = $bindable(''),
+    portraitPreviewUrl,
+    portraitExists,
+    canEditPortrait,
     readOnly,
     onCreateDraft,
     onFieldInput,
     onFieldBlur,
     onLocationChange,
     onDiscreteChange,
+    onImageSelect,
+    onDeleteMap,
+    onSaveMapLabel,
+    onDeletePhoto,
+    onSavePhotoCaption,
+    onTogglePhoto,
+    onRemovePortrait,
   }: Props = $props()
 
   const npcStatsValid = $derived(areNpcStatsValid(stats))
@@ -157,12 +210,79 @@
             <span class="scene-editor-section-index">03</span>
             <h3>Фото и NPC</h3>
           </div>
+          <div class="scene-editor-media-editor">
+            <label class="scene-editor-field">
+              <span>Подпись фото</span>
+              <input
+                data-testid="scene-editor-photo-caption-input"
+                bind:value={photoCaption}
+                placeholder="Например, «Пустой зал»"
+                disabled={!isPersisted || readOnly || imageBusy}
+              />
+            </label>
+            <ImageUpload
+              label="Добавить фото сцены"
+              helperText={isPersisted ? 'JPG, PNG или WebP · до 50 КБ' : 'Сначала сохрани сцену'}
+              testId="scene-editor-photo-upload"
+              aspectRatio="16 / 9"
+              bind:file={imageFile}
+              disabled={!isPersisted || readOnly || imageBusy}
+              isLoading={imageBusy}
+              errorMessage={imageError}
+              onFileSelect={onImageSelect}
+            />
+          </div>
+          {#if photoItems.length}
+            <div class="scene-editor-photo-list">
+              {#each photoItems as photo (photo.id)}
+                <article
+                  class="scene-editor-photo-item"
+                  class:is-hidden={photo.hidden}
+                  data-testid="scene-editor-photo"
+                  data-photo-id={photo.id}
+                  data-hidden={photo.hidden}
+                >
+                  {#if photo.previewUrl}
+                    <img src={photo.previewUrl} alt={photo.caption || 'Фотография сцены'} />
+                  {:else}
+                    <span class="scene-editor-photo-missing">///</span>
+                  {/if}
+                  <label class="scene-editor-field">
+                    <span>{photo.hidden ? 'Подпись · скрыто от игроков' : 'Подпись'}</span>
+                    <input
+                      data-testid="scene-editor-photo-caption"
+                      value={photo.caption}
+                      disabled={readOnly || imageBusy}
+                      onblur={(event) => onSavePhotoCaption(photo.id, event.currentTarget.value)}
+                    />
+                  </label>
+                  <div class="scene-editor-media-actions">
+                    <button
+                      class="scene-editor-media-action"
+                      data-testid="scene-editor-photo-visibility"
+                      type="button"
+                      disabled={readOnly || imageBusy}
+                      aria-pressed={!photo.hidden}
+                      onclick={() => onTogglePhoto(photo.id, !photo.hidden)}
+                    >
+                      {photo.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
+                    </button>
+                    <button
+                      class="scene-editor-media-action is-danger"
+                      data-testid="scene-editor-photo-delete"
+                      type="button"
+                      disabled={!photo.canDelete || imageBusy}
+                      title={photo.canDelete ? '' : 'Удалять фото можно только в готовой сцене'}
+                      onclick={() => onDeletePhoto(photo.id)}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                </article>
+              {/each}
+            </div>
+          {/if}
           <div class="scene-editor-form-pair">
-            <button class="scene-editor-empty-module" type="button" disabled>
-              <span class="scene-editor-module-icon" aria-hidden="true">▧</span>
-              <div><strong>Фотографии сцены</strong><span>0 добавлено</span></div>
-              <span class="scene-editor-empty-count">+</span>
-            </button>
             <button class="scene-editor-empty-module" type="button" disabled>
               <span class="scene-editor-module-icon" aria-hidden="true">◇</span>
               <div><strong>NPC на столе</strong><span>0 выбрано</span></div>
@@ -222,11 +342,62 @@
             <span class="scene-editor-section-index">02</span>
             <h3>Карты локации</h3>
           </div>
-          <button class="scene-editor-map-placeholder" type="button" disabled>
-            <span aria-hidden="true">＋</span>
-            <strong>Добавить карту</strong>
-            <small>JPG, PNG или WebP · до 70 КБ</small>
-          </button>
+          {#if mapItems.length}
+            <div class="scene-editor-map-list">
+              {#each mapItems as map (map.id)}
+                <article class="scene-editor-map-item" data-testid="scene-editor-map" data-map-id={map.id}>
+                  {#if map.previewUrl}
+                    <img src={map.previewUrl} alt={map.label} />
+                  {:else}
+                    <span class="scene-editor-photo-missing">///</span>
+                  {/if}
+                  <label class="scene-editor-field">
+                    <span>Подпись карты</span>
+                    <input
+                      data-testid="scene-editor-map-label"
+                      value={map.label}
+                      disabled={!map.canEdit || imageBusy}
+                      onblur={(event) => onSaveMapLabel(map.id, event.currentTarget.value)}
+                    />
+                  </label>
+                  <button
+                    class="scene-editor-media-action is-danger"
+                    data-testid="scene-editor-map-delete"
+                    type="button"
+                    disabled={!map.canDelete || imageBusy}
+                    title={map.canDelete ? '' : 'Карта используется сценой и защищена от удаления'}
+                    onclick={() => onDeleteMap(map.id)}
+                  >
+                    Удалить карту
+                  </button>
+                </article>
+              {/each}
+            </div>
+          {/if}
+          <label class="scene-editor-field">
+            <span>Подпись новой карты</span>
+            <input
+              data-testid="scene-editor-map-new-label"
+              bind:value={mapLabel}
+              placeholder="Например, «Вход»"
+              disabled={!isPersisted || readOnly || imageBusy}
+            />
+          </label>
+          <ImageUpload
+            label="Добавить карту"
+            helperText={!isPersisted
+              ? 'Сначала сохрани локацию'
+              : mapLabel.trim()
+                ? 'JPG, PNG или WebP · до 70 КБ · до 1700 px'
+                : 'Укажи подпись, затем выбери файл'}
+            testId="scene-editor-map-upload"
+            aspectRatio="16 / 9"
+            bind:file={imageFile}
+            disabled={!isPersisted || readOnly || imageBusy || !mapLabel.trim()}
+            isLoading={imageBusy}
+            errorMessage={imageError}
+            onFileSelect={onImageSelect}
+          />
         </section>
       {:else if selectedTab === 'npcs'}
         <section class="scene-editor-form-section">
@@ -234,11 +405,24 @@
             <span class="scene-editor-section-index">01</span>
             <h3>Карточка NPC</h3>
           </div>
-          <button class="scene-editor-map-placeholder scene-editor-portrait-placeholder" type="button" disabled>
-            <span aria-hidden="true">◇</span>
-            <strong>Портрет</strong>
-            <small>Изображение до 50 КБ</small>
-          </button>
+          <ImageUpload
+            label="Портрет NPC"
+            helperText={isPersisted
+              ? 'JPG, PNG или WebP · до 50 КБ · пропорция 64 × 84'
+              : 'Сначала сохрани карточку NPC'}
+            testId="scene-editor-npc-portrait-upload"
+            imageSrc={portraitPreviewUrl}
+            hasImage={portraitExists}
+            imageAlt={title ? `Портрет: ${title}` : 'Портрет NPC'}
+            aspectRatio="64 / 84"
+            width="116px"
+            bind:file={imageFile}
+            disabled={!isPersisted || readOnly || !canEditPortrait || imageBusy}
+            isLoading={imageBusy}
+            errorMessage={imageError}
+            onFileSelect={onImageSelect}
+            onRemove={onRemovePortrait}
+          />
           <div class="scene-editor-form-pair">
             <label class="scene-editor-field">
               <span>Имя <i>*</i></span>
