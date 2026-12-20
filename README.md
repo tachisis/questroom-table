@@ -208,6 +208,8 @@ docs/                    спецификации, дизайн-система, 
 - [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/characters.md](docs/characters.md) — библиотека персонажей, досье и связь NPC с игровым столом
+- [docs/materials.md](docs/materials.md) — библиотека локаций и документов, вложения и план миграций
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
