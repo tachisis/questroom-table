@@ -1,4 +1,3 @@
-// Generated from the questroom-test project schema. Do not edit by hand: `npm run gen:types` overwrites this file.
 export type Json =
   | string
   | number
