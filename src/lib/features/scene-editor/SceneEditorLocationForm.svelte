@@ -1,0 +1,248 @@
+<script lang="ts">
+  import SceneEditorDropTile from './SceneEditorDropTile.svelte'
+  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import type { MapItem } from './types.ts'
+
+  interface Props {
+    title: string
+    isPersisted: boolean
+    usageLine: string
+    titleError: boolean
+    historySceneTitle: string
+    liveSceneTitle: string
+    maps: MapItem[]
+    imageBusy: boolean
+    imageError: string
+    onFieldInput: () => void
+    onFieldBlur: (event: FocusEvent) => void
+    onMapFiles: (files: File[]) => void
+    onUploadRejected: (message: string) => void
+    onSaveMapLabel: (mapId: string, label: string) => void
+    onMoveMap: (mapId: string, direction: -1 | 1) => void
+    onDeleteMap: (mapId: string) => void
+  }
+  let {
+    title = $bindable(''),
+    isPersisted,
+    usageLine,
+    titleError,
+    historySceneTitle,
+    liveSceneTitle,
+    maps,
+    imageBusy,
+    imageError,
+    onFieldInput,
+    onFieldBlur,
+    onMapFiles,
+    onUploadRejected,
+    onSaveMapLabel,
+    onMoveMap,
+    onDeleteMap,
+  }: Props = $props()
+
+  const nameLocked = $derived(!!historySceneTitle)
+</script>
+
+<div class="scene-editor-head is-single">
+  <label class="scene-editor-field">
+    <span class="scene-editor-label"><span>Название локации</span><span>{usageLine}</span></span>
+    <input
+      class="scene-editor-input is-title"
+      class:is-error={titleError}
+      data-testid="scene-editor-title-input"
+      bind:value={title}
+      placeholder="Например, «Парк»"
+      disabled={nameLocked}
+      aria-invalid={titleError}
+      oninput={onFieldInput}
+      onblur={onFieldBlur}
+    />
+  </label>
+</div>
+
+{#if nameLocked}
+  <p class="scene-editor-notice is-info" data-testid="scene-editor-history-lock">
+    <SceneEditorIcon name="lock" />
+    <span>
+      Переименовать нельзя: локация есть в истории («{historySceneTitle}»). Карты, которые выбрала завершённая сцена,
+      тоже не правятся.
+    </span>
+  </p>
+{/if}
+{#if liveSceneTitle}
+  <p class="scene-editor-notice" data-testid="scene-editor-live-lock">
+    <SceneEditorIcon name="lock" />
+    <span>
+      Локация в активной сцене «{liveSceneTitle}». Подписи, порядок и удаление карт закрыты, пока сцена не завершится.
+      Новую карту добавить можно.
+    </span>
+  </p>
+{/if}
+
+<section class="scene-editor-block" aria-labelledby="scene-editor-location-maps-title">
+  <div class="scene-editor-block-heading">
+    <h3 class="scene-editor-block-title" id="scene-editor-location-maps-title">Карты локации</h3>
+    <span class="scene-editor-label"><span>{maps.length} · номер = порядок</span></span>
+  </div>
+  <div class="scene-editor-location-form-cards">
+    {#each maps as map, index (map.id)}
+      <div class="scene-editor-location-form-card" data-testid="scene-editor-map" data-map-id={map.id}>
+        <div class="scene-editor-location-form-art">
+          {#if map.previewUrl}
+            <img src={map.previewUrl} alt={map.label} />
+          {:else}
+            <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
+          {/if}
+          <span class="scene-editor-location-form-tag">{map.number} · <span>{map.label}</span></span>
+        </div>
+        <div class="scene-editor-location-form-row">
+          <label class="scene-editor-visually-hidden" for="scene-editor-map-label-{map.id}">
+            Подпись карты {map.number}
+          </label>
+          <input
+            class="scene-editor-input"
+            id="scene-editor-map-label-{map.id}"
+            data-testid="scene-editor-map-label"
+            value={map.label}
+            title={map.canEdit ? '' : map.editReason}
+            disabled={!map.canEdit}
+            onkeydown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+            onblur={(event) => onSaveMapLabel(map.id, event.currentTarget.value)}
+          />
+          <button
+            class="scene-editor-tool is-plain"
+            data-testid="scene-editor-map-move-up"
+            type="button"
+            aria-label="Раньше: {map.label}"
+            title={map.canEdit ? 'Поставить раньше' : map.editReason}
+            disabled={!map.canEdit || index === 0 || !maps[index - 1].canEdit}
+            onclick={() => onMoveMap(map.id, -1)}
+          >
+            <SceneEditorIcon name="left" />
+          </button>
+          <button
+            class="scene-editor-tool is-plain"
+            data-testid="scene-editor-map-move-down"
+            type="button"
+            aria-label="Позже: {map.label}"
+            title={map.canEdit ? 'Поставить позже' : map.editReason}
+            disabled={!map.canEdit || index === maps.length - 1 || !maps[index + 1].canEdit}
+            onclick={() => onMoveMap(map.id, 1)}
+          >
+            <SceneEditorIcon name="right" />
+          </button>
+          <button
+            class="scene-editor-tool"
+            data-testid="scene-editor-map-delete"
+            type="button"
+            aria-label="Удалить карту: {map.label}"
+            title={map.canDelete ? 'Удалить карту' : map.deleteReason}
+            disabled={!map.canDelete || imageBusy}
+            onclick={() => onDeleteMap(map.id)}
+          >
+            <SceneEditorIcon name="trash" />
+          </button>
+        </div>
+        {#if map.meta}<p class="scene-editor-location-form-meta">{map.meta}</p>{/if}
+      </div>
+    {/each}
+    <div class="scene-editor-location-form-card">
+      <SceneEditorDropTile
+        label="Загрузить карту"
+        hint={isPersisted ? 'JPEG, PNG или WebP. Сожмём до 1700 px и 70 КБ' : 'после сохранения локации'}
+        testId="scene-editor-map-upload"
+        wide
+        multiple
+        disabled={!isPersisted}
+        busy={imageBusy}
+        onFiles={onMapFiles}
+        onRejected={onUploadRejected}
+      />
+    </div>
+  </div>
+  {#if imageError}
+    <p
+      class="scene-editor-hint is-error"
+      data-testid="scene-editor-map-upload-message"
+      data-status="error"
+      role="alert"
+    >
+      {imageError}
+    </p>
+  {/if}
+</section>
+
+<style>
+  .scene-editor-location-form-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+
+  .scene-editor-location-form-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .scene-editor-location-form-art {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background:
+      linear-gradient(color-mix(in srgb, var(--cyan) 8%, transparent) 1px, transparent 1px) 0 0 / 12px 12px,
+      linear-gradient(90deg, color-mix(in srgb, var(--cyan) 8%, transparent) 1px, transparent 1px) 0 0 / 12px 12px,
+      var(--bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .scene-editor-location-form-tag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    padding: 6px 8px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    color: var(--text-2);
+    font: 500 11px/1 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    span {
+      color: var(--cyan-text);
+    }
+  }
+
+  .scene-editor-location-form-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+    }
+  }
+
+  .scene-editor-location-form-meta {
+    margin: 0;
+    color: var(--text-muted);
+    font: 500 11px/1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+</style>

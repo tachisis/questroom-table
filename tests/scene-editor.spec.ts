@@ -45,6 +45,7 @@ interface MockState {
     sort_order: number
     created_at: string
   }[]
+  sceneNpcs: { scene_id: string; npc_id: string }[]
   photoPatches: number
   photoPatchDelayMs: number
   uploadedPaths: string[]
@@ -115,6 +116,7 @@ function createMockState(): MockState {
     ],
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
     photos: [],
+    sceneNpcs: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
     uploadedPaths: [],
@@ -161,7 +163,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'scene_master_notes') return json(state.sceneNotes)
       if (path === 'scene_history_snapshots') return json([])
       if (path === 'scene_photos') return json(state.photos)
-      if (path === 'scene_npcs') return json([])
+      if (path === 'scene_npcs') return json(state.sceneNpcs)
     }
 
     if (path === 'scenes' && method === 'POST') {
@@ -250,6 +252,19 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json(created, 201)
     }
 
+    if (path === 'scene_npcs' && method === 'POST') {
+      const body = request.postDataJSON() as { scene_id: string; npc_id: string }
+      state.sceneNpcs.push(body)
+      return json(body, 201)
+    }
+
+    if (path === 'scene_npcs' && method === 'DELETE') {
+      const sceneId = url.searchParams.get('scene_id')?.replace('eq.', '')
+      const npcId = url.searchParams.get('npc_id')?.replace('eq.', '')
+      state.sceneNpcs = state.sceneNpcs.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId))
+      return json([])
+    }
+
     if (path === 'location_maps' && method === 'DELETE') {
       const id = url.searchParams.get('id')?.replace('eq.', '')
       state.maps = state.maps.filter((map) => map.id !== id)
@@ -321,35 +336,23 @@ test('игрок не видит редактор по #/scene-editor даже �
   expect(await asPlayer.evaluate(() => sessionStorage.getItem('questroom-editor-mounted'))).toBe('false')
 })
 
-test('характеристики NPC проверяются до отправки в базу (пусто, 0, 11, 2.5)', async ({ asMaster }) => {
+test('показатели NPC выставляются точками от 1 до 10 и сохраняются вместе с карточкой', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
-  let npcPostCalls = 0
-  asMaster.on('request', (req) => {
-    if (req.url().includes('/rest/v1/npcs') && req.method() === 'POST') npcPostCalls += 1
-  })
 
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Тестовый NPC')
 
-  const sleepInput = asMaster.getByTestId('scene-editor-stat-sleep')
-  const saveButton = asMaster.getByTestId('scene-editor-save-button')
+  const sleep = asMaster.getByTestId('scene-editor-stat-sleep')
+  await expect(sleep).toHaveAttribute('data-value', '10')
+  await sleep.locator('[data-testid="scene-editor-stat-option"][data-value="3"]').click()
+  await expect(sleep).toHaveAttribute('data-value', '3')
 
-  for (const invalidValue of ['0', '11', '2.5', '']) {
-    await sleepInput.fill(invalidValue)
-    await expect(sleepInput).toHaveAttribute('aria-invalid', 'true')
-    await expect(asMaster.getByTestId('scene-editor-stats-error')).toBeVisible()
-    await expect(saveButton).toBeDisabled()
-  }
-
-  expect(npcPostCalls).toBe(0)
-
-  await sleepInput.fill('7')
-  await expect(sleepInput).toHaveAttribute('aria-invalid', 'false')
-  await expect(asMaster.getByTestId('scene-editor-stats-error')).toBeHidden()
-  await expect(saveButton).toBeEnabled()
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
 })
 
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {
@@ -397,7 +400,7 @@ test('ошибка сервера не отображается как обры�
 
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-list-item').first().click()
-  asMaster.once('dialog', (dialog) => dialog.accept())
+  await asMaster.getByTestId('scene-editor-delete-button').click()
   await asMaster.getByTestId('scene-editor-delete-button').click()
 
   const feedback = asMaster.getByTestId('scene-editor-feedback')
@@ -464,7 +467,7 @@ test('восстановление сцены сбрасывает поиск и
   await expect(restoredItem).toHaveAttribute('data-status', 'active')
 })
 
-test('при смене локации стартовая карта остаётся невыбранной, а сводка на NPC и локациях не показывает сцену', async ({
+test('при смене локации выбирается её первая карта, а сводка NPC и локации не показывает состав сцены', async ({
   asMaster,
 }) => {
   const state = createMockState()
@@ -473,19 +476,54 @@ test('при смене локации стартовая карта остаё�
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-location-select').selectOption('loc-2')
-  await expect(asMaster.getByTestId('scene-editor-map-select')).toHaveValue('')
+  const pier = asMaster.locator('[data-testid="scene-editor-map-option"][data-map-id="map-2"]')
+  await expect(pier).toHaveAttribute('aria-checked', 'true')
+  await asMaster.locator('[data-testid="scene-editor-map-option"][data-map-id=""]').click()
+  await expect(pier).toHaveAttribute('aria-checked', 'false')
 
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await asMaster.getByTestId('scene-editor-confirm-discard').click()
   await asMaster.getByTestId('scene-editor-create-button').click()
-  await expect(asMaster.getByTestId('scene-editor-summary-label')).toHaveText('РОД ЗАНЯТИЙ')
-  await expect(asMaster.getByTestId('scene-editor-summary-value')).toHaveText('—')
-  await expect(asMaster.getByTestId('scene-editor-summary-counts')).not.toContainText('карты')
+  await expect(asMaster.getByTestId('scene-editor-summary-composition')).not.toContainText('карт')
+  await expect(asMaster.getByTestId('scene-editor-summary-preview')).toHaveCount(0)
 
   await asMaster.getByTestId('scene-editor-tab-locations').click()
   await asMaster.getByTestId('scene-editor-list-item').first().click()
-  await expect(asMaster.getByTestId('scene-editor-summary-label')).toHaveText('СВЯЗИ')
-  await expect(asMaster.getByTestId('scene-editor-summary-counts')).not.toContainText('фото')
+  await expect(asMaster.getByTestId('scene-editor-summary-composition')).not.toContainText('фото')
+})
+
+test('удаление сцены срабатывает только со второго нажатия', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  const deleteButton = asMaster.getByTestId('scene-editor-delete-button')
+  await deleteButton.click()
+  await expect(deleteButton).toHaveAttribute('data-armed', 'true')
+  expect(state.scenes.some((scene) => scene.id === 'scene-1')).toBe(true)
+
+  await deleteButton.click()
+  await expect(asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]')).toHaveCount(0)
+  expect(state.scenes.some((scene) => scene.id === 'scene-1')).toBe(false)
+})
+
+test('NPC добавляется на сцену из базы и убирается крестиком', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-npc-menu-button').click()
+  await asMaster.locator('[data-testid="scene-editor-npc-option"][data-npc-id="npc-1"]').click()
+
+  const pill = asMaster.locator('[data-testid="scene-editor-npc-pill"][data-npc-id="npc-1"]')
+  await expect(pill).toBeVisible()
+  await expect.poll(() => state.sceneNpcs).toEqual([{ scene_id: 'scene-1', npc_id: 'npc-1' }])
+
+  await pill.getByTestId('scene-editor-npc-remove').click()
+  await expect(pill).toHaveCount(0)
+  await expect.poll(() => state.sceneNpcs).toEqual([])
 })
 
 test('новая локация сохраняется один раз, без повторных запросов', async ({ asMaster }) => {
@@ -617,7 +655,6 @@ test('карта загружается в хранилище и удаляет�
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-tab-locations').click()
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="loc-1"]').click()
-  await asMaster.getByTestId('scene-editor-map-new-label').fill('Вход')
   await asMaster.getByTestId('scene-editor-map-upload-input').setInputFiles({
     name: 'map.png',
     mimeType: 'image/png',
@@ -628,7 +665,7 @@ test('карта загружается в хранилище и удаляет�
   await expect(map).toHaveCount(1)
   expect(state.uploadedPaths).toHaveLength(1)
   expect(state.uploadedPaths[0]).toMatch(/^locations\/loc-1\/[0-9a-f-]+\.(webp|jpg)$/)
-  expect(state.maps.find((item) => item.storage_path === state.uploadedPaths[0])?.label).toBe('Вход')
+  expect(state.maps.find((item) => item.storage_path === state.uploadedPaths[0])?.label).toBe('Карта 1')
 
   await map.getByTestId('scene-editor-map-delete').click()
   await expect(map).toHaveCount(0)
@@ -644,7 +681,6 @@ test('если запись карты не создалась и файл не 
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-tab-locations').click()
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="loc-1"]').click()
-  await asMaster.getByTestId('scene-editor-map-new-label').fill('Вход')
   await asMaster.getByTestId('scene-editor-map-upload-input').setInputFiles({
     name: 'map.png',
     mimeType: 'image/png',
