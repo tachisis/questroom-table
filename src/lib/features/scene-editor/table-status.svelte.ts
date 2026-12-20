@@ -1,5 +1,5 @@
 // What is on the table right now, as the scene editor last loaded it.
-// The editor writes it; App passes it to the header link and the bottom bar of the editor page.
+// The editor writes it; the bottom bar of the editor page reads it.
 export interface SceneEditorTableStatus {
   loaded: boolean
   activeTitle: string

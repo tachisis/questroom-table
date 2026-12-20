@@ -80,7 +80,7 @@ test('сохранённая сессия открывает адресован�
   await asPlayer.goto('./#/table')
   await expect(table(asPlayer)).toBeVisible()
   await expect(asPlayer.locator('.inner-layout')).toBeVisible()
-  await expect(asPlayer.locator('.table-header')).toBeVisible()
+  await expect(asPlayer.getByTestId('inner-header')).toBeVisible()
   await expect(asPlayer.getByTestId('scene-line')).toBeVisible()
   await expect
     .poll(() => asPlayer.evaluate(() => sessionStorage.getItem('questroom-login-screen-appeared')))

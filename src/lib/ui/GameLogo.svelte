@@ -105,12 +105,13 @@
     transform: none;
 
     .game-logo-frame {
-      padding: 7px 12px;
+      padding: 4px 10px;
     }
 
     .game-logo-corner {
-      width: 14px;
-      height: 14px;
+      width: 10px;
+      height: 10px;
+      filter: drop-shadow(0 0 3px var(--red));
       animation: none;
 
       &.top-left {
@@ -135,7 +136,7 @@
     }
 
     .game-logo-text {
-      font-size: 22px;
+      font-size: 28px;
     }
   }
 </style>
