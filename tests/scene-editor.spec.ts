@@ -28,6 +28,7 @@ interface MockState {
     id: string
     location_id: string
     selected_map_id: string | null
+    map_hidden: boolean
     title: string
     status: string
     scene_line_text: string
@@ -95,6 +96,7 @@ function createMockState(): MockState {
         id: 'scene-1',
         location_id: 'loc-1',
         selected_map_id: null,
+        map_hidden: false,
         title: 'Вход в парк',
         status: 'ready',
         scene_line_text: 'Ворота скрипят',
@@ -106,6 +108,7 @@ function createMockState(): MockState {
         id: 'scene-2',
         location_id: 'loc-2',
         selected_map_id: null,
+        map_hidden: false,
         title: 'Прошлая встреча',
         status: 'completed',
         scene_line_text: 'Туман над водой',
@@ -173,6 +176,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
         id: `scene-new-${state.sceneInserts}`,
         location_id: body.location_id ?? 'loc-1',
         selected_map_id: body.selected_map_id ?? null,
+        map_hidden: body.map_hidden ?? false,
         title: body.title ?? 'Новая сцена',
         status: 'ready',
         scene_line_text: body.scene_line_text ?? '',
@@ -490,6 +494,17 @@ test('при смене локации выбирается её первая к
   await asMaster.getByTestId('scene-editor-tab-locations').click()
   await asMaster.getByTestId('scene-editor-list-item').first().click()
   await expect(asMaster.getByTestId('scene-editor-summary-composition')).not.toContainText('фото')
+})
+
+test('карта скрывается от игроков в настройках конкретной сцены', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-map-visibility').check()
+
+  await expect.poll(() => state.scenes.find((scene) => scene.id === 'scene-1')?.map_hidden).toBe(true)
 })
 
 test('удаление сцены срабатывает только со второго нажатия', async ({ asMaster }) => {

@@ -15,7 +15,10 @@ export function initPresence(profileId: ProfileId) {
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         syncOnlineProfiles(channel.presenceState())
-        void channel.track({ profileId })
+        void channel.track({ profileId }).then((trackStatus) => {
+          if (trackStatus === 'ok') syncOnlineProfiles(channel.presenceState())
+          else online = online.filter((id) => id !== profileId)
+        })
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         online = []
       }

@@ -8,6 +8,10 @@
   display: grid;
   grid-template-columns: clamp(272px, 21vw, 320px) minmax(0, 1fr) clamp(248px, 19vw, 300px);
   gap: 16px;
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 .scene-editor-pane {
@@ -168,13 +172,13 @@
 
 .scene-editor-input.is-title {
   color: var(--text-strong);
-  font: 500 18px/1 var(--font-display);
+  font: 500 18px/1.2 var(--font-display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .scene-editor-input.is-title::placeholder {
-  font: 400 14px/1 var(--font-text);
+  font: 400 14px/1.2 var(--font-text);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -670,6 +674,19 @@ button.scene-editor-map-tile {
     inset 0 0 0 1px var(--red),
     0 16px 40px var(--shadow-depth);
   color: var(--red-text);
+}
+
+.scene-editor-map-visibility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  cursor: pointer;
+  font: 400 13px/1.3 var(--font-text);
+
+  input {
+    accent-color: var(--red);
+  }
 }
 
 @media (hover: hover) {

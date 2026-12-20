@@ -215,7 +215,14 @@ export async function createScenePhoto(
 
 export async function setCharacterStat(client: Client, profileId: string, stat: StatKey, value: number) {
   const changes: Partial<Record<StatKey, number>> = { [stat]: value }
-  await run(client.from('characters').update(changes).eq('profile_id', profileId))
+  const { data, error, status } = await client
+    .from('characters')
+    .update(changes)
+    .eq('profile_id', profileId)
+    .select('profile_id')
+    .maybeSingle()
+  if (error) throw toSceneEditorError(error, status)
+  if (!data) throw new AppError('not-found', 'Карточка персонажа не найдена или недоступна.')
 }
 
 export async function setNpcStat(client: Client, npcId: string, stat: StatKey, value: number): Promise<void> {

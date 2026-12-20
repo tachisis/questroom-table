@@ -162,6 +162,9 @@ export const auth = {
   get profileId() {
     return profileId
   },
+  emailFor(id: ProfileId) {
+    return profileEmails[id] ?? ''
+  },
   get connectionError() {
     return connectionError
   },

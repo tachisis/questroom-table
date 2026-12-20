@@ -7,6 +7,7 @@ import * as CANNON from 'cannon-es'
 const NO_CONTACT_LIMIT_MS = 14_000
 const SLOW_DOWN_AFTER_MS = 7_000
 const PHYSICS_STEP = 1 / 60
+const MAX_PHYSICS_STEPS_PER_FRAME = 2
 const DIE_SCALE = 1.08
 
 const BASE_EMISSIVE = 0x260306
@@ -279,10 +280,12 @@ export class D20Die {
     this.frame = requestAnimationFrame((next) => this.animate(next))
     const delta = Math.min((now - this.lastFrame) / 1000, 0.05)
     this.lastFrame = now
-    this.accumulator += delta
-    while (this.accumulator >= PHYSICS_STEP) {
+    this.accumulator = Math.min(this.accumulator + delta, PHYSICS_STEP * MAX_PHYSICS_STEPS_PER_FRAME)
+    let physicsSteps = 0
+    while (this.accumulator >= PHYSICS_STEP && physicsSteps < MAX_PHYSICS_STEPS_PER_FRAME) {
       this.world.step(PHYSICS_STEP)
       this.accumulator -= PHYSICS_STEP
+      physicsSteps += 1
     }
     this.dieMesh.position.set(body.position.x, body.position.y, body.position.z)
     this.dieMesh.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)

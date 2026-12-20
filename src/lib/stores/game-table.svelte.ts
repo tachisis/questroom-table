@@ -58,6 +58,7 @@ let npcNotes = $state<Map<string, string>>(new Map())
 let characterNotesLoaded = $state(false)
 let npcNotesLoaded = $state(false)
 let sceneNotes = $state<{ sceneId: string; content: string } | null>(null)
+let sceneNotesLoadFailed = $state(false)
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
 let readyScenes = $state<ReadyScene[]>([])
@@ -74,7 +75,7 @@ interface Reloader {
 }
 
 // The latest started read wins; a failed latest read retries after a pause
-function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void): Reloader {
+function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void, onError?: () => void): Reloader {
   let version = 0
   let disposed = false
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -88,7 +89,8 @@ function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void): R
       apply(value)
     } catch (error) {
       if (disposed || current !== version) return
-      console.error(error)
+      onError?.()
+      showError(error)
       retryTimer = setTimeout(() => void reload(), RETRY_DELAY_MS)
     }
   }
@@ -162,6 +164,7 @@ export function initGameTable(currentProfileId: ProfileId) {
   characterNotesLoaded = false
   npcNotesLoaded = false
   sceneNotes = null
+  sceneNotesLoadFailed = false
   rolls = []
   rollsLoaded = false
   readyScenes = []
@@ -211,7 +214,11 @@ export function initGameTable(currentProfileId: ProfileId) {
             const sceneId = activeSceneId
             return sceneId ? { sceneId, content: await getSceneNotes(supabase, sceneId) } : null
           },
-          (value) => (sceneNotes = value),
+          (value) => {
+            sceneNotes = value
+            sceneNotesLoadFailed = false
+          },
+          () => (sceneNotesLoadFailed = true),
         )
       : noop,
     rolls: createReloader(
@@ -286,6 +293,7 @@ export function syncActiveScene(sceneId: string | null) {
     sceneData = null
     sceneLoaded = sceneId === null
     sceneNotes = null
+    sceneNotesLoadFailed = false
     if (sceneId === null) void reloaders.readyScenes.reload()
   }
   void reloaders.scene.reload()
@@ -321,6 +329,9 @@ export const gameTable = {
   },
   get sceneNotes() {
     return sceneNotes
+  },
+  get sceneNotesLoadFailed() {
+    return sceneNotesLoadFailed
   },
   get characterNotesLoaded() {
     return characterNotesLoaded

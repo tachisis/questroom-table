@@ -149,6 +149,7 @@
           <div class="master-panel-maps" role="radiogroup" aria-label="Карта локации">
             {#each data.maps as map, index (map.id)}
               {@const selected = map.id === data.scene.selected_map_id}
+              {@const mapUrl = assets.url('location-maps', map.storage_path)}
               <button
                 type="button"
                 role="radio"
@@ -159,7 +160,8 @@
                 data-map-id={map.id}
                 onclick={() => !selected && void gameTable.selectMap(map.id)}
               >
-                <i>{String(index + 1).padStart(2, '0')}</i>{map.label || `Карта ${index + 1}`}
+                {#if mapUrl}<img src={mapUrl} alt="" />{/if}
+                <i>{String(index + 1).padStart(2, '0')}</i><span>{map.label || `Карта ${index + 1}`}</span>
               </button>
             {/each}
           </div>
@@ -167,7 +169,12 @@
       </section>
 
       <section class="master-panel-section">
-        <p class="table-label"><span>NPC на столе · <b>{npcsOnTable.length} из {gameTable.npcs.length}</b></span></p>
+        <p class="table-label">
+          <span>
+            {#if npcsOnTable.length}NPC на столе · <b>{npcsOnTable.length} из {gameTable.npcs.length}</b>{:else}На столе
+              нет NPC{/if}
+          </span>
+        </p>
         {#if npcsOnTable.length}
           <ul class="master-panel-pills" aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
@@ -187,8 +194,6 @@
               </li>
             {/each}
           </ul>
-        {:else}
-          <p class="master-panel-note">На столе нет NPC</p>
         {/if}
         <div class="master-panel-multiselect" bind:this={npcMenu}>
           <button
@@ -407,7 +412,11 @@
           class="table-notes-box master-panel-notes"
           readonly={!sceneNotesLoaded}
           aria-busy={!sceneNotesLoaded}
-          placeholder={sceneNotesLoaded ? undefined : 'Загружаю заметки…'}
+          placeholder={sceneNotesLoaded
+            ? undefined
+            : gameTable.sceneNotesLoadFailed
+              ? 'Не удалось загрузить заметки'
+              : 'Загружаю заметки…'}
           value={notes.value}
           oninput={(event) => notes.input(event.currentTarget.value)}
           onblur={() => void notes.flush()}
@@ -504,6 +513,19 @@
     transition:
       box-shadow 0.2s,
       color 0.2s;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.45;
+    }
+
+    span {
+      position: relative;
+    }
 
     i {
       position: absolute;
