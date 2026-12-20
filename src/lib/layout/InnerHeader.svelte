@@ -30,7 +30,7 @@
   <a class="table-header-logo" href="#/table" aria-label="Квеструм — на игровой стол">
     <GameLogo variant="header" />
   </a>
-  <nav class="table-header-nav" aria-label="Основная навигация">
+  <nav class="table-header-nav" aria-label="Основная навигация" data-testid="header-nav">
     {#each menuItems as item}
       <a
         class:is-active={item.route === activeRoute}

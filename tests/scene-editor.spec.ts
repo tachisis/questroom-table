@@ -567,7 +567,7 @@ test('«Назад» с несохранёнными правками спраш
   await setupSceneEditorMocks(asMaster, state)
 
   await asMaster.goto('./#/table')
-  await asMaster.locator('a[href="#/scene-editor"]').click()
+  await asMaster.getByTestId('header-nav').locator('a[href="#/scene-editor"]').click()
   await expect(asMaster.getByTestId('scene-editor-screen')).toBeVisible()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
@@ -602,7 +602,7 @@ test('«Назад» на запись из прошлой загрузки ст
   await asMaster.goto('./#/table')
   // An entry without router state, as left by an older build or another page load
   await asMaster.evaluate(() => history.replaceState(null, ''))
-  await asMaster.locator('a[href="#/scene-editor"]').click()
+  await asMaster.getByTestId('header-nav').locator('a[href="#/scene-editor"]').click()
   await asMaster.reload()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
