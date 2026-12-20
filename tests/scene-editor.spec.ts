@@ -669,7 +669,7 @@ test('карта загружается в хранилище и удаляет�
 
   await map.getByTestId('scene-editor-map-delete').click()
   await expect(map).toHaveCount(0)
-  expect(state.removedPaths).toEqual(state.uploadedPaths)
+  await expect.poll(() => state.removedPaths).toEqual(state.uploadedPaths)
 })
 
 test('если запись карты не создалась и файл не удалился, мастер видит обе ошибки', async ({ asMaster }) => {
