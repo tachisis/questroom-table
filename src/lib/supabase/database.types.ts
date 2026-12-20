@@ -1,4 +1,3 @@
-// Generated from the questroom-test project schema. Do not edit by hand: `npm run gen:types` overwrites this file.
 export type Json =
   | string
   | number
@@ -212,6 +211,36 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          recipient_profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          recipient_profile_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          recipient_profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_messages_recipient_profile_id_fkey"
+            columns: ["recipient_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           auth_user_id: string
@@ -230,6 +259,36 @@ export type Database = {
           id?: string
         }
         Relationships: []
+      }
+      rolls: {
+        Row: {
+          created_at: string
+          id: string
+          profile_id: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          profile_id: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          profile_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rolls_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scene_history_snapshots: {
         Row: {
@@ -452,6 +511,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adjust_player_stat: {
+        Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
+        Returns: undefined
+      }
       can_delete_questroom_asset: {
         Args: { p_bucket_id: string; p_name: string }
         Returns: boolean
@@ -472,6 +535,10 @@ export type Database = {
       delete_scene: { Args: { p_scene_id: string }; Returns: string }
       is_master: { Args: Record<PropertyKey, never>; Returns: boolean }
       restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      set_npc_stat: {
+        Args: { p_npc_id: string; p_stat: string; p_value: number }
+        Returns: undefined
+      }
       start_scene: { Args: { p_scene_id: string }; Returns: string }
     }
     Enums: {

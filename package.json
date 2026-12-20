@@ -15,7 +15,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "gen:types": "supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > src/lib/supabase/database.types.ts",
+    "gen:types": "supabase gen types --lang typescript --schema public --remote=$SUPABASE_PROJECT_ID > node_modules/.database.types.ts && mv node_modules/.database.types.ts src/lib/supabase/database.types.ts",
     "check:secrets": "node scripts/check-secrets.ts",
     "lint:css": "stylelint \"**/*.{css,svelte}\"",
     "lint:css:fix": "stylelint \"**/*.{css,svelte}\" --fix"
@@ -27,6 +27,7 @@
     "@storybook/svelte-vite": "^11.0.5",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^22.20.8",
+    "@types/three": "^0.187.0",
     "postcss-html": "^2.0.1",
     "postcss-selector-parser": "^7.2.1",
     "prettier": "^3.10.3",
@@ -41,6 +42,8 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "cannon-es": "^0.20.0",
+    "three": "^0.187.0"
   }
 }

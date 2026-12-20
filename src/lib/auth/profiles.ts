@@ -65,4 +65,7 @@ export const TABLE_PARTICIPANTS: Profile[] = TABLE_ORDER.flatMap((id) =>
   [MASTER, ...PLAYERS].filter((profile) => profile.id === id),
 )
 
+// Player tabs and lists on the table: Дэн always goes last
+export const TABLE_PLAYER_ORDER: ProfileId[] = TABLE_ORDER.filter((id) => id !== 'master')
+
 export const NAMES = Object.fromEntries([...PLAYERS, MASTER].map((p) => [p.id, p.name]))

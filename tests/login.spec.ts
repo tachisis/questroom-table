@@ -45,7 +45,7 @@ test('вход с верным паролем открывает стол', asyn
   await login(page)
   await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeVisible()
-  await expect(page.locator('.news-ticker')).toBeVisible()
+  await expect(page.getByTestId('scene-line')).toBeVisible()
   await expect
     .poll(() =>
       page.locator('.inner-layout .scene-image').evaluate((element) => getComputedStyle(element).animationName),
@@ -81,7 +81,7 @@ test('сохранённая сессия открывает адресован�
   await expect(table(asPlayer)).toBeVisible()
   await expect(asPlayer.locator('.inner-layout')).toBeVisible()
   await expect(asPlayer.locator('.table-header')).toBeVisible()
-  await expect(asPlayer.locator('.news-ticker')).toBeVisible()
+  await expect(asPlayer.getByTestId('scene-line')).toBeVisible()
   await expect
     .poll(() => asPlayer.evaluate(() => sessionStorage.getItem('questroom-login-screen-appeared')))
     .toBe('false')
