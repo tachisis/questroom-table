@@ -51,8 +51,8 @@ const FACES = [
   [9, 8, 1],
 ]
 
-// Index i belongs to FACES[i] in both Three.js and cannon-es
-const FACE_NUMBERS = [1, 20, 3, 18, 5, 16, 7, 14, 9, 12, 11, 10, 13, 8, 15, 6, 17, 4, 19, 2]
+// Index i belongs to FACES[i] in both Three.js and cannon-es; opposite faces add up to 21, as on a real d20
+const FACE_NUMBERS = [1, 19, 3, 17, 5, 15, 7, 13, 9, 11, 4, 18, 2, 20, 16, 12, 10, 6, 14, 8]
 
 export class DieRollError extends Error {}
 
@@ -254,6 +254,8 @@ export class D20Die {
       material.map?.dispose()
       material.dispose()
     }
+    // dispose() leaves the WebGL context alive until GC, and a die is created per roll: browsers cap live contexts
+    this.renderer.forceContextLoss()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
