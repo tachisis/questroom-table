@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
-  import InnerHeader from './InnerHeader.svelte'
+  import InnerHeader, { type TableLink } from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
   import DialogPanel from '../ui/DialogPanel.svelte'
   import PrimaryButton from '../ui/PrimaryButton.svelte'
@@ -14,6 +14,8 @@
     isMaster,
     activeRoute,
     connectionLost,
+    tableLink,
+    footer,
     children,
   }: {
     onlogout: () => void
@@ -22,6 +24,9 @@
     isMaster: boolean
     activeRoute: string
     connectionLost: boolean
+    tableLink?: TableLink
+    // replaces the news ticker at the bottom, as the scene editor's table bar does
+    footer?: Snippet
     children?: Snippet
   } = $props()
   let retrying = $state(false)
@@ -45,7 +50,7 @@
       <SmallWindowNotice message="Стол недоступен" />
     </div>
   {:else}
-    <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
+    <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} {tableLink} />
     <div class="inner-layout-content">
       <div class="inner-layout-section" inert={connectionLost}>
         {@render children?.()}
@@ -66,7 +71,11 @@
     </div>
   {/if}
 
-  <NewsTicker />
+  {#if footer && !isWindowTooSmall()}
+    {@render footer()}
+  {:else}
+    <NewsTicker />
+  {/if}
 </main>
 
 <style>

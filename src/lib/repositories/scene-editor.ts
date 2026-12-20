@@ -24,16 +24,13 @@ export interface SceneEditorData {
 }
 
 const KNOWN_SERVER_MESSAGES: [string, string][] = [
-  ['Another scene is already active', 'На столе уже идёт активная сцена. Сначала завершите её на игровом столе.'],
-  ['An active scene cannot be deleted', 'Активную сцену нельзя удалить. Сначала завершите её на игровом столе.'],
+  ['Another scene is already active', 'На столе уже идёт активная сцена. Сначала заверши её на игровом столе.'],
+  ['An active scene cannot be deleted', 'Активную сцену нельзя удалить. Сначала заверши её на игровом столе.'],
   ['Only a ready scene can be started', 'Запустить можно только готовую сцену.'],
   ['Only a completed scene can be restored', 'Восстановить можно только завершённую сцену.'],
   ['Scene history snapshot is missing', 'Снимок истории сцены не найден.'],
   ['Scene not found', 'Сцена не найдена.'],
-  [
-    'ACTIVE_SCENE_DEPENDENCY',
-    'Элемент используется в активной сцене. Сначала завершите сцену или уберите его со стола.',
-  ],
+  ['ACTIVE_SCENE_DEPENDENCY', 'Элемент используется в активной сцене. Сначала заверши сцену или убери его со стола.'],
 ]
 
 // Preserves AppError.kind for the screen while translating Postgres constraints and RPC errors
@@ -72,7 +69,7 @@ export function toSceneEditorError(error: unknown, status?: number): AppError {
     return new AppError('server', 'Некорректный формат данных или не заполнено обязательное поле.', { cause: error })
   }
   if (code === '23503') {
-    return new AppError('server', 'Операция невозможна: на запись ссылаются другие данные или элемент удалён.', {
+    return new AppError('server', 'Не получилось: запись используется в сценах или уже удалена.', {
       cause: error,
     })
   }
@@ -188,6 +185,11 @@ export async function deleteSceneEditorMap(client: SupabaseClient<Database>, id:
   await run(client.from('location_maps').delete().eq('id', id))
 }
 
+// The location's maps go with it (on delete cascade); a scene that still uses the location blocks the delete
+export async function deleteSceneEditorLocation(client: SupabaseClient<Database>, id: string): Promise<void> {
+  await run(client.from('locations').delete().eq('id', id))
+}
+
 export async function createSceneEditorNpc(
   client: SupabaseClient<Database>,
   values: TablesInsert<'npcs'>,
@@ -201,6 +203,29 @@ export async function updateSceneEditorNpc(
   changes: TablesUpdate<'npcs'>,
 ): Promise<SceneEditorNpc> {
   return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*').single())
+}
+
+// A scene that still lists the NPC blocks the delete (scene_npcs restricts it)
+export async function deleteSceneEditorNpc(client: SupabaseClient<Database>, id: string): Promise<void> {
+  await run(client.from('npcs').delete().eq('id', id))
+}
+
+export async function addSceneEditorSceneNpc(
+  client: SupabaseClient<Database>,
+  sceneId: string,
+  npcId: string,
+): Promise<SceneEditorSceneNpc> {
+  return unwrap<SceneEditorSceneNpc>(
+    client.from('scene_npcs').insert({ scene_id: sceneId, npc_id: npcId }).select('*').single(),
+  )
+}
+
+export async function removeSceneEditorSceneNpc(
+  client: SupabaseClient<Database>,
+  sceneId: string,
+  npcId: string,
+): Promise<void> {
+  await run(client.from('scene_npcs').delete().eq('scene_id', sceneId).eq('npc_id', npcId))
 }
 
 export async function createSceneEditorPhoto(

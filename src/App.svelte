@@ -5,6 +5,8 @@
   import { NAMES } from './lib/auth/profiles.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
+  import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
+  import { sceneEditorTableStatus } from './lib/features/scene-editor/table-status.svelte.ts'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
 
@@ -39,6 +41,18 @@
     })
   }
 
+  const isSceneEditor = $derived(router.route === 'scene-editor' && auth.profileId === 'master')
+  const sceneEditorTableLink = $derived(
+    isSceneEditor && sceneEditorTableStatus.loaded
+      ? {
+          live: !!sceneEditorTableStatus.activeTitle,
+          title: sceneEditorTableStatus.activeTitle
+            ? `На столе: «${sceneEditorTableStatus.activeTitle}»`
+            : 'Стол пуст: сцена не запущена',
+        }
+      : undefined,
+  )
+
   async function retrySession() {
     await auth.verifySession()
     if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
@@ -60,6 +74,8 @@
     connectionLost={auth.connectionError !== null}
     onlogout={logout}
     onretry={retrySession}
+    tableLink={sceneEditorTableLink}
+    footer={isSceneEditor ? sceneEditorFooter : undefined}
   >
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
@@ -70,3 +86,7 @@
     {/key}
   </InnerLayout>
 {/if}
+
+{#snippet sceneEditorFooter()}
+  <SceneEditorTableBar />
+{/snippet}
