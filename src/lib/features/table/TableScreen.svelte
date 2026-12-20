@@ -16,7 +16,7 @@
   import TablePhotoStrip from './TablePhotoStrip.svelte'
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
-  import { throwD20 } from './dice.ts'
+  import TableDie from './TableDie.svelte'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
   // Same limits as in the scene editor (docs/decisions.md, 2026-12-15)
@@ -30,6 +30,7 @@
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
   let rolling = $state(false)
+  let dieSettled = $state(false)
   let endConfirm = $state(false)
   let ending = $state(false)
   let uploading = $state(false)
@@ -125,15 +126,16 @@
     }
   }
 
-  async function rollDie() {
+  // The die layer mounts while rolling; the log gets the value as soon as the die settles
+  function rollDie() {
     if (rolling) return
+    dieSettled = false
     rolling = true
-    try {
-      const value = await throwD20()
-      await gameTable.recordRoll(value)
-    } finally {
-      rolling = false
-    }
+  }
+
+  async function recordDieValue(value: number) {
+    await gameTable.recordRoll(value)
+    dieSettled = true
   }
 
   async function addPhoto(file: File) {
@@ -256,13 +258,7 @@
       {/if}
 
       {#if rolling}
-        <!-- the 3D die goes here; the content underneath stays visible -->
-        <div class="table-die-layer" data-testid="die-layer">
-          <div class="table-view-tag table-die-tag">
-            <b aria-hidden="true"></b><em>Бросок d20 · <span>{rollerName}</span></em>
-          </div>
-          <p class="table-die-note" aria-live="polite">Куб падает на стол…</p>
-        </div>
+        <TableDie {rollerName} onsettle={recordDieValue} ondone={() => (rolling = false)} />
       {/if}
     </div>
 
@@ -290,7 +286,7 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane {profileId} {rolling} onroll={() => void rollDie()} />
+    <TableRollsPane {profileId} rolling={rolling && !dieSettled} busy={rolling} onroll={rollDie} />
   {/if}
 </section>
 
@@ -455,35 +451,5 @@
     position: absolute;
     top: 12px;
     right: 12px;
-  }
-
-  .table-die-layer {
-    position: absolute;
-    z-index: 3;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-  }
-
-  .table-die-tag {
-    left: 50%;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 40%, transparent);
-    transform: translateX(-50%);
-  }
-
-  .table-die-note {
-    position: absolute;
-    bottom: 16px;
-    left: 50%;
-    margin: 0;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
-    color: var(--text-2);
-    font: 500 11px/1.2 var(--font-mono);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transform: translateX(-50%);
   }
 </style>

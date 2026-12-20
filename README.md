@@ -167,7 +167,9 @@ src/
         TableMasterPanel.svelte   панель мастера
         TableRollsPane.svelte     бросок d20 и журнал
         TableSceneLine.svelte     строка сцены внизу стола
-        dice.ts                   бросок d20; сюда подключится 3D-кубик
+        TableDie.svelte           слой 3D-кубика поверх центра стола
+        d20-die.ts                3D-кубик d20: Three.js и физика cannon-es
+        dice.ts                   честный d20 без анимации (запасной вариант)
         note-draft.svelte.ts      автосохранение текстовых полей
         table-assets.svelte.ts    картинки из приватного Storage
         table.css                 общие стили стола

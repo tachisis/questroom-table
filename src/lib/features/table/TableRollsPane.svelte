@@ -8,22 +8,25 @@
 
   interface Props {
     profileId: ProfileId
+    // The die is in the air: the result shows a dash
     rolling: boolean
+    // The die is on the table: the button waits until it disappears
+    busy: boolean
     onroll: () => void
   }
 
-  let { profileId, rolling, onroll }: Props = $props()
+  let { profileId, rolling, busy, onroll }: Props = $props()
   const last = $derived(gameTable.rolls[0])
 </script>
 
 <aside class="table-pane rolls-pane" aria-label="Броски" data-testid="rolls-pane">
   <span class="iridescent-border" aria-hidden="true"></span>
-  <PrimaryButton disabled={rolling} onclick={onroll} data-testid="roll-button">
+  <PrimaryButton disabled={busy} onclick={onroll} data-testid="roll-button">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 2.5l8.5 5v9L12 21.5l-8.5-5v-9z"></path>
       <path d="M12 2.5L7 10h10z M7 10l-3.5 6.5M17 10l3.5 6.5M7 10l5 11.5 5-11.5"></path>
     </svg>
-    <span>{rolling ? 'Бросок…' : 'Бросить d20'}</span>
+    <span>{busy ? 'Бросок…' : 'Бросить d20'}</span>
   </PrimaryButton>
 
   <h2 class="table-block-title">Результат броска</h2>
