@@ -1,11 +1,3 @@
-<script lang="ts" module>
-  // Quick link to the table with a dot that lights up while a scene is running (scene editor page)
-  export interface TableLink {
-    live: boolean
-    title: string
-  }
-</script>
-
 <script lang="ts">
   import GameLogo from '../ui/GameLogo.svelte'
   import SecondaryButton from '../ui/SecondaryButton.svelte'
@@ -14,11 +6,10 @@
     profileName?: string
     isMaster?: boolean
     activeRoute: string
-    tableLink?: TableLink
     onlogout: () => void
   }
 
-  let { profileName, isMaster = false, activeRoute, tableLink, onlogout }: Props = $props()
+  let { profileName, isMaster = false, activeRoute, onlogout }: Props = $props()
   const menuItems = [
     { label: 'Игровой стол', route: 'table', href: '#/table' },
     { label: 'Материалы', route: 'materials', href: '#/materials' },
@@ -26,7 +17,7 @@
   ]
 </script>
 
-<header class="table-header">
+<header class="table-header" data-testid="inner-header">
   <a class="table-header-logo" href="#/table" aria-label="Квеструм — на игровой стол">
     <GameLogo variant="header" />
   </a>
@@ -47,25 +38,25 @@
         href="#/scene-editor"
         data-testid="header-scene-editor-link"
       >
-        Редактор сцен
+        Редактор сцен<svg class="table-header-lock" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+          <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+        </svg>
       </a>
     {/if}
   </nav>
   <div class="table-header-account">
-    {#if tableLink}
-      <SecondaryButton
-        href="#/table"
-        data-testid="header-table-link"
-        data-live={tableLink.live}
-        title={tableLink.title}
-        aria-label="На игровой стол. {tableLink.title}"
-      >
-        <b class="table-header-live-dot" class:is-live={tableLink.live} aria-hidden="true"></b>На стол
-      </SecondaryButton>
+    {#if profileName}
+      <span class="table-header-profile" class:is-master={isMaster} data-testid="header-profile">
+        <b aria-hidden="true"></b>{profileName}
+      </span>
     {/if}
-    <span class:is-master={isMaster} class="status-dot" aria-hidden="true"></span>
-    {#if profileName}<span class="profile-name">{profileName}</span>{/if}
-    <button class="logout-button" data-testid="logout-button" onclick={onlogout}>Выйти</button>
+    <SecondaryButton data-testid="logout-button" onclick={onlogout}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"></path>
+        <path d="M10 16l-4-4 4-4M6 12h10"></path>
+      </svg>Выйти
+    </SecondaryButton>
   </div>
 </header>
 
@@ -76,17 +67,11 @@
     inset: 0 0 auto;
     height: 64px;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    padding: 0 24px;
-    border-bottom: 1px solid color-mix(in srgb, var(--cyan) 24%, transparent);
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(12px);
-
-    a:focus-visible {
-      outline: 2px solid var(--text-strong);
-      outline-offset: 3px;
-    }
+    gap: 24px;
+    padding: 0 16px;
+    background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), transparent);
   }
 
   .table-header-logo {
@@ -94,114 +79,111 @@
     align-items: center;
     width: fit-content;
     text-decoration: none;
-  }
 
-  .table-header-nav,
-  .table-header-account {
-    display: flex;
-    align-items: center;
+    &:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 4px;
+    }
   }
 
   .table-header-nav {
-    height: 100%;
-    gap: 28px;
+    justify-self: center;
+    display: flex;
+    gap: clamp(14px, 3vw, 40px);
 
     a {
       position: relative;
-      display: inline-flex;
-      height: 100%;
+      display: flex;
       align-items: center;
-      color: var(--text-muted);
-      font: 500 12px/1 var(--font-mono);
-      letter-spacing: 0.08em;
+      gap: 6px;
+      padding: 14px 0;
+      color: var(--text);
+      font: 500 13px/1 var(--font-mono);
+      letter-spacing: 0.16em;
       text-decoration: none;
+      text-shadow: 0 0 6px var(--bg);
       text-transform: uppercase;
-      transition: color 0.2s;
+      white-space: nowrap;
+    }
+
+    /* thin red underline grows in on hover and stays under the active item */
+    a::after {
+      position: absolute;
+      right: 100%;
+      bottom: 8px;
+      left: 0;
+      height: 1px;
+      background: var(--red-mid);
+      content: '';
+      transition: right 0.3s;
     }
 
     a.is-active {
-      color: var(--text-strong);
+      color: var(--text-title);
     }
 
     a.is-active::after {
-      position: absolute;
       right: 0;
-      bottom: 0;
-      left: 0;
-      height: 2px;
-      background: var(--red);
-      box-shadow: 0 0 10px color-mix(in srgb, var(--red) 65%, transparent);
-      content: '';
     }
+
+    a:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 4px;
+    }
+  }
+
+  .table-header-lock {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: var(--text-muted);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .table-header-account {
     justify-self: end;
-    gap: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--cyan) 70%, transparent);
-  }
-
-  .status-dot.is-master {
-    background: var(--red);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--red) 70%, transparent);
-  }
-
-  .table-header-live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--line);
-  }
-
-  .table-header-live-dot.is-live {
-    background: var(--red);
-    box-shadow: 0 0 6px var(--red);
-  }
-
-  .profile-name {
+  .table-header-profile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     color: var(--text-2);
     font: 500 13px/1 var(--font-text);
+    white-space: nowrap;
+
+    b {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 6px var(--cyan);
+    }
+
+    &.is-master b {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
   }
 
-  .logout-button {
-    min-height: 36px;
-    margin-left: 8px;
-    padding: 0 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    background: var(--surface-input);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 500 11px/1 var(--font-mono);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    transition:
-      border-color 0.2s,
-      color 0.2s;
-  }
-
-  .logout-button:focus-visible {
-    outline: 2px solid var(--text-strong);
-    outline-offset: 3px;
+  @media (prefers-reduced-motion: reduce) {
+    .table-header-nav {
+      a::after {
+        transition: none;
+      }
+    }
   }
 
   @media (hover: hover) {
     .table-header-nav {
-      a:hover {
-        color: var(--text-strong);
+      a:hover::after {
+        right: 0;
       }
-    }
-
-    .logout-button:hover {
-      border-color: var(--cyan-deep);
-      color: var(--text-strong);
     }
   }
 </style>
