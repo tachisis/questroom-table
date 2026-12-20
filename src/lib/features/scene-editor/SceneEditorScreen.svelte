@@ -1,25 +1,34 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import './scene-editor.css'
   import SceneEditorNavigator from './SceneEditorNavigator.svelte'
-  import SceneEditorWorkspace from './SceneEditorWorkspace.svelte'
+  import SceneEditorSceneForm from './SceneEditorSceneForm.svelte'
+  import SceneEditorLocationForm from './SceneEditorLocationForm.svelte'
+  import SceneEditorNpcForm from './SceneEditorNpcForm.svelte'
+  import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
+  import SceneEditorIcon from './SceneEditorIcon.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { router } from '../../router/router.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import {
+    addSceneEditorSceneNpc,
     createSceneEditorLocation,
     createSceneEditorMap,
     createSceneEditorNpc,
     createSceneEditorPhoto,
     createSceneEditorScene,
+    deleteSceneEditorLocation,
     deleteSceneEditorMap,
+    deleteSceneEditorNpc,
     deleteSceneEditorPhoto,
     deleteSceneEditorScene,
     downloadSceneEditorAsset,
     loadSceneEditorData,
     removeSceneEditorAsset,
+    removeSceneEditorSceneNpc,
     restoreSceneEditorScene,
     saveSceneEditorNpcNotes,
     saveSceneEditorSceneNotes,
@@ -41,18 +50,25 @@
   import { AppError } from '../../supabase/errors.ts'
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
   import { ImageProcessingError, prepareImage } from './image-processing.ts'
+  import { resetSceneEditorTableStatus, sceneEditorTableStatus } from './table-status.svelte.ts'
+  import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
+  import { countLabel, formatClock, formatLongDate, formatRelativeTime, formatShortDate } from './format.ts'
+  import type {
+    EditorTab,
+    EditorTabItem,
+    MapItem,
+    NavigatorEntry,
+    NpcOption,
+    PhotoItem,
+    SaveIndicator,
+    SceneStatus,
+    SummaryAction,
+    SummaryPreview,
+    SummaryStatus,
+    SummaryUsage,
+    UsageItem,
+  } from './types.ts'
 
-  type EditorTab = 'scenes' | 'locations' | 'npcs' | 'history'
-  interface Tab {
-    id: EditorTab
-    label: string
-    createLabel?: string
-  }
-  interface Entry {
-    id: string
-    title: string
-    status?: string
-  }
   interface FormSnapshot {
     title: string
     occupation: string
@@ -65,27 +81,39 @@
   type PendingAction =
     | { type: 'tab'; tab: EditorTab }
     | { type: 'entry'; id: string }
+    | { type: 'open-location'; id: string }
     | { type: 'create-draft' }
     | { type: 'discard-draft' }
     | { type: 'leave'; proceed: () => void }
 
   const AUTOSAVE_DELAY_MS = 500
+  const DELETE_CONFIRM_MS = 4000
   const DEFAULT_STATS: NpcStats = { sleep: 10, hunger: 10, physical: 10, mental: 10 }
   const MAP_IMAGE_LIMIT = { maxBytes: 71_680, maxDimension: 1700 }
   const PHOTO_IMAGE_LIMIT = { maxBytes: 51_200, maxDimension: 1920 }
-
-  const tabs: Tab[] = [
-    { id: 'scenes', label: 'Сцены', createLabel: 'Новая сцена' },
-    { id: 'locations', label: 'Локации', createLabel: 'Новая локация' },
-    { id: 'npcs', label: 'NPC', createLabel: 'Новый NPC' },
-    { id: 'history', label: 'История' },
-  ]
+  const MAP_FORMS: [string, string, string] = ['карта', 'карты', 'карт']
+  const SCENE_FORMS: [string, string, string] = ['сцена', 'сцены', 'сцен']
+  const CREATE_LABELS: Partial<Record<EditorTab, string>> = {
+    scenes: 'Новая сцена',
+    locations: 'Новая локация',
+    npcs: 'Новый NPC',
+  }
+  const FIELD_NAMES: Record<keyof FormSnapshot, string> = {
+    title: 'название',
+    occupation: 'род занятий',
+    sceneLineText: 'строка сцены',
+    masterNotes: 'заметки мастера',
+    locationId: 'локация',
+    selectedMapId: 'стартовая карта',
+    stats: 'показатели',
+  }
 
   let data = $state<SceneEditorData | null>(null)
   let selectedTab = $state<EditorTab>('scenes')
   let selectedId = $state<string | null>(null)
   let draftOpen = $state(false)
   let searchQuery = $state('')
+  let locationFilter = $state('')
   let title = $state('')
   let occupation = $state('')
   let sceneLineText = $state('')
@@ -98,17 +126,20 @@
   let saving = $state(false)
   let saveError = $state(false)
   let saveStatus = $state('Загрузка данных…')
+  let lastSavedAt = $state<Date | null>(null)
+  let titleError = $state(false)
   let errorMessage = $state('')
   let pendingAction = $state<PendingAction | null>(null)
   let confirmSaving = $state(false)
+  let deleteArmed = $state(false)
+  let deleteArmTimer: ReturnType<typeof setTimeout> | undefined
   let selectedImageFile = $state<File | null>(null)
   let imageUploadBusy = $state(false)
   let imageUploadError = $state('')
-  // Caption, visibility and map label saves run one after another without locking the editor
+  let npcBusy = $state(false)
+  // Caption, visibility, map label and order saves run one after another without locking the editor
   let metadataQueue: Promise<void> = Promise.resolve()
   let metadataSavesPending = $state(0)
-  let mapLabel = $state('')
-  let photoCaption = $state('')
   let assetPreviewUrls = $state<Record<string, string>>({})
   const assetPreviewRequests = new Map<string, Promise<void>>()
   let isDestroyed = false
@@ -118,14 +149,28 @@
   let saveQueued = false
   let loadVersion = 0
 
+  // ---------- derived data ----------
+  const tabs = $derived<EditorTabItem[]>([
+    {
+      id: 'scenes',
+      label: 'Сцены',
+      count: data?.scenes.filter((scene) => scene.status !== 'completed').length ?? 0,
+      createLabel: CREATE_LABELS.scenes,
+    },
+    { id: 'locations', label: 'Локации', count: data?.locations.length ?? 0, createLabel: CREATE_LABELS.locations },
+    { id: 'npcs', label: 'NPC', count: data?.npcs.length ?? 0, createLabel: CREATE_LABELS.npcs },
+    {
+      id: 'history',
+      label: 'История',
+      count: data?.scenes.filter((scene) => scene.status === 'completed').length ?? 0,
+    },
+  ])
   const activeTab = $derived(tabs.find((tab) => tab.id === selectedTab) ?? tabs[0])
   const formOpen = $derived(draftOpen || selectedId !== null)
   const isNewDraft = $derived(draftOpen && selectedId === null)
   const selectedScene = $derived<SceneEditorScene | null>(data?.scenes.find((scene) => scene.id === selectedId) ?? null)
+  const activeScene = $derived(data?.scenes.find((scene) => scene.status === 'active') ?? null)
   const readOnly = $derived(selectedTab === 'history' || selectedScene?.status === 'completed')
-  const entityStatus = $derived(
-    selectedTab === 'scenes' || selectedTab === 'history' ? (selectedScene?.status ?? null) : null,
-  )
   const npcStatsValid = $derived(selectedTab !== 'npcs' || areNpcStatsValid(stats))
   const isDirty = $derived.by(() => {
     if (!formOpen || readOnly || !savedSnapshot) return false
@@ -135,129 +180,317 @@
   const canSave = $derived(
     formOpen && !readOnly && !!title.trim() && (selectedTab !== 'scenes' || !!locationId) && npcStatsValid,
   )
-  const entries = $derived.by(() => {
-    if (!data) return []
-    const query = searchQuery.trim().toLocaleLowerCase()
-    let rows: Entry[] = []
-    if (selectedTab === 'locations')
-      rows = data.locations.map((location) => ({ id: location.id, title: location.title }))
-    else if (selectedTab === 'npcs') rows = data.npcs.map((npc) => ({ id: npc.id, title: npc.name }))
-    else {
-      rows = data.scenes
-        .filter((scene) => (selectedTab === 'history' ? scene.status === 'completed' : scene.status !== 'completed'))
-        .map((scene) => ({ id: scene.id, title: scene.title, status: scene.status }))
-    }
-    return rows.filter((entry) => entry.title.toLocaleLowerCase().includes(query))
-  })
-  const mapOptions = $derived(
-    (data?.maps ?? []).filter((map) => map.location_id === locationId).map((map) => ({ id: map.id, title: map.label })),
-  )
   const locationOptions = $derived(
     (data?.locations ?? []).map((location) => ({ id: location.id, title: location.title })),
   )
+  const locationTitles = $derived(new Map((data?.locations ?? []).map((location) => [location.id, location.title])))
+  const completedScenesByLocation = $derived.by(() => {
+    const result = new Map<string, SceneEditorScene>()
+    data?.scenes.forEach((scene) => {
+      if (scene.status === 'completed' && !result.has(scene.location_id)) result.set(scene.location_id, scene)
+    })
+    return result
+  })
+
+  const allEntries = $derived.by<NavigatorEntry[]>(() => {
+    if (!data) return []
+    const source = data
+    if (selectedTab === 'locations') {
+      return source.locations.map((location) => {
+        const mapCount = source.maps.filter((map) => map.location_id === location.id).length
+        const sceneCount = source.scenes.filter((scene) => scene.location_id === location.id).length
+        return {
+          id: location.id,
+          title: location.title,
+          meta: `${countLabel(mapCount, MAP_FORMS)} · ${countLabel(sceneCount, SCENE_FORMS)}`,
+          when: '',
+          live: activeScene?.location_id === location.id,
+          showImage: false,
+        }
+      })
+    }
+    if (selectedTab === 'npcs') {
+      return source.npcs.map((npc) => ({
+        id: npc.id,
+        title: npc.name,
+        meta: npc.occupation,
+        when: '',
+        live: !!activeScene && source.sceneNpcs.some((row) => row.npc_id === npc.id && row.scene_id === activeScene.id),
+        showImage: true,
+        imageUrl: npc.portrait_path ? (assetPreviewUrls[`portraits:${npc.portrait_path}`] ?? null) : null,
+      }))
+    }
+    const isHistory = selectedTab === 'history'
+    const scenes = source.scenes.filter((scene) =>
+      isHistory ? scene.status === 'completed' : scene.status !== 'completed',
+    )
+    if (isHistory) scenes.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+    return scenes.map((scene) => {
+      const photoCount = source.photos.filter((photo) => photo.scene_id === scene.id).length
+      const npcCount = source.sceneNpcs.filter((row) => row.scene_id === scene.id).length
+      const location = locationTitles.get(scene.location_id) ?? 'без локации'
+      return {
+        id: scene.id,
+        title: scene.title,
+        meta: isHistory ? location : `${location} · ${photoCount} фото · ${npcCount} NPC`,
+        when: isHistory ? formatShortDate(scene.completed_at) : formatRelativeTime(scene.updated_at),
+        live: scene.status === 'active',
+        status: scene.status,
+        showImage: false,
+        locationId: scene.location_id,
+      }
+    })
+  })
+  const entries = $derived.by(() => {
+    const query = searchQuery.trim().toLocaleLowerCase()
+    const filterByLocation = (selectedTab === 'scenes' || selectedTab === 'history') && !!locationFilter
+    return allEntries.filter((entry) => {
+      if (!entry.title.toLocaleLowerCase().includes(query)) return false
+      if (!filterByLocation) return true
+      return data?.scenes.find((scene) => scene.id === entry.id)?.location_id === locationFilter
+    })
+  })
+
+  const currentLocationId = $derived(selectedTab === 'locations' ? selectedId : locationId)
   const currentLocationMaps = $derived(
-    (data?.maps ?? []).filter((map) => map.location_id === (selectedTab === 'locations' ? selectedId : locationId)),
+    [...(data?.maps ?? [])]
+      .filter((map) => map.location_id === currentLocationId)
+      .sort((a, b) => a.sort_order - b.sort_order),
   )
   const currentScenePhotos = $derived((data?.photos ?? []).filter((photo) => photo.scene_id === selectedId))
-  const currentNpc = $derived(data?.npcs.find((npc) => npc.id === selectedId) ?? null)
-  const mapItems = $derived(
-    currentLocationMaps.map((map) => {
-      const locationIsActive = data?.scenes.some(
-        (scene) => scene.location_id === map.location_id && scene.status === 'active',
-      )
-      const mapIsInHistory = data?.scenes.some(
+  const currentNpc = $derived(selectedTab === 'npcs' ? (data?.npcs.find((npc) => npc.id === selectedId) ?? null) : null)
+  const sceneNpcIds = $derived(
+    new Set((data?.sceneNpcs ?? []).filter((row) => row.scene_id === selectedId).map((row) => row.npc_id)),
+  )
+
+  const mapItems = $derived<MapItem[]>(
+    currentLocationMaps.map((map, index) => {
+      const locationIsActive = activeScene?.location_id === map.location_id
+      const historyScene = data?.scenes.find(
         (scene) => scene.selected_map_id === map.id && scene.status === 'completed',
       )
-      const mapIsReferenced = data?.scenes.some((scene) => scene.selected_map_id === map.id)
+      const referencingScenes = data?.scenes.filter((scene) => scene.selected_map_id === map.id) ?? []
+      let deleteReason = ''
+      if (locationIsActive) deleteReason = 'Используется в активной сцене. Сначала заверши её на игровом столе.'
+      else if (referencingScenes.length)
+        deleteReason = `Карту выбрала сцена «${referencingScenes[0].title}». Сначала выбери в ней другую карту.`
+      let editReason = ''
+      if (locationIsActive) editReason = 'Локация в активной сцене: карты не правятся, пока сцена не завершится.'
+      else if (historyScene) editReason = `Карту выбрала завершённая сцена «${historyScene.title}».`
       return {
         id: map.id,
+        number: index + 1,
         label: map.label,
-        storagePath: map.storage_path,
         previewUrl: assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null,
-        canEdit: !locationIsActive && !mapIsInHistory,
-        canDelete: !locationIsActive && !mapIsReferenced,
+        canEdit: !editReason,
+        canDelete: !deleteReason,
+        deleteReason,
+        editReason,
+        meta: referencingScenes.length ? `стартовая в «${referencingScenes[0].title}»` : '',
       }
     }),
   )
-  const photoItems = $derived(
+  const photoItems = $derived<PhotoItem[]>(
     currentScenePhotos.map((photo) => ({
       id: photo.id,
       caption: photo.caption,
-      storagePath: photo.storage_path,
       previewUrl: assetPreviewUrls[`scene-photos:${photo.storage_path}`] ?? null,
       hidden: photo.hidden,
       canDelete: selectedScene?.status === 'ready',
+      deleteReason:
+        selectedScene?.status === 'active'
+          ? 'Фото активной сцены удалить нельзя. Сначала заверши сцену на игровом столе.'
+          : 'Фото завершённой сцены защищены.',
     })),
   )
-  const canEditPortrait = $derived(
-    !!currentNpc &&
-      !(
-        data?.sceneNpcs.some(
-          (relation) =>
-            relation.npc_id === currentNpc.id &&
-            data?.scenes.some((scene) => scene.id === relation.scene_id && scene.status === 'completed'),
-        ) ?? false
-      ),
+  const npcOptions = $derived<NpcOption[]>(
+    (data?.npcs ?? []).map((npc) => ({
+      id: npc.id,
+      name: npc.name,
+      occupation: npc.occupation,
+      portraitUrl: npc.portrait_path ? (assetPreviewUrls[`portraits:${npc.portrait_path}`] ?? null) : null,
+      selected: sceneNpcIds.has(npc.id),
+    })),
   )
+  const npcHistoryScene = $derived.by(() => {
+    if (!currentNpc || !data) return null
+    const sceneIds = new Set(data.sceneNpcs.filter((row) => row.npc_id === currentNpc.id).map((row) => row.scene_id))
+    return data.scenes.find((scene) => sceneIds.has(scene.id) && scene.status === 'completed') ?? null
+  })
   const portraitPreviewUrl = $derived(
     currentNpc?.portrait_path ? (assetPreviewUrls[`portraits:${currentNpc.portrait_path}`] ?? null) : null,
   )
-  const portraitExists = $derived(!!currentNpc?.portrait_path)
-  const summaryHeadingFallback = $derived(
-    selectedTab === 'locations' ? 'Локация' : selectedTab === 'npcs' ? 'NPC' : 'Сцена',
-  )
-  const summaryLabel = $derived(
-    selectedTab === 'locations' ? 'СВЯЗИ' : selectedTab === 'npcs' ? 'РОД ЗАНЯТИЙ' : 'ЛОКАЦИЯ',
-  )
-  const summaryValue = $derived.by(() => {
-    if (selectedTab === 'locations') return selectedId ? title.trim() || '—' : formOpen ? 'Новая локация' : '—'
-    if (selectedTab === 'npcs') return formOpen ? occupation.trim() || '—' : '—'
-    return data?.locations.find((location) => location.id === locationId)?.title ?? '—'
+  const historySnapshot = $derived.by(() => {
+    if (selectedTab !== 'history' || !selectedId) return null
+    const snapshot = data?.snapshots.find((row) => row.scene_id === selectedId)?.snapshot
+    return snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? snapshot : null
   })
-  const summaryCounts = $derived.by(() => {
+  const historyLineText = $derived(
+    typeof historySnapshot?.scene_line_text === 'string' ? historySnapshot.scene_line_text : sceneLineText,
+  )
+  const historyNotes = $derived(
+    typeof historySnapshot?.master_notes === 'string' ? historySnapshot.master_notes : masterNotes,
+  )
+
+  // ---------- summary ----------
+  const usageItems = $derived.by<UsageItem[]>(() => {
+    if (!data || !selectedId) return []
     if (selectedTab === 'locations') {
-      const mapCount = selectedId ? (data?.maps.filter((map) => map.location_id === selectedId).length ?? 0) : 0
-      const sceneCount = selectedId ? (data?.scenes.filter((scene) => scene.location_id === selectedId).length ?? 0) : 0
-      return [
-        { value: mapCount, label: 'карт' },
-        { value: sceneCount, label: 'сцен' },
-      ]
+      return data.scenes
+        .filter((scene) => scene.location_id === selectedId)
+        .map((scene) => ({ id: scene.id, title: scene.title, status: scene.status as SceneStatus }))
     }
     if (selectedTab === 'npcs') {
-      const sceneCount = selectedId
-        ? (data?.sceneNpcs.filter((relation) => relation.npc_id === selectedId).length ?? 0)
-        : 0
-      return [{ value: sceneCount, label: 'сцен' }]
+      const sceneIds = new Set(data.sceneNpcs.filter((row) => row.npc_id === selectedId).map((row) => row.scene_id))
+      return data.scenes
+        .filter((scene) => sceneIds.has(scene.id))
+        .map((scene) => ({ id: scene.id, title: scene.title, status: scene.status as SceneStatus }))
     }
-    const mapCount = data?.maps.filter((map) => map.location_id === locationId).length ?? 0
-    const photoCount = selectedId ? (data?.photos.filter((photo) => photo.scene_id === selectedId).length ?? 0) : 0
-    const npcCount = selectedId
-      ? (data?.sceneNpcs.filter((relation) => relation.scene_id === selectedId).length ?? 0)
-      : 0
-    return [
-      { value: mapCount, label: 'карты' },
-      { value: photoCount, label: 'фото' },
-      { value: npcCount, label: 'NPC' },
-    ]
+    return []
+  })
+  const usageLine = $derived(
+    selectedId
+      ? usageItems.length
+        ? `в ${countLabel(usageItems.length, SCENE_FORMS)}`
+        : 'нигде не используется'
+      : 'новая',
+  )
+  const summaryStatus = $derived<SummaryStatus>(
+    selectedTab === 'scenes' || selectedTab === 'history'
+      ? isNewDraft
+        ? 'draft'
+        : ((selectedScene?.status as SummaryStatus | undefined) ?? 'none')
+      : isNewDraft
+        ? 'draft'
+        : 'none',
+  )
+  const summaryComposition = $derived.by(() => {
+    if (!formOpen || !data) return ''
+    if (selectedTab === 'locations') {
+      const sceneCount = usageItems.length
+      return `${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${countLabel(sceneCount, SCENE_FORMS)}`
+    }
+    if (selectedTab === 'npcs') {
+      return `${occupation.trim() || 'род занятий не указан'} · ${countLabel(usageItems.length, SCENE_FORMS)}`
+    }
+    const location = locationTitles.get(locationId) ?? 'без локации'
+    return `${location} · ${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${currentScenePhotos.length} фото · ${sceneNpcIds.size} NPC`
+  })
+  const summaryPreview = $derived.by<SummaryPreview | null>(() => {
+    if (!formOpen || (selectedTab !== 'scenes' && selectedTab !== 'history')) return null
+    const map = currentLocationMaps.find((item) => item.id === selectedMapId)
+    return {
+      mapUrl: map ? (assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null) : null,
+      mapLabel: map?.label ?? '',
+      sceneLineText: selectedTab === 'history' ? historyLineText : sceneLineText,
+    }
+  })
+  const summaryUsage = $derived<SummaryUsage | null>(
+    formOpen && (selectedTab === 'locations' || selectedTab === 'npcs')
+      ? { label: 'Используется', items: usageItems }
+      : null,
+  )
+  const saveIndicator = $derived.by<SaveIndicator | null>(() => {
+    if (!formOpen || readOnly) return null
+    if (saving) return { tone: 'saving', text: 'Сохранение…', at: '' }
+    if (saveError) return { tone: 'error', text: 'Ошибка сохранения', at: '' }
+    if (isNewDraft) return { tone: 'draft', text: 'Черновик не сохранён', at: '' }
+    if (isDirty) return { tone: 'dirty', text: saveStatus, at: '' }
+    return { tone: 'saved', text: saveStatus, at: lastSavedAt ? formatClock(lastSavedAt) : '' }
+  })
+  const deleteBlockedReason = $derived.by(() => {
+    if (!data || !selectedId) return ''
+    if (selectedTab === 'scenes' || selectedTab === 'history') {
+      return selectedScene?.status === 'active' ? 'Сцена идёт на столе. Сначала заверши её на игровом столе.' : ''
+    }
+    if (selectedTab === 'locations' && usageItems.length) {
+      return 'Локацию используют сцены. Удалить её можно, когда ни одна сцена на неё не ссылается.'
+    }
+    if (selectedTab === 'npcs' && usageItems.length) {
+      return usageItems.some((item) => item.status === 'completed')
+        ? 'NPC есть в завершённой сцене, поэтому удалить его нельзя.'
+        : 'NPC стоит в сценах. Сначала убери его из них.'
+    }
+    return ''
+  })
+  const summaryAction = $derived.by<SummaryAction | null>(() => {
+    if (selectedTab === 'scenes' && isNewDraft) {
+      return { kind: 'start', disabled: true, note: 'Запустить можно после сохранения сцены.' }
+    }
+    if (!selectedScene) return null
+    const otherActive = activeScene && activeScene.id !== selectedScene.id ? activeScene : null
+    const blockedNote = otherActive
+      ? `На столе уже идёт «${otherActive.title}». Сначала заверши её на игровом столе.`
+      : ''
+    if (selectedTab === 'scenes' && selectedScene.status === 'ready') {
+      return { kind: 'start', disabled: !!otherActive, note: blockedNote }
+    }
+    if (selectedTab === 'history' && selectedScene.status === 'completed') {
+      return { kind: 'restore', disabled: !!otherActive, note: blockedNote }
+    }
+    return null
+  })
+  const pendingChanges = $derived.by(() => {
+    if (!savedSnapshot || readOnly) return []
+    const current = captureSnapshot()
+    const changes = (Object.keys(FIELD_NAMES) as (keyof FormSnapshot)[]).filter((key) => {
+      if (key === 'stats') return JSON.stringify(current.stats) !== JSON.stringify(savedSnapshot?.stats)
+      const before = savedSnapshot?.[key] as string
+      const after = current[key] as string
+      return key === 'title' || key === 'occupation' ? before.trim() !== after.trim() : before !== after
+    })
+    return changes.map((key) => FIELD_NAMES[key])
   })
 
+  // ---------- effects ----------
   $effect(() => {
     if (!data) return
 
     const assets: { bucket: SceneEditorAssetBucket; path: string }[] = []
-    if (selectedTab === 'locations' || selectedTab === 'scenes') {
-      currentLocationMaps.forEach((map) => assets.push({ bucket: 'location-maps', path: map.storage_path }))
-    }
-    if (selectedTab === 'scenes') {
+    currentLocationMaps.forEach((map) => assets.push({ bucket: 'location-maps', path: map.storage_path }))
+    if (selectedTab === 'scenes' || selectedTab === 'history') {
       currentScenePhotos.forEach((photo) => assets.push({ bucket: 'scene-photos', path: photo.storage_path }))
     }
-    if (selectedTab === 'npcs' && currentNpc?.portrait_path) {
-      assets.push({ bucket: 'portraits', path: currentNpc.portrait_path })
+    if (selectedTab !== 'locations') {
+      data.npcs.forEach((npc) => {
+        if (npc.portrait_path) assets.push({ bucket: 'portraits', path: npc.portrait_path })
+      })
     }
     assets.forEach(({ bucket, path }) => void ensureAssetPreview(bucket, path))
   })
 
+  // What is on the table now, for the header link and the bottom bar
+  $effect(() => {
+    if (!data) return
+    const scene = activeScene
+    const photos = scene ? data.photos.filter((photo) => photo.scene_id === scene.id) : []
+    const npcIds = new Set(
+      scene ? data.sceneNpcs.filter((row) => row.scene_id === scene.id).map((row) => row.npc_id) : [],
+    )
+    Object.assign(sceneEditorTableStatus, {
+      loaded: true,
+      activeTitle: scene?.title ?? '',
+      mapLabel: scene ? (data.maps.find((map) => map.id === scene.selected_map_id)?.label ?? '') : '',
+      visiblePhotos: photos.filter((photo) => !photo.hidden).length,
+      totalPhotos: photos.length,
+      npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map((npc) => npc.name),
+      editingActive: !!scene && selectedTab === 'scenes' && selectedId === scene.id,
+    })
+  })
+
+  // A scene started or finished in another tab or device changes table_state: reread so the bar,
+  // the header dot and the start button do not show the table as it was at load
+  let lastTableSceneId: string | null | undefined
+  $effect(() => {
+    const tableSceneId = tableState.activeSceneId
+    untrack(() => {
+      if (lastTableSceneId !== undefined && tableSceneId !== lastTableSceneId) void reloadData({ preserveForm: true })
+      lastTableSceneId = tableSceneId
+    })
+  })
+
   onMount(() => {
+    const stopTableState = initTableState()
     void reloadData()
     router.setBeforeLeaveGuard((proceed) => {
       if (!hasUnsavedWork) {
@@ -278,12 +511,16 @@
     return () => {
       isDestroyed = true
       clearAutosaveTimer()
+      clearTimeout(deleteArmTimer)
       router.setBeforeLeaveGuard(null)
       window.removeEventListener('beforeunload', handleBeforeUnload)
+      stopTableState()
       Object.values(assetPreviewUrls).forEach((previewUrl) => URL.revokeObjectURL(previewUrl))
+      resetSceneEditorTableStatus()
     }
   })
 
+  // ---------- asset previews ----------
   function getAssetPreviewKey(bucket: SceneEditorAssetBucket, path: string) {
     return `${bucket}:${path}`
   }
@@ -331,9 +568,16 @@
     return request
   }
 
+  // ---------- form state ----------
   function clearAutosaveTimer() {
     clearTimeout(autosaveTimer)
     autosaveTimer = undefined
+  }
+
+  function disarmDelete() {
+    clearTimeout(deleteArmTimer)
+    deleteArmTimer = undefined
+    deleteArmed = false
   }
 
   function captureSnapshot(): FormSnapshot {
@@ -415,6 +659,7 @@
     data = { ...data, scenes: [scene, ...rest] }
   }
 
+  // ---------- images ----------
   const ORPHANED_UPLOAD_WARNING = 'Загруженный файл не удалось удалить из хранилища.'
 
   async function cleanupUploadedAsset(bucket: SceneEditorAssetBucket, path: string) {
@@ -427,12 +672,14 @@
     }
   }
 
-  async function uploadSelectedImage(file: File) {
-    if (imageUploadBusy || !selectedId) return
-    if (selectedTab === 'locations' && !mapLabel.trim()) {
-      imageUploadError = 'Сначала укажи подпись карты.'
-      return
+  async function uploadImages(files: File[]) {
+    for (const file of files) {
+      if (!(await uploadSelectedImage(file))) break
     }
+  }
+
+  async function uploadSelectedImage(file: File): Promise<boolean> {
+    if (imageUploadBusy || !selectedId) return false
 
     const bucket: SceneEditorAssetBucket =
       selectedTab === 'locations' ? 'location-maps' : selectedTab === 'npcs' ? 'portraits' : 'scene-photos'
@@ -451,17 +698,19 @@
         await uploadSceneEditorAsset(supabase, bucket, path, preparedFile)
         try {
           const nextOrder = Math.max(-1, ...currentLocationMaps.map((map) => map.sort_order)) + 1
+          // After a deletion the count repeats an existing number, so take the largest «Карта N» instead
+          const nextNumber =
+            Math.max(0, ...currentLocationMaps.map((map) => Number(/^Карта (\d+)$/.exec(map.label)?.[1] ?? 0))) + 1
           const map = await createSceneEditorMap(supabase, {
             id: mapId,
             location_id: selectedId,
-            label: mapLabel.trim(),
+            label: `Карта ${nextNumber}`,
             storage_path: path,
             sort_order: nextOrder,
           })
           upsertMapInData(map)
           setAssetPreview(bucket, path, preparedFile)
-          mapLabel = ''
-          saveStatus = 'Карта загружена'
+          markSaved('Карта загружена')
         } catch (error) {
           if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
@@ -476,7 +725,7 @@
           const savedNpc = await updateSceneEditorNpc(supabase, npc.id, { portrait_path: path })
           upsertNpcInData(savedNpc)
           setAssetPreview(bucket, path, preparedFile)
-          saveStatus = 'Портрет обновлён'
+          markSaved('Портрет обновлён')
         } catch (error) {
           if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
@@ -501,14 +750,13 @@
             id: photoId,
             scene_id: scene.id,
             storage_path: path,
-            caption: photoCaption.trim(),
+            caption: '',
             hidden: false,
             sort_order: nextOrder,
           })
           upsertPhotoInData(photo)
           setAssetPreview(bucket, path, preparedFile)
-          photoCaption = ''
-          saveStatus = 'Фотография загружена'
+          markSaved('Фото загружено')
         } catch (error) {
           if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
@@ -517,10 +765,12 @@
 
       selectedImageFile = null
       imageUploadError = uploadWarning
+      return true
     } catch (error) {
       console.error(error)
       const message = error instanceof ImageProcessingError ? error.message : getErrorMessage(error)
       imageUploadError = uploadWarning ? `${message} ${uploadWarning}` : message
+      return false
     } finally {
       imageUploadBusy = false
     }
@@ -539,7 +789,7 @@
       if (data) data = { ...data, maps: data.maps.filter((item) => item.id !== map.id) }
       revokeAssetPreview('location-maps', map.storage_path)
       await removeSceneEditorAsset(supabase, 'location-maps', map.storage_path)
-      saveStatus = 'Карта удалена'
+      markSaved('Карта удалена')
     } catch (error) {
       console.error(error)
       imageUploadError = mapRowDeleted
@@ -564,11 +814,11 @@
       if (data) data = { ...data, photos: data.photos.filter((item) => item.id !== photo.id) }
       revokeAssetPreview('scene-photos', photo.storage_path)
       await removeSceneEditorAsset(supabase, 'scene-photos', photo.storage_path)
-      saveStatus = 'Фотография удалена'
+      markSaved('Фото удалено')
     } catch (error) {
       console.error(error)
       imageUploadError = photoRowDeleted
-        ? 'Фотография удалена, но её файл не удалось удалить из хранилища.'
+        ? 'Фото удалено, но его файл не удалось удалить из хранилища.'
         : getErrorMessage(error)
       await reloadData({ preserveForm: true })
     } finally {
@@ -589,7 +839,7 @@
       upsertNpcInData(savedNpc)
       revokeAssetPreview('portraits', previousPath)
       await removeSceneEditorAsset(supabase, 'portraits', previousPath)
-      saveStatus = 'Портрет удалён'
+      markSaved('Портрет удалён')
     } catch (error) {
       console.error(error)
       imageUploadError = portraitPathCleared
@@ -601,14 +851,22 @@
     }
   }
 
+  // ---------- immediate saves: captions, visibility, map labels and order, NPC on the scene ----------
+  function markSaved(message = 'Все изменения сохранены') {
+    lastSavedAt = new Date()
+    if (!isDirty && !saving && !saveError) saveStatus = message
+  }
+
   function queueMetadataSave(save: () => Promise<void>): Promise<void> {
     metadataSavesPending += 1
     metadataQueue = metadataQueue.then(async () => {
       try {
         await save()
+        markSaved()
       } catch (error) {
         console.error(error)
         imageUploadError = getErrorMessage(error)
+        await reloadData({ preserveForm: true })
       } finally {
         metadataSavesPending -= 1
       }
@@ -629,17 +887,65 @@
     })
   }
 
+  function moveMap(mapId: string, direction: -1 | 1) {
+    const ordered = [...currentLocationMaps]
+    const index = ordered.findIndex((map) => map.id === mapId)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= ordered.length) return
+    ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
+    // Numbers follow positions, so equal or sparse sort_order values become 0, 1, 2…
+    const changed = ordered
+      .map((map, order) => ({ map, order }))
+      .filter(({ map, order }) => map.sort_order !== order)
+      .map(({ map, order }) => ({ ...map, sort_order: order }))
+    changed.forEach(upsertMapInData)
+    return queueMetadataSave(async () => {
+      for (const map of changed) {
+        upsertMapInData(await updateSceneEditorMap(supabase, map.id, { sort_order: map.sort_order }))
+      }
+    })
+  }
+
   function updateSceneEditorPhotoMetadata(photoId: string, changes: { caption?: string; hidden?: boolean }) {
+    const nextChanges = changes.caption === undefined ? changes : { ...changes, caption: changes.caption.trim() }
     return queueMetadataSave(async () => {
       const photo = data?.photos.find((item) => item.id === photoId)
       if (!photo) return
       const unchanged =
-        (changes.caption ?? photo.caption) === photo.caption && (changes.hidden ?? photo.hidden) === photo.hidden
+        (nextChanges.caption ?? photo.caption) === photo.caption &&
+        (nextChanges.hidden ?? photo.hidden) === photo.hidden
       if (unchanged) return
-      upsertPhotoInData(await updateSceneEditorPhoto(supabase, photoId, changes))
+      upsertPhotoInData(await updateSceneEditorPhoto(supabase, photoId, nextChanges))
     })
   }
 
+  async function toggleSceneNpc(npcId: string, selected: boolean) {
+    const sceneId = selectedId
+    if (!data || !sceneId || npcBusy || selectedTab !== 'scenes') return
+    if (sceneNpcIds.has(npcId) === selected) return
+    const before = data.sceneNpcs
+    npcBusy = true
+    errorMessage = ''
+    data = {
+      ...data,
+      sceneNpcs: selected
+        ? [...before, { scene_id: sceneId, npc_id: npcId }]
+        : before.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId)),
+    }
+    try {
+      if (selected) await addSceneEditorSceneNpc(supabase, sceneId, npcId)
+      else await removeSceneEditorSceneNpc(supabase, sceneId, npcId)
+      markSaved(selected ? 'NPC добавлен на сцену' : 'NPC убран со сцены')
+    } catch (error) {
+      console.error(error)
+      if (data) data = { ...data, sceneNpcs: before }
+      errorMessage = getErrorMessage(error)
+    } finally {
+      npcBusy = false
+    }
+  }
+
+  // ---------- loading and switching ----------
   async function reloadData({ preserveForm = false }: { preserveForm?: boolean } = {}): Promise<boolean> {
     const currentLoad = ++loadVersion
     // Refreshes after a save or an action keep the editor on screen without the loading banner
@@ -651,7 +957,7 @@
       data = loaded
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
-        saveStatus = selectedId ? 'Все изменения сохранены' : 'Нет выбранной записи'
+        saveStatus = 'Все изменения сохранены'
       }
       return true
     } catch (error) {
@@ -665,21 +971,25 @@
     }
   }
 
+  function getFirstMapId(source: SceneEditorData | null, forLocationId: string) {
+    const maps = (source?.maps ?? []).filter((map) => map.location_id === forLocationId)
+    maps.sort((a, b) => a.sort_order - b.sort_order)
+    return maps[0]?.id ?? ''
+  }
+
   function clearFields() {
     title = ''
     occupation = ''
     sceneLineText = ''
     masterNotes = ''
     locationId = selectedTab === 'scenes' ? (data?.locations[0]?.id ?? '') : ''
-    selectedMapId = ''
+    selectedMapId = selectedTab === 'scenes' ? getFirstMapId(data, locationId) : ''
     stats = { ...DEFAULT_STATS }
   }
 
   function clearImageUploadState() {
     selectedImageFile = null
     imageUploadError = ''
-    mapLabel = ''
-    photoCaption = ''
   }
 
   function loadEntryFields(source: SceneEditorData, id: string) {
@@ -717,48 +1027,49 @@
     savedSnapshot = captureSnapshot()
   }
 
-  function applySelectTab(tab: EditorTab) {
+  function resetEditingState() {
     clearAutosaveTimer()
     clearImageUploadState()
+    disarmDelete()
+    saveError = false
+    titleError = false
+    errorMessage = ''
+  }
+
+  function applySelectTab(tab: EditorTab) {
+    resetEditingState()
     selectedTab = tab
     selectedId = null
     draftOpen = false
     searchQuery = ''
-    saveError = false
-    errorMessage = ''
+    locationFilter = ''
     clearFields()
     savedSnapshot = null
-    saveStatus = 'Нет выбранной записи'
   }
 
   function applyCreateDraft() {
-    if (!activeTab.createLabel) return
-    clearAutosaveTimer()
-    clearImageUploadState()
+    if (!CREATE_LABELS[selectedTab]) return
+    resetEditingState()
     selectedId = null
     draftOpen = true
-    saveError = false
-    errorMessage = ''
     clearFields()
     savedSnapshot = captureSnapshot()
-    saveStatus = 'Черновик не сохранён'
   }
 
   function applySelectEntry(id: string) {
     if (!data) return
-    clearAutosaveTimer()
-    clearImageUploadState()
+    resetEditingState()
     draftOpen = false
     selectedId = id
-    saveError = false
-    errorMessage = ''
     loadEntryFields(data, id)
+    lastSavedAt = null
     saveStatus = 'Все изменения сохранены'
   }
 
   function applyDiscardDraft() {
     clearAutosaveTimer()
     saveError = false
+    titleError = false
     errorMessage = ''
     if (selectedId !== null && !draftOpen && data) {
       loadEntryFields(data, selectedId)
@@ -769,7 +1080,6 @@
     selectedId = null
     clearFields()
     savedSnapshot = null
-    saveStatus = 'Черновик отменён'
   }
 
   async function requestSwitch(action: PendingAction) {
@@ -790,7 +1100,10 @@
   function runPendingAction(action: PendingAction) {
     if (action.type === 'tab') applySelectTab(action.tab)
     else if (action.type === 'entry') applySelectEntry(action.id)
-    else if (action.type === 'create-draft') applyCreateDraft()
+    else if (action.type === 'open-location') {
+      applySelectTab('locations')
+      applySelectEntry(action.id)
+    } else if (action.type === 'create-draft') applyCreateDraft()
     else if (action.type === 'discard-draft') applyDiscardDraft()
     else if (action.type === 'leave') action.proceed()
   }
@@ -801,7 +1114,7 @@
   }
 
   function createDraft() {
-    if (!activeTab.createLabel) return
+    if (!CREATE_LABELS[selectedTab]) return
     if (isNewDraft && !hasUnsavedWork) return
     void requestSwitch({ type: 'create-draft' })
   }
@@ -812,11 +1125,17 @@
     void requestSwitch({ type: 'entry', id })
   }
 
+  function openSceneLocation() {
+    if (!locationId) return
+    void requestSwitch({ type: 'open-location', id: locationId })
+  }
+
   function discardDraft() {
     if (!formOpen) return
     void requestSwitch({ type: 'discard-draft' })
   }
 
+  // ---------- saving ----------
   async function persistSnapshot(snapshot: FormSnapshot): Promise<void> {
     if (selectedTab === 'locations') {
       const saved = selectedId
@@ -942,7 +1261,10 @@
       } while (saveQueued || (isDirty && canSave))
 
       const refreshed = await reloadData({ preserveForm: true })
-      if (refreshed && !isDirty && !saveError) saveStatus = 'Все изменения сохранены'
+      if (refreshed && !isDirty && !saveError) {
+        saveStatus = 'Все изменения сохранены'
+        lastSavedAt = new Date()
+      }
       return true
     } catch (error) {
       console.error(error)
@@ -959,8 +1281,10 @@
     clearAutosaveTimer()
     if (!formOpen || readOnly) return true
     if (!canSave) {
-      if (!title.trim()) errorMessage = 'Укажи название перед сохранением.'
-      else if (selectedTab === 'scenes' && !locationId) errorMessage = 'Сначала создай или выбери локацию.'
+      if (!title.trim()) {
+        errorMessage = selectedTab === 'npcs' ? 'Укажи имя NPC перед сохранением.' : 'Укажи название перед сохранением.'
+        titleError = true
+      } else if (selectedTab === 'scenes' && !locationId) errorMessage = 'Сначала создай или выбери локацию.'
       else if (selectedTab === 'npcs' && !npcStatsValid) {
         errorMessage = 'Показатели NPC должны быть целыми числами от 1 до 10.'
       }
@@ -985,13 +1309,10 @@
   function handleFieldInput() {
     clearAutosaveTimer()
     saveError = false
+    if (title.trim()) titleError = false
     errorMessage = ''
     if (!isDirty) {
-      if (!saving) saveStatus = selectedId ? 'Все изменения сохранены' : 'Черновик не сохранён'
-      return
-    }
-    if (selectedTab === 'npcs' && !npcStatsValid) {
-      if (!saving) saveStatus = 'Проверь показатели NPC (1–10)'
+      if (!saving) saveStatus = 'Все изменения сохранены'
       return
     }
     if (!saving) saveStatus = 'Есть несохранённые изменения'
@@ -1010,7 +1331,13 @@
   }
 
   function handleLocationChange() {
-    selectedMapId = ''
+    selectedMapId = getFirstMapId(data, locationId)
+    handleDiscreteChange()
+  }
+
+  function selectSceneMap(mapId: string) {
+    if (selectedMapId === mapId) return
+    selectedMapId = mapId
     handleDiscreteChange()
   }
 
@@ -1022,6 +1349,7 @@
     else if (isDirty) saveStatus = 'Есть несохранённые изменения'
   }
 
+  // ---------- leave dialog ----------
   async function confirmSaveAndProceed() {
     if (!pendingAction || confirmSaving || imageUploadBusy) return
     const action = pendingAction
@@ -1054,6 +1382,7 @@
     pendingAction = null
   }
 
+  // ---------- scene lifecycle and deletion ----------
   async function startSelectedScene() {
     if (!selectedScene || selectedScene.status !== 'ready' || saving || imageUploadBusy) return
     if (isDirty) {
@@ -1098,25 +1427,62 @@
     }
   }
 
-  async function deleteSelectedScene() {
-    if (!selectedScene || saving || imageUploadBusy) return
-    if (!window.confirm(`Удалить сцену «${selectedScene.title}»? Это действие нельзя отменить.`)) return
+  // The first press arms the button for a few seconds, the second one deletes
+  function requestDelete() {
+    if (!selectedId || deleteBlockedReason || saving || imageUploadBusy) return
+    if (!deleteArmed) {
+      deleteArmed = true
+      clearTimeout(deleteArmTimer)
+      deleteArmTimer = setTimeout(() => (deleteArmed = false), DELETE_CONFIRM_MS)
+      return
+    }
+    disarmDelete()
+    void deleteSelectedEntry()
+  }
+
+  async function deleteSelectedEntry() {
+    if (!data || !selectedId || saving || imageUploadBusy) return
+    const deletedId = selectedId
+    const tab = selectedTab
+    clearAutosaveTimer()
     saving = true
     errorMessage = ''
+    let filesLeft = false
     try {
-      const deletedId = selectedScene.id
-      await deleteSceneEditorScene(supabase, deletedId)
-      if (data) data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
+      await metadataQueue
+      if (tab === 'scenes' || tab === 'history') {
+        await deleteSceneEditorScene(supabase, deletedId)
+        data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
+      } else if (tab === 'locations') {
+        const maps = data.maps.filter((map) => map.location_id === deletedId)
+        await deleteSceneEditorLocation(supabase, deletedId)
+        data = {
+          ...data,
+          locations: data.locations.filter((location) => location.id !== deletedId),
+          maps: data.maps.filter((map) => map.location_id !== deletedId),
+        }
+        for (const map of maps) {
+          revokeAssetPreview('location-maps', map.storage_path)
+          if (!(await cleanupUploadedAsset('location-maps', map.storage_path))) filesLeft = true
+        }
+      } else {
+        const portraitPath = data.npcs.find((npc) => npc.id === deletedId)?.portrait_path
+        await deleteSceneEditorNpc(supabase, deletedId)
+        data = { ...data, npcs: data.npcs.filter((npc) => npc.id !== deletedId) }
+        if (portraitPath) {
+          revokeAssetPreview('portraits', portraitPath)
+          if (!(await cleanupUploadedAsset('portraits', portraitPath))) filesLeft = true
+        }
+      }
       selectedId = null
       draftOpen = false
       savedSnapshot = null
       clearFields()
-      const refreshed = await reloadData({ preserveForm: false })
-      if (refreshed) saveStatus = 'Сцена удалена'
+      await reloadData({ preserveForm: false })
+      if (filesLeft) errorMessage = 'Запись удалена, но часть файлов не удалось удалить из хранилища.'
     } catch (error) {
       console.error(error)
       errorMessage = getErrorMessage(error)
-      saveStatus = 'Не удалось удалить сцену'
     } finally {
       saving = false
     }
@@ -1126,86 +1492,170 @@
 <section class="scene-editor-screen" data-testid="scene-editor-screen" aria-label="Редактор сцен">
   <SceneEditorNavigator
     {tabs}
-    bind:selectedTab
+    {selectedTab}
     {activeTab}
-    {draftOpen}
+    {isNewDraft}
+    draftTitle={title}
     bind:searchQuery
-    bind:title
+    bind:locationFilter
+    locations={locationOptions}
     {entries}
+    totalCount={allEntries.length}
     {selectedId}
     onSelectTab={selectTab}
     onSelectEntry={selectEntry}
     onCreateDraft={createDraft}
   />
-  <SceneEditorWorkspace
-    {selectedTab}
-    {activeTab}
-    draftOpen={formOpen}
-    bind:title
-    bind:occupation
-    bind:sceneLineText
-    bind:masterNotes
-    locations={locationOptions}
-    maps={mapOptions}
-    {mapItems}
-    {photoItems}
-    bind:locationId
-    bind:selectedMapId
-    bind:stats
-    isPersisted={selectedId !== null}
-    bind:imageFile={selectedImageFile}
-    imageBusy={imageUploadBusy}
-    imageError={imageUploadError}
-    bind:mapLabel
-    bind:photoCaption
-    {portraitPreviewUrl}
-    {portraitExists}
-    {canEditPortrait}
-    {readOnly}
-    onCreateDraft={createDraft}
-    onFieldInput={handleFieldInput}
-    onFieldBlur={handleFieldBlur}
-    onLocationChange={handleLocationChange}
-    onDiscreteChange={handleDiscreteChange}
-    onImageSelect={uploadSelectedImage}
-    onDeleteMap={removeSceneEditorMap}
-    onSaveMapLabel={saveMapLabel}
-    onDeletePhoto={removeSceneEditorPhoto}
-    onSavePhotoCaption={(photoId, caption) => updateSceneEditorPhotoMetadata(photoId, { caption })}
-    onTogglePhoto={(photoId, hidden) => updateSceneEditorPhotoMetadata(photoId, { hidden })}
-    onRemovePortrait={removeNpcPortrait}
-  />
+
+  <div
+    class="scene-editor-workspace scene-editor-scroll"
+    id="scene-editor-workspace"
+    data-testid="scene-editor-workspace"
+    data-tab={selectedTab}
+    role="tabpanel"
+    aria-labelledby="scene-editor-tab-{selectedTab}"
+    tabindex="-1"
+  >
+    {#if formOpen && selectedTab === 'scenes'}
+      <SceneEditorSceneForm
+        bind:title
+        bind:locationId
+        {selectedMapId}
+        bind:sceneLineText
+        bind:masterNotes
+        locations={locationOptions}
+        locationTitle={locationTitles.get(locationId) ?? ''}
+        maps={mapItems}
+        photos={photoItems}
+        npcs={npcOptions}
+        isPersisted={selectedId !== null}
+        isActive={selectedScene?.status === 'active'}
+        {titleError}
+        imageBusy={imageUploadBusy}
+        imageError={imageUploadError}
+        {npcBusy}
+        onFieldInput={handleFieldInput}
+        onFieldBlur={handleFieldBlur}
+        onLocationChange={handleLocationChange}
+        onSelectMap={selectSceneMap}
+        onOpenLocation={openSceneLocation}
+        onPhotoFiles={uploadImages}
+        onUploadRejected={(message) => (imageUploadError = message)}
+        onSavePhotoCaption={(photoId, caption) => updateSceneEditorPhotoMetadata(photoId, { caption })}
+        onTogglePhoto={(photoId, hidden) => updateSceneEditorPhotoMetadata(photoId, { hidden })}
+        onDeletePhoto={removeSceneEditorPhoto}
+        onToggleNpc={toggleSceneNpc}
+      />
+    {:else if formOpen && selectedTab === 'locations'}
+      <SceneEditorLocationForm
+        bind:title
+        isPersisted={selectedId !== null}
+        {usageLine}
+        {titleError}
+        historySceneTitle={selectedId ? (completedScenesByLocation.get(selectedId)?.title ?? '') : ''}
+        liveSceneTitle={activeScene && activeScene.location_id === selectedId ? activeScene.title : ''}
+        maps={mapItems}
+        imageBusy={imageUploadBusy}
+        imageError={imageUploadError}
+        onFieldInput={handleFieldInput}
+        onFieldBlur={handleFieldBlur}
+        onMapFiles={uploadImages}
+        onUploadRejected={(message) => (imageUploadError = message)}
+        onSaveMapLabel={saveMapLabel}
+        onMoveMap={moveMap}
+        onDeleteMap={removeSceneEditorMap}
+      />
+    {:else if formOpen && selectedTab === 'npcs'}
+      <SceneEditorNpcForm
+        bind:title
+        bind:occupation
+        bind:masterNotes
+        bind:stats
+        isPersisted={selectedId !== null}
+        {usageLine}
+        {titleError}
+        historySceneTitle={npcHistoryScene?.title ?? ''}
+        {portraitPreviewUrl}
+        portraitExists={!!currentNpc?.portrait_path}
+        bind:imageFile={selectedImageFile}
+        imageBusy={imageUploadBusy}
+        imageError={imageUploadError}
+        onFieldInput={handleFieldInput}
+        onFieldBlur={handleFieldBlur}
+        onStatChange={handleDiscreteChange}
+        onPortraitSelect={(file) => void uploadSelectedImage(file)}
+        onRemovePortrait={removeNpcPortrait}
+      />
+    {:else if formOpen && selectedTab === 'history' && selectedScene}
+      <SceneEditorHistoryView
+        {title}
+        completedAt={formatLongDate(selectedScene.completed_at)}
+        locationTitle={locationTitles.get(locationId) ?? 'без локации'}
+        maps={mapItems}
+        {selectedMapId}
+        npcs={npcOptions.filter((npc) => npc.selected)}
+        photos={photoItems}
+        sceneLineText={historyLineText}
+        masterNotes={historyNotes}
+      />
+    {:else}
+      <div class="scene-editor-workspace-empty" data-testid="scene-editor-workspace-empty">
+        <span class="scene-editor-workspace-empty-mark" aria-hidden="true">///</span>
+        <h2 class="scene-editor-block-title">
+          {selectedTab === 'history' ? 'Завершённые сцены' : `Раздел «${activeTab.label}»`}
+        </h2>
+        <p class="scene-editor-hint">
+          {#if selectedTab === 'history'}
+            Выбери сцену слева, чтобы посмотреть, как она закончилась, и вернуть её на стол.
+          {:else}
+            Выбери запись слева или начни новую.
+          {/if}
+        </p>
+        {#if activeTab.createLabel}
+          <SecondaryButton data-testid="scene-editor-empty-create-button" onclick={createDraft}>
+            <SceneEditorIcon name="plus" />{activeTab.createLabel}
+          </SecondaryButton>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
   <SceneEditorSummary
-    draftOpen={formOpen}
-    {isNewDraft}
-    isDirty={isDirty || saveError}
-    {saveStatus}
-    {entityStatus}
-    {title}
-    fallbackTitle={summaryHeadingFallback}
-    {summaryLabel}
-    {summaryValue}
-    {summaryCounts}
-    {readOnly}
-    saving={saving || imageUploadBusy}
+    heading={selectedTab === 'history' ? 'Снимок' : 'Сводка'}
+    status={summaryStatus}
+    composition={summaryComposition}
+    preview={summaryPreview}
+    usage={summaryUsage}
+    save={saveIndicator}
     {canSave}
+    busy={saving || imageUploadBusy}
+    showDelete={!!selectedId}
+    {deleteBlockedReason}
+    {deleteArmed}
+    action={summaryAction}
+    showTableLink={selectedTab === 'scenes' && selectedScene?.status === 'active'}
+    discardLabel={formOpen && !readOnly && (isNewDraft || isDirty)
+      ? isNewDraft
+        ? 'Отменить черновик'
+        : 'Отменить изменения'
+      : ''}
     onSave={saveChanges}
+    onDelete={requestDelete}
     onStart={startSelectedScene}
     onRestore={restoreSelectedScene}
-    onDelete={deleteSelectedScene}
-    onDiscardDraft={discardDraft}
+    onDiscard={discardDraft}
   />
+
   {#if loading || errorMessage}
     <div class="scene-editor-feedback" data-testid="scene-editor-feedback" role={errorMessage ? 'alert' : 'status'}>
-      {errorMessage || 'Загружаем данные из Supabase…'}
+      <span>{errorMessage || 'Загружаем данные…'}</span>
       {#if errorMessage}
-        <button
+        <SecondaryButton
           data-testid="scene-editor-retry-button"
-          type="button"
           onclick={() => reloadData({ preserveForm: isDirty || formOpen })}
         >
           Повторить
-        </button>
+        </SecondaryButton>
       {/if}
     </div>
   {/if}
@@ -1214,23 +1664,42 @@
     <div
       class="scene-editor-confirm-overlay"
       data-testid="scene-editor-confirm-overlay"
-      role="dialog"
+      role="alertdialog"
       aria-modal="true"
       aria-labelledby="scene-editor-confirm-title"
+      aria-describedby="scene-editor-confirm-text"
     >
-      <DialogPanel err={saveError}>
-        <h2 id="scene-editor-confirm-title" class="dialog-title">Несохранённые изменения</h2>
-        <p class="dialog-text">
+      <DialogPanel err={saveError} class="scene-editor-confirm-panel">
+        <button
+          class="scene-editor-confirm-close"
+          data-testid="scene-editor-confirm-cancel"
+          type="button"
+          aria-label="Остаться в редакторе"
+          title="Остаться"
+          disabled={confirmSaving}
+          onclick={cancelPendingAction}
+        >
+          <SceneEditorIcon name="close" />
+        </button>
+        <h2 id="scene-editor-confirm-title" class="dialog-title">Изменения не сохранены</h2>
+        <p id="scene-editor-confirm-text" class="dialog-text">
           {#if imageUploadBusy}
-            Дождись завершения загрузки изображения перед переходом.
+            Дождись, пока загрузится изображение.
           {:else if saveError}
-            Последнее сохранение завершилось ошибкой. Сохранить изменения или отменить их?
+            Последнее сохранение не прошло. Сохранить ещё раз или отменить правки?
           {:else if saving}
             Изменения ещё сохраняются. Дождаться сохранения и перейти?
+          {:else if pendingAction.type === 'leave'}
+            Сохранить правки, прежде чем уйти из редактора?
           {:else}
-            В редакторе есть несохранённые изменения. Сохранить их перед переходом?
+            Сохранить правки, прежде чем переключиться?
           {/if}
         </p>
+        {#if pendingChanges.length}
+          <ul class="scene-editor-confirm-list" data-testid="scene-editor-confirm-list">
+            {#each pendingChanges as change (change)}<li>{change}</li>{/each}
+          </ul>
+        {/if}
         <div class="scene-editor-confirm-actions">
           <PrimaryButton
             data-testid="scene-editor-confirm-save"
@@ -1241,26 +1710,132 @@
           >
             <span>Сохранить</span>
           </PrimaryButton>
-          <button
-            class="scene-editor-secondary-action is-danger"
+          <SecondaryButton
             data-testid="scene-editor-confirm-discard"
-            type="button"
             disabled={confirmSaving || saving || imageUploadBusy}
             onclick={confirmDiscardAndProceed}
           >
             Отменить изменения
-          </button>
-          <button
-            class="scene-editor-secondary-action"
-            data-testid="scene-editor-confirm-cancel"
-            type="button"
-            disabled={confirmSaving}
-            onclick={cancelPendingAction}
-          >
-            Остаться
-          </button>
+          </SecondaryButton>
         </div>
       </DialogPanel>
     </div>
   {/if}
 </section>
+
+<style>
+  .scene-editor-workspace {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: -4px;
+    padding: 4px;
+    outline: none;
+  }
+
+  .scene-editor-workspace-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px;
+    background: var(--surface-panel);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 20%, transparent);
+    text-align: center;
+
+    p {
+      max-width: 360px;
+    }
+  }
+
+  .scene-editor-workspace-empty-mark {
+    color: var(--red-mid);
+    font: 600 22px/1 var(--font-mono);
+    letter-spacing: 0.2em;
+  }
+
+  .scene-editor-confirm-overlay {
+    position: fixed;
+    z-index: 8;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+
+    :global(.scene-editor-confirm-panel) {
+      align-items: stretch;
+      text-align: left;
+    }
+
+    :global(.scene-editor-confirm-panel .dialog-title) {
+      padding-right: 40px;
+      text-align: left;
+    }
+  }
+
+  .scene-editor-confirm-close {
+    position: absolute;
+    z-index: 2;
+    top: 16px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-2) 25%, transparent);
+    color: var(--text);
+    cursor: pointer;
+    transition:
+      box-shadow 0.2s,
+      color 0.2s;
+  }
+
+  .scene-editor-confirm-close::after {
+    position: absolute;
+    inset: -6px;
+    content: '';
+  }
+
+  .scene-editor-confirm-close:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+
+  .scene-editor-confirm-list {
+    margin: 0;
+    padding: 12px;
+    background: var(--surface-input);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    font: 400 13px/1.6 var(--font-mono);
+    list-style: none;
+
+    li::before {
+      color: var(--text-muted);
+      content: '— ';
+    }
+  }
+
+  .scene-editor-confirm-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  @media (hover: hover) {
+    .scene-editor-confirm-close:hover:not(:disabled) {
+      box-shadow:
+        inset 0 0 0 1px var(--cyan),
+        0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
+      color: var(--text-strong);
+    }
+  }
+</style>
