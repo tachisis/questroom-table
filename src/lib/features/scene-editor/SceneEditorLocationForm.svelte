@@ -17,7 +17,7 @@
     onFieldBlur: (event: FocusEvent) => void
     onMapFiles: (files: File[]) => void
     onUploadRejected: (message: string) => void
-    onSaveMapLabel: (mapId: string, label: string) => void
+    onSaveMapLabel: (mapId: string, label: string) => Promise<void>
     onMoveMap: (mapId: string, direction: -1 | 1) => void
     onDeleteMap: (mapId: string) => void
   }
@@ -109,7 +109,12 @@
             onkeydown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
-            onblur={(event) => onSaveMapLabel(map.id, event.currentTarget.value)}
+            onblur={async (event) => {
+              const input = event.currentTarget
+              await onSaveMapLabel(map.id, input.value)
+              // A rejected or trimmed label leaves the stored value unchanged, so Svelte would not reset the field
+              if (document.activeElement !== input) input.value = map.label
+            }}
           />
           <button
             class="scene-editor-tool is-plain"

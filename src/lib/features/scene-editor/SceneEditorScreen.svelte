@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import './scene-editor.css'
   import SceneEditorNavigator from './SceneEditorNavigator.svelte'
   import SceneEditorSceneForm from './SceneEditorSceneForm.svelte'
@@ -51,6 +51,7 @@
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
   import { ImageProcessingError, prepareImage } from './image-processing.ts'
   import { resetSceneEditorTableStatus, sceneEditorTableStatus } from './table-status.svelte.ts'
+  import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import { countLabel, formatClock, formatLongDate, formatRelativeTime, formatShortDate } from './format.ts'
   import type {
     EditorTab,
@@ -477,7 +478,19 @@
     })
   })
 
+  // A scene started or finished in another tab or device changes table_state: reread so the bar,
+  // the header dot and the start button do not show the table as it was at load
+  let lastTableSceneId: string | null | undefined
+  $effect(() => {
+    const tableSceneId = tableState.activeSceneId
+    untrack(() => {
+      if (lastTableSceneId !== undefined && tableSceneId !== lastTableSceneId) void reloadData({ preserveForm: true })
+      lastTableSceneId = tableSceneId
+    })
+  })
+
   onMount(() => {
+    const stopTableState = initTableState()
     void reloadData()
     router.setBeforeLeaveGuard((proceed) => {
       if (!hasUnsavedWork) {
@@ -501,6 +514,7 @@
       clearTimeout(deleteArmTimer)
       router.setBeforeLeaveGuard(null)
       window.removeEventListener('beforeunload', handleBeforeUnload)
+      stopTableState()
       Object.values(assetPreviewUrls).forEach((previewUrl) => URL.revokeObjectURL(previewUrl))
       resetSceneEditorTableStatus()
     }
@@ -684,10 +698,13 @@
         await uploadSceneEditorAsset(supabase, bucket, path, preparedFile)
         try {
           const nextOrder = Math.max(-1, ...currentLocationMaps.map((map) => map.sort_order)) + 1
+          // After a deletion the count repeats an existing number, so take the largest «Карта N» instead
+          const nextNumber =
+            Math.max(0, ...currentLocationMaps.map((map) => Number(/^Карта (\d+)$/.exec(map.label)?.[1] ?? 0))) + 1
           const map = await createSceneEditorMap(supabase, {
             id: mapId,
             location_id: selectedId,
-            label: `Карта ${currentLocationMaps.length + 1}`,
+            label: `Карта ${nextNumber}`,
             storage_path: path,
             sort_order: nextOrder,
           })
@@ -864,8 +881,6 @@
       if (!map || nextLabel === map.label) return
       if (!nextLabel) {
         imageUploadError = 'Подпись карты не может быть пустой.'
-        // Puts the old label back into the field
-        data = data ? { ...data, maps: [...data.maps] } : data
         return
       }
       upsertMapInData(await updateSceneEditorMap(supabase, map.id, { label: nextLabel }))
@@ -1654,7 +1669,7 @@
       aria-labelledby="scene-editor-confirm-title"
       aria-describedby="scene-editor-confirm-text"
     >
-      <DialogPanel err class="scene-editor-confirm-panel">
+      <DialogPanel err={saveError} class="scene-editor-confirm-panel">
         <button
           class="scene-editor-confirm-close"
           data-testid="scene-editor-confirm-cancel"

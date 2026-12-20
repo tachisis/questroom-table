@@ -45,9 +45,9 @@
   class:is-wide={wide}
   data-testid={testId}
   ondragover={(event) => {
-    if (isOff) return
+    // Always prevent the default, or the browser opens the dropped file and leaves the editor
     event.preventDefault()
-    isDragging = true
+    if (!isOff) isDragging = true
   }}
   ondragleave={() => (isDragging = false)}
   ondrop={(event) => {
