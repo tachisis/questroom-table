@@ -27,6 +27,7 @@
         class:is-active={item.route === activeRoute}
         aria-current={item.route === activeRoute ? 'page' : undefined}
         href={item.href}
+        data-testid={'header-' + item.route + '-link'}
       >
         {item.label}
       </a>

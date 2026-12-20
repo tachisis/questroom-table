@@ -8,7 +8,7 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 
 ## Чек-лист
 
-- ✅ RLS включён на всех 13 таблицах.
+- ✅ RLS включён на всех таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
 - ⚠️ Гранты почти минимальные. Проверено на `questroom-test`: `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` таких прав нет ни на одной таблице. На `profiles` обе роли читают только `id` и `email`: это колоночный грант, в `role_table_grants` его не видно. Но у `anon` и `authenticated` на всех 13 таблицах остались выданные Supabase по умолчанию `REFERENCES`, `TRIGGER`, `TRUNCATE` и `MAINTAIN`. Через API сайта ими не воспользоваться: PostgREST не выполняет `TRUNCATE`, `LOCK TABLE` и DDL. RLS при этом `TRUNCATE` не останавливает, а `MAINTAIN` разрешает `LOCK TABLE`. `MAINTAIN` (Postgres 17) в `role_table_grants` не видно, его показывает второй запрос на гранты ниже. Их отзывает миграция `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц; после её применения на обоих проектах первый запрос на гранты ниже должен показать у `anon` пустой список, второй — ни одной строки, и пункт станет ✅.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
@@ -52,9 +52,13 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 - Портрет NPC загружается по пути `npcs/{npc_id}-{upload_id}.{ext}`. Политика удаления распознаёт UUID в начале имени и не позволяет удалить текущий портрет NPC, участвующего в готовой, активной или завершённой сцене.
 - Функции `can_*_questroom_asset` выданы и `anon`, но сразу возвращают `false`, если роль не `authenticated`.
 
+## Каталог персонажей
+
+После миграции `20261221000100` таблицы досье, связей, тайн и получателей закрыты прямыми грантами и RLS. Каталог читается через `list_character_dossiers` без игровых показателей и заметок. Профиль определяется по сессии. Функция `read_character_secrets` фильтрует строки на сервере и возвращает игроку только текст. Изменение через `save_character_dossier` доступно мастеру. Для портретов участников каталога разрешено чтение текущего пути вне зависимости от сцены. Доступ к строкам NPC остаётся прежним.
+
 ## Realtime
 
-В публикации `supabase_realtime`: `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`.
+В публикации `supabase_realtime`: `character_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id` или `npc_id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.

@@ -1,0 +1,65 @@
+import { expect, test } from './fixtures.ts'
+import type { Page } from '@playwright/test'
+import type { Dossier } from '../src/lib/repositories/characters.ts'
+
+const player: Dossier = {
+  id: 'player',
+  profile_id: 'den',
+  npc_id: null,
+  name: 'Яков',
+  alias: '',
+  role_description: '',
+  age: '',
+  occupation: '',
+  status: 'alive',
+  portrait_path: null,
+  in_scene: false,
+  relations: [],
+  biography: '',
+}
+const npc = {
+  ...player,
+  id: 'npc',
+  npc_id: 'npc',
+  profile_id: null,
+  name: '',
+  alias: 'Ася',
+  status: 'dead',
+  in_scene: true,
+}
+async function openCatalog(page: Page) {
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+}
+test('Player catalog sorts players first and combines filters with exact search', async ({ asPlayer: page }) => {
+  await openCatalog(page)
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-character-id', 'player')
+  await expect(page.getByTestId('character-add')).toHaveCount(0)
+  await page.getByTestId('character-search').fill('АСЯ')
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
+  await expect(page.getByTestId('character-edit')).toHaveCount(0)
+  await page.locator('[data-filter="npc"]').click()
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+  await expect(page.getByTestId('character-empty')).toBeVisible()
+  await page.getByTestId('character-reset').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+})
+test('Master cannot delete a player or a scene NPC and must supply a name or alias', async ({ asMaster: page }) => {
+  await openCatalog(page)
+  for (const id of ['player', 'npc']) {
+    await page.locator('[data-character-id="' + id + '"]').click()
+    await page.getByTestId('character-edit').click()
+    if (id === 'player') await expect(page.getByTestId('character-delete')).toHaveCount(0)
+    else await expect(page.getByTestId('character-delete')).toBeDisabled()
+    await page.getByTestId('character-close').click()
+  }
+  await page.getByTestId('character-add').click()
+  await page.getByTestId('character-name').fill('   ')
+  await page.getByTestId('character-save').click()
+  await expect(page.getByTestId('character-error')).toBeVisible()
+  await page.getByTestId('character-add-secret').click()
+  await expect(page.getByTestId('character-visibility')).toHaveValue('master')
+})

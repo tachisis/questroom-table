@@ -14,6 +14,179 @@ export type Database = {
   }
   public: {
     Tables: {
+      character_dossiers: {
+        Row: {
+          id: string
+          npc_id: string | null
+          profile_id: string | null
+          alias: string
+          alias_only: boolean
+          role_description: string
+          age: string
+          status: string
+          biography: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          npc_id?: string | null
+          profile_id?: string | null
+          alias?: string
+          alias_only?: boolean
+          role_description?: string
+          age?: string
+          status?: string
+          biography?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          npc_id?: string | null
+          profile_id?: string | null
+          alias?: string
+          alias_only?: boolean
+          role_description?: string
+          age?: string
+          status?: string
+          biography?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_dossiers_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: true
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_dossiers_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "characters"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
+      character_refresh: {
+        Row: {
+          recipient: string
+          revision: string
+        }
+        Insert: {
+          recipient: string
+          revision?: string
+        }
+        Update: {
+          recipient?: string
+          revision?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_refresh_recipient_fkey"
+            columns: ["recipient"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_relations: {
+        Row: {
+          first_id: string
+          second_id: string
+        }
+        Insert: {
+          first_id: string
+          second_id: string
+        }
+        Update: {
+          first_id?: string
+          second_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_relations_first_id_fkey"
+            columns: ["first_id"]
+            isOneToOne: false
+            referencedRelation: "character_dossiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_relations_second_id_fkey"
+            columns: ["second_id"]
+            isOneToOne: false
+            referencedRelation: "character_dossiers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_secrets: {
+        Row: {
+          id: string
+          dossier_id: string
+          body: string
+          visibility: string
+          position: number
+        }
+        Insert: {
+          id?: string
+          dossier_id: string
+          body: string
+          visibility?: string
+          position: number
+        }
+        Update: {
+          id?: string
+          dossier_id?: string
+          body?: string
+          visibility?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_secrets_dossier_id_fkey"
+            columns: ["dossier_id"]
+            isOneToOne: false
+            referencedRelation: "character_dossiers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_secret_readers: {
+        Row: {
+          secret_id: string
+          profile_id: string
+        }
+        Insert: {
+          secret_id: string
+          profile_id: string
+        }
+        Update: {
+          secret_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_secret_readers_secret_id_fkey"
+            columns: ["secret_id"]
+            isOneToOne: false
+            referencedRelation: "character_secrets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_secret_readers_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
+
       character_notes: {
         Row: {
           content: string
@@ -514,6 +687,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      list_character_dossiers: { Args: never; Returns: Json }
+      read_character_secrets: { Args: { target: string }; Returns: Json }
+      save_character_dossier: { Args: { payload: Json }; Returns: string }
       adjust_player_stat: {
         Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
         Returns: undefined
