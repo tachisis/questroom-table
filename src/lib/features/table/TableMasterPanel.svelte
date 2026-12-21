@@ -8,7 +8,16 @@
   import { NAMES, TABLE_PLAYER_ORDER, type ProfileId } from '../../auth/profiles.ts'
   import { STAT_KEYS, type ActiveSceneData, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
+  import Pill from '../../ui/Pill.svelte'
+  import PillList from '../../ui/PillList.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import SelectField from '../../ui/SelectField.svelte'
+  import TabButton from '../../ui/TabButton.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
   import { STAT_LABELS } from './TableCharacterPane.svelte'
   import { formatClock } from './format.ts'
   import { NoteDraft } from './note-draft.svelte.ts'
@@ -106,47 +115,35 @@
 
 <div class="master-panel" role="dialog" aria-label="Панель мастера" data-testid="master-panel" data-tab={tab}>
   <div class="master-panel-header">
-    <h2 class="table-block-title">Панель мастера</h2>
-    <button
-      type="button"
-      class="table-close-button"
-      aria-label="Закрыть панель мастера"
-      title="Закрыть"
-      onclick={onclose}
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-        <path d="M6 6l12 12M18 6L6 18"></path>
-      </svg>
-    </button>
+    <BlockTitle>Панель мастера</BlockTitle>
+    <IconButton icon="close" label="Закрыть панель мастера" onclick={onclose} />
   </div>
   <div class="master-panel-tabs" role="tablist" aria-label="Разделы панели">
     {#each TABS as item (item.id)}
-      <button
-        type="button"
+      <TabButton
         role="tab"
-        class="table-tab"
-        class:is-selected={item.id === tab}
+        selected={item.id === tab}
         aria-selected={item.id === tab}
         data-testid="master-panel-tab"
         data-tab={item.id}
         onclick={() => ontab(item.id)}
       >
         {item.label}
-      </button>
+      </TabButton>
     {/each}
   </div>
 
   <div class="master-panel-body table-scroll" role="tabpanel">
     {#if tab === 'scene'}
       <section class="master-panel-section">
-        <p class="table-label">
+        <FieldLabel as="p">
           <span>
             Карта локации ·
             <b>
               {data.maps.length ? `карта ${selectedMapIndex + 1 || '—'} из ${data.maps.length}` : 'у локации нет карт'}
             </b>
           </span>
-        </p>
+        </FieldLabel>
         {#if data.maps.length}
           <div class="master-panel-maps" role="radiogroup" aria-label="Карта локации">
             {#each data.maps as map, index (map.id)}
@@ -171,31 +168,29 @@
       </section>
 
       <section class="master-panel-section">
-        <p class="table-label">
+        <FieldLabel as="p">
           <span>
             {#if npcsOnTable.length}NPC на столе · <b>{npcsOnTable.length} из {gameTable.npcs.length}</b>{:else}На столе
               нет NPC{/if}
           </span>
-        </p>
+        </FieldLabel>
         {#if npcsOnTable.length}
-          <ul class="master-panel-pills" aria-label="NPC на столе">
+          <PillList aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
-              {@const portrait = assets.url('portraits', npc.portrait_path)}
-              <li class="master-panel-pill" data-npc-id={npc.id}>
-                {#if portrait}<img src={portrait} alt="" />{:else}<span class="master-panel-avatar"></span>{/if}
-                <span>{characterDisplayName(npc)}</span>
-                <button
-                  type="button"
-                  aria-label="Убрать со стола: {characterDisplayName(npc)}"
-                  title="Убрать со стола"
-                  data-testid="master-panel-npc-remove"
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, false)}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg>
-                </button>
-              </li>
+              <Pill
+                tone="selected"
+                data-npc-id={npc.id}
+                avatar={{ url: assets.url('portraits', npc.portrait_path) }}
+                remove={{
+                  label: `Убрать со стола: ${characterDisplayName(npc)}`,
+                  testId: 'master-panel-npc-remove',
+                  onclick: () => void gameTable.setNpcOnTable(npc.id, false),
+                }}
+              >
+                {characterDisplayName(npc)}
+              </Pill>
             {/each}
-          </ul>
+          </PillList>
         {/if}
         <div class="master-panel-multiselect" bind:this={npcMenu}>
           <button
@@ -207,13 +202,9 @@
             onclick={() => (npcMenuOpen = !npcMenuOpen)}
             data-testid="master-panel-npc-menu"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"></path>
-            </svg>
+            <Icon name="person" />
             <span>Выбрать NPC…</span>
-            <svg class="master-panel-chevron" class:is-up={npcMenuOpen} viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 9l6 6 6-6"></path>
-            </svg>
+            <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
           </button>
           {#if npcMenuOpen}
             <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
@@ -231,7 +222,7 @@
                   onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
                 >
                   <i class="master-panel-checkbox" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                    <Icon name="check" />
                   </i>
                   {#if portrait}<img src={portrait} alt="" />{:else}<span class="master-panel-avatar"></span>{/if}
                   <span class="master-panel-name"><b>{characterDisplayName(npc)}</b><i>{npc.occupation}</i></span>
@@ -245,9 +236,9 @@
       </section>
 
       <section class="master-panel-section">
-        <p class="table-label">
+        <FieldLabel as="p">
           <span>Фото сцены · <b>{visiblePhotoCount} из {data.photos.length}</b></span><span>видят игроки</span>
-        </p>
+        </FieldLabel>
         <div class="master-panel-list">
           {#each data.photos as photo, index (photo.id)}
             {@const url = assets.url('scene-photos', photo.storage_path)}
@@ -267,18 +258,7 @@
                 data-testid="master-panel-photo-visibility"
                 onclick={() => void gameTable.setPhotoHidden(photo.id, !photo.hidden)}
               >
-                {#if photo.hidden}
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.4M6.6 7.6C4.3 9.2 3 12 3 12s3.5 6 9 6c1.5 0 2.8-.4 4-1"
-                    ></path>
-                  </svg>
-                {:else}
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                {/if}
+                <Icon name={photo.hidden ? 'eye-off' : 'eye'} />
               </button>
             </div>
           {:else}
@@ -288,19 +268,17 @@
       </section>
     {:else if tab === 'characters'}
       <section class="master-panel-section">
-        <p class="table-label">
+        <FieldLabel as="p">
           <span>
             Кому ·
             <b>
               {everyoneSelected ? `все ${recipients.length}` : `${recipients.length} из ${TABLE_PLAYER_ORDER.length}`}
             </b>
           </span>
-        </p>
+        </FieldLabel>
         <div class="master-panel-chips" role="group" aria-label="Кому применить">
-          <button
-            type="button"
-            class="table-tab"
-            class:is-selected={everyoneSelected}
+          <TabButton
+            selected={everyoneSelected}
             aria-pressed={everyoneSelected}
             data-testid="master-panel-recipient"
             data-profile-id="all"
@@ -308,12 +286,10 @@
             onclick={() => (recipients = everyoneSelected ? [] : [...TABLE_PLAYER_ORDER])}
           >
             Все
-          </button>
+          </TabButton>
           {#each TABLE_PLAYER_ORDER as id (id)}
-            <button
-              type="button"
-              class="table-tab"
-              class:is-selected={recipients.includes(id)}
+            <TabButton
+              selected={recipients.includes(id)}
               aria-pressed={recipients.includes(id)}
               data-testid="master-panel-recipient"
               data-profile-id={id}
@@ -321,13 +297,13 @@
               onclick={() => toggleRecipient(id)}
             >
               {NAMES[id]}
-            </button>
+            </TabButton>
           {/each}
         </div>
       </section>
 
       <section class="master-panel-section">
-        <p class="table-label"><span>Показатели · <b>всем выбранным</b></span></p>
+        <FieldLabel as="p"><span>Показатели · <b>всем выбранным</b></span></FieldLabel>
         <div class="master-panel-list">
           {#each STAT_KEYS as stat, index (stat)}
             <div class="master-panel-stat">
@@ -365,53 +341,38 @@
       </section>
 
       <section class="master-panel-section">
-        <p class="table-label"><span>Сообщение в телефон</span></p>
-        <div class="table-select">
-          <label class="table-visually-hidden" for="master-panel-message-to">Кому сообщение</label>
-          <select id="master-panel-message-to" bind:value={messageTo}>
-            {#each TABLE_PLAYER_ORDER as id (id)}
-              {@const name = characterName(id)}
-              <option value={id}>{name ? `${NAMES[id]} · ${name}` : NAMES[id]}</option>
-            {/each}
-          </select>
-          <svg
-            class="table-select-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            aria-hidden="true"
-          >
-            <rect x="6.5" y="2.5" width="11" height="19" rx="2.5"></rect><path d="M10.5 18.5h3"></path>
-          </svg>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M6 9l6 6 6-6"></path>
-          </svg>
-        </div>
+        <FieldLabel as="p"><span>Сообщение в телефон</span></FieldLabel>
+        <label class="table-visually-hidden" for="master-panel-message-to">Кому сообщение</label>
+        <SelectField id="master-panel-message-to" size="small" icon="phone" bind:value={messageTo}>
+          {#each TABLE_PLAYER_ORDER as id (id)}
+            {@const name = characterName(id)}
+            <option value={id}>{name ? `${NAMES[id]} · ${name}` : NAMES[id]}</option>
+          {/each}
+        </SelectField>
         <label class="table-visually-hidden" for="master-panel-message-text">Текст сообщения</label>
-        <textarea
+        <TextArea
           id="master-panel-message-text"
-          class="table-notes-box master-panel-message"
           placeholder="Неизвестный номер: «Не оборачивайся»"
           bind:value={messageText}
-          data-testid="master-panel-message"></textarea>
+          data-testid="master-panel-message"
+        />
         <div class="master-panel-send">
           <p class="master-panel-sent" class:is-sent={!!messageStatus} aria-live="polite">
             {messageStatus || 'Придёт как SMS на телефон персонажа'}
           </p>
           <SecondaryButton disabled={!messageText.trim() || sending} onclick={sendMessage}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"></path></svg>
+            <Icon name="send" />
             Отправить
           </SecondaryButton>
         </div>
       </section>
     {:else}
       <section class="master-panel-section is-grow">
-        <p class="table-label"><span>Заметки к сцене · <b>{data.scene.title}</b></span></p>
+        <FieldLabel as="p"><span>Заметки к сцене · <b>{data.scene.title}</b></span></FieldLabel>
         <label class="table-visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
-        <textarea
+        <TextArea
           id="master-panel-scene-notes"
-          class="table-notes-box master-panel-notes"
+          size="fill"
           readonly={!sceneNotesLoaded}
           aria-busy={!sceneNotesLoaded}
           placeholder={sceneNotesLoaded
@@ -422,7 +383,8 @@
           value={notes.value}
           oninput={(event) => notes.input(event.currentTarget.value)}
           onblur={() => void notes.flush()}
-          data-testid="master-panel-scene-notes"></textarea>
+          data-testid="master-panel-scene-notes"
+        />
       </section>
     {/if}
   </div>
@@ -459,7 +421,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 
-    :global(.table-tab) {
+    :global(.tab-button) {
       border-radius: 0;
     }
   }
@@ -484,6 +446,10 @@
   .master-panel-section.is-grow {
     min-height: 0;
     flex: 1;
+
+    > :global(.text-area) {
+      min-height: 160px;
+    }
   }
 
   .master-panel-maps {
@@ -554,70 +520,6 @@
     }
   }
 
-  .master-panel-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .master-panel-pill {
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 4px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-selected);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 70%, transparent);
-    color: var(--text-strong);
-    font: 400 13px/1 var(--font-text);
-
-    img,
-    .master-panel-avatar {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-    }
-
-    button {
-      position: relative;
-      width: 24px;
-      height: 24px;
-      display: grid;
-      place-items: center;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: var(--red-text);
-      cursor: pointer;
-    }
-
-    button::after {
-      position: absolute;
-      inset: -4px;
-      content: '';
-    }
-
-    button:focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 1px;
-    }
-
-    svg {
-      width: 14px;
-      height: 14px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-width: 2;
-    }
-  }
-
-  .master-panel-pill,
   .master-panel-option,
   .master-panel-row {
     img {
@@ -669,22 +571,15 @@
       flex: 1;
     }
 
-    svg {
-      width: 16px;
-      height: 16px;
-      flex: none;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.8;
-    }
-
     .master-panel-chevron {
-      width: 14px;
-      height: 14px;
+      display: flex;
       color: var(--text-muted);
       transition: transform 0.2s;
+
+      :global(.icon) {
+        width: 14px;
+        height: 14px;
+      }
     }
 
     .master-panel-chevron.is-up {
@@ -755,13 +650,9 @@
     box-shadow: inset 0 0 0 1px var(--text-muted);
     color: transparent;
 
-    svg {
+    :global(.icon) {
       width: 12px;
       height: 12px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
       stroke-width: 3;
     }
   }
@@ -855,14 +746,9 @@
       box-shadow 0.2s,
       color 0.2s;
 
-    svg {
+    :global(.icon) {
       width: 18px;
       height: 18px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.8;
     }
   }
 
@@ -886,7 +772,7 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
 
-    :global(.table-tab) {
+    :global(.tab-button) {
       border-radius: 0;
     }
   }
@@ -944,11 +830,6 @@
     color: var(--text-muted);
   }
 
-  .master-panel-message {
-    height: 72px;
-    flex: none;
-  }
-
   .master-panel-send {
     display: flex;
     align-items: center;
@@ -972,23 +853,12 @@
     color: var(--cyan-text);
   }
 
-  .master-panel-notes {
-    min-height: 160px;
-  }
-
   @media (hover: hover) {
     .master-panel-map:hover:not(.is-selected) {
       box-shadow:
         inset 0 0 0 1px var(--cyan),
         0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
       color: var(--text-strong);
-    }
-
-    .master-panel-pill {
-      button:hover {
-        background: color-mix(in srgb, var(--red) 20%, transparent);
-        color: var(--text-strong);
-      }
     }
 
     .master-panel-multiselect-button:hover {

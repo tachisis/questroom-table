@@ -1,0 +1,33 @@
+<script lang="ts">
+  // Title of a pane or a block (Oswald 16, caps); a <b> inside is highlighted in cyan: «Заметки · <b>Коля</b>»
+  import type { Snippet } from 'svelte'
+  import type { HTMLAttributes } from 'svelte/elements'
+
+  type Props = {
+    as?: 'h1' | 'h2' | 'h3' | 'p'
+    children?: Snippet
+  } & Omit<HTMLAttributes<HTMLHeadingElement>, 'class'>
+
+  let { as = 'h2', children, ...rest }: Props = $props()
+</script>
+
+<svelte:element this={as} class="block-title" {...rest}>{@render children?.()}</svelte:element>
+
+<style>
+  .block-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-title);
+    font: 500 16px/1.2 var(--font-display);
+    letter-spacing: 0.08em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    :global(b) {
+      color: var(--cyan-text);
+      font-weight: 500;
+    }
+  }
+</style>

@@ -1,6 +1,11 @@
 <script lang="ts">
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import StatDots from '../../ui/StatDots.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
   import type { NpcStats } from './types.ts'
 
   type StatKey = keyof NpcStats
@@ -51,13 +56,6 @@
     { key: 'physical', label: 'Физика' },
     { key: 'mental', label: 'Менталка' },
   ]
-  const DOTS = Array.from({ length: 10 }, (_, index) => index + 1)
-
-  function getStatTone(value: number) {
-    if (value <= 3) return 'low'
-    if (value <= 6) return 'mid'
-    return 'high'
-  }
 
   function setStat(key: StatKey, value: number) {
     if (stats[key] === value) return
@@ -87,35 +85,31 @@
   </div>
   <div class="scene-editor-npc-form-fields">
     <label class="scene-editor-field">
-      <span class="scene-editor-label"><span>ФИО</span><span>{usageLine}</span></span>
-      <input
-        class="scene-editor-input is-title"
-        class:is-error={titleError}
+      <FieldLabel><span>ФИО</span><span>{usageLine}</span></FieldLabel>
+      <TextInput
+        variant="title"
+        error={titleError}
         data-testid="scene-editor-title-input"
         bind:value={title}
         placeholder="ФИО NPC"
-        aria-invalid={titleError}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
     </label>
     <label class="scene-editor-field">
-      <span class="scene-editor-label"><span>Кличка</span><span>нужно ФИО или кличка</span></span>
-      <input
-        class="scene-editor-input"
-        class:is-error={titleError}
+      <FieldLabel><span>Кличка</span><span>нужно ФИО или кличка</span></FieldLabel>
+      <TextInput
+        error={titleError}
         data-testid="scene-editor-alias-input"
         bind:value={alias}
         placeholder="Если ФИО неизвестно"
-        aria-invalid={titleError}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
     </label>
     <label class="scene-editor-field">
-      <span class="scene-editor-label"><span>Род занятий</span></span>
-      <input
-        class="scene-editor-input"
+      <FieldLabel><span>Род занятий</span></FieldLabel>
+      <TextInput
         data-testid="scene-editor-occupation-input"
         bind:value={occupation}
         placeholder="Например, смотритель"
@@ -124,32 +118,17 @@
       />
     </label>
     <div class="scene-editor-field">
-      <p class="scene-editor-label"><span>Начальные показатели</span><span>1–10 · по умолчанию 10</span></p>
+      <FieldLabel as="p"><span>Начальные показатели</span><span>1–10 · по умолчанию 10</span></FieldLabel>
       <div class="scene-editor-npc-form-stats" role="list">
         {#each STATS as stat (stat.key)}
           <div class="scene-editor-npc-form-stat" role="listitem">
             <span>{stat.label}</span>
-            <div
-              class="scene-editor-npc-form-dots"
+            <StatDots
+              value={stats[stat.key]}
+              label={stat.label}
               data-testid="scene-editor-stat-{stat.key}"
-              data-value={stats[stat.key]}
-              data-tone={getStatTone(stats[stat.key])}
-              role="group"
-              aria-label="{stat.label}: {stats[stat.key]} из 10"
-            >
-              {#each DOTS as dot (dot)}
-                <button
-                  class:is-filled={dot <= stats[stat.key]}
-                  data-testid="scene-editor-stat-option"
-                  data-value={dot}
-                  type="button"
-                  aria-label="{stat.label}: {dot}"
-                  aria-pressed={dot === stats[stat.key]}
-                  title="{dot} из 10"
-                  onclick={() => setStat(stat.key, dot)}
-                ></button>
-              {/each}
-            </div>
+              onselect={(dot) => setStat(stat.key, dot)}
+            />
             <output>{stats[stat.key]}<i>&nbsp;/ 10</i></output>
           </div>
         {/each}
@@ -160,21 +139,22 @@
 
 <section class="scene-editor-block" aria-labelledby="scene-editor-npc-notes-title">
   <div class="scene-editor-block-heading">
-    <h3 class="scene-editor-block-title" id="scene-editor-npc-notes-title">Заметки мастера</h3>
-    <span class="scene-editor-label">
-      <span class="scene-editor-private"><SceneEditorIcon name="lock" />видишь только ты</span>
-    </span>
+    <BlockTitle as="h3" id="scene-editor-npc-notes-title">Заметки мастера</BlockTitle>
+    <FieldLabel>
+      <span class="scene-editor-private"><Icon name="lock" />видишь только ты</span>
+    </FieldLabel>
   </div>
   <label class="scene-editor-visually-hidden" for="scene-editor-npc-notes">Заметки мастера об NPC</label>
-  <textarea
-    class="scene-editor-notes is-tall"
+  <TextArea
+    size="tall"
     id="scene-editor-npc-notes"
     data-testid="scene-editor-notes-input"
     bind:value={masterNotes}
-    rows="5"
+    rows={5}
     placeholder="Мотивы, что знает, когда появится"
     oninput={onFieldInput}
-    onblur={onFieldBlur}></textarea>
+    onblur={onFieldBlur}
+  />
 </section>
 
 <style>
@@ -221,77 +201,6 @@
       i {
         color: var(--text-muted);
         font-style: normal;
-      }
-    }
-  }
-
-  .scene-editor-npc-form-dots {
-    display: grid;
-    grid-template-columns: repeat(10, minmax(0, 12px));
-    justify-content: space-between;
-    gap: 2px;
-
-    button {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1;
-      display: block;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: var(--surface-disabled);
-      box-shadow: inset 0 0 0 1px var(--line);
-      cursor: pointer;
-      transition:
-        transform 0.15s,
-        box-shadow 0.15s;
-    }
-
-    /* the hit area is taller than the dot */
-    button::after {
-      position: absolute;
-      inset: -8px -1px;
-      content: '';
-    }
-
-    button:focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 2px;
-    }
-
-    button:disabled {
-      cursor: default;
-    }
-  }
-
-  .scene-editor-npc-form-dots[data-tone='low'] {
-    button.is-filled {
-      background: var(--red);
-      box-shadow: 0 0 5px color-mix(in srgb, var(--red) 60%, transparent);
-    }
-  }
-
-  .scene-editor-npc-form-dots[data-tone='mid'] {
-    button.is-filled {
-      background: var(--stat-mid);
-      box-shadow: 0 0 5px color-mix(in srgb, var(--stat-mid) 50%, transparent);
-    }
-  }
-
-  .scene-editor-npc-form-dots[data-tone='high'] {
-    button.is-filled {
-      background: var(--stat-high);
-      box-shadow: 0 0 5px color-mix(in srgb, var(--stat-high) 50%, transparent);
-    }
-  }
-
-  @media (hover: hover) {
-    .scene-editor-npc-form-dots {
-      button:hover:not(:disabled) {
-        box-shadow:
-          inset 0 0 0 1px var(--cyan),
-          0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent);
-        transform: scale(1.35);
       }
     }
   }

@@ -222,30 +222,30 @@ test('показатели: Дэн видит только свою карточ
   await expect(asPlayer.getByTestId('character-tab')).toHaveCount(0)
   await expect(asPlayer.getByTestId('character-npc-select')).toHaveCount(0)
   await expect(asPlayer.getByTestId('character-card')).toHaveAttribute('data-profile-id', 'den')
-  await expect(asPlayer.getByTestId('character-stat-dot')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('stat-dot')).toHaveCount(0)
   await expect(asPlayer.getByTestId('character-stat-step')).toHaveCount(0)
 
   await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
   await expect(asMaster.getByTestId('character-card')).toHaveAttribute('data-profile-id', 'den')
 
-  await stat(asMaster, 'sleep').locator('[data-testid="character-stat-dot"][data-dot="3"]').click()
+  await stat(asMaster, 'sleep').locator('[data-testid="stat-dot"][data-dot="3"]').click()
   await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '3')
   await stat(asMaster, 'sleep').locator('[data-testid="character-stat-step"][data-delta="1"]').click()
   await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '4')
 
   // Bounds: + is unavailable at 10, − at 1
   // A click on the dot of the current value lowers it by one, so 10 is reached from 9 with +
-  await stat(asMaster, 'physical').locator('[data-testid="character-stat-dot"][data-dot="9"]').click()
+  await stat(asMaster, 'physical').locator('[data-testid="stat-dot"][data-dot="9"]').click()
   await expect(stat(asMaster, 'physical')).toHaveAttribute('data-value', '9')
   await stat(asMaster, 'physical').locator('[data-testid="character-stat-step"][data-delta="1"]').click()
   await expect(stat(asMaster, 'physical').locator('[data-testid="character-stat-step"][data-delta="1"]')).toBeDisabled()
-  await stat(asMaster, 'mental').locator('[data-testid="character-stat-dot"][data-dot="1"]').click()
+  await stat(asMaster, 'mental').locator('[data-testid="stat-dot"][data-dot="1"]').click()
   await expect(stat(asMaster, 'mental').locator('[data-testid="character-stat-step"][data-delta="-1"]')).toBeDisabled()
   await expect(stat(asPlayer, 'physical')).toHaveAttribute('data-value', '10')
   await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-value', '1')
 
   // Mass +1 for Den only
-  await stat(asMaster, 'hunger').locator('[data-testid="character-stat-dot"][data-dot="5"]').click()
+  await stat(asMaster, 'hunger').locator('[data-testid="stat-dot"][data-dot="5"]').click()
   await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '5')
   await openPanelTab(asMaster, 'characters')
   await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="all"]').click()

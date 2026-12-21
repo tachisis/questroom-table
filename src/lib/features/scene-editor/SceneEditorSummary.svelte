@@ -1,7 +1,10 @@
 <script lang="ts">
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import type { SaveIndicator, SummaryAction, SummaryPreview, SummaryStatus, SummaryUsage } from './types.ts'
   import { SCENE_STATUS_LABELS } from './format.ts'
 
@@ -56,7 +59,7 @@
   <span class="iridescent-border" aria-hidden="true"></span>
   <div class="scene-editor-summary-inner scene-editor-scroll">
     <div class="scene-editor-summary-heading">
-      <h2 class="scene-editor-block-title" data-testid="scene-editor-summary-title">{heading}</h2>
+      <BlockTitle data-testid="scene-editor-summary-title">{heading}</BlockTitle>
       {#if status !== 'none'}
         <span
           class="scene-editor-summary-status"
@@ -89,7 +92,7 @@
     {/if}
 
     {#if usage}
-      <p class="scene-editor-label"><span>{usage.label} · <b>{usage.items.length}</b></span></p>
+      <FieldLabel as="p"><span>{usage.label} · <b>{usage.items.length}</b></span></FieldLabel>
       {#if usage.items.length}
         <ul class="scene-editor-summary-usage" data-testid="scene-editor-summary-usage">
           {#each usage.items as item (item.id)}
@@ -101,7 +104,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="scene-editor-hint">Ни в одной сцене.</p>
+        <StatusMessage>Ни в одной сцене.</StatusMessage>
       {/if}
     {/if}
 
@@ -114,7 +117,7 @@
         data-save-state={save.tone}
         aria-live="polite"
       >
-        <SceneEditorIcon name={SAVE_ICONS[save.tone]} /><span>{save.text}</span>
+        <Icon name={SAVE_ICONS[save.tone]} /><span>{save.text}</span>
         {#if save.at}<span class="scene-editor-summary-save-time">{save.at}</span>{/if}
       </p>
     {/if}
@@ -158,11 +161,11 @@
     {/if}
     {#if showDelete && deleteBlockedReason}
       <p class="scene-editor-summary-note" data-testid="scene-editor-delete-note">
-        <SceneEditorIcon name="lock" /><span>{deleteBlockedReason}</span>
+        <Icon name="lock" /><span>{deleteBlockedReason}</span>
       </p>
     {:else if deleteArmed}
       <p class="scene-editor-summary-note is-error" data-testid="scene-editor-delete-note">
-        <SceneEditorIcon name="alert" /><span>Удаление окончательное: восстановить не получится.</span>
+        <Icon name="alert" /><span>Удаление окончательное: восстановить не получится.</span>
       </p>
     {/if}
 
@@ -175,7 +178,7 @@
           aria-describedby={action.note ? 'scene-editor-action-note' : undefined}
           onclick={action.kind === 'start' ? onStart : onRestore}
         >
-          <SceneEditorIcon name={action.kind === 'start' ? 'play' : 'restore'} filled={action.kind === 'start'} />
+          <Icon name={action.kind === 'start' ? 'play' : 'restore'} filled={action.kind === 'start'} />
           <span>{action.kind === 'start' ? 'Запустить сцену' : 'Восстановить на стол'}</span>
         </PrimaryButton>
       </div>
@@ -185,7 +188,7 @@
           id="scene-editor-action-note"
           data-testid="scene-editor-action-note"
         >
-          <SceneEditorIcon name="info" /><span>{action.note}</span>
+          <Icon name="info" /><span>{action.note}</span>
         </p>
       {/if}
     {/if}
@@ -409,7 +412,7 @@
   .scene-editor-summary-save[data-save-state='saving'] {
     color: var(--text-2);
 
-    :global(.scene-editor-icon) {
+    :global(.icon) {
       animation: scene-editor-spin 0.8s linear infinite;
     }
   }
@@ -465,7 +468,7 @@
     font: 400 13px/1.45 var(--font-text);
     text-wrap: pretty;
 
-    :global(.scene-editor-icon) {
+    :global(.icon) {
       margin-top: 2px;
     }
   }
@@ -506,7 +509,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .scene-editor-summary-save[data-save-state='saving'] {
-      :global(.scene-editor-icon) {
+      :global(.icon) {
         animation: none;
       }
     }

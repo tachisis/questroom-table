@@ -359,7 +359,7 @@ test('показатели NPC выставляются точками от 1 д
 
   const sleep = asMaster.getByTestId('scene-editor-stat-sleep')
   await expect(sleep).toHaveAttribute('data-value', '10')
-  await sleep.locator('[data-testid="scene-editor-stat-option"][data-value="3"]').click()
+  await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
   await expect(sleep).toHaveAttribute('data-value', '3')
 
   await asMaster.getByTestId('scene-editor-save-button').click()

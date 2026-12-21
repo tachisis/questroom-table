@@ -7,7 +7,9 @@
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
 
   // idle (1–3) | loading (4) | error (5) | server (7) | ok (success, then the section)
   let phase = $state('loading')
@@ -25,22 +27,20 @@
   const message = $derived.by(() => {
     if (phase === 'error')
       return {
-        cls: 'is-error',
-        alert: true,
+        tone: 'error' as const,
         text: rateLimited
           ? 'Слишком много попыток входа. Подожди пару минут и попробуй снова.'
           : 'Неверный пароль. Проверь раскладку и Caps Lock.',
       }
     if (phase === 'server')
       return {
-        cls: 'is-error',
-        alert: true,
+        tone: 'error' as const,
         text: broken
           ? 'Сервер ответил ошибкой — дело не в интернете. Сообщи мастеру.'
           : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
-    if (phase === 'ok') return { cls: 'is-info', check: true, text: 'Доступ открыт. Загружаем стол…' }
+    if (phase === 'ok') return { tone: 'info' as const, icon: 'check' as const, text: 'Доступ открыт. Загружаем стол…' }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
     return { text: '' }
   })
@@ -206,13 +206,16 @@
       </div>
     {/if}
 
-    <p id="msg" class="status-message {message.cls ?? ''}" aria-live="polite">
-      {#if message.alert}<svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V13M12 16.5h.01"></path>
-        </svg>{/if}
-      {#if message.check}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{/if}
-      {#if message.text}<span>{message.text}</span>{/if}
-    </p>
+    <div class="login-message">
+      <StatusMessage
+        id="msg"
+        aria-live="polite"
+        tone={message.tone ?? 'hint'}
+        icon={message.tone === 'error' ? 'alert' : message.icon}
+      >
+        {message.text}
+      </StatusMessage>
+    </div>
 
     <PrimaryButton
       size="large"
@@ -222,15 +225,11 @@
       disabled={phase !== 'server' && (!selected || !password || locked)}
     >
       {#if phase === 'ok'}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>
-          Доступ открыт
-        </span>
+        <Icon name="check" /><span>Доступ открыт</span>
       {:else if phase === 'server'}
-        <span>Повторить</span><svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path>
-        </svg>
+        <span>Повторить</span><Icon name="retry" />
       {:else}
-        <span>Войти</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        <span>Войти</span><Icon name="arrow-right" />
       {/if}
     </PrimaryButton>
   </DialogPanel>
@@ -482,35 +481,10 @@
   }
 
   /* message line */
-  .status-message {
+  .login-message {
     width: 100%;
     min-height: 20px;
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
     margin: -4px 0 -2px;
-    font: 400 13px/1.45 var(--font-text);
-    color: var(--text-muted);
-
-    svg {
-      flex: none;
-      width: 16px;
-      height: 16px;
-      margin-top: 1px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-  }
-
-  .status-message.is-error {
-    color: var(--red-text);
-  }
-
-  .status-message.is-info {
-    color: var(--cyan-text);
   }
 
   /* hover comes last: each rule below keeps the disabled, master and selected states as they were */

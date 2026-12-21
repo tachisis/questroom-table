@@ -13,11 +13,24 @@
     type Dossier,
     type CharacterSecret,
   } from '../../repositories/characters.ts'
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CharacterCard from '../../ui/CharacterCard.svelte'
+  import CharacterPortrait from '../../ui/CharacterPortrait.svelte'
   import CheckboxField from '../../ui/CheckboxField.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
+  import NoticeBox from '../../ui/NoticeBox.svelte'
+  import Pill from '../../ui/Pill.svelte'
+  import PillList from '../../ui/PillList.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import SearchField from '../../ui/SearchField.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import SelectField from '../../ui/SelectField.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
   import { characterDisplayName } from './display-name.ts'
   import { prepareImage } from '../scene-editor/image-processing.ts'
   import './characters.css'
@@ -299,17 +312,6 @@
   const relatedCharacters = $derived(current ? catalog.filter((c) => current?.relations.includes(c.id)) : [])
 </script>
 
-{#snippet portrait(c: Dossier)}
-  <div class="character-portrait" data-status={c.status}>
-    {#if c.portrait_path && portraits[c.portrait_path]}<img
-        src={portraits[c.portrait_path]}
-        alt={characterDisplayName(c)}
-      />
-    {:else}<svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-        <circle cx="60" cy="42" r="24" /><path d="M10 120 Q12 74 60 74 Q108 74 110 120Z" />
-      </svg>{/if}
-  </div>
-{/snippet}
 {#snippet filterOption(key: string, title: string, count: number, checked: boolean)}
   <!-- «Все персонажи» only resets; a refused change keeps the box as it was -->
   <CheckboxField
@@ -323,55 +325,23 @@
     {title}
   </CheckboxField>
 {/snippet}
-{#snippet icon(path: string)}
-  <svg class="character-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={path}></path></svg>
-{/snippet}
 <section class="character-catalog" data-testid="character-catalog">
   <aside class="character-pane character-filters">
     <span class="iridescent-border" aria-hidden="true"></span>
-    <h2 class="character-block-title">Персонажи</h2>
-    <label class="character-search">
-      {@render icon('M20 20l-4.5-4.5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z')}
-      <input
-        class="character-input"
-        type="text"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="ФИО или кличка"
-        aria-label="Поиск персонажа"
-        data-testid="character-search"
-        value={query}
-        disabled={!!draft || loading}
-        oninput={(e) => {
-          query = e.currentTarget.value
-          applyFilters()
-        }}
-        onkeydown={(e) => {
-          if (e.key === 'Escape' && query) {
-            query = ''
-            applyFilters()
-          }
-        }}
-      />
-      {#if query}
-        <button
-          class="character-search-clear"
-          type="button"
-          aria-label="Очистить поиск"
-          title="Очистить поиск"
-          data-testid="character-search-clear"
-          disabled={!!draft}
-          onclick={() => {
-            query = ''
-            applyFilters()
-          }}
-        >
-          {@render icon('M7 7l10 10M17 7L7 17')}
-        </button>
-      {/if}
-    </label>
+    <BlockTitle>Персонажи</BlockTitle>
+    <SearchField
+      label="Поиск персонажа"
+      placeholder="ФИО или кличка"
+      data-testid="character-search"
+      value={query}
+      disabled={!!draft || loading}
+      onsearch={(value) => {
+        query = value
+        applyFilters()
+      }}
+    />
     <fieldset class="character-filter-list" disabled={loading}>
-      <legend class="character-label">Показать</legend>
+      <FieldLabel as="legend">Показать</FieldLabel>
       {@render filterOption('all', 'Все персонажи', catalog.length, !active.length)}
       {#each filters as key}
         {@render filterOption(
@@ -386,7 +356,7 @@
   <div class="character-pane character-list">
     <span class="iridescent-border" aria-hidden="true"></span>
     <header class="character-list-head">
-      <h1 class="character-block-title">Досье / Список персонажей</h1>
+      <BlockTitle as="h1">Досье / Список персонажей</BlockTitle>
       {#if master}<PrimaryButton
           size="small"
           data-testid="character-add"
@@ -396,52 +366,42 @@
           <span>+ Добавить</span>
         </PrimaryButton>{/if}
     </header>
-    {#if error}<div class="character-notice" role="alert" data-testid="character-error">
+    {#if error}
+      <NoticeBox role="alert" data-testid="character-error">
         {error}
-        <SecondaryButton
-          onclick={() => {
-            error = ''
-            void refreshCatalog()
-          }}
-        >
-          Обновить
-        </SecondaryButton>
-      </div>{/if}
+        {#snippet actions()}
+          <SecondaryButton
+            onclick={() => {
+              error = ''
+              void refreshCatalog()
+            }}
+          >
+            Обновить
+          </SecondaryButton>
+        {/snippet}
+      </NoticeBox>
+    {/if}
     <div class="character-scroll">
-      {#if loading}<p class="character-hint">Загрузка…</p>{:else if search && !hits.length}<p
-          class="character-hint"
+      {#if loading}<StatusMessage>Загрузка…</StatusMessage>{:else if search && !hits.length}<StatusMessage
           data-testid="character-empty"
         >
           Персонаж не найден
-        </p>{/if}
+        </StatusMessage>{/if}
       <div class="character-grid">
         {#each visible as c (c.id)}
-          <button
-            class="character-card"
+          <CharacterCard
+            name={characterDisplayName(c)}
+            alias={c.name ? c.alias : null}
+            role={c.role_description}
+            kind={c.kind === 'npc' ? 'npc' : 'player'}
+            dead={c.status === 'dead'}
+            selected={selected === c.id}
+            portraitUrl={c.portrait_path ? portraits[c.portrait_path] : null}
             data-testid="character-card"
             data-character-id={c.id}
             data-selected={selected === c.id}
-            class:is-selected={selected === c.id}
             onclick={() => selectCharacter(c.id)}
-          >
-            {@render portrait(c)}
-            <span class="character-card-body">
-              <strong class="character-name">{characterDisplayName(c)}</strong>
-              {#if c.name && c.alias}<span class="character-alias">{c.alias}</span>{/if}
-              {#if c.role_description}<span class="character-role">{c.role_description}</span>{/if}
-              <small class="character-kind">
-                {c.kind === 'npc' ? 'NPC' : 'Игрок'}
-                {#if c.status === 'dead'}<i
-                    data-testid="character-dead-mark"
-                    role="img"
-                    aria-label={statuses.dead}
-                    title={statuses.dead}
-                  >
-                    {@render icon('M12 3v18M7 8h10')}
-                  </i>{/if}
-              </small>
-            </span>
-          </button>
+          />
         {/each}
       </div>
     </div>
@@ -450,32 +410,26 @@
     <aside class="character-pane character-dossier" data-testid="character-dossier">
       <span class="iridescent-border" aria-hidden="true"></span>
       <header class="character-dossier-head">
-        <h2 class="character-label">{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</h2>
+        <FieldLabel as="h2">{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</FieldLabel>
         <div class="character-dossier-actions">
           {#if master && !draft && current}
-            <button
-              class="character-icon-button"
-              aria-label="Редактировать досье"
-              title="Редактировать досье"
+            <IconButton
+              icon="edit"
+              label="Редактировать досье"
               data-testid="character-edit"
               disabled={!ready}
               onclick={() => current && editCharacter(current)}
-            >
-              {@render icon('M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4')}
-            </button>
+            />
           {/if}
-          <button
-            class="character-icon-button"
-            aria-label="Закрыть"
-            title="Закрыть"
+          <IconButton
+            icon="close"
+            label="Закрыть"
             data-testid="character-close"
             onclick={() => {
               if (draft) guardLeave(closeForm)
               else selectCharacter('')
             }}
-          >
-            {@render icon('M6 6l12 12M18 6L6 18')}
-          </button>
+          />
         </div>
       </header>
       <div class="character-scroll">
@@ -491,20 +445,16 @@
               <div class="character-form-intro">
                 <div class="character-form-column">
                   <label class="character-field">
-                    <span class="character-label">ФИО</span>
-                    <input class="character-input is-title" data-testid="character-name" bind:value={draft.name} />
+                    <FieldLabel>ФИО</FieldLabel>
+                    <TextInput variant="title" data-testid="character-name" bind:value={draft.name} />
                   </label>
                   <label class="character-field">
-                    <span class="character-label">Кличка</span>
-                    <input class="character-input" data-testid="character-alias" bind:value={draft.alias} />
+                    <FieldLabel>Кличка</FieldLabel>
+                    <TextInput data-testid="character-alias" bind:value={draft.alias} />
                   </label>
                   <label class="character-field">
-                    <span class="character-label">Описание роли в игре</span>
-                    <input
-                      class="character-input"
-                      placeholder="Например, отец Ярцевых"
-                      bind:value={draft.role_description}
-                    />
+                    <FieldLabel>Описание роли в игре</FieldLabel>
+                    <TextInput placeholder="Например, отец Ярцевых" bind:value={draft.role_description} />
                   </label>
                 </div>
                 <ImageUpload
@@ -525,43 +475,30 @@
               </div>
               <div class="character-form-pair">
                 <label class="character-field">
-                  <span class="character-label">Возраст</span>
-                  <input
-                    class="character-input"
-                    pattern="[0-9]+|неизвестен"
-                    placeholder="Число или «неизвестен»"
-                    bind:value={draft.age}
-                  />
+                  <FieldLabel>Возраст</FieldLabel>
+                  <TextInput pattern="[0-9]+|неизвестен" placeholder="Число или «неизвестен»" bind:value={draft.age} />
                 </label>
                 <label class="character-field">
-                  <span class="character-label">Занятие</span>
-                  <input class="character-input" bind:value={draft.occupation} />
+                  <FieldLabel>Занятие</FieldLabel>
+                  <TextInput bind:value={draft.occupation} />
                 </label>
                 <div class="character-field">
-                  <span class="character-label">Тип</span>
+                  <FieldLabel>Тип</FieldLabel>
                   <span class="character-static">{draft.kind === 'npc' ? 'NPC' : 'Игрок'}</span>
                 </div>
                 <label class="character-field">
-                  <span class="character-label">Статус</span>
-                  <span class="character-select">
-                    <select class="character-input" bind:value={draft.status}>
-                      {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
-                    </select>
-                    {@render icon('M6 9l6 6 6-6')}
-                  </span>
+                  <FieldLabel>Статус</FieldLabel>
+                  <SelectField bind:value={draft.status}>
+                    {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
+                  </SelectField>
                 </label>
               </div>
               <details class="character-relations-editor">
                 <summary data-testid="character-relations">
-                  <span class="character-label">Связи</span>
+                  <FieldLabel>Связи</FieldLabel>
                   <span class="character-count">{draft.relations.length}</span>
                 </summary>
-                <input
-                  class="character-input"
-                  placeholder="Найти персонажа"
-                  aria-label="Поиск связи"
-                  bind:value={relationQuery}
-                />
+                <TextInput placeholder="Найти персонажа" aria-label="Поиск связи" bind:value={relationQuery} />
                 <div class="character-check-list">
                   {#each catalog.filter((c) => c.id !== draft?.id && (c.name + ' ' + c.alias)
                         .toLowerCase()
@@ -582,34 +519,30 @@
                 </div>
               </details>
               <label class="character-field">
-                <span class="character-label">Биография</span>
-                <textarea class="character-input" rows="5" bind:value={draft.biography}></textarea>
+                <FieldLabel>Биография</FieldLabel>
+                <TextArea rows={5} bind:value={draft.biography} />
               </label>
               <div class="character-field">
-                <span class="character-label">Тайна</span>
+                <FieldLabel>Тайна</FieldLabel>
                 {#each entries as entry, index (entry)}
                   <div class="character-secret is-editing">
-                    <textarea
-                      class="character-input"
+                    <TextArea
                       required
-                      rows="3"
+                      rows={3}
                       aria-label="Тайна"
                       data-testid="character-secret-body"
-                      bind:value={entry.body}></textarea>
+                      bind:value={entry.body}
+                    />
                     <div class="character-secret-access">
-                      <span class="character-select">
-                        <select
-                          class="character-input"
-                          aria-label="Кто видит"
-                          data-testid="character-visibility"
-                          bind:value={entry.visibility}
-                        >
-                          <option value="master">Только мастер</option>
-                          <option value="selected">Выбранные игроки</option>
-                          <option value="all">Все</option>
-                        </select>
-                        {@render icon('M6 9l6 6 6-6')}
-                      </span>
+                      <SelectField
+                        aria-label="Кто видит"
+                        data-testid="character-visibility"
+                        bind:value={entry.visibility}
+                      >
+                        <option value="master">Только мастер</option>
+                        <option value="selected">Выбранные игроки</option>
+                        <option value="all">Все</option>
+                      </SelectField>
                       <SecondaryButton tone="danger" onclick={() => entries.splice(index, 1)}>Удалить</SecondaryButton>
                     </div>
                     {#if entry.visibility === 'selected'}
@@ -657,9 +590,9 @@
                   >
                     {deleteArmed ? 'Точно удалить?' : 'Удалить персонажа'}
                   </SecondaryButton>
-                  {#if current?.in_scene}<p class="character-hint">
+                  {#if current?.in_scene}<StatusMessage>
                       NPC стоит в готовой или активной сцене. Сначала убери его оттуда.
-                    </p>{/if}
+                    </StatusMessage>{/if}
                 </div>
               {/if}
             </fieldset>
@@ -671,40 +604,44 @@
               <p class="character-alias">{current.alias || '—'}</p>
               <p class="character-role">{current.role_description || '—'}</p>
             </div>
-            {@render portrait(current)}
+            <CharacterPortrait
+              url={current.portrait_path ? portraits[current.portrait_path] : null}
+              alt={characterDisplayName(current)}
+              dead={current.status === 'dead'}
+            />
           </div>
           <dl class="character-facts">
             <div>
-              <dt class="character-label">Возраст</dt>
+              <FieldLabel as="dt">Возраст</FieldLabel>
               <dd>{current.age || '—'}</dd>
             </div>
             <div>
-              <dt class="character-label">Занятие</dt>
+              <FieldLabel as="dt">Занятие</FieldLabel>
               <dd>{current.occupation || '—'}</dd>
             </div>
             <div>
-              <dt class="character-label">Тип</dt>
+              <FieldLabel as="dt">Тип</FieldLabel>
               <dd>{current.kind === 'npc' ? 'NPC' : 'Игрок'}</dd>
             </div>
             <div>
-              <dt class="character-label">Статус</dt>
+              <FieldLabel as="dt">Статус</FieldLabel>
               <dd class="character-status" data-status={current.status}>{statuses[current.status]}</dd>
             </div>
           </dl>
           <section class="character-section">
-            <h3 class="character-label">Связи</h3>
+            <FieldLabel as="h3">Связи</FieldLabel>
             {#if relatedCharacters.length}
-              <ul class="character-pills">
-                {#each relatedCharacters as c (c.id)}<li class="character-pill">{characterDisplayName(c)}</li>{/each}
-              </ul>
+              <PillList>
+                {#each relatedCharacters as c (c.id)}<Pill>{characterDisplayName(c)}</Pill>{/each}
+              </PillList>
             {:else}<p class="character-text">—</p>{/if}
           </section>
           <section class="character-section">
-            <h3 class="character-label">Биография</h3>
+            <FieldLabel as="h3">Биография</FieldLabel>
             <p class="character-text">{current.biography || '—'}</p>
           </section>
           <section class="character-section">
-            <h3 class="character-label">Тайна</h3>
+            <FieldLabel as="h3">Тайна</FieldLabel>
             {#each secrets as secret}
               <div
                 class="character-secret"
@@ -712,7 +649,9 @@
                 data-visibility={master ? secret.visibility : undefined}
               >
                 <p class="character-text" data-testid="character-secret">{secret.body}</p>
-                {#if master}<small class="character-label">{secretAudience(secret)}</small>{/if}
+                {#if master}<FieldLabel as="small" tone={secret.visibility === 'all' ? 'info' : 'alert'} wrap>
+                    {secretAudience(secret)}
+                  </FieldLabel>{/if}
               </div>
             {:else}<p class="character-text">{ready ? '—' : '…'}</p>{/each}
           </section>

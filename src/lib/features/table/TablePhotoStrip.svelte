@@ -1,5 +1,7 @@
 <script lang="ts">
   // The strip of scene photos under the map. Hidden photos reach only the master and look dimmed there.
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import type { TablePhoto } from '../../repositories/game-table.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -25,10 +27,10 @@
 </script>
 
 <div class="photo-strip" data-testid="photo-strip">
-  <p class="table-label">
+  <FieldLabel as="p">
     <span>Фотографии сцены · <b>{photos.length}</b></span>
     {#if photos.length > 3}<span>листай →</span>{/if}
-  </p>
+  </FieldLabel>
   <div class="photo-strip-list" aria-label="Фотографии сцены">
     {#each photos as photo, index (photo.id)}
       {@const url = assets.url('scene-photos', photo.storage_path)}
@@ -49,11 +51,7 @@
         <span class="photo-strip-caption">{caption}</span>
         {#if photo.hidden}
           <span class="photo-strip-hidden">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.4M6.6 7.6C4.3 9.2 3 12 3 12s3.5 6 9 6c1.5 0 2.8-.4 4-1"
-              ></path>
-            </svg>
+            <Icon name="eye-off" />
             Скрыто
           </span>
         {/if}
@@ -71,7 +69,7 @@
         onclick={() => fileInput?.click()}
         data-testid="photo-add"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        <Icon name="plus" />
         {uploading ? 'Загружаем…' : 'Добавить фото'}
       </button>
       <input
@@ -186,12 +184,9 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
 
-    svg {
+    :global(.icon) {
       width: 12px;
       height: 12px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
       stroke-width: 2;
     }
   }
@@ -233,12 +228,9 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
 
-    svg {
+    :global(.icon) {
       width: 22px;
       height: 22px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
       stroke-width: 1.6;
     }
   }

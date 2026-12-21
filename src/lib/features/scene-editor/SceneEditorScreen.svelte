@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
   import { onMount, untrack } from 'svelte'
   import './scene-editor.css'
   import SceneEditorNavigator from './SceneEditorNavigator.svelte'
@@ -7,7 +9,7 @@
   import SceneEditorNpcForm from './SceneEditorNpcForm.svelte'
   import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
   import { readHistorySnapshot } from './history-snapshot.ts'
   import DialogPanel from '../../ui/DialogPanel.svelte'
@@ -1637,19 +1639,19 @@
     {:else}
       <div class="scene-editor-workspace-empty" data-testid="scene-editor-workspace-empty">
         <span class="scene-editor-workspace-empty-mark" aria-hidden="true">///</span>
-        <h2 class="scene-editor-block-title">
+        <BlockTitle>
           {selectedTab === 'history' ? 'Завершённые сцены' : `Раздел «${activeTab.label}»`}
-        </h2>
-        <p class="scene-editor-hint">
+        </BlockTitle>
+        <StatusMessage>
           {#if selectedTab === 'history'}
             Выбери сцену слева, чтобы посмотреть, как она закончилась, и вернуть её на стол.
           {:else}
             Выбери запись слева или начни новую.
           {/if}
-        </p>
+        </StatusMessage>
         {#if activeTab.createLabel}
           <SecondaryButton data-testid="scene-editor-empty-create-button" onclick={createDraft}>
-            <SceneEditorIcon name="plus" />{activeTab.createLabel}
+            <Icon name="plus" />{activeTab.createLabel}
           </SecondaryButton>
         {/if}
       </div>
@@ -1715,7 +1717,7 @@
           disabled={confirmSaving}
           onclick={cancelPendingAction}
         >
-          <SceneEditorIcon name="close" />
+          <Icon name="close" />
         </button>
         <h2 id="scene-editor-confirm-title" class="dialog-title">Изменения не сохранены</h2>
         <p id="scene-editor-confirm-text" class="dialog-text">
@@ -1782,7 +1784,7 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 20%, transparent);
     text-align: center;
 
-    p {
+    :global(.status-message) {
       max-width: 360px;
     }
   }

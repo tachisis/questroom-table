@@ -1,6 +1,6 @@
 <script lang="ts">
   // Bottom bar of the editor page: what is on the game table right now
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import { sceneEditorTableStatus as status } from './table-status.svelte.ts'
 
   const isLive = $derived(!!status.activeTitle)
@@ -27,7 +27,7 @@
   <span class="scene-editor-table-bar-tag"><b aria-hidden="true"></b>{isLive ? 'На столе' : 'Стол пуст'}</span>
   <p class="scene-editor-table-bar-text" title={text}>{text}</p>
   {#if isLive && status.editingActive}
-    <span class="scene-editor-table-bar-hint"><SceneEditorIcon name="sync" />правки сразу на столе</span>
+    <span class="scene-editor-table-bar-hint"><Icon name="sync" />правки сразу на столе</span>
   {/if}
 </footer>
 
@@ -112,7 +112,7 @@
     text-transform: uppercase;
     white-space: nowrap;
 
-    :global(.scene-editor-icon) {
+    :global(.icon) {
       width: 14px;
       height: 14px;
     }

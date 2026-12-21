@@ -1,6 +1,11 @@
 <script lang="ts">
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import NoticeBox from '../../ui/NoticeBox.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
   import SceneEditorDropTile from './SceneEditorDropTile.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import type { MapItem } from './types.ts'
 
   interface Props {
@@ -41,14 +46,13 @@
 
 <div class="scene-editor-head is-single">
   <label class="scene-editor-field">
-    <span class="scene-editor-label"><span>Название локации</span><span>{usageLine}</span></span>
-    <input
-      class="scene-editor-input is-title"
-      class:is-error={titleError}
+    <FieldLabel><span>Название локации</span><span>{usageLine}</span></FieldLabel>
+    <TextInput
+      variant="title"
+      error={titleError}
       data-testid="scene-editor-title-input"
       bind:value={title}
       placeholder="Например, «Парк»"
-      aria-invalid={titleError}
       oninput={onFieldInput}
       onblur={onFieldBlur}
     />
@@ -56,19 +60,16 @@
 </div>
 
 {#if liveSceneTitle}
-  <p class="scene-editor-notice" data-testid="scene-editor-live-lock">
-    <SceneEditorIcon name="lock" />
-    <span>
-      Локация в активной сцене «{liveSceneTitle}». Подписи, порядок и удаление карт закрыты, пока сцена не завершится.
-      Новую карту добавить можно.
-    </span>
-  </p>
+  <NoticeBox icon="lock" data-testid="scene-editor-live-lock">
+    Локация в активной сцене «{liveSceneTitle}». Подписи, порядок и удаление карт закрыты, пока сцена не завершится.
+    Новую карту добавить можно.
+  </NoticeBox>
 {/if}
 
 <section class="scene-editor-block" aria-labelledby="scene-editor-location-maps-title">
   <div class="scene-editor-block-heading">
-    <h3 class="scene-editor-block-title" id="scene-editor-location-maps-title">Карты локации</h3>
-    <span class="scene-editor-label"><span>{maps.length} · номер = порядок</span></span>
+    <BlockTitle as="h3" id="scene-editor-location-maps-title">Карты локации</BlockTitle>
+    <FieldLabel><span>{maps.length} · номер = порядок</span></FieldLabel>
   </div>
   <div class="scene-editor-location-form-cards">
     {#each maps as map, index (map.id)}
@@ -85,8 +86,8 @@
           <label class="scene-editor-visually-hidden" for="scene-editor-map-label-{map.id}">
             Подпись карты {map.number}
           </label>
-          <input
-            class="scene-editor-input"
+          <TextInput
+            size="small"
             id="scene-editor-map-label-{map.id}"
             data-testid="scene-editor-map-label"
             value={map.label}
@@ -111,7 +112,7 @@
             disabled={!map.canEdit || index === 0 || !maps[index - 1].canEdit}
             onclick={() => onMoveMap(map.id, -1)}
           >
-            <SceneEditorIcon name="left" />
+            <Icon name="left" />
           </button>
           <button
             class="scene-editor-tool is-plain"
@@ -122,7 +123,7 @@
             disabled={!map.canEdit || index === maps.length - 1 || !maps[index + 1].canEdit}
             onclick={() => onMoveMap(map.id, 1)}
           >
-            <SceneEditorIcon name="right" />
+            <Icon name="right" />
           </button>
           <button
             class="scene-editor-tool"
@@ -133,7 +134,7 @@
             disabled={!map.canDelete || imageBusy}
             onclick={() => onDeleteMap(map.id)}
           >
-            <SceneEditorIcon name="trash" />
+            <Icon name="trash" />
           </button>
         </div>
         {#if map.meta}<p class="scene-editor-location-form-meta">{map.meta}</p>{/if}
@@ -154,14 +155,9 @@
     </div>
   </div>
   {#if imageError}
-    <p
-      class="scene-editor-hint is-error"
-      data-testid="scene-editor-map-upload-message"
-      data-status="error"
-      role="alert"
-    >
+    <StatusMessage tone="error" data-testid="scene-editor-map-upload-message" data-status="error" role="alert">
       {imageError}
-    </p>
+    </StatusMessage>
   {/if}
 </section>
 
@@ -222,10 +218,9 @@
     align-items: center;
     gap: 4px;
 
-    input {
+    :global(.text-input) {
       flex: 1;
       min-width: 0;
-      height: 32px;
     }
   }
 

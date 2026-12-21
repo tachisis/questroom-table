@@ -3,6 +3,9 @@
   import { NAMES, type ProfileId } from '../../auth/profiles.ts'
   import { ROLL_LOG_LIMIT } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CornerFrame from '../../ui/CornerFrame.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import { formatClock } from './format.ts'
 
@@ -22,19 +25,13 @@
 <aside class="table-pane rolls-pane" aria-label="Броски" data-testid="rolls-pane">
   <span class="iridescent-border" aria-hidden="true"></span>
   <PrimaryButton disabled={busy} onclick={onroll} data-testid="roll-button">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2.5l8.5 5v9L12 21.5l-8.5-5v-9z"></path>
-      <path d="M12 2.5L7 10h10z M7 10l-3.5 6.5M17 10l3.5 6.5M7 10l5 11.5 5-11.5"></path>
-    </svg>
+    <Icon name="d20" />
     <span>{busy ? 'Бросок…' : 'Бросить d20'}</span>
   </PrimaryButton>
 
-  <h2 class="table-block-title">Результат броска</h2>
+  <BlockTitle>Результат броска</BlockTitle>
   <div class="rolls-result" class:is-waiting={rolling || !last} aria-live="polite" data-testid="roll-result">
-    <i class="rolls-corner is-top-left" aria-hidden="true"></i>
-    <i class="rolls-corner is-top-right" aria-hidden="true"></i>
-    <i class="rolls-corner is-bottom-left" aria-hidden="true"></i>
-    <i class="rolls-corner is-bottom-right" aria-hidden="true"></i>
+    <CornerFrame tone="red-dim" />
     {#if rolling}
       <p class="rolls-result-value">—</p>
       <p class="rolls-result-caption">d20 · ожидание броска</p>
@@ -53,9 +50,7 @@
 
   <div class="rolls-log">
     <h3 class="rolls-log-title">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8M8 12.5h8M8 16h5"></path>
-      </svg>
+      <Icon name="log" />
       Журнал бросков<span>{gameTable.rolls.length} / {ROLL_LOG_LIMIT}</span>
     </h3>
     <ol
@@ -99,38 +94,6 @@
     gap: 12px;
     padding: 16px;
     background: color-mix(in srgb, var(--bg) 80%, transparent);
-  }
-
-  .rolls-corner {
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    border: 0 solid var(--red-mid);
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--red-glow) 65%, transparent));
-  }
-
-  .rolls-corner.is-top-left {
-    top: 0;
-    left: 0;
-    border-width: 3px 0 0 3px;
-  }
-
-  .rolls-corner.is-top-right {
-    top: 0;
-    right: 0;
-    border-width: 3px 3px 0 0;
-  }
-
-  .rolls-corner.is-bottom-left {
-    bottom: 0;
-    left: 0;
-    border-width: 0 0 3px 3px;
-  }
-
-  .rolls-corner.is-bottom-right {
-    right: 0;
-    bottom: 0;
-    border-width: 0 3px 3px 0;
   }
 
   .rolls-result-value {
@@ -189,14 +152,9 @@
     text-transform: uppercase;
     white-space: nowrap;
 
-    svg {
+    :global(.icon) {
       width: 14px;
       height: 14px;
-      flex: none;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-width: 1.8;
     }
 
     span {
