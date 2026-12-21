@@ -1,0 +1,151 @@
+<script lang="ts">
+  // Checkbox row: custom 18 px box, label and an optional counter on the right.
+  // With onchange the box is controlled: it shows `checked` and reports the requested value,
+  // so a parent may refuse the change. Without onchange it toggles `checked` itself (bind:checked).
+  import type { Snippet } from 'svelte'
+  import type { HTMLLabelAttributes } from 'svelte/elements'
+
+  type Props = {
+    checked?: boolean
+    disabled?: boolean
+    count?: number | string
+    onchange?: (checked: boolean) => void
+    children?: Snippet
+  } & Omit<HTMLLabelAttributes, 'onchange'>
+
+  let { checked = $bindable(false), disabled = false, count, onchange, children, ...rest }: Props = $props()
+</script>
+
+<label class="checkbox-field" class:is-checked={checked} class:is-disabled={disabled} {...rest}>
+  <input
+    type="checkbox"
+    {checked}
+    {disabled}
+    onchange={(event) => {
+      const next = event.currentTarget.checked
+      if (onchange) {
+        event.currentTarget.checked = checked
+        onchange(next)
+      } else checked = next
+    }}
+  />
+  <span class="checkbox-field-box" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+  </span>
+  <span class="checkbox-field-label">{@render children?.()}</span>
+  {#if count !== undefined}<span class="checkbox-field-count">{count}</span>{/if}
+</label>
+
+<style>
+  .checkbox-field {
+    position: relative;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 8px;
+    border-radius: var(--radius-s);
+    color: var(--text-2);
+    cursor: pointer;
+    font: 400 13px/1.2 var(--font-text);
+    transition:
+      background 0.2s,
+      color 0.2s;
+
+    input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      opacity: 0;
+    }
+  }
+
+  .checkbox-field-box {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-xs);
+    background: var(--surface-input);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: transparent;
+    transition:
+      background 0.2s,
+      box-shadow 0.2s,
+      color 0.2s;
+
+    svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  .checkbox-field-label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .checkbox-field-count {
+    color: var(--text-muted);
+    font: 500 13px/1 var(--font-mono);
+  }
+
+  .checkbox-field.is-checked {
+    color: var(--text-strong);
+
+    .checkbox-field-box {
+      background: var(--surface-selected);
+      box-shadow:
+        inset 0 0 0 1px var(--red),
+        0 0 10px color-mix(in srgb, var(--red-glow) 40%, transparent);
+      color: var(--text-strong);
+    }
+
+    .checkbox-field-count {
+      color: var(--red-text);
+    }
+  }
+
+  .checkbox-field:has(input:focus-visible) {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+
+  .checkbox-field.is-disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  @media (hover: hover) {
+    .checkbox-field:hover:not(.is-disabled) {
+      background: var(--surface-tile);
+      color: var(--text-strong);
+
+      .checkbox-field-box {
+        box-shadow: inset 0 0 0 1px var(--cyan);
+      }
+    }
+
+    .checkbox-field.is-checked:hover:not(.is-disabled) {
+      .checkbox-field-box {
+        box-shadow:
+          inset 0 0 0 1px var(--red),
+          0 0 10px color-mix(in srgb, var(--red-glow) 40%, transparent);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .checkbox-field,
+    .checkbox-field-box {
+      transition: none;
+    }
+  }
+</style>

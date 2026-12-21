@@ -1,6 +1,8 @@
-<script>
+<script lang="ts">
   // Gives a story the .app base styles (font, color, resets) without the full-screen scene size.
-  let { children } = $props()
+  import type { Snippet } from 'svelte'
+
+  let { children }: { children?: Snippet } = $props()
 </script>
 
 <div class="app story-frame">{@render children?.()}</div>

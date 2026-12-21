@@ -1,0 +1,21 @@
+# The same checks as deploy, on every PR: a branch that breaks the rules does not get into main
+name: Check
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint:css
+      - run: npm run check

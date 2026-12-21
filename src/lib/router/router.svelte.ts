@@ -1,0 +1,123 @@
+// Section addresses after `#`: GitHub Pages serves index.html only at the root. Rules: docs/layout.md
+export type Route = 'table' | 'characters' | 'scene-editor'
+
+const DEFAULT_ROUTE: Route = 'table'
+// masterOnly: a player on such an address is sent to the table (the data is closed by RLS anyway)
+const ROUTES: Record<string, { route: Route; masterOnly: boolean }> = {
+  '/characters': { route: 'characters', masterOnly: false },
+  '/table': { route: 'table', masterOnly: false },
+  '/scene-editor': { route: 'scene-editor', masterOnly: true },
+}
+
+type MasterAccessCheck = () => boolean | null
+type BeforeLeaveGuard = (proceed: () => void) => boolean
+
+let route = $state<Route>(DEFAULT_ROUTE)
+let masterOnly = $state(false)
+let canAccessMasterOnly: MasterAccessCheck | null = null
+let beforeLeaveGuard: BeforeLeaveGuard | null = null
+// Position of the current entry in session history: a blocked Back/Forward is undone with history.go(-delta).
+// From the Navigation API, which is right for every entry, including ones from an earlier page load.
+// ponytail: without the Navigation API, Back/Forward leave without the prompt; links and logout still ask
+let entryIndex: number | null = null
+let skipGuardOnce = false
+
+function readEntryIndex(): number | null {
+  return window.navigation?.currentEntry?.index ?? null
+}
+
+function applyRoute(nextRoute: Route) {
+  route = nextRoute
+  masterOnly = ROUTES[`/${nextRoute}`].masterOnly
+}
+
+function setHash(nextRoute: Route, mode: 'push' | 'replace') {
+  const url = `${window.location.pathname}${window.location.search}#/${nextRoute}`
+  if (mode === 'push') window.history.pushState(null, '', url)
+  else window.history.replaceState(null, '', url)
+  entryIndex = readEntryIndex()
+  applyRoute(nextRoute)
+}
+
+function isBlockedByRole(nextRoute: Route): boolean {
+  return ROUTES[`/${nextRoute}`].masterOnly && canAccessMasterOnly?.() === false
+}
+
+// Empty or unknown address → the table, without a new history entry
+function readRoute() {
+  const nextIndex = readEntryIndex()
+  const delta = nextIndex !== null && entryIndex !== null ? nextIndex - entryIndex : 0
+  const matched = ROUTES[window.location.hash.slice(1)]
+  if (!matched || isBlockedByRole(matched.route)) {
+    setHash(DEFAULT_ROUTE, 'replace')
+    return
+  }
+  const skipGuard = skipGuardOnce
+  skipGuardOnce = false
+  if (!skipGuard && delta !== 0 && matched.route !== route && beforeLeaveGuard) {
+    const allowed = beforeLeaveGuard(() => {
+      skipGuardOnce = true
+      window.history.go(delta)
+    })
+    if (!allowed) {
+      // Step back to the current entry while the unsaved-changes prompt is open; history stays as it was
+      window.history.go(-delta)
+      return
+    }
+  }
+  entryIndex = nextIndex
+  applyRoute(matched.route)
+}
+
+export function initRouter(options?: { canAccessMasterOnly?: MasterAccessCheck }) {
+  canAccessMasterOnly = options?.canAccessMasterOnly ?? null
+  entryIndex = readEntryIndex()
+  readRoute()
+  window.addEventListener('hashchange', readRoute)
+  return () => {
+    window.removeEventListener('hashchange', readRoute)
+    canAccessMasterOnly = null
+    beforeLeaveGuard = null
+  }
+}
+
+export function setBeforeLeaveGuard(guard: BeforeLeaveGuard | null) {
+  beforeLeaveGuard = guard
+}
+
+export function navigateTo(nextRoute: Route) {
+  if (isBlockedByRole(nextRoute)) {
+    replaceRoute(DEFAULT_ROUTE)
+    return
+  }
+  if (window.location.hash === `#/${nextRoute}`) {
+    applyRoute(nextRoute)
+    return
+  }
+  if (nextRoute !== route) confirmLeave(() => setHash(nextRoute, 'push'))
+  else setHash(nextRoute, 'push')
+}
+
+// Runs `proceed` now, or after the current screen's unsaved-changes prompt is answered (logout goes through here)
+export function confirmLeave(proceed: () => void) {
+  if (beforeLeaveGuard && !beforeLeaveGuard(proceed)) return
+  proceed()
+}
+
+// Redirects: Back must not return to the address the participant was sent away from
+export function replaceRoute(nextRoute: Route) {
+  setHash(isBlockedByRole(nextRoute) ? DEFAULT_ROUTE : nextRoute, 'replace')
+}
+
+export const router = {
+  navigateTo,
+  replaceRoute,
+  confirmLeave,
+  setBeforeLeaveGuard,
+  get route() {
+    return route
+  },
+  get masterOnly() {
+    return masterOnly
+  },
+}

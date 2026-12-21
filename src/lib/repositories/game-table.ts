@@ -1,0 +1,248 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Tables } from '../supabase/database.types.ts'
+import { AppError } from '../supabase/errors.ts'
+import { toSceneEditorError } from './scene-editor.ts'
+
+type Client = SupabaseClient<Database>
+
+export type TableScene = Tables<'scenes'>
+export type TableLocation = Tables<'locations'>
+export type TableMap = Tables<'location_maps'>
+export type TablePhoto = Tables<'scene_photos'>
+// alias comes from the dossier (computed field public.alias): shown when the full name is empty
+export type TableNpc = Tables<'npcs'> & { alias: string }
+export type TableCharacter = Tables<'characters'> & { alias: string }
+export type TableRoll = Tables<'rolls'>
+export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
+
+// Column names of the four stats, in display order (Сон, Голод, Физика, Менталка)
+export const STAT_KEYS = ['sleep', 'hunger', 'physical', 'mental'] as const
+export type StatKey = (typeof STAT_KEYS)[number]
+
+export const ROLL_LOG_LIMIT = 30
+
+export interface ActiveSceneData {
+  scene: TableScene
+  location: TableLocation | null
+  // Master: every map of the location. Player: RLS leaves only the selected one.
+  maps: TableMap[]
+  // Master: hidden photos too. Player: RLS leaves visible ones.
+  photos: TablePhoto[]
+  npcIdsOnTable: string[]
+}
+
+export interface ReadyScene {
+  scene: TableScene
+  locationTitle: string
+  mapCount: number
+  photoCount: number
+  npcCount: number
+}
+
+async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
+  const { data, error, status } = await result
+  if (error) throw toSceneEditorError(error, status)
+  if (data === null) throw new AppError('server', 'Сервер вернул пустой ответ.')
+  return data as T
+}
+
+async function run(result: PromiseLike<{ error: unknown; status: number }>): Promise<void> {
+  const { error, status } = await result
+  if (error) throw toSceneEditorError(error, status)
+}
+
+// null when the scene is gone or no longer readable (for a player: no longer active)
+export async function loadActiveScene(client: Client, sceneId: string): Promise<ActiveSceneData | null> {
+  const { data: scene, error, status } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle()
+  if (error) throw toSceneEditorError(error, status)
+  if (!scene) return null
+
+  const [locations, maps, photos, sceneNpcs] = await Promise.all([
+    unwrap<TableLocation[]>(client.from('locations').select('*').eq('id', scene.location_id)),
+    unwrap<TableMap[]>(
+      client.from('location_maps').select('*').eq('location_id', scene.location_id).order('sort_order'),
+    ),
+    unwrap<TablePhoto[]>(client.from('scene_photos').select('*').eq('scene_id', scene.id).order('sort_order')),
+    unwrap<{ npc_id: string }[]>(client.from('scene_npcs').select('npc_id').eq('scene_id', scene.id)),
+  ])
+
+  return {
+    scene,
+    location: locations[0] ?? null,
+    maps,
+    photos,
+    npcIdsOnTable: sceneNpcs.map((row) => row.npc_id),
+  }
+}
+
+// Master: all NPCs (the card selector and the panel). Player: RLS leaves the NPCs of the active scene.
+export async function listTableNpcs(client: Client): Promise<TableNpc[]> {
+  const npcs = await unwrap<TableNpc[]>(client.from('npcs').select('*, alias'))
+  // Same key as the catalog: the full name, or the alias when there is none
+  const key = (npc: TableNpc) => npc.name.trim() || npc.alias.trim()
+  return npcs.sort((a, b) => key(a).localeCompare(key(b), 'ru', { sensitivity: 'base' }) || a.id.localeCompare(b.id))
+}
+
+export async function listTableCharacters(client: Client): Promise<TableCharacter[]> {
+  return unwrap<TableCharacter[]>(client.from('characters').select('*, alias'))
+}
+
+// RLS: the master reads every player's notes, a player only their own
+export async function listCharacterNotes(client: Client): Promise<Map<string, string>> {
+  const rows = await unwrap<{ profile_id: string; content: string }[]>(
+    client.from('character_notes').select('profile_id, content'),
+  )
+  return new Map(rows.map((row) => [row.profile_id, row.content]))
+}
+
+export async function saveCharacterNotes(client: Client, profileId: string, content: string): Promise<void> {
+  await run(client.from('character_notes').upsert({ profile_id: profileId, content }))
+}
+
+export async function listNpcNotes(client: Client): Promise<Map<string, string>> {
+  const rows = await unwrap<{ npc_id: string; content: string }[]>(client.from('npc_notes').select('npc_id, content'))
+  return new Map(rows.map((row) => [row.npc_id, row.content]))
+}
+
+export async function saveNpcNotes(client: Client, npcId: string, content: string): Promise<void> {
+  await run(client.from('npc_notes').upsert({ npc_id: npcId, content }))
+}
+
+export async function getSceneNotes(client: Client, sceneId: string): Promise<string> {
+  const rows = await unwrap<{ content: string }[]>(
+    client.from('scene_master_notes').select('content').eq('scene_id', sceneId),
+  )
+  return rows[0]?.content ?? ''
+}
+
+export async function saveSceneNotes(client: Client, sceneId: string, content: string): Promise<void> {
+  await run(client.from('scene_master_notes').upsert({ scene_id: sceneId, content }))
+}
+
+export async function listRecentRolls(client: Client): Promise<TableRoll[]> {
+  return unwrap<TableRoll[]>(
+    client.from('rolls').select('*').order('created_at', { ascending: false }).limit(ROLL_LOG_LIMIT),
+  )
+}
+
+export async function createRoll(client: Client, profileId: string, value: number): Promise<TableRoll> {
+  return unwrap<TableRoll>(client.from('rolls').insert({ profile_id: profileId, value }).select('*').single())
+}
+
+// Scenes the master can start from the waiting screen, newest first
+export async function listReadyScenes(client: Client): Promise<ReadyScene[]> {
+  const [scenes, locations, maps, photos, sceneNpcs] = await Promise.all([
+    unwrap<TableScene[]>(
+      client.from('scenes').select('*').eq('status', 'ready').order('created_at', { ascending: false }),
+    ),
+    unwrap<Pick<TableLocation, 'id' | 'title'>[]>(client.from('locations').select('id, title')),
+    unwrap<Pick<TableMap, 'location_id'>[]>(client.from('location_maps').select('location_id')),
+    unwrap<Pick<TablePhoto, 'scene_id'>[]>(client.from('scene_photos').select('scene_id')),
+    unwrap<{ scene_id: string }[]>(client.from('scene_npcs').select('scene_id')),
+  ])
+  const titles = new Map(locations.map((location) => [location.id, location.title]))
+  const count = <T>(rows: T[], matches: (row: T) => boolean) => rows.filter(matches).length
+
+  return scenes.map((scene) => ({
+    scene,
+    locationTitle: titles.get(scene.location_id) ?? '',
+    mapCount: count(maps, (map) => map.location_id === scene.location_id),
+    photoCount: count(photos, (photo) => photo.scene_id === scene.id),
+    npcCount: count(sceneNpcs, (row) => row.scene_id === scene.id),
+  }))
+}
+
+export async function startTableScene(client: Client, sceneId: string): Promise<void> {
+  await run(client.rpc('start_scene', { p_scene_id: sceneId }))
+}
+
+export async function completeTableScene(client: Client): Promise<void> {
+  await run(client.rpc('complete_active_scene'))
+}
+
+// The trigger on scenes copies the map and the scene line into table_state for everyone
+export async function selectSceneMap(client: Client, sceneId: string, mapId: string): Promise<void> {
+  await run(client.from('scenes').update({ selected_map_id: mapId }).eq('id', sceneId))
+}
+
+export async function saveSceneLine(client: Client, sceneId: string, text: string): Promise<void> {
+  await run(client.from('scenes').update({ scene_line_text: text }).eq('id', sceneId))
+}
+
+export async function addSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {
+  await run(client.from('scene_npcs').insert({ scene_id: sceneId, npc_id: npcId }))
+}
+
+export async function removeSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {
+  await run(client.from('scene_npcs').delete().eq('scene_id', sceneId).eq('npc_id', npcId))
+}
+
+export async function setScenePhotoHidden(client: Client, photoId: string, hidden: boolean): Promise<void> {
+  await run(client.from('scene_photos').update({ hidden }).eq('id', photoId))
+}
+
+export async function createScenePhoto(
+  client: Client,
+  sceneId: string,
+  file: File,
+  sortOrder: number,
+): Promise<TablePhoto> {
+  const photoId = crypto.randomUUID()
+  const extension = file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `scenes/${sceneId}/${photoId}.${extension}`
+  const { error: uploadError } = await client.storage
+    .from('scene-photos')
+    .upload(path, file, { contentType: file.type, upsert: false })
+  if (uploadError) throw toSceneEditorError(uploadError)
+
+  try {
+    return await unwrap<TablePhoto>(
+      client
+        .from('scene_photos')
+        .insert({
+          id: photoId,
+          scene_id: sceneId,
+          storage_path: path,
+          caption: '',
+          hidden: false,
+          sort_order: sortOrder,
+        })
+        .select('*')
+        .single(),
+    )
+  } catch (error) {
+    // Without the row nothing points at the file: remove it, ignoring a second failure
+    await client.storage.from('scene-photos').remove([path])
+    throw error
+  }
+}
+
+export async function setCharacterStat(client: Client, profileId: string, stat: StatKey, value: number) {
+  const changes: Partial<Record<StatKey, number>> = { [stat]: value }
+  const { data, error, status } = await client
+    .from('characters')
+    .update(changes)
+    .eq('profile_id', profileId)
+    .select('profile_id')
+    .maybeSingle()
+  if (error) throw toSceneEditorError(error, status)
+  if (!data) throw new AppError('not-found', 'Карточка персонажа не найдена или недоступна.')
+}
+
+export async function setNpcStat(client: Client, npcId: string, stat: StatKey, value: number): Promise<void> {
+  await run(client.rpc('set_npc_stat', { p_npc_id: npcId, p_stat: stat, p_value: value }))
+}
+
+export async function adjustPlayerStat(client: Client, profileIds: string[], stat: StatKey, delta: 1 | -1) {
+  await run(client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta }))
+}
+
+export async function sendPhoneMessage(client: Client, recipientProfileId: string, body: string): Promise<void> {
+  await run(client.from('phone_messages').insert({ recipient_profile_id: recipientProfileId, body }))
+}
+
+export async function downloadTableAsset(client: Client, bucket: TableAssetBucket, path: string): Promise<Blob> {
+  const { data, error } = await client.storage.from(bucket).download(path)
+  if (error) throw toSceneEditorError(error)
+  return data
+}

@@ -2,7 +2,7 @@
 
 Общий онлайн-стол для авторской DND-игры Questroom: один мастер и четыре игрока заходят под своими профилями и видят одно состояние стола. Подробно — в [спецификации](docs/spec.md).
 
-Стек: Vite + Svelte 5 на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
+Стек: Vite + Svelte 5 + TypeScript на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
 
 ## Supabase
 
@@ -15,19 +15,36 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема таблицы `profiles` — в [supabase/profiles.sql](supabase/profiles.sql), её уже применили к обоим проектам.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
+
+### Миграции
+
+Миграции применяет Supabase CLI (стоит в `devDependencies`). Сначала на `questroom-test`, проверить, потом на `questroom-prod`.
+
+```sh
+npx supabase login                         # один раз на компьютер
+npx supabase link --project-ref <ref>      # выбрать проект; спросит пароль базы
+npx supabase db push --remote --dry-run    # показать, какие миграции не применены
+npx supabase db push --remote              # применить их по порядку
+```
+
+`<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --remote --status applied <версия>`, иначе `db push` запустит её снова.
+
+Для раздела `#/characters` нужна миграция `20261221000100_character_catalog.sql`. После её применения на тестовом проекте запустите [SQL-проверку каталога](supabase/tests/character-catalog.sql) в SQL Editor целиком. Она проверяет права мастера и игроков, взаимные связи, портреты и отзыв доступа к тайне. Тестовые записи откатываются транзакцией.
+
+Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
 
 Нужен Node.js 22 (как в CI).
 
-1. Установить зависимости. Заодно включится pre-commit-хук с Prettier.
+1. Установить зависимости. Заодно включится pre-commit-хук: Prettier форматирует файлы в коммите, Stylelint проверяет CSS.
 
    ```sh
    npm install
    ```
 
-2. Создать в корне файл `.env` с ключами `questroom-prod`. Файл в `.gitignore`, в репозиторий не попадает.
+2. Создать в корне файл `.env` с ключами `questroom-prod`. Файл в `.gitignore`, в репозиторий не попадает. Все переменные с описанием — в [.env.example](.env.example).
 
    ```sh
    VITE_SUPABASE_URL=https://<project>.supabase.co
@@ -54,6 +71,22 @@
 | `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
 | `npm run build-storybook` | собрать Storybook в `storybook-static/` |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
+| `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
+| `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
+| `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
+| `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
+
+### Типы базы
+
+`src/lib/supabase/database.types.ts` генерирует Supabase CLI из схемы проекта `questroom-test`. После новой миграции, применённой к тестовому проекту, типы нужно перегенерировать:
+
+```sh
+export SUPABASE_PROJECT_ID=<ref тестового проекта>   # Project Settings → General → Project ID
+npx supabase login                                   # один раз
+npm run gen:types
+```
+
+Файл руками не правим, Prettier его не трогает (`.prettierignore`).
 
 ## Тесты
 
@@ -80,37 +113,114 @@
    npm test
    ```
 
+   Перед тестами Playwright через интерфейс входит под каждым профилем и сохраняет локальные сессии в `.auth/`. Все профили должны иметь пароли в `.env.test.local`.
+
 ## Как устроен проект
 
 ```
 index.html               точка входа, шрифты Google Fonts
 src/
-  main.js                монтирует App
-  App.svelte             переключает экраны: вход ↔ стол, слушает выход из Supabase
+  main.ts                монтирует App
+  App.svelte             запускает auth и hash-роутер, выбирает экран по сессии и адресу
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
-    supabase.js          клиент Supabase (таймаут запросов 10 с → «нет связи»)
-    viewport.svelte.js   проверка минимального размера окна
-    profiles.js          пять профилей: id, имя, иконка
-    SceneLayout.svelte   общая сцена: фон, логотип, бегущая строка, заглушка маленького окна
-    LoginScreen.svelte   экран входа: выбор профиля, пароль, восстановление сессии
-    TableScreen.svelte   игровой стол (пока заглушка с кнопкой «Выйти»)
-    DialogPanel.svelte   панель-диалог поверх сцены
-    PrimaryButton.svelte основная кнопка
-    NewsTicker.svelte    бегущая строка «Срочные новости» и часы
-    *.stories.svelte     истории Storybook рядом с компонентом
+    auth/
+      profiles.ts        пять профилей: id, имя, иконка
+    stores/
+      auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
+      presence.svelte.ts участники за столом через Presence
+      table-state.svelte.ts состояние сцены и строка стола через Realtime
+      game-table.svelte.ts  данные стола: сцена, карты, фото, NPC, персонажи, заметки, броски
+    router/
+      router.svelte.ts   адрес раздела после #
+    supabase/
+      client.ts          клиент Supabase (таймаут запросов 10 с → «нет связи»)
+      errors.ts          AppError и toAppError: ошибки Supabase → понятный экрану kind
+      database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
+    repositories/
+      profiles.ts        запросы к таблице profiles
+      table-state.ts     чтение единственной строки table_state
+      characters.ts      досье, доступ к тайнам и обновления каталога
+      scene-editor.ts    данные и операции редактора сцен, локаций и NPC
+      game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
+    viewport/
+      viewport.svelte.ts проверка минимального размера окна
+    layout/
+      OuterLayout.svelte раскладка входа: анимированная сцена и бегущая строка
+      InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка (или своя нижняя плашка раздела)
+      InnerHeader.svelte общая шапка внутренних страниц
+      SmallWindowNotice.svelte заглушка для окна меньше минимального размера
+    ui/
+      DialogPanel.svelte панель-диалог поверх сцены
+      PrimaryButton.svelte основная кнопка
+      SecondaryButton.svelte вторичная кнопка 32 px (обычная, удаление, подтверждение) или ссылка
+      CheckboxField.svelte чекбокс с подписью и счётчиком
+      OnlinePlayers.svelte онлайн-список пяти профилей
+      ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
+      NewsTicker.svelte  бегущая строка «Срочные новости» и часы
+      *.stories.svelte   истории Storybook рядом с компонентом
+    features/
+      login/
+        LoginScreen.svelte экран входа: выбор профиля и пароль
+      table/
+        TableScreen.svelte        игровой стол: три колонки, карта или фото, бросок
+        TableCharacterPane.svelte карточка персонажа, показатели и заметки
+        TableWaitingView.svelte   экран ожидания и запуск сцены
+        TablePhotoStrip.svelte    лента фото сцены
+        TableMasterPanel.svelte   панель мастера
+        TableRollsPane.svelte     бросок d20 и журнал
+        TableSceneLine.svelte     строка сцены внизу стола
+        TableDie.svelte           слой 3D-кубика поверх центра стола
+        d20-die.ts                3D-кубик d20: Three.js и физика cannon-es
+        dice.ts                   честный d20 без анимации (запасной вариант)
+        note-draft.svelte.ts      автосохранение текстовых полей
+        table-assets.svelte.ts    картинки из приватного Storage
+        table.css                 общие стили стола
+      characters/
+        CharactersScreen.svelte каталог, поиск, досье и формы мастера
+      scene-editor/
+        SceneEditorScreen.svelte экран редактора сцен
+        SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
+        SceneEditorSceneForm.svelte  сцена: карта, NPC, фото, строка сцены, заметки
+        SceneEditorLocationForm.svelte локация и её карты
+        SceneEditorNpcForm.svelte    карточка NPC: портрет, показатели, заметки
+        SceneEditorHistoryView.svelte завершённая сцена в режиме чтения
+        SceneEditorSummary.svelte    сводка, сохранение и действия
+        SceneEditorTableBar.svelte   нижняя плашка: что сейчас на столе
+        SceneEditorDropTile.svelte   плитка загрузки изображений (клик и drag-and-drop)
+        SceneEditorIcon.svelte       иконки раздела
+        table-status.svelte.ts       состояние стола для шапки и нижней плашки
+        format.ts                    склонения, даты и названия статусов
+        types.ts                     общие типы раздела
+        image-processing.ts          подготовка изображений под лимиты Storage
+        validation.ts                проверка характеристик NPC
+        scene-editor.css             общие стили раздела: панели, поля, блоки, плитки
 .storybook/              настройки Storybook и обёртка историй с базовыми стилями
-supabase/profiles.sql    схема таблицы профилей (уже применена в обоих проектах)
-tests/                   Playwright-тесты
+supabase/
+  config.jsonc           настройки Supabase CLI
+  migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
+scripts/check-secrets.ts проверка собранного dist/ на секреты
+stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
+tests/                   Playwright: вход, Presence, запуск сцены и toAppError
+.auth/                   storageState тестовых профилей (игнорируется Git)
+.env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений
 ```
 
-**Вход.** Пароли в коде не хранятся. Экран входа читает из таблицы `profiles` email выбранного профиля и вызывает `signInWithPassword`. Сессию Supabase хранит в браузере, поэтому после перезагрузки участник сразу возвращается на стол. «Выйти» вызывает `signOut`, а `App.svelte` по событию `SIGNED_OUT` возвращает на экран входа.
+**Вход.** Пароли в коде не хранятся. Стор `auth.svelte.ts` читает email выбранного профиля из `profiles` и выполняет вход. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
 
-**Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md).
+**Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
 
-**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → сборка → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.js](vite.config.js)).
+**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Стор `game-table.svelte.ts` так же перечитывает сцену, персонажей, заметки и броски по событиям их таблиц. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
+
+**Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
+
+**Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md). Stylelint следит за устройством CSS: `@media` в конце файла и без повторов, `:hover` только внутри `@media (hover: hover)`, дочерние селекторы вложены в блок родителя.
+
+**Проверка PR.** Каждый PR запускает [.github/workflows/check.yml](.github/workflows/check.yml): Prettier → Stylelint → проверка типов.
+
+**Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → Stylelint → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
 ## Документация
 
@@ -118,7 +228,10 @@ docs/                    спецификации, дизайн-система, 
 - [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
+- [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, документы, вложения, данные и права, план миграций
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
+- [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
+- [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование
-- [docs/materials.md](docs/materials.md) — вкладка «Материалы»

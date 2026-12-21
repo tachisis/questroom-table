@@ -27,12 +27,13 @@ dist-ssr
 # Supabase keys
 .env
 
-# Database schema, no secrets: overrides a global *.sql ignore
-!supabase/*.sql
+# Database migrations, no secrets: overrides a global *.sql ignore
+!supabase/migrations/*.sql
 
 # Playwright output
 test-results
 playwright-report
+.auth
 
 *storybook.log
 storybook-static
