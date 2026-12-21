@@ -29,6 +29,25 @@
     margin-bottom: 16px;
   }
 
+  .character-dossier-actions {
+    display: flex;
+    gap: 8px;
+
+    .character-icon-button {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      color: var(--text-2);
+
+      svg {
+        width: 18px;
+        height: 18px;
+      }
+    }
+  }
+
   h1,
   h2,
   dt,
@@ -218,6 +237,10 @@
   .character-catalog {
     button:not(.primary-button, .secondary-button):hover:not(:disabled) {
       border-color: var(--cyan-light);
+    }
+
+    .character-dossier-actions .character-icon-button:hover:not(:disabled) {
+      color: var(--text-strong);
     }
   }
 }

@@ -375,16 +375,52 @@
     <aside class="character-dossier" data-testid="character-dossier">
       <header>
         <h2>{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</h2>
-        <button
-          aria-label="Закрыть"
-          data-testid="character-close"
-          onclick={() => {
-            if (draft) guardLeave(closeForm)
-            else selectCharacter('')
-          }}
-        >
-          ×
-        </button>
+        <div class="character-dossier-actions">
+          {#if master && !draft && current}
+            <button
+              class="character-icon-button"
+              aria-label="Редактировать досье"
+              title="Редактировать досье"
+              data-testid="character-edit"
+              disabled={!ready}
+              onclick={() => current && editCharacter(current)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 20h4L19 9l-4-4L4 16v4Z"></path>
+                <path d="M13.5 6.5l4 4"></path>
+              </svg>
+            </button>
+          {/if}
+          <button
+            class="character-icon-button"
+            aria-label="Закрыть"
+            title="Закрыть"
+            data-testid="character-close"
+            onclick={() => {
+              if (draft) guardLeave(closeForm)
+              else selectCharacter('')
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18"></path>
+            </svg>
+          </button>
+        </div>
       </header>
       {#if draft}
         <form
@@ -528,13 +564,6 @@
               {ready ? '—' : '…'}
             </dd>{/each}
         </dl>
-        {#if master}<SecondaryButton
-            data-testid="character-edit"
-            disabled={!ready}
-            onclick={() => editCharacter(current)}
-          >
-            Редактировать досье
-          </SecondaryButton>{/if}
       {/if}
     </aside>
   {/if}
