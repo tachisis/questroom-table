@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `supabase/` | `client.ts` — единственный `createClient<Database>` с таймаутом запросов 10 с; `errors.ts` — `AppError` и `toAppError`; `database.types.ts` — сгенерированные типы базы | `@supabase/supabase-js` |
 | `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `characters.ts`, `game-table.ts` (стол) | типы и ошибки из `supabase/` |
-| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`, `SecondaryButton`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
+| `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`, `SecondaryButton`, `CheckboxField`, `Icon`, `IconButton`, `FieldLabel`, `BlockTitle`, `TextInput`, `TextArea`, `SelectField`, `SearchField`, `StatusMessage`, `NoticeBox`, `TabButton`, `Pill`, `CornerFrame`, `StatDots`, `CharacterCard`, `CharacterPortrait`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `SmallWindowNotice` | `ui/`, `viewport/` |
 | `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`, `characters/CharactersScreen`. Связывают клиент, репозитории и компоненты | всё выше |
 | `stores/` | реактивное состояние сессии, Presence и стола: `auth.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts`, `game-table.svelte.ts` | `supabase/`, `repositories/` |

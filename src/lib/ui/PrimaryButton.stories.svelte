@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte'
   import { defineMeta } from '@storybook/svelte'
   import StoryFrame from '../../../.storybook/StoryFrame.svelte'
+  import Icon from './Icon.svelte'
   import PrimaryButton from './PrimaryButton.svelte'
 
   const { Story } = defineMeta({
@@ -18,7 +19,7 @@
 {#snippet template({ label, ...args }: ComponentProps<typeof PrimaryButton> & { label: string })}
   <div style="width: 412px">
     <PrimaryButton {...args}>
-      <span>{label}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      <span>{label}</span><Icon name="arrow-right" />
     </PrimaryButton>
   </div>
 {/snippet}

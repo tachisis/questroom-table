@@ -159,6 +159,16 @@ src/
       OnlinePlayers.svelte онлайн-список пяти профилей
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
+      Icon.svelte        общий набор иконок 24 × 24 (контур или заливка)
+      IconButton.svelte  квадратная кнопка-иконка 32 px
+      FieldLabel.svelte, BlockTitle.svelte  метка поля и заголовок блока
+      TextInput.svelte, TextArea.svelte, SelectField.svelte, SearchField.svelte  поля ввода
+      StatusMessage.svelte, NoticeBox.svelte  строка сообщения и плашка-предупреждение
+      TabButton.svelte   вкладка-переключатель со счётчиком
+      Pill.svelte, PillList.svelte  пилюли NPC и связей
+      CornerFrame.svelte неоновые уголки рамки
+      StatDots.svelte    шкала показателя 1–10 точками
+      CharacterCard.svelte, CharacterPortrait.svelte  карточка и портрет персонажа
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
       login/
@@ -189,14 +199,13 @@ src/
         SceneEditorSummary.svelte    сводка, сохранение и действия
         SceneEditorTableBar.svelte   нижняя плашка: что сейчас на столе
         SceneEditorDropTile.svelte   плитка загрузки изображений (клик и drag-and-drop)
-        SceneEditorIcon.svelte       иконки раздела
         table-status.svelte.ts       состояние стола для шапки и нижней плашки
         format.ts                    склонения, даты и названия статусов
         types.ts                     общие типы раздела
         image-processing.ts          подготовка изображений под лимиты Storage
         validation.ts                проверка характеристик NPC
         scene-editor.css             общие стили раздела: панели, поля, блоки, плитки
-.storybook/              настройки Storybook и обёртка историй с базовыми стилями
+.storybook/              настройки Storybook и обёртки историй с базовыми стилями (StoryFrame, широкая WideStoryFrame)
 supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`

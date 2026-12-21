@@ -4,6 +4,7 @@
   // so a parent may refuse the change. Without onchange it toggles `checked` itself (bind:checked).
   import type { Snippet } from 'svelte'
   import type { HTMLLabelAttributes } from 'svelte/elements'
+  import Icon from './Icon.svelte'
 
   type Props = {
     checked?: boolean
@@ -30,7 +31,7 @@
     }}
   />
   <span class="checkbox-field-box" aria-hidden="true">
-    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+    <Icon name="check" />
   </span>
   <span class="checkbox-field-label">{@render children?.()}</span>
   {#if count !== undefined}<span class="checkbox-field-count">{count}</span>{/if}
@@ -76,14 +77,10 @@
       box-shadow 0.2s,
       color 0.2s;
 
-    svg {
+    :global(.icon) {
       width: 14px;
       height: 14px;
-      fill: none;
-      stroke: currentColor;
       stroke-width: 2.4;
-      stroke-linecap: round;
-      stroke-linejoin: round;
     }
   }
 

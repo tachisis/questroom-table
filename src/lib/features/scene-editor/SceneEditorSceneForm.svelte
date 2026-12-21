@@ -1,6 +1,15 @@
 <script lang="ts">
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import NoticeBox from '../../ui/NoticeBox.svelte'
+  import Pill from '../../ui/Pill.svelte'
+  import PillList from '../../ui/PillList.svelte'
+  import SelectField from '../../ui/SelectField.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
   import SceneEditorDropTile from './SceneEditorDropTile.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import type { LocationOption, MapItem, NpcOption, PhotoItem } from './types.ts'
 
   interface Props {
@@ -89,48 +98,41 @@
 
 <div class="scene-editor-head">
   <label class="scene-editor-field">
-    <span class="scene-editor-label"><span>Название сцены</span><span>{isPersisted ? '' : 'новая'}</span></span>
-    <input
-      class="scene-editor-input is-title"
-      class:is-error={titleError}
+    <FieldLabel><span>Название сцены</span><span>{isPersisted ? '' : 'новая'}</span></FieldLabel>
+    <TextInput
+      variant="title"
+      error={titleError}
       data-testid="scene-editor-title-input"
       bind:value={title}
       placeholder="Например, «Испытание Вадима»"
-      aria-invalid={titleError}
       oninput={onFieldInput}
       onblur={onFieldBlur}
     />
   </label>
   <label class="scene-editor-field">
-    <span class="scene-editor-label"><span>Локация</span><span>обязательно</span></span>
-    <span class="scene-editor-select">
-      <select data-testid="scene-editor-location-select" bind:value={locationId} onchange={onLocationChange}>
-        <option value="" disabled>Выбери локацию</option>
-        {#each locations as location (location.id)}
-          <option value={location.id}>{location.title}</option>
-        {/each}
-      </select>
-      <SceneEditorIcon name="chevron" />
-    </span>
+    <FieldLabel><span>Локация</span><span>обязательно</span></FieldLabel>
+    <SelectField data-testid="scene-editor-location-select" bind:value={locationId} onchange={onLocationChange}>
+      <option value="" disabled>Выбери локацию</option>
+      {#each locations as location (location.id)}
+        <option value={location.id}>{location.title}</option>
+      {/each}
+    </SelectField>
   </label>
 </div>
 
 {#if isActive}
-  <p class="scene-editor-notice is-info" data-testid="scene-editor-live-notice">
-    <SceneEditorIcon name="sync" />
-    <span>
-      Сцена идёт на столе. Карта, фото, NPC, строка сцены и заметки сразу меняются у всех. Удалить сцену и её фото
-      нельзя, пока она не завершена.
-    </span>
-  </p>
+  <NoticeBox tone="info" icon="sync" data-testid="scene-editor-live-notice">
+    Сцена идёт на столе. Карта, фото, NPC, строка сцены и заметки сразу меняются у всех. Удалить сцену и её фото нельзя,
+    пока она не завершена.
+  </NoticeBox>
 {/if}
 
 <div class="scene-editor-columns">
   <div class="scene-editor-column">
     <section class="scene-editor-block" aria-labelledby="scene-editor-map-title">
       <div class="scene-editor-block-heading">
-        <h3 class="scene-editor-block-title" id="scene-editor-map-title">Стартовая карта</h3>
-        <span class="scene-editor-label"><span>{locationTitle || 'нет локации'} · <b>{maps.length}</b></span></span>
+        <BlockTitle as="h3" id="scene-editor-map-title">Стартовая карта</BlockTitle>
+        <FieldLabel><span>{locationTitle || 'нет локации'} · <b>{maps.length}</b></span></FieldLabel>
       </div>
       {#if locationId}
         <div class="scene-editor-maps" role="radiogroup" aria-labelledby="scene-editor-map-title">
@@ -167,13 +169,13 @@
             type="button"
             onclick={onOpenLocation}
           >
-            <SceneEditorIcon name="plus" />Карта в локацию
+            <Icon name="plus" />Карта в локацию
           </button>
         </div>
         {#if !maps.length}
-          <p class="scene-editor-hint">
+          <StatusMessage>
             У локации пока нет карт. Сцена запустится с пустым центром стола; карту можно добавить и потом.
-          </p>
+          </StatusMessage>
         {/if}
         <label class="scene-editor-map-visibility">
           <input
@@ -188,47 +190,40 @@
           <span>Скрыть карту от игроков</span>
         </label>
       {:else}
-        <p class="scene-editor-hint">
+        <StatusMessage>
           {locations.length ? 'Сначала выбери локацию.' : 'Локаций пока нет. Создай локацию во вкладке «Локации».'}
-        </p>
+        </StatusMessage>
       {/if}
     </section>
 
     <section class="scene-editor-block" aria-labelledby="scene-editor-npc-title">
       <div class="scene-editor-block-heading">
-        <h3 class="scene-editor-block-title" id="scene-editor-npc-title">NPC на столе</h3>
-        <span class="scene-editor-label"><span>выбрано · <b>{selectedNpcs.length}</b></span></span>
+        <BlockTitle as="h3" id="scene-editor-npc-title">NPC на столе</BlockTitle>
+        <FieldLabel><span>выбрано · <b>{selectedNpcs.length}</b></span></FieldLabel>
       </div>
       {#if selectedNpcs.length}
-        <ul class="scene-editor-pills" aria-label="NPC сцены">
+        <PillList aria-label="NPC сцены">
           {#each selectedNpcs as npc (npc.id)}
-            <li
-              class="scene-editor-pill scene-editor-scene-form-pill"
+            <Pill
+              tone="selected"
               data-testid="scene-editor-npc-pill"
               data-npc-id={npc.id}
+              avatar={{ url: npc.portraitUrl, letter: npc.name.slice(0, 1) }}
+              remove={{
+                label: `Убрать со стола: ${npc.name}`,
+                testId: 'scene-editor-npc-remove',
+                disabled: npcBusy,
+                onclick: () => onToggleNpc(npc.id, false),
+              }}
             >
-              <span class="scene-editor-avatar" aria-hidden="true">
-                {#if npc.portraitUrl}<img src={npc.portraitUrl} alt="" />{:else}{npc.name.slice(0, 1)}{/if}
-              </span>
               {npc.name}
-              <button
-                class="scene-editor-scene-form-pill-remove"
-                data-testid="scene-editor-npc-remove"
-                type="button"
-                aria-label="Убрать со стола: {npc.name}"
-                title="Убрать со стола"
-                disabled={npcBusy}
-                onclick={() => onToggleNpc(npc.id, false)}
-              >
-                <SceneEditorIcon name="close" />
-              </button>
-            </li>
+            </Pill>
           {/each}
-        </ul>
+        </PillList>
       {:else}
-        <p class="scene-editor-hint">
+        <StatusMessage>
           {isPersisted ? 'Пока никого. Добавь NPC из общей базы.' : 'NPC можно добавить после сохранения сцены.'}
-        </p>
+        </StatusMessage>
       {/if}
       <div class="scene-editor-scene-form-npc-menu" bind:this={npcMenu}>
         <button
@@ -241,9 +236,9 @@
           disabled={!isPersisted || !npcs.length}
           onclick={() => (npcMenuOpen = !npcMenuOpen)}
         >
-          <SceneEditorIcon name="person" />
+          <Icon name="person" />
           <span>{npcs.length ? 'Добавить NPC из базы' : 'В базе пока нет NPC'}</span>
-          <SceneEditorIcon name="chevron" />
+          <Icon name="chevron" />
         </button>
         {#if npcMenuOpen}
           <div
@@ -265,7 +260,7 @@
                 onclick={() => onToggleNpc(npc.id, !npc.selected)}
               >
                 <span class="scene-editor-scene-form-checkbox" aria-hidden="true">
-                  <SceneEditorIcon name="check" />
+                  <Icon name="check" />
                 </span>
                 <span class="scene-editor-scene-form-npc-portrait" aria-hidden="true">
                   {#if npc.portraitUrl}<img src={npc.portraitUrl} alt="" />{:else}{npc.name.slice(0, 1)}{/if}
@@ -283,8 +278,8 @@
 
   <section class="scene-editor-block is-fill" aria-labelledby="scene-editor-photo-title">
     <div class="scene-editor-block-heading">
-      <h3 class="scene-editor-block-title" id="scene-editor-photo-title">Фото сцены</h3>
-      <span class="scene-editor-label"><span>{photos.length} · скрыто <b>{hiddenPhotos}</b></span></span>
+      <BlockTitle as="h3" id="scene-editor-photo-title">Фото сцены</BlockTitle>
+      <FieldLabel><span>{photos.length} · скрыто <b>{hiddenPhotos}</b></span></FieldLabel>
     </div>
     <div class="scene-editor-photos">
       {#each photos as photo (photo.id)}
@@ -301,7 +296,7 @@
             <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
           {/if}
           {#if photo.hidden}
-            <span class="scene-editor-hidden-badge"><SceneEditorIcon name="eye-off" />Скрыто</span>
+            <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Скрыто</span>
           {/if}
           <div class="scene-editor-scene-form-photo-tools">
             <button
@@ -315,7 +310,7 @@
               title={photo.hidden ? 'Скрыто от игроков. Нажми, чтобы показать' : 'Видят все. Нажми, чтобы скрыть'}
               onclick={() => onTogglePhoto(photo.id, !photo.hidden)}
             >
-              <SceneEditorIcon name={photo.hidden ? 'eye-off' : 'eye'} />
+              <Icon name={photo.hidden ? 'eye-off' : 'eye'} />
             </button>
             <button
               class="scene-editor-tool"
@@ -326,7 +321,7 @@
               disabled={!photo.canDelete || imageBusy}
               onclick={() => onDeletePhoto(photo.id)}
             >
-              <SceneEditorIcon name="trash" />
+              <Icon name="trash" />
             </button>
           </div>
           <label class="scene-editor-visually-hidden" for="scene-editor-caption-{photo.id}">Подпись фото</label>
@@ -360,9 +355,9 @@
       />
     </div>
     {#if imageError}
-      <p class="scene-editor-hint is-error" data-testid="scene-editor-upload-error" data-status="error" role="alert">
+      <StatusMessage tone="error" data-testid="scene-editor-upload-error" data-status="error" role="alert">
         {imageError}
-      </p>
+      </StatusMessage>
     {/if}
   </section>
 </div>
@@ -370,8 +365,8 @@
 <div class="scene-editor-columns">
   <section class="scene-editor-block" aria-labelledby="scene-editor-line-title">
     <div class="scene-editor-block-heading">
-      <h3 class="scene-editor-block-title" id="scene-editor-line-title">Строка сцены</h3>
-      <span class="scene-editor-label"><span>внизу стола при запуске</span></span>
+      <BlockTitle as="h3" id="scene-editor-line-title">Строка сцены</BlockTitle>
+      <FieldLabel><span>внизу стола при запуске</span></FieldLabel>
     </div>
     <label class="scene-editor-visually-hidden" for="scene-editor-line">Стартовый текст строки сцены</label>
     <textarea
@@ -386,21 +381,21 @@
   </section>
   <section class="scene-editor-block" aria-labelledby="scene-editor-notes-title">
     <div class="scene-editor-block-heading">
-      <h3 class="scene-editor-block-title" id="scene-editor-notes-title">Заметки мастера</h3>
-      <span class="scene-editor-label">
-        <span class="scene-editor-private"><SceneEditorIcon name="lock" />видишь только ты</span>
-      </span>
+      <BlockTitle as="h3" id="scene-editor-notes-title">Заметки мастера</BlockTitle>
+      <FieldLabel>
+        <span class="scene-editor-private"><Icon name="lock" />видишь только ты</span>
+      </FieldLabel>
     </div>
     <label class="scene-editor-visually-hidden" for="scene-editor-notes">Заметки мастера к сцене</label>
-    <textarea
-      class="scene-editor-notes"
+    <TextArea
       id="scene-editor-notes"
       data-testid="scene-editor-notes-input"
       bind:value={masterNotes}
-      rows="3"
+      rows={3}
       placeholder="Что должно случиться, кто что знает, чего не говорить"
       oninput={onFieldInput}
-      onblur={onFieldBlur}></textarea>
+      onblur={onFieldBlur}
+    />
   </section>
 </div>
 
@@ -409,36 +404,6 @@
     height: 72px;
   }
 
-  .scene-editor-scene-form-pill {
-    padding-right: 4px;
-  }
-
-  .scene-editor-scene-form-pill-remove {
-    position: relative;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--red-text);
-    cursor: pointer;
-
-    :global(.scene-editor-icon) {
-      width: 14px;
-      height: 14px;
-    }
-  }
-
-  .scene-editor-scene-form-pill-remove::after {
-    position: absolute;
-    inset: -4px;
-    content: '';
-  }
-
-  .scene-editor-scene-form-pill-remove:focus-visible,
   .scene-editor-scene-form-npc-option:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 1px;
@@ -471,7 +436,7 @@
       flex: 1;
     }
 
-    :global(.scene-editor-icon:last-child) {
+    :global(.icon:last-child) {
       width: 14px;
       height: 14px;
       color: var(--text-muted);
@@ -483,7 +448,7 @@
     box-shadow: inset 0 0 0 1px var(--cyan);
     color: var(--text-strong);
 
-    :global(.scene-editor-icon:last-child) {
+    :global(.icon:last-child) {
       transform: rotate(180deg);
     }
   }
@@ -539,7 +504,7 @@
     box-shadow: inset 0 0 0 1px var(--text-muted);
     color: transparent;
 
-    :global(.scene-editor-icon) {
+    :global(.icon) {
       width: 12px;
       height: 12px;
       stroke-width: 3;
@@ -637,11 +602,6 @@
   }
 
   @media (hover: hover) {
-    .scene-editor-scene-form-pill-remove:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--red) 20%, transparent);
-      color: var(--text-strong);
-    }
-
     .scene-editor-scene-form-npc-toggle:hover:not(:disabled) {
       box-shadow: inset 0 0 0 1px var(--cyan);
       color: var(--text-strong);

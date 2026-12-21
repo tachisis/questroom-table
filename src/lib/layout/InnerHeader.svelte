@@ -1,5 +1,6 @@
 <script lang="ts">
   import GameLogo from '../ui/GameLogo.svelte'
+  import Icon from '../ui/Icon.svelte'
   import SecondaryButton from '../ui/SecondaryButton.svelte'
 
   interface Props {
@@ -39,10 +40,7 @@
         href="#/scene-editor"
         data-testid="header-scene-editor-link"
       >
-        Редактор сцен<svg class="table-header-lock" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="5" y="11" width="14" height="10" rx="2"></rect>
-          <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
-        </svg>
+        Редактор сцен<span class="table-header-lock"><Icon name="lock" /></span>
       </a>
     {/if}
   </nav>
@@ -53,10 +51,7 @@
       </span>
     {/if}
     <SecondaryButton data-testid="logout-button" onclick={onlogout}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"></path>
-        <path d="M10 16l-4-4 4-4M6 12h10"></path>
-      </svg>Выйти
+      <Icon name="logout" />Выйти
     </SecondaryButton>
   </div>
 </header>
@@ -134,13 +129,13 @@
   }
 
   .table-header-lock {
-    width: 12px;
-    height: 12px;
-    fill: none;
-    stroke: var(--text-muted);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    display: inline-flex;
+    color: var(--text-muted);
+
+    :global(.icon) {
+      width: 12px;
+      height: 12px;
+    }
   }
 
   .table-header-account {

@@ -4,6 +4,7 @@
   import { auth } from '../../stores/auth.svelte.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { tableState } from '../../stores/table-state.svelte.ts'
+  import Icon from '../../ui/Icon.svelte'
   import { NoteDraft } from './note-draft.svelte.ts'
 
   const isMaster = $derived(auth.profileId === 'master')
@@ -48,7 +49,7 @@
       onkeydown={submitOnEnter}
       data-testid="scene-line-field"></textarea>
     <span class="scene-line-hint">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+      <Icon name="pencil" />
       Видят все
     </span>
   {:else}
@@ -157,15 +158,10 @@
     text-transform: uppercase;
     white-space: nowrap;
 
-    svg {
+    :global(.icon) {
       width: 14px;
       height: 14px;
       color: var(--text-muted);
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.8;
     }
   }
 </style>
