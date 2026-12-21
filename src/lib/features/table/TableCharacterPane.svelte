@@ -10,6 +10,7 @@
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { NoteDraft } from './note-draft.svelte.ts'
+  import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
   interface Props {
@@ -33,7 +34,9 @@
   const statTarget = $derived<StatTarget>(
     shown.kind === 'player' ? { kind: 'character', profileId: shown.profileId } : { kind: 'npc', npcId: shown.npcId },
   )
-  const cardName = $derived(npc?.name ?? character?.name ?? playerName)
+  const cardName = $derived(
+    npc ? characterDisplayName(npc) : (character && characterDisplayName(character)) || playerName,
+  )
   const occupation = $derived(npc?.occupation ?? character?.occupation ?? '')
   const portrait = $derived(assets.url('portraits', npc?.portrait_path ?? character?.portrait_path))
   const canEditStats = $derived(isMaster)
@@ -115,7 +118,7 @@
           >
             <option value="">NPC мастера…</option>
             {#each gameTable.npcs as item (item.id)}
-              <option value={item.id}>{item.name}</option>
+              <option value={item.id}>{characterDisplayName(item)}</option>
             {/each}
           </select>
           <svg

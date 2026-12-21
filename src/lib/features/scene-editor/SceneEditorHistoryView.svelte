@@ -1,22 +1,20 @@
 <script lang="ts">
   import SceneEditorIcon from './SceneEditorIcon.svelte'
-  import type { MapItem, NpcOption, PhotoItem } from './types.ts'
+  import type { NpcOption, PhotoItem } from './types.ts'
 
   interface Props {
     title: string
     completedAt: string
     locationTitle: string
-    maps: MapItem[]
-    selectedMapId: string
+    // The map as the snapshot saved it; null when the centre of the table was empty
+    finalMap: { label: string; previewUrl: string | null } | null
     npcs: NpcOption[]
     photos: PhotoItem[]
     sceneLineText: string
     masterNotes: string
   }
-  let { title, completedAt, locationTitle, maps, selectedMapId, npcs, photos, sceneLineText, masterNotes }: Props =
-    $props()
+  let { title, completedAt, locationTitle, finalMap, npcs, photos, sceneLineText, masterNotes }: Props = $props()
 
-  const finalMap = $derived(maps.find((map) => map.id === selectedMapId) ?? null)
   const hiddenPhotos = $derived(photos.filter((photo) => photo.hidden).length)
 </script>
 
@@ -31,9 +29,7 @@
 
 <p class="scene-editor-notice is-info">
   <SceneEditorIcon name="clock" />
-  <span>
-    Снимок на момент завершения. Материалы сцены защищены от правок, чтобы её можно было восстановить как была.
-  </span>
+  <span> Снимок на момент завершения. NPC, локацию и карты можно править дальше: сцена хранит свою копию. </span>
 </p>
 
 <div class="scene-editor-columns">
@@ -45,17 +41,15 @@
           <span>{locationTitle} · <b>{finalMap?.label ?? 'без карты'}</b></span>
         </span>
       </div>
-      {#if maps.length}
+      {#if finalMap}
         <div class="scene-editor-maps">
-          {#each maps as map (map.id)}
-            <div class="scene-editor-map-tile" class:is-selected={map.id === selectedMapId}>
-              {#if map.previewUrl}<img src={map.previewUrl} alt="" />{/if}
-              <i>{map.number}</i><span>{map.label}</span>
-            </div>
-          {/each}
+          <div class="scene-editor-map-tile is-selected" data-testid="scene-editor-history-map">
+            {#if finalMap.previewUrl}<img src={finalMap.previewUrl} alt="" />{/if}
+            <span>{finalMap.label}</span>
+          </div>
         </div>
       {:else}
-        <p class="scene-editor-hint">У локации нет карт: центр стола был пуст.</p>
+        <p class="scene-editor-hint">Карты не было: центр стола был пуст.</p>
       {/if}
     </section>
     <section class="scene-editor-block" aria-labelledby="scene-editor-history-npc-title">
@@ -66,7 +60,7 @@
       {#if npcs.length}
         <ul class="scene-editor-pills" aria-label="NPC сцены">
           {#each npcs as npc (npc.id)}
-            <li class="scene-editor-pill">
+            <li class="scene-editor-pill" data-testid="scene-editor-history-npc" data-npc-id={npc.id}>
               <span class="scene-editor-avatar" aria-hidden="true">
                 {#if npc.portraitUrl}<img src={npc.portraitUrl} alt="" />{:else}{npc.name.slice(0, 1)}{/if}
               </span>

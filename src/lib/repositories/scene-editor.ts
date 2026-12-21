@@ -4,7 +4,12 @@ import { AppError, toAppError } from '../supabase/errors.ts'
 
 export type SceneEditorLocation = Tables<'locations'>
 export type SceneEditorMap = Tables<'location_maps'>
-export type SceneEditorNpc = Tables<'npcs'>
+// alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
+export type SceneEditorNpc = Tables<'npcs'> & { alias: string }
+export type SceneEditorNpcValues = Pick<
+  SceneEditorNpc,
+  'name' | 'alias' | 'occupation' | 'sleep' | 'hunger' | 'physical' | 'mental'
+>
 export type SceneEditorScene = Tables<'scenes'>
 export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
@@ -93,7 +98,7 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
   const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs] = await Promise.all([
     unwrap<SceneEditorLocation[]>(client.from('locations').select('*').order('title')),
     unwrap<SceneEditorMap[]>(client.from('location_maps').select('*').order('sort_order')),
-    unwrap<SceneEditorNpc[]>(client.from('npcs').select('*').order('name')),
+    unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
     unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
     unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
     unwrap<Pick<Tables<'scene_master_notes'>, 'scene_id' | 'content'>[]>(
@@ -190,11 +195,24 @@ export async function deleteSceneEditorLocation(client: SupabaseClient<Database>
   await run(client.from('locations').delete().eq('id', id))
 }
 
-export async function createSceneEditorNpc(
+// Name and alias are saved in one transaction: the server requires one of them
+export async function saveSceneEditorNpc(
   client: SupabaseClient<Database>,
-  values: TablesInsert<'npcs'>,
+  id: string | null,
+  values: SceneEditorNpcValues,
 ): Promise<SceneEditorNpc> {
-  return unwrap<SceneEditorNpc>(client.from('npcs').insert(values).select('*').single())
+  return unwrap<SceneEditorNpc>(
+    client.rpc('save_scene_editor_npc', {
+      p_id: id,
+      p_name: values.name,
+      p_alias: values.alias,
+      p_occupation: values.occupation,
+      p_sleep: values.sleep,
+      p_hunger: values.hunger,
+      p_physical: values.physical,
+      p_mental: values.mental,
+    }),
+  )
 }
 
 export async function updateSceneEditorNpc(
@@ -202,7 +220,7 @@ export async function updateSceneEditorNpc(
   id: string,
   changes: TablesUpdate<'npcs'>,
 ): Promise<SceneEditorNpc> {
-  return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*').single())
+  return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*, alias').single())
 }
 
 // A scene that still lists the NPC blocks the delete (scene_npcs restricts it)

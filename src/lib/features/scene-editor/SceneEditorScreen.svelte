@@ -8,6 +8,8 @@
   import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
+  import { readHistorySnapshot } from './history-snapshot.ts'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -17,7 +19,6 @@
     addSceneEditorSceneNpc,
     createSceneEditorLocation,
     createSceneEditorMap,
-    createSceneEditorNpc,
     createSceneEditorPhoto,
     createSceneEditorScene,
     deleteSceneEditorLocation,
@@ -36,6 +37,7 @@
     updateSceneEditorLocation,
     updateSceneEditorMap,
     updateSceneEditorNpc,
+    saveSceneEditorNpc,
     updateSceneEditorPhoto,
     updateSceneEditorScene,
     uploadSceneEditorAsset,
@@ -71,6 +73,7 @@
 
   interface FormSnapshot {
     title: string
+    alias: string
     occupation: string
     sceneLineText: string
     masterNotes: string
@@ -101,6 +104,7 @@
   }
   const FIELD_NAMES: Record<keyof FormSnapshot, string> = {
     title: 'название',
+    alias: 'кличка',
     occupation: 'род занятий',
     sceneLineText: 'строка сцены',
     masterNotes: 'заметки мастера',
@@ -117,6 +121,7 @@
   let searchQuery = $state('')
   let locationFilter = $state('')
   let title = $state('')
+  let alias = $state('')
   let occupation = $state('')
   let sceneLineText = $state('')
   let masterNotes = $state('')
@@ -180,20 +185,15 @@
     return !areSnapshotsEqual(captureSnapshot(), savedSnapshot)
   })
   const hasUnsavedWork = $derived(isDirty || saving || saveError || imageUploadBusy)
+  // An NPC needs a full name or an alias, everything else needs a title
+  const hasTitle = $derived(!!title.trim() || (selectedTab === 'npcs' && !!alias.trim()))
   const canSave = $derived(
-    formOpen && !readOnly && !!title.trim() && (selectedTab !== 'scenes' || !!locationId) && npcStatsValid,
+    formOpen && !readOnly && hasTitle && (selectedTab !== 'scenes' || !!locationId) && npcStatsValid,
   )
   const locationOptions = $derived(
     (data?.locations ?? []).map((location) => ({ id: location.id, title: location.title })),
   )
   const locationTitles = $derived(new Map((data?.locations ?? []).map((location) => [location.id, location.title])))
-  const completedScenesByLocation = $derived.by(() => {
-    const result = new Map<string, SceneEditorScene>()
-    data?.scenes.forEach((scene) => {
-      if (scene.status === 'completed' && !result.has(scene.location_id)) result.set(scene.location_id, scene)
-    })
-    return result
-  })
 
   const allEntries = $derived.by<NavigatorEntry[]>(() => {
     if (!data) return []
@@ -215,7 +215,7 @@
     if (selectedTab === 'npcs') {
       return source.npcs.map((npc) => ({
         id: npc.id,
-        title: npc.name,
+        title: npcDisplayName(npc),
         meta: npc.occupation,
         when: '',
         live: !!activeScene && source.sceneNpcs.some((row) => row.npc_id === npc.id && row.scene_id === activeScene.id),
@@ -269,9 +269,6 @@
   const mapItems = $derived<MapItem[]>(
     currentLocationMaps.map((map, index) => {
       const locationIsActive = activeScene?.location_id === map.location_id
-      const historyScene = data?.scenes.find(
-        (scene) => scene.selected_map_id === map.id && scene.status === 'completed',
-      )
       const referencingScenes = data?.scenes.filter((scene) => scene.selected_map_id === map.id) ?? []
       let deleteReason = ''
       if (locationIsActive) deleteReason = 'Используется в активной сцене. Сначала заверши её на игровом столе.'
@@ -279,7 +276,6 @@
         deleteReason = `Карту выбрала сцена «${referencingScenes[0].title}». Сначала выбери в ней другую карту.`
       let editReason = ''
       if (locationIsActive) editReason = 'Локация в активной сцене: карты не правятся, пока сцена не завершится.'
-      else if (historyScene) editReason = `Карту выбрала завершённая сцена «${historyScene.title}».`
       return {
         id: map.id,
         number: index + 1,
@@ -309,17 +305,12 @@
   const npcOptions = $derived<NpcOption[]>(
     (data?.npcs ?? []).map((npc) => ({
       id: npc.id,
-      name: npc.name,
+      name: npcDisplayName(npc),
       occupation: npc.occupation,
       portraitUrl: npc.portrait_path ? (assetPreviewUrls[`portraits:${npc.portrait_path}`] ?? null) : null,
       selected: sceneNpcIds.has(npc.id),
     })),
   )
-  const npcHistoryScene = $derived.by(() => {
-    if (!currentNpc || !data) return null
-    const sceneIds = new Set(data.sceneNpcs.filter((row) => row.npc_id === currentNpc.id).map((row) => row.scene_id))
-    return data.scenes.find((scene) => sceneIds.has(scene.id) && scene.status === 'completed') ?? null
-  })
   const portraitPreviewUrl = $derived(
     currentNpc?.portrait_path ? (assetPreviewUrls[`portraits:${currentNpc.portrait_path}`] ?? null) : null,
   )
@@ -328,6 +319,25 @@
     const snapshot = data?.snapshots.find((row) => row.scene_id === selectedId)?.snapshot
     return snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? snapshot : null
   })
+  // History shows the copy the scene saved, so later edits of NPCs, locations and maps do not leak into it
+  const historyView = $derived(readHistorySnapshot(historySnapshot))
+  const historyNpcs = $derived<NpcOption[]>(
+    (historyView?.npcs ?? []).map((npc) => ({
+      id: npc.id,
+      name: npcDisplayName(npc),
+      occupation: npc.occupation,
+      portraitUrl: npc.portraitPath ? (assetPreviewUrls[`portraits:${npc.portraitPath}`] ?? null) : null,
+      selected: true,
+    })),
+  )
+  const historyMap = $derived(
+    historyView?.map
+      ? {
+          label: historyView.map.label,
+          previewUrl: assetPreviewUrls[`location-maps:${historyView.map.storagePath}`] ?? null,
+        }
+      : null,
+  )
   const historyLineText = $derived(
     typeof historySnapshot?.scene_line_text === 'string' ? historySnapshot.scene_line_text : sceneLineText,
   )
@@ -351,13 +361,15 @@
     }
     return []
   })
-  const usageLine = $derived(
-    selectedId
-      ? usageItems.length
-        ? `в ${countLabel(usageItems.length, SCENE_FORMS)}`
-        : 'нигде не используется'
-      : 'новая',
-  )
+  // «Задействован в 1 сцене», «… в 3 сценах»; a location is feminine
+  const SCENE_IN_FORMS: [string, string, string] = ['сцене', 'сценах', 'сценах']
+  const usageLine = $derived.by(() => {
+    if (!selectedId) return 'новая'
+    const used = selectedTab === 'locations' ? 'Задействована' : 'Задействован'
+    return usageItems.length
+      ? `${used} в ${countLabel(usageItems.length, SCENE_IN_FORMS)}`
+      : `Не ${used.toLowerCase()} в сценах`
+  })
   const summaryStatus = $derived<SummaryStatus>(
     selectedTab === 'scenes' || selectedTab === 'history'
       ? isNewDraft
@@ -440,7 +452,9 @@
       if (key === 'stats') return JSON.stringify(current.stats) !== JSON.stringify(savedSnapshot?.stats)
       const before = savedSnapshot?.[key] as string
       const after = current[key] as string
-      return key === 'title' || key === 'occupation' ? before.trim() !== after.trim() : before !== after
+      return key === 'title' || key === 'alias' || key === 'occupation'
+        ? before.trim() !== after.trim()
+        : before !== after
     })
     return changes.map((key) => FIELD_NAMES[key])
   })
@@ -459,6 +473,10 @@
         if (npc.portrait_path) assets.push({ bucket: 'portraits', path: npc.portrait_path })
       })
     }
+    if (historyView?.map?.storagePath) assets.push({ bucket: 'location-maps', path: historyView.map.storagePath })
+    historyView?.npcs.forEach((npc) => {
+      if (npc.portraitPath) assets.push({ bucket: 'portraits', path: npc.portraitPath })
+    })
     assets.forEach(({ bucket, path }) => void ensureAssetPreview(bucket, path))
   })
 
@@ -476,7 +494,7 @@
       mapLabel: scene ? (data.maps.find((map) => map.id === scene.selected_map_id)?.label ?? '') : '',
       visiblePhotos: photos.filter((photo) => !photo.hidden).length,
       totalPhotos: photos.length,
-      npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map((npc) => npc.name),
+      npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map(npcDisplayName),
       editingActive: !!scene && selectedTab === 'scenes' && selectedId === scene.id,
     })
   })
@@ -586,6 +604,7 @@
   function captureSnapshot(): FormSnapshot {
     return {
       title,
+      alias,
       occupation,
       sceneLineText,
       masterNotes,
@@ -599,6 +618,7 @@
   function areSnapshotsEqual(a: FormSnapshot, b: FormSnapshot): boolean {
     return (
       a.title.trim() === b.title.trim() &&
+      a.alias.trim() === b.alias.trim() &&
       a.occupation.trim() === b.occupation.trim() &&
       a.sceneLineText === b.sceneLineText &&
       a.masterNotes === b.masterNotes &&
@@ -654,7 +674,7 @@
     const next = data.npcs.some((item) => item.id === npc.id)
       ? data.npcs.map((item) => (item.id === npc.id ? npc : item))
       : [...data.npcs, npc]
-    next.sort((a, b) => a.name.localeCompare(b.name))
+    next.sort((a, b) => npcDisplayName(a).localeCompare(npcDisplayName(b), 'ru'))
     data = { ...data, npcs: next }
   }
 
@@ -984,6 +1004,7 @@
 
   function clearFields() {
     title = ''
+    alias = ''
     occupation = ''
     sceneLineText = ''
     masterNotes = ''
@@ -1003,6 +1024,7 @@
       const location = source.locations.find((item) => item.id === id)
       if (!location) return
       title = location.title
+      alias = ''
       occupation = ''
       sceneLineText = ''
       masterNotes = ''
@@ -1014,6 +1036,7 @@
       const npc = source.npcs.find((item) => item.id === id)
       if (!npc) return
       title = npc.name
+      alias = npc.alias
       occupation = npc.occupation
       sceneLineText = ''
       masterNotes = source.npcNotes.get(id) ?? ''
@@ -1025,6 +1048,7 @@
       const scene = source.scenes.find((item) => item.id === id)
       if (!scene) return
       title = scene.title
+      alias = ''
       occupation = ''
       locationId = scene.location_id
       selectedMapId = scene.selected_map_id ?? ''
@@ -1165,6 +1189,7 @@
         selectedId === null ||
         !prev ||
         snapshot.title.trim() !== prev.title.trim() ||
+        snapshot.alias.trim() !== prev.alias.trim() ||
         snapshot.occupation.trim() !== prev.occupation.trim() ||
         snapshot.stats.sleep !== prev.stats.sleep ||
         snapshot.stats.hunger !== prev.stats.hunger ||
@@ -1175,20 +1200,19 @@
 
       if (entityChanged) {
         const wasNew = selectedId === null
-        const values = {
+        const saved = await saveSceneEditorNpc(supabase, selectedId, {
           name: snapshot.title.trim(),
+          alias: snapshot.alias.trim(),
           occupation: snapshot.occupation.trim(),
           ...snapshot.stats,
-        }
-        const saved = selectedId
-          ? await updateSceneEditorNpc(supabase, selectedId, values)
-          : await createSceneEditorNpc(supabase, values)
+        })
         selectedId = saved.id
         draftOpen = false
         upsertNpcInData(saved)
         savedSnapshot = {
           ...(savedSnapshot ?? snapshot),
           title: saved.name,
+          alias: saved.alias,
           occupation: saved.occupation,
           stats: { sleep: saved.sleep, hunger: saved.hunger, physical: saved.physical, mental: saved.mental },
           masterNotes: wasNew ? '' : (prev?.masterNotes ?? ''),
@@ -1293,8 +1317,9 @@
     clearAutosaveTimer()
     if (!formOpen || readOnly) return true
     if (!canSave) {
-      if (!title.trim()) {
-        errorMessage = selectedTab === 'npcs' ? 'Укажи имя NPC перед сохранением.' : 'Укажи название перед сохранением.'
+      if (!hasTitle) {
+        errorMessage =
+          selectedTab === 'npcs' ? 'Укажи ФИО или кличку NPC перед сохранением.' : 'Укажи название перед сохранением.'
         titleError = true
       } else if (selectedTab === 'scenes' && !locationId) errorMessage = 'Сначала создай или выбери локацию.'
       else if (selectedTab === 'npcs' && !npcStatsValid) {
@@ -1321,7 +1346,7 @@
   function handleFieldInput() {
     clearAutosaveTimer()
     saveError = false
-    if (title.trim()) titleError = false
+    if (hasTitle) titleError = false
     errorMessage = ''
     if (!isDirty) {
       if (!saving) saveStatus = 'Все изменения сохранены'
@@ -1565,7 +1590,6 @@
         isPersisted={selectedId !== null}
         {usageLine}
         {titleError}
-        historySceneTitle={selectedId ? (completedScenesByLocation.get(selectedId)?.title ?? '') : ''}
         liveSceneTitle={activeScene && activeScene.location_id === selectedId ? activeScene.title : ''}
         maps={mapItems}
         imageBusy={imageUploadBusy}
@@ -1581,13 +1605,13 @@
     {:else if formOpen && selectedTab === 'npcs'}
       <SceneEditorNpcForm
         bind:title
+        bind:alias
         bind:occupation
         bind:masterNotes
         bind:stats
         isPersisted={selectedId !== null}
         {usageLine}
         {titleError}
-        historySceneTitle={npcHistoryScene?.title ?? ''}
         {portraitPreviewUrl}
         portraitExists={!!currentNpc?.portrait_path}
         bind:imageFile={selectedImageFile}
@@ -1603,10 +1627,9 @@
       <SceneEditorHistoryView
         {title}
         completedAt={formatLongDate(selectedScene.completed_at)}
-        locationTitle={locationTitles.get(locationId) ?? 'без локации'}
-        maps={mapItems}
-        {selectedMapId}
-        npcs={npcOptions.filter((npc) => npc.selected)}
+        locationTitle={historyView?.locationTitle || (locationTitles.get(locationId) ?? 'без локации')}
+        finalMap={historyMap}
+        npcs={historyNpcs}
         photos={photoItems}
         sceneLineText={historyLineText}
         masterNotes={historyNotes}

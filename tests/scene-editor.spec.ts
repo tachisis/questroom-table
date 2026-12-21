@@ -14,6 +14,7 @@ interface MockState {
   npcs: {
     id: string
     name: string
+    alias: string
     occupation: string
     portrait_path: string | null
     sleep: number
@@ -47,6 +48,7 @@ interface MockState {
     created_at: string
   }[]
   sceneNpcs: { scene_id: string; npc_id: string }[]
+  snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
   photoPatches: number
   photoPatchDelayMs: number
   uploadedPaths: string[]
@@ -80,6 +82,7 @@ function createMockState(): MockState {
       {
         id: 'npc-1',
         name: 'Сторож',
+        alias: '',
         occupation: 'Смотритель',
         portrait_path: null,
         sleep: 8,
@@ -120,6 +123,7 @@ function createMockState(): MockState {
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
     photos: [],
     sceneNpcs: [],
+    snapshots: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
     uploadedPaths: [],
@@ -164,7 +168,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'npc_notes') return json(state.npcNotes)
       if (path === 'scenes') return json(state.scenes)
       if (path === 'scene_master_notes') return json(state.sceneNotes)
-      if (path === 'scene_history_snapshots') return json([])
+      if (path === 'scene_history_snapshots') return json(state.snapshots)
       if (path === 'scene_photos') return json(state.photos)
       if (path === 'scene_npcs') return json(state.sceneNpcs)
     }
@@ -216,22 +220,26 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json(created, 201)
     }
 
-    if (path === 'npcs' && method === 'POST') {
-      const body = request.postDataJSON() as Partial<MockState['npcs'][number]>
-      const created = {
-        id: `npc-${Date.now()}`,
-        name: body.name ?? 'NPC',
-        occupation: body.occupation ?? '',
-        portrait_path: null,
-        sleep: body.sleep ?? 10,
-        hunger: body.hunger ?? 10,
-        physical: body.physical ?? 10,
-        mental: body.mental ?? 10,
-        created_at: new Date().toISOString(),
+    if (path === 'rpc/save_scene_editor_npc' && method === 'POST') {
+      const body = request.postDataJSON() as Record<string, string | number | null>
+      if (!String(body.p_name).trim() && !String(body.p_alias).trim()) {
+        return json({ code: '23514', message: 'Missing character name' }, 400)
+      }
+      const values = {
+        name: String(body.p_name),
+        alias: String(body.p_alias),
+        occupation: String(body.p_occupation),
+        sleep: Number(body.p_sleep),
+        hunger: Number(body.p_hunger),
+        physical: Number(body.p_physical),
+        mental: Number(body.p_mental),
         updated_at: new Date().toISOString(),
       }
+      const existing = state.npcs.find((npc) => npc.id === body.p_id)
+      if (existing) return json(Object.assign(existing, values))
+      const created = { id: `npc-${Date.now()}`, portrait_path: null, created_at: values.updated_at, ...values }
       state.npcs.push(created)
-      return json(created, 201)
+      return json(created)
     }
 
     if (path === 'scene_photos' && method === 'PATCH') {
@@ -359,6 +367,22 @@ test('показатели NPC выставляются точками от 1 д
   expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
 })
 
+test('NPC сохраняется с одной кличкой, а без ФИО и клички — нет', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('   ')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toBeDisabled()
+
+  await asMaster.getByTestId('scene-editor-alias-input').fill('Шрам')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.find((npc) => npc.alias === 'Шрам')).toMatchObject({ name: '' })
+})
+
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {
   const state = createMockState()
   state.failNextSceneNotes = true
@@ -452,6 +476,36 @@ test('несохранённые правки защищены вопросом 
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   await asMaster.locator('a[href="#/table"]').first().click()
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
+})
+
+test('NPC из завершённой сцены правится, а история показывает его снимок', async ({ asMaster }) => {
+  const state = createMockState()
+  state.sceneNpcs.push({ scene_id: 'scene-2', npc_id: 'npc-1' })
+  state.snapshots.push({
+    scene_id: 'scene-2',
+    created_at: new Date().toISOString(),
+    snapshot: {
+      location: { id: 'loc-2', title: 'Старый пирс' },
+      selected_map: null,
+      npcs: [{ npc_id: 'npc-1', npc: { id: 'npc-1', name: 'Сторож тогда', alias: '', portrait_path: null } }],
+    },
+  })
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-1"]').click()
+  await expect(asMaster.getByTestId('scene-editor-title-input')).toBeEnabled()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сторож теперь')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.find((npc) => npc.id === 'npc-1')?.name).toBe('Сторож теперь')
+
+  await asMaster.getByTestId('scene-editor-tab-history').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-2"]').click()
+  await expect(asMaster.locator('[data-testid="scene-editor-history-npc"][data-npc-id="npc-1"]')).toContainText(
+    'Сторож тогда',
+  )
 })
 
 test('восстановление сцены сбрасывает поиск истории и оставляет сцену видимой в списке', async ({ asMaster }) => {

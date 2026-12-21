@@ -8,7 +8,6 @@
     isPersisted: boolean
     usageLine: string
     titleError: boolean
-    historySceneTitle: string
     liveSceneTitle: string
     maps: MapItem[]
     imageBusy: boolean
@@ -26,7 +25,6 @@
     isPersisted,
     usageLine,
     titleError,
-    historySceneTitle,
     liveSceneTitle,
     maps,
     imageBusy,
@@ -39,8 +37,6 @@
     onMoveMap,
     onDeleteMap,
   }: Props = $props()
-
-  const nameLocked = $derived(!!historySceneTitle)
 </script>
 
 <div class="scene-editor-head is-single">
@@ -52,7 +48,6 @@
       data-testid="scene-editor-title-input"
       bind:value={title}
       placeholder="Например, «Парк»"
-      disabled={nameLocked}
       aria-invalid={titleError}
       oninput={onFieldInput}
       onblur={onFieldBlur}
@@ -60,15 +55,6 @@
   </label>
 </div>
 
-{#if nameLocked}
-  <p class="scene-editor-notice is-info" data-testid="scene-editor-history-lock">
-    <SceneEditorIcon name="lock" />
-    <span>
-      Переименовать нельзя: локация есть в истории («{historySceneTitle}»). Карты, которые выбрала завершённая сцена,
-      тоже не правятся.
-    </span>
-  </p>
-{/if}
 {#if liveSceneTitle}
   <p class="scene-editor-notice" data-testid="scene-editor-live-lock">
     <SceneEditorIcon name="lock" />

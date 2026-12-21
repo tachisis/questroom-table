@@ -1,0 +1,206 @@
+import { expect, test } from './fixtures.ts'
+import type { Page } from '@playwright/test'
+import type { Dossier } from '../src/lib/repositories/characters.ts'
+
+const player: Omit<Dossier, 'kind'> = {
+  id: 'player',
+  profile_id: 'den',
+  npc_id: null,
+  name: 'Яков',
+  alias: '',
+  role_description: '',
+  age: '',
+  occupation: '',
+  status: 'alive',
+  portrait_path: null,
+  in_scene: false,
+  relations: [],
+  biography: '',
+}
+const npc = {
+  ...player,
+  id: 'npc',
+  npc_id: 'npc',
+  profile_id: null,
+  name: '',
+  alias: 'Ася',
+  status: 'dead',
+  in_scene: true,
+}
+async function openCatalog(page: Page) {
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+}
+test('Player catalog sorts players first and narrows the grid while typing', async ({ asPlayer: page }) => {
+  await openCatalog(page)
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-character-id', 'player')
+  await expect(page.getByTestId('character-add')).toHaveCount(0)
+  await page.getByTestId('character-search').fill('ас')
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
+  await page.getByTestId('character-search-clear').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+  await page.getByTestId('character-search').fill('АСЯ')
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
+  await expect(page.getByTestId('character-edit')).toHaveCount(0)
+  await page.locator('[data-filter="npc"]').click()
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+  await expect(page.getByTestId('character-empty')).toBeVisible()
+  await page.getByTestId('character-reset').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+})
+test('Master cannot delete a player or a scene NPC and must supply a name or alias', async ({ asMaster: page }) => {
+  await openCatalog(page)
+  for (const id of ['player', 'npc']) {
+    await page.locator('[data-character-id="' + id + '"]').click()
+    await page.getByTestId('character-edit').click()
+    if (id === 'player') await expect(page.getByTestId('character-delete')).toHaveCount(0)
+    else await expect(page.getByTestId('character-delete')).toBeDisabled()
+    await page.getByTestId('character-close').click()
+  }
+  await page.getByTestId('character-add').click()
+  await page.getByTestId('character-name').fill('   ')
+  await page.getByTestId('character-save').click()
+  await expect(page.getByTestId('character-error')).toBeVisible()
+  await page.getByTestId('character-add-secret').click()
+  await expect(page.getByTestId('character-visibility')).toHaveValue('master')
+})
+test('Status filters add up, and a filter change keeps the dossier open while the card stays', async ({
+  asPlayer: page,
+}) => {
+  await openCatalog(page)
+  await page.locator('[data-filter="alive"]').click()
+  await page.locator('[data-filter="dead"]').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await page.locator('[data-character-id="npc"]').click()
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+  await page.locator('[data-filter="npc"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+})
+test('Several matches stay alone, open nothing and highlight only the clicked card', async ({ asPlayer: page }) => {
+  const twin = { ...npc, id: 'twin', npc_id: 'twin', status: 'alive' as const }
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player, twin] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  await page.getByTestId('character-search').fill('ася')
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await expect(page.locator('[data-character-id="player"]')).toHaveCount(0)
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0)
+  await page.locator('[data-character-id="twin"]').click()
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(1)
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+})
+test('Master deletes an NPC by a second press and confirms dropping unsaved edits', async ({ asMaster: page }) => {
+  const free = { ...npc, id: 'free', npc_id: 'free', alias: 'Борис', in_scene: false }
+  let deletes = 0
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) =>
+    route.fulfill({ json: deletes ? [player] : [player, free] }),
+  )
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/rest/v1/npcs*', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    deletes += 1
+    return route.fulfill({ status: 204, body: '' })
+  })
+  await page.goto('./#/characters')
+  await page.locator('[data-character-id="free"]').click()
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-alias').fill('Боря')
+  await page.getByTestId('character-cancel').click()
+  await expect(page.getByTestId('character-confirm-overlay')).toBeVisible()
+  await page.getByTestId('character-confirm-stay').click()
+  await expect(page.getByTestId('character-alias')).toHaveValue('Боря')
+  await page.getByTestId('character-cancel').click()
+  await page.getByTestId('character-confirm-discard').click()
+  await expect(page.getByTestId('character-alias')).toHaveCount(0)
+
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-delete').click()
+  await expect(page.getByTestId('character-delete')).toHaveAttribute('data-armed', 'true')
+  expect(deletes).toBe(0)
+  await page.getByTestId('character-delete').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+  expect(deletes).toBe(1)
+})
+
+test('Master saves secret readers and relations picked with checkboxes', async ({ asMaster: page }) => {
+  const secrets = [
+    { body: 'Видела Петра в ночь пожара.', visibility: 'selected', readers: ['kolya'] },
+    { body: 'Боится высоты.', visibility: 'all', readers: [] },
+  ]
+  let saved: Record<string, unknown> | null = null
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: secrets }))
+  await page.route('**/rest/v1/rpc/save_character_dossier*', (route) => {
+    saved = route.request().postDataJSON().payload
+    return route.fulfill({ json: npc.id })
+  })
+  await page.goto('./#/characters')
+  await page.locator('[data-character-id="npc"]').click()
+  // The master sees who each secret is open to
+  await expect(page.getByTestId('character-secret-entry')).toHaveCount(2)
+  await expect(page.getByTestId('character-secret-entry').first()).toHaveAttribute('data-visibility', 'selected')
+  await expect(page.getByTestId('character-dead-mark')).toHaveCount(1)
+
+  await page.getByTestId('character-edit').click()
+  await page.locator('[data-profile-id="den"]').click()
+  await page.locator('[data-profile-id="kolya"]').click()
+  await page.locator('[data-profile-id="vadim"]').click()
+  await page.getByTestId('character-relations').click()
+  await page.locator('[data-relation-id="player"]').click()
+  await page.getByTestId('character-save').click()
+  await expect(page.getByTestId('character-name')).toHaveCount(0)
+  expect(saved).toMatchObject({
+    id: 'npc',
+    relations: ['player'],
+    secrets: [
+      { body: 'Видела Петра в ночь пожара.', visibility: 'selected', readers: ['den', 'vadim'] },
+      { body: 'Боится высоты.', visibility: 'all', readers: [] },
+    ],
+  })
+})
+test('A player sees open secrets without their audience', async ({ asPlayer: page }) => {
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) =>
+    route.fulfill({ json: [{ body: 'Боится высоты.' }] }),
+  )
+  await page.goto('./#/characters')
+  await page.locator('[data-character-id="npc"]').click()
+  await expect(page.getByTestId('character-secret-entry')).toHaveCount(1)
+  await expect(page.getByTestId('character-secret-entry')).not.toHaveAttribute('data-visibility', /.+/)
+})
+test('Search ignores «ё», Esc clears it, and a refused filter change keeps the box as it was', async ({
+  asMaster: page,
+}) => {
+  const fedor = { ...npc, id: 'fedor', npc_id: 'fedor', name: 'Фёдор Ёлкин', alias: '', status: 'alive' as const }
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player, fedor] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  await page.getByTestId('character-search').fill('федор елк')
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+  await page.getByTestId('character-search').press('Escape')
+  await expect(page.getByTestId('character-card')).toHaveCount(3)
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+
+  await page.locator('[data-character-id="fedor"]').click()
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-alias').fill('Федя')
+  await page.locator('[data-filter="dead"]').click()
+  await expect(page.getByTestId('character-confirm-overlay')).toBeVisible()
+  await page.getByTestId('character-confirm-stay').click()
+  await expect(page.locator('[data-filter="dead"] input')).not.toBeChecked()
+  await expect(page.getByTestId('character-card')).toHaveCount(3)
+  await page.locator('[data-filter="dead"]').click()
+  await page.getByTestId('character-confirm-discard').click()
+  await expect(page.locator('[data-filter="dead"] input')).toBeChecked()
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+})

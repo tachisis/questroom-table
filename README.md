@@ -30,6 +30,8 @@ npx supabase db push --remote              # применить их по пор
 
 `<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --remote --status applied <версия>`, иначе `db push` запустит её снова.
 
+Для раздела `#/characters` нужна миграция `20261221000100_character_catalog.sql`. После её применения на тестовом проекте запустите [SQL-проверку каталога](supabase/tests/character-catalog.sql) в SQL Editor целиком. Она проверяет права мастера и игроков, взаимные связи, портреты и отзыв доступа к тайне. Тестовые записи откатываются транзакцией.
+
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
@@ -139,6 +141,7 @@ src/
     repositories/
       profiles.ts        запросы к таблице profiles
       table-state.ts     чтение единственной строки table_state
+      characters.ts      досье, доступ к тайнам и обновления каталога
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
       game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
     viewport/
@@ -152,6 +155,7 @@ src/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
       SecondaryButton.svelte вторичная кнопка 32 px (обычная, удаление, подтверждение) или ссылка
+      CheckboxField.svelte чекбокс с подписью и счётчиком
       OnlinePlayers.svelte онлайн-список пяти профилей
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
@@ -173,6 +177,8 @@ src/
         note-draft.svelte.ts      автосохранение текстовых полей
         table-assets.svelte.ts    картинки из приватного Storage
         table.css                 общие стили стола
+      characters/
+        CharactersScreen.svelte каталог, поиск, досье и формы мастера
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей

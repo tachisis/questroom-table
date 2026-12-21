@@ -6,13 +6,13 @@
   type StatKey = keyof NpcStats
   interface Props {
     title: string
+    alias: string
     occupation: string
     masterNotes: string
     stats: NpcStats
     isPersisted: boolean
     usageLine: string
     titleError: boolean
-    historySceneTitle: string
     portraitPreviewUrl: string | null
     portraitExists: boolean
     imageFile: File | null
@@ -26,13 +26,13 @@
   }
   let {
     title = $bindable(''),
+    alias = $bindable(''),
     occupation = $bindable(''),
     masterNotes = $bindable(''),
     stats = $bindable<NpcStats>(),
     isPersisted,
     usageLine,
     titleError,
-    historySceneTitle,
     portraitPreviewUrl,
     portraitExists,
     imageFile = $bindable<File | null>(null),
@@ -52,7 +52,6 @@
     { key: 'mental', label: 'Менталка' },
   ]
   const DOTS = Array.from({ length: 10 }, (_, index) => index + 1)
-  const locked = $derived(!!historySceneTitle)
 
   function getStatTone(value: number) {
     if (value <= 3) return 'low'
@@ -61,20 +60,11 @@
   }
 
   function setStat(key: StatKey, value: number) {
-    if (locked || stats[key] === value) return
+    if (stats[key] === value) return
     stats = { ...stats, [key]: value }
     onStatChange()
   }
 </script>
-
-{#if locked}
-  <p class="scene-editor-notice is-info" data-testid="scene-editor-history-lock">
-    <SceneEditorIcon name="lock" />
-    <span>
-      Портрет, имя и показатели не правятся: NPC есть в завершённой сцене «{historySceneTitle}». Заметки править можно.
-    </span>
-  </p>
-{/if}
 
 <div class="scene-editor-block scene-editor-npc-form-top">
   <div class="scene-editor-npc-form-portrait">
@@ -84,11 +74,11 @@
       testId="scene-editor-npc-portrait-upload"
       imageSrc={portraitPreviewUrl}
       hasImage={portraitExists}
-      imageAlt={title ? `Портрет: ${title}` : 'Портрет NPC'}
+      imageAlt={title || alias ? `Портрет: ${title.trim() || alias.trim()}` : 'Портрет NPC'}
       aspectRatio="64 / 84"
       width="148px"
       bind:file={imageFile}
-      disabled={!isPersisted || locked || imageBusy}
+      disabled={!isPersisted || imageBusy}
       isLoading={imageBusy}
       errorMessage={imageError}
       onFileSelect={onPortraitSelect}
@@ -97,14 +87,26 @@
   </div>
   <div class="scene-editor-npc-form-fields">
     <label class="scene-editor-field">
-      <span class="scene-editor-label"><span>Имя</span><span>{usageLine}</span></span>
+      <span class="scene-editor-label"><span>ФИО</span><span>{usageLine}</span></span>
       <input
         class="scene-editor-input is-title"
         class:is-error={titleError}
         data-testid="scene-editor-title-input"
         bind:value={title}
-        placeholder="Имя NPC"
-        disabled={locked}
+        placeholder="ФИО NPC"
+        aria-invalid={titleError}
+        oninput={onFieldInput}
+        onblur={onFieldBlur}
+      />
+    </label>
+    <label class="scene-editor-field">
+      <span class="scene-editor-label"><span>Кличка</span><span>нужно ФИО или кличка</span></span>
+      <input
+        class="scene-editor-input"
+        class:is-error={titleError}
+        data-testid="scene-editor-alias-input"
+        bind:value={alias}
+        placeholder="Если ФИО неизвестно"
         aria-invalid={titleError}
         oninput={onFieldInput}
         onblur={onFieldBlur}
@@ -117,7 +119,6 @@
         data-testid="scene-editor-occupation-input"
         bind:value={occupation}
         placeholder="Например, смотритель"
-        disabled={locked}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
@@ -145,7 +146,6 @@
                   aria-label="{stat.label}: {dot}"
                   aria-pressed={dot === stats[stat.key]}
                   title="{dot} из 10"
-                  disabled={locked}
                   onclick={() => setStat(stat.key, dot)}
                 ></button>
               {/each}

@@ -12,6 +12,7 @@
   import { STAT_LABELS } from './TableCharacterPane.svelte'
   import { formatClock } from './format.ts'
   import { NoteDraft } from './note-draft.svelte.ts'
+  import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
   interface Props {
@@ -81,7 +82,8 @@
   }
 
   function characterName(id: ProfileId) {
-    return gameTable.characters.find((character) => character.profile_id === id)?.name
+    const character = gameTable.characters.find((item) => item.profile_id === id)
+    return character ? characterDisplayName(character) || undefined : undefined
   }
 
   // Notes tab
@@ -181,10 +183,10 @@
               {@const portrait = assets.url('portraits', npc.portrait_path)}
               <li class="master-panel-pill" data-npc-id={npc.id}>
                 {#if portrait}<img src={portrait} alt="" />{:else}<span class="master-panel-avatar"></span>{/if}
-                <span>{npc.name}</span>
+                <span>{characterDisplayName(npc)}</span>
                 <button
                   type="button"
-                  aria-label="Убрать со стола: {npc.name}"
+                  aria-label="Убрать со стола: {characterDisplayName(npc)}"
                   title="Убрать со стола"
                   data-testid="master-panel-npc-remove"
                   onclick={() => void gameTable.setNpcOnTable(npc.id, false)}
@@ -232,7 +234,7 @@
                     <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
                   </i>
                   {#if portrait}<img src={portrait} alt="" />{:else}<span class="master-panel-avatar"></span>{/if}
-                  <span class="master-panel-name"><b>{npc.name}</b><i>{npc.occupation}</i></span>
+                  <span class="master-panel-name"><b>{characterDisplayName(npc)}</b><i>{npc.occupation}</i></span>
                 </button>
               {:else}
                 <p class="master-panel-note">NPC пока нет. Заведи их в редакторе сцен.</p>

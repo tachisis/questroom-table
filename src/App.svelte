@@ -7,6 +7,7 @@
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
+  import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
 
@@ -68,6 +69,10 @@
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
         <TableScreen />
+      {:else if router.route === 'characters' && auth.profileId}
+        {#key auth.profileId}
+          <CharactersScreen profileId={auth.profileId} />
+        {/key}
       {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
         <SceneEditorScreen />
       {/if}

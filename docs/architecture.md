@@ -7,10 +7,10 @@
 | Папка | Что лежит | Что можно импортировать |
 | --- | --- | --- |
 | `supabase/` | `client.ts` — единственный `createClient<Database>` с таймаутом запросов 10 с; `errors.ts` — `AppError` и `toAppError`; `database.types.ts` — сгенерированные типы базы | `@supabase/supabase-js` |
-| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `game-table.ts` (стол) | типы и ошибки из `supabase/` |
+| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfileEmails`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `characters.ts`, `game-table.ts` (стол) | типы и ошибки из `supabase/` |
 | `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`, `SecondaryButton`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `SmallWindowNotice` | `ui/`, `viewport/` |
-| `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`. Связывают клиент, репозитории и компоненты | всё выше |
+| `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`, `characters/CharactersScreen`. Связывают клиент, репозитории и компоненты | всё выше |
 | `stores/` | реактивное состояние сессии, Presence и стола: `auth.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts`, `game-table.svelte.ts` | `supabase/`, `repositories/` |
 | `router/` | реактивный адрес раздела в `router.svelte.ts` | — |
 | `auth/`, `viewport/` | статичные данные профилей (имена, иконки) и размер окна | — |
