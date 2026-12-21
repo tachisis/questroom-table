@@ -33,10 +33,16 @@ async function openCatalog(page: Page) {
   await page.goto('./#/characters')
   await expect(page.getByTestId('character-card')).toHaveCount(2)
 }
-test('Player catalog sorts players first and combines filters with exact search', async ({ asPlayer: page }) => {
+test('Player catalog sorts players first and narrows the grid while typing', async ({ asPlayer: page }) => {
   await openCatalog(page)
   await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-character-id', 'player')
   await expect(page.getByTestId('character-add')).toHaveCount(0)
+  await page.getByTestId('character-search').fill('ас')
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+  await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
+  await page.getByTestId('character-search-clear').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
   await page.getByTestId('character-search').fill('АСЯ')
   await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
   await expect(page.getByTestId('character-edit')).toHaveCount(0)
@@ -77,13 +83,14 @@ test('Status filters add up, and a filter change keeps the dossier open while th
   await expect(page.getByTestId('character-dossier')).toBeVisible()
   await expect(page.getByTestId('character-card')).toHaveCount(1)
 })
-test('Several matches move up, open nothing and highlight only the clicked card', async ({ asPlayer: page }) => {
+test('Several matches stay alone, open nothing and highlight only the clicked card', async ({ asPlayer: page }) => {
   const twin = { ...npc, id: 'twin', npc_id: 'twin', status: 'alive' as const }
   await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player, twin] }))
   await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
   await page.goto('./#/characters')
   await page.getByTestId('character-search').fill('ася')
-  await expect(page.getByTestId('character-card').last()).toHaveAttribute('data-character-id', 'player')
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await expect(page.locator('[data-character-id="player"]')).toHaveCount(0)
   await expect(page.getByTestId('character-dossier')).toHaveCount(0)
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0)
   await page.locator('[data-character-id="twin"]').click()

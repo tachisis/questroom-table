@@ -52,9 +52,13 @@
   const portraits = $state<Record<string, string>>({})
   const current = $derived(catalog.find((c) => c.id === selected))
   const shown = $derived(draft ?? current)
-  const search = $derived(query.trim().toLocaleLowerCase('ru'))
+  // Case-insensitive and «ё» = «е», so «Василиса» or «федор» finds what the master typed
+  function normalize(value: string) {
+    return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
+  }
+  const search = $derived(normalize(query))
   function matches(c: Dossier) {
-    return !!search && [c.name, c.alias].some((v) => v.toLocaleLowerCase('ru') === search)
+    return !!search && [c.name, c.alias].some((v) => normalize(v).includes(search))
   }
   function belongs(c: Dossier, key: string) {
     return key === 'npc' ? c.kind === 'npc' : c.status === key
@@ -66,8 +70,9 @@
     return !statuses.length || statuses.includes(c.status)
   }
   const filtered = $derived(catalog.filter((c) => c.id === pinned || passesFilters(c)))
+  // Search narrows the grid as the master types: cards that do not match are hidden
+  const visible = $derived(search ? filtered.filter((c) => c.id === pinned || matches(c)) : filtered)
   const hits = $derived(filtered.filter(matches))
-  const visible = $derived([...hits, ...filtered.filter((c) => !matches(c))])
   const dirty = $derived(!!draft && (!!file || JSON.stringify([draft, entries]) !== initial))
   // Runs proceed now, or after the master agrees to drop unsaved edits
   function guardLeave(proceed: () => void) {
@@ -112,8 +117,10 @@
       } else if (key) active = active.includes(key) ? active.filter((k) => k !== key) : [...active, key]
       pinned = ''
       if (!key) {
-        // The query changed: one match opens, several wait for a click, none or a cleared query closes
-        selected = hits.length === 1 ? hits[0].id : ''
+        // The query changed: one match opens, an open card that still matches stays, a cleared query closes
+        if (!search) selected = ''
+        else if (hits.length === 1) selected = hits[0].id
+        else if (!hits.some((c) => c.id === selected)) selected = ''
       } else if (key === 'all' && hadSearch) {
         selected = ''
       } else if (!(search ? hits : filtered).some((c) => c.id === selected)) {
@@ -313,7 +320,9 @@
       {@render icon('M20 20l-4.5-4.5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z')}
       <input
         class="character-input"
-        type="search"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
         placeholder="ФИО или кличка"
         aria-label="Поиск персонажа"
         data-testid="character-search"
@@ -323,7 +332,29 @@
           query = e.currentTarget.value
           applyFilters()
         }}
+        onkeydown={(e) => {
+          if (e.key === 'Escape' && query) {
+            query = ''
+            applyFilters()
+          }
+        }}
       />
+      {#if query}
+        <button
+          class="character-search-clear"
+          type="button"
+          aria-label="Очистить поиск"
+          title="Очистить поиск"
+          data-testid="character-search-clear"
+          disabled={!!draft}
+          onclick={() => {
+            query = ''
+            applyFilters()
+          }}
+        >
+          {@render icon('M7 7l10 10M17 7L7 17')}
+        </button>
+      {/if}
     </label>
     <div class="character-filter-list" role="group" aria-label="Фильтры">
       <button

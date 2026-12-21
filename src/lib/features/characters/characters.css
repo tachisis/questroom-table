@@ -216,7 +216,7 @@ textarea.character-input {
   display: flex;
   align-items: center;
 
-  .character-icon {
+  > .character-icon {
     position: absolute;
     left: 12px;
     color: var(--text-muted);
@@ -224,7 +224,27 @@ textarea.character-input {
   }
 
   .character-input {
-    padding-left: 36px;
+    padding: 0 36px;
+  }
+}
+
+.character-search-clear {
+  position: absolute;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  transition: color 0.2s;
+
+  .character-icon {
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -269,6 +289,7 @@ textarea.character-input {
   }
 }
 
+.character-search-clear:focus-visible,
 .character-filter:focus-visible,
 .character-card:focus-visible,
 .character-icon-button:focus-visible {
@@ -666,6 +687,10 @@ textarea.character-input {
       inset 0 0 0 1px var(--cyan),
       0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
     transform: translateY(-2px);
+  }
+
+  .character-search-clear:hover:not(:disabled) {
+    color: var(--text-strong);
   }
 
   .character-icon-button:hover:not(:disabled) {
