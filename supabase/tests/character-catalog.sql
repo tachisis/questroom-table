@@ -126,6 +126,24 @@ begin
     assert (select snapshot #>> '{location,title}' from public.scene_history_snapshots where scene_id=scene_key)='History test';
     assert public.can_read_questroom_asset('portraits','npcs/'||npc||'-old.jpg');
     assert not public.can_delete_questroom_asset('portraits','npcs/'||npc||'-old.jpg');
+    -- Only a ready or active scene blocks deletion; restoring the scene skips the deleted NPC
+    assert not exists(select from jsonb_array_elements(public.list_character_dossiers()) x
+      where x->>'npc_id'=npc::text and (x->>'in_scene')::boolean);
+    delete from public.npcs where id=npc;
+    assert found;
+    assert (select snapshot #>> '{npcs,0,npc,name}' from public.scene_history_snapshots where scene_id=scene_key)='Old name';
+    perform public.restore_scene(scene_key);
+    assert not exists(select from public.scene_npcs where scene_id=scene_key);
+    perform public.complete_active_scene();
+    npc := (public.save_scene_editor_npc(null,'Busy','','',10::smallint,10::smallint,10::smallint,10::smallint)->>'id')::uuid;
+    insert into public.scenes(location_id,title) values (location_key,'Ready') returning id into scene_key;
+    insert into public.scene_npcs(scene_id,npc_id) values (scene_key,npc);
+    begin
+      delete from public.npcs where id=npc;
+      raise exception 'Deleted an NPC of a ready scene';
+    exception when foreign_key_violation then null;
+    end;
+    raise notice 'history checked';
   end if;
 end;
 $$;
