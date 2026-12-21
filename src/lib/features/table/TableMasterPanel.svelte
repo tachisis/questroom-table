@@ -180,7 +180,10 @@
               <Pill
                 tone="selected"
                 data-npc-id={npc.id}
-                avatar={{ url: assets.url('portraits', npc.portrait_path) }}
+                avatar={{
+                  url: assets.url('portraits', npc.portrait_path),
+                  letter: characterDisplayName(npc).slice(0, 1),
+                }}
                 remove={{
                   label: `Убрать со стола: ${characterDisplayName(npc)}`,
                   testId: 'master-panel-npc-remove',
