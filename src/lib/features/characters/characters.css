@@ -359,8 +359,14 @@ textarea.character-input {
   text-transform: uppercase;
 
   i {
+    display: flex;
     color: var(--red-text);
-    font-style: normal;
+  }
+
+  .character-icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
   }
 }
 

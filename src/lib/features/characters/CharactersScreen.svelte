@@ -395,7 +395,9 @@
               {#if c.role_description}<span class="character-role">{c.role_description}</span>{/if}
               <small class="character-kind">
                 {c.kind === 'npc' ? 'NPC' : 'Игрок'}
-                {#if c.status === 'dead'}<i>{statuses.dead}</i>{/if}
+                {#if c.status === 'dead'}<i role="img" aria-label={statuses.dead} title={statuses.dead}>
+                    {@render icon('M12 3v18M7 8h10')}
+                  </i>{/if}
               </small>
             </span>
           </button>
