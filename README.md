@@ -229,7 +229,8 @@ docs/                    спецификации, дизайн-система, 
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
-- [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, документы, вложения, данные и права, план миграций
+- [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права, план миграций
+- [docs/documents-and-items.md](docs/documents-and-items.md) — документы и предметы в «Материалах»: будущие фичи, сейчас не делаем
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
