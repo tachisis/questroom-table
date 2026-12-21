@@ -231,11 +231,11 @@
   async function submitCharacter() {
     if (!draft || busy) return
     if (!draft.name.trim() && !draft.alias.trim()) {
-      error = 'Укажите ФИО или кличку'
+      error = 'Укажи ФИО или кличку.'
       return
     }
     if (entries.some((s) => !s.body.trim() || (s.visibility === 'selected' && !s.readers.length))) {
-      error = 'Заполните тайны и выберите получателей.'
+      error = 'Заполни тайны и выбери, кто их видит.'
       return
     }
     busy = true
@@ -282,10 +282,17 @@
       busy = false
     }
   }
+  function secretAudience(secret: CharacterSecret) {
+    if (secret.visibility === 'all') return 'Видят все'
+    if (secret.visibility === 'master') return 'Только мастер'
+    const names = PLAYERS.filter((p) => secret.readers.includes(p.id)).map((p) => p.name)
+    return `Видят: ${names.join(', ')}`
+  }
+  const relatedCharacters = $derived(current ? catalog.filter((c) => current?.relations.includes(c.id)) : [])
 </script>
 
 {#snippet portrait(c: Dossier)}
-  <div class="character-portrait">
+  <div class="character-portrait" data-status={c.status}>
     {#if c.portrait_path && portraits[c.portrait_path]}<img
         src={portraits[c.portrait_path]}
         alt={characterDisplayName(c)}
@@ -295,39 +302,55 @@
       </svg>{/if}
   </div>
 {/snippet}
+{#snippet icon(path: string)}
+  <svg class="character-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={path}></path></svg>
+{/snippet}
 <section class="character-catalog" data-testid="character-catalog">
-  <aside class="character-filters">
-    <h2>Поиск</h2>
-    <input
-      type="search"
-      placeholder="ФИО или кличка"
-      aria-label="Поиск персонажа"
-      data-testid="character-search"
-      value={query}
-      disabled={!!draft || loading}
-      oninput={(e) => {
-        query = e.currentTarget.value
-        applyFilters()
-      }}
-    />
-    <h2>Фильтры</h2>
-    <button data-testid="character-reset" class:is-selected={!active.length} onclick={() => applyFilters('all')}>
-      Все персонажи <span>{catalog.length}</span>
-    </button>
-    {#each filters as key}
+  <aside class="character-pane character-filters">
+    <span class="iridescent-border" aria-hidden="true"></span>
+    <h2 class="character-block-title">Персонажи</h2>
+    <label class="character-search">
+      {@render icon('M20 20l-4.5-4.5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z')}
+      <input
+        class="character-input"
+        type="search"
+        placeholder="ФИО или кличка"
+        aria-label="Поиск персонажа"
+        data-testid="character-search"
+        value={query}
+        disabled={!!draft || loading}
+        oninput={(e) => {
+          query = e.currentTarget.value
+          applyFilters()
+        }}
+      />
+    </label>
+    <div class="character-filter-list" role="group" aria-label="Фильтры">
       <button
-        data-filter={key}
-        aria-pressed={active.includes(key)}
-        class:is-selected={active.includes(key)}
-        onclick={() => applyFilters(key)}
+        class="character-filter"
+        data-testid="character-reset"
+        class:is-selected={!active.length}
+        onclick={() => applyFilters('all')}
       >
-        {categories[key]} <span>{catalog.filter((c) => belongs(c, key)).length}</span>
+        Все персонажи <span>{catalog.length}</span>
       </button>
-    {/each}
+      {#each filters as key}
+        <button
+          class="character-filter"
+          data-filter={key}
+          aria-pressed={active.includes(key)}
+          class:is-selected={active.includes(key)}
+          onclick={() => applyFilters(key)}
+        >
+          {categories[key]} <span>{catalog.filter((c) => belongs(c, key)).length}</span>
+        </button>
+      {/each}
+    </div>
   </aside>
-  <div class="character-list">
-    <header>
-      <h1>Досье / Список персонажей</h1>
+  <div class="character-pane character-list">
+    <span class="iridescent-border" aria-hidden="true"></span>
+    <header class="character-list-head">
+      <h1 class="character-block-title">Досье / Список персонажей</h1>
       {#if master}<PrimaryButton
           size="small"
           data-testid="character-add"
@@ -337,43 +360,54 @@
           <span>+ Добавить</span>
         </PrimaryButton>{/if}
     </header>
-    {#if error}<div role="alert" data-testid="character-error">
+    {#if error}<div class="character-notice" role="alert" data-testid="character-error">
         {error}
-        <button
+        <SecondaryButton
           onclick={() => {
             error = ''
             void refreshCatalog()
           }}
         >
           Обновить
-        </button>
+        </SecondaryButton>
       </div>{/if}
-    {#if loading}<p>Загрузка…</p>{:else if search && !hits.length}<p data-testid="character-empty">
-        Персонаж не найден
-      </p>{/if}
-    <div class="character-grid">
-      {#each visible as c (c.id)}
-        <button
-          class="character-card"
-          data-testid="character-card"
-          data-character-id={c.id}
-          data-selected={selected === c.id}
-          class:is-selected={selected === c.id}
-          onclick={() => selectCharacter(c.id)}
+    <div class="character-scroll">
+      {#if loading}<p class="character-hint">Загрузка…</p>{:else if search && !hits.length}<p
+          class="character-hint"
+          data-testid="character-empty"
         >
-          {@render portrait(c)}
-          <strong>{characterDisplayName(c)}</strong>
-          {#if c.name && c.alias}<span>{c.alias}</span>{/if}
-          <span>{c.role_description}</span>
-          <small>{c.kind === 'npc' ? 'NPC' : 'Игрок'}</small>
-        </button>
-      {/each}
+          Персонаж не найден
+        </p>{/if}
+      <div class="character-grid">
+        {#each visible as c (c.id)}
+          <button
+            class="character-card"
+            data-testid="character-card"
+            data-character-id={c.id}
+            data-selected={selected === c.id}
+            class:is-selected={selected === c.id}
+            onclick={() => selectCharacter(c.id)}
+          >
+            {@render portrait(c)}
+            <span class="character-card-body">
+              <strong class="character-name">{characterDisplayName(c)}</strong>
+              {#if c.name && c.alias}<span class="character-alias">{c.alias}</span>{/if}
+              {#if c.role_description}<span class="character-role">{c.role_description}</span>{/if}
+              <small class="character-kind">
+                {c.kind === 'npc' ? 'NPC' : 'Игрок'}
+                {#if c.status === 'dead'}<i>{statuses.dead}</i>{/if}
+              </small>
+            </span>
+          </button>
+        {/each}
+      </div>
     </div>
   </div>
   {#if shown}
-    <aside class="character-dossier" data-testid="character-dossier">
-      <header>
-        <h2>{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</h2>
+    <aside class="character-pane character-dossier" data-testid="character-dossier">
+      <span class="iridescent-border" aria-hidden="true"></span>
+      <header class="character-dossier-head">
+        <h2 class="character-label">{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</h2>
         <div class="character-dossier-actions">
           {#if master && !draft && current}
             <button
@@ -384,18 +418,7 @@
               disabled={!ready}
               onclick={() => current && editCharacter(current)}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 20h4L19 9l-4-4L4 16v4Z"></path>
-                <path d="M13.5 6.5l4 4"></path>
-              </svg>
+              {@render icon('M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4')}
             </button>
           {/if}
           <button
@@ -408,166 +431,242 @@
               else selectCharacter('')
             }}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6L6 18"></path>
-            </svg>
+            {@render icon('M6 6l12 12M18 6L6 18')}
           </button>
         </div>
       </header>
-      {#if draft}
-        <form
-          onsubmit={(e) => {
-            e.preventDefault()
-            void submitCharacter()
-          }}
-        >
-          <fieldset disabled={busy}>
-            <label>ФИО<input data-testid="character-name" bind:value={draft.name} /></label>
-            <label>Кличка<input data-testid="character-alias" bind:value={draft.alias} /></label>
-            <label>Описание роли в игре<input bind:value={draft.role_description} /></label>
-            <ImageUpload
-              label="Фотография"
-              helperText="Выбери фото или перетащи сюда"
-              aspectRatio="3 / 4"
-              width="180px"
-              disabled={busy}
-              bind:file
-              imageSrc={draft.portrait_path ? portraits[draft.portrait_path] : null}
-              hasImage={!!draft.portrait_path || !!file}
-              onFileSelect={(f) => (file = f)}
-              onRemove={() => {
-                file = null
-                if (draft) draft.portrait_path = null
-              }}
-            />
-            <label>
-              Возраст<input pattern="[0-9]+|неизвестен" placeholder="Число или неизвестен" bind:value={draft.age} />
-            </label>
-            <label>Занятие<input bind:value={draft.occupation} /></label>
-            <span>Тип · {draft.kind === 'npc' ? 'NPC' : 'Игрок'}</span>
-            <label>
-              Статус<select bind:value={draft.status}>
-                {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
-              </select>
-            </label>
-            <details>
-              <summary data-testid="character-relations">Связи · {draft.relations.length}</summary>
-              <input placeholder="Поиск связи" aria-label="Поиск связи" bind:value={relationQuery} />
-              {#each catalog.filter((c) => c.id !== draft?.id && (c.name + ' ' + c.alias)
-                    .toLowerCase()
-                    .includes(relationQuery.toLowerCase())) as c}
-                <label>
+      <div class="character-scroll">
+        {#if draft}
+          <form
+            class="character-form"
+            onsubmit={(e) => {
+              e.preventDefault()
+              void submitCharacter()
+            }}
+          >
+            <fieldset disabled={busy}>
+              <div class="character-form-intro">
+                <div class="character-form-column">
+                  <label class="character-field">
+                    <span class="character-label">ФИО</span>
+                    <input class="character-input is-title" data-testid="character-name" bind:value={draft.name} />
+                  </label>
+                  <label class="character-field">
+                    <span class="character-label">Кличка</span>
+                    <input class="character-input" data-testid="character-alias" bind:value={draft.alias} />
+                  </label>
+                  <label class="character-field">
+                    <span class="character-label">Описание роли в игре</span>
+                    <input
+                      class="character-input"
+                      placeholder="Например, отец Ярцевых"
+                      bind:value={draft.role_description}
+                    />
+                  </label>
+                </div>
+                <ImageUpload
+                  label="Фото"
+                  helperText="Перетащи сюда"
+                  aspectRatio="3 / 4"
+                  width="140px"
+                  disabled={busy}
+                  bind:file
+                  imageSrc={draft.portrait_path ? portraits[draft.portrait_path] : null}
+                  hasImage={!!draft.portrait_path || !!file}
+                  onFileSelect={(f) => (file = f)}
+                  onRemove={() => {
+                    file = null
+                    if (draft) draft.portrait_path = null
+                  }}
+                />
+              </div>
+              <div class="character-form-pair">
+                <label class="character-field">
+                  <span class="character-label">Возраст</span>
                   <input
-                    type="checkbox"
-                    data-relation-id={c.id}
-                    checked={draft.relations.includes(c.id)}
-                    onchange={(e) => {
-                      if (draft)
-                        draft.relations = e.currentTarget.checked
-                          ? [...draft.relations, c.id]
-                          : draft.relations.filter((id) => id !== c.id)
-                    }}
-                  />{characterDisplayName(c)}
+                    class="character-input"
+                    pattern="[0-9]+|неизвестен"
+                    placeholder="Число или «неизвестен»"
+                    bind:value={draft.age}
+                  />
                 </label>
-              {/each}
-            </details>
-            <label>Биография<textarea rows="4" bind:value={draft.biography}></textarea></label>
-            <h2>Тайна</h2>
-            {#each entries as entry, index (entry)}
-              <div class="character-secret">
-                <textarea required aria-label="Тайна" data-testid="character-secret-body" bind:value={entry.body}
-                ></textarea>
-                <select aria-label="Доступ" data-testid="character-visibility" bind:value={entry.visibility}>
-                  <option value="master">Только мастер</option><option value="selected">Выбранные игроки</option><option
-                    value="all"
-                  >
-                    Все
-                  </option>
-                </select>
-                {#if entry.visibility === 'selected'}
-                  {#each PLAYERS as player}<label>
+                <label class="character-field">
+                  <span class="character-label">Занятие</span>
+                  <input class="character-input" bind:value={draft.occupation} />
+                </label>
+                <div class="character-field">
+                  <span class="character-label">Тип</span>
+                  <span class="character-static">{draft.kind === 'npc' ? 'NPC' : 'Игрок'}</span>
+                </div>
+                <label class="character-field">
+                  <span class="character-label">Статус</span>
+                  <span class="character-select">
+                    <select class="character-input" bind:value={draft.status}>
+                      {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
+                    </select>
+                    {@render icon('M6 9l6 6 6-6')}
+                  </span>
+                </label>
+              </div>
+              <details class="character-relations-editor">
+                <summary data-testid="character-relations">
+                  <span class="character-label">Связи</span>
+                  <span class="character-count">{draft.relations.length}</span>
+                </summary>
+                <input
+                  class="character-input"
+                  placeholder="Найти персонажа"
+                  aria-label="Поиск связи"
+                  bind:value={relationQuery}
+                />
+                <div class="character-check-list">
+                  {#each catalog.filter((c) => c.id !== draft?.id && (c.name + ' ' + c.alias)
+                        .toLowerCase()
+                        .includes(relationQuery.toLowerCase())) as c}
+                    <label class="character-check">
                       <input
                         type="checkbox"
-                        data-profile-id={player.id}
-                        bind:group={entry.readers}
-                        value={player.id}
-                      />{player.name}
-                    </label>{/each}
-                {/if}
-                <SecondaryButton tone="danger" onclick={() => entries.splice(index, 1)}>Удалить тайну</SecondaryButton>
+                        data-relation-id={c.id}
+                        checked={draft.relations.includes(c.id)}
+                        onchange={(e) => {
+                          if (draft)
+                            draft.relations = e.currentTarget.checked
+                              ? [...draft.relations, c.id]
+                              : draft.relations.filter((id) => id !== c.id)
+                        }}
+                      />{characterDisplayName(c)}
+                    </label>
+                  {/each}
+                </div>
+              </details>
+              <label class="character-field">
+                <span class="character-label">Биография</span>
+                <textarea class="character-input" rows="5" bind:value={draft.biography}></textarea>
+              </label>
+              <div class="character-field">
+                <span class="character-label">Тайна</span>
+                {#each entries as entry, index (entry)}
+                  <div class="character-secret is-editing">
+                    <textarea
+                      class="character-input"
+                      required
+                      rows="3"
+                      aria-label="Тайна"
+                      data-testid="character-secret-body"
+                      bind:value={entry.body}></textarea>
+                    <div class="character-secret-access">
+                      <span class="character-select">
+                        <select
+                          class="character-input"
+                          aria-label="Кто видит"
+                          data-testid="character-visibility"
+                          bind:value={entry.visibility}
+                        >
+                          <option value="master">Только мастер</option>
+                          <option value="selected">Выбранные игроки</option>
+                          <option value="all">Все</option>
+                        </select>
+                        {@render icon('M6 9l6 6 6-6')}
+                      </span>
+                      <SecondaryButton tone="danger" onclick={() => entries.splice(index, 1)}>Удалить</SecondaryButton>
+                    </div>
+                    {#if entry.visibility === 'selected'}
+                      <div class="character-readers">
+                        {#each PLAYERS as player}<label class="character-check">
+                            <input
+                              type="checkbox"
+                              data-profile-id={player.id}
+                              bind:group={entry.readers}
+                              value={player.id}
+                            />{player.name}
+                          </label>{/each}
+                      </div>
+                    {/if}
+                  </div>
+                {/each}
+                <SecondaryButton
+                  data-testid="character-add-secret"
+                  onclick={() => entries.push({ body: '', visibility: 'master', readers: [] })}
+                >
+                  + Добавить тайну
+                </SecondaryButton>
               </div>
-            {/each}
-            <SecondaryButton
-              data-testid="character-add-secret"
-              onclick={() => entries.push({ body: '', visibility: 'master', readers: [] })}
-            >
-              + Добавить тайну
-            </SecondaryButton>
-            <div class="character-form-actions">
-              <PrimaryButton type="submit" data-testid="character-save" loading={busy}>
-                <span>Сохранить</span>
-              </PrimaryButton>
-              <SecondaryButton data-testid="character-cancel" onclick={() => guardLeave(closeForm)}>
-                Отмена
-              </SecondaryButton>
+              <div class="character-form-actions">
+                <PrimaryButton type="submit" data-testid="character-save" loading={busy}>
+                  <span>Сохранить</span>
+                </PrimaryButton>
+                <SecondaryButton data-testid="character-cancel" onclick={() => guardLeave(closeForm)}>
+                  Отмена
+                </SecondaryButton>
+              </div>
+              {#if draft.id && draft.npc_id}
+                <div class="character-danger">
+                  <SecondaryButton
+                    tone={deleteArmed ? 'confirm' : 'danger'}
+                    data-testid="character-delete"
+                    data-armed={deleteArmed}
+                    disabled={current?.in_scene || !current}
+                    onclick={removeCharacter}
+                  >
+                    {deleteArmed ? 'Точно удалить?' : 'Удалить персонажа'}
+                  </SecondaryButton>
+                  {#if current?.in_scene}<p class="character-hint">
+                      NPC стоит в готовой или активной сцене. Сначала убери его оттуда.
+                    </p>{/if}
+                </div>
+              {/if}
+            </fieldset>
+          </form>
+        {:else if current}
+          <div class="character-dossier-intro">
+            <div class="character-dossier-names">
+              <p class="character-dossier-name">{current.name || '—'}</p>
+              <p class="character-alias">{current.alias || '—'}</p>
+              <p class="character-role">{current.role_description || '—'}</p>
             </div>
-            {#if draft.id && draft.npc_id}
-              <SecondaryButton
-                tone={deleteArmed ? 'confirm' : 'danger'}
-                data-testid="character-delete"
-                data-armed={deleteArmed}
-                disabled={current?.in_scene || !current}
-                onclick={removeCharacter}
-              >
-                {deleteArmed ? 'Точно удалить?' : 'Удалить персонажа'}
-              </SecondaryButton>
-              {#if current?.in_scene}<span>NPC стоит в готовой или активной сцене. Сначала убери его оттуда.</span>{/if}
-            {/if}
-          </fieldset>
-        </form>
-      {:else if current}
-        <div class="character-dossier-intro">
-          <dl>
-            <dt>ФИО</dt>
-            <dd>{current.name || '—'}</dd>
-            <dt>Кличка</dt>
-            <dd>{current.alias || '—'}</dd>
-            <dt>Описание роли в игре</dt>
-            <dd>{current.role_description || '—'}</dd>
+            {@render portrait(current)}
+          </div>
+          <dl class="character-facts">
+            <div>
+              <dt class="character-label">Возраст</dt>
+              <dd>{current.age || '—'}</dd>
+            </div>
+            <div>
+              <dt class="character-label">Занятие</dt>
+              <dd>{current.occupation || '—'}</dd>
+            </div>
+            <div>
+              <dt class="character-label">Тип</dt>
+              <dd>{current.kind === 'npc' ? 'NPC' : 'Игрок'}</dd>
+            </div>
+            <div>
+              <dt class="character-label">Статус</dt>
+              <dd class="character-status" data-status={current.status}>{statuses[current.status]}</dd>
+            </div>
           </dl>
-          {@render portrait(current)}
-        </div>
-        <dl>
-          <dt>Возраст</dt>
-          <dd>{current.age || '—'}</dd>
-          <dt>Занятие</dt>
-          <dd>{current.occupation || '—'}</dd>
-          <dt>Тип</dt>
-          <dd>{current.kind === 'npc' ? 'NPC' : 'Игрок'}</dd>
-          <dt>Статус</dt>
-          <dd>{statuses[current.status]}</dd>
-          <dt>Связи</dt>
-          <dd>
-            {catalog
-              .filter((c) => current?.relations.includes(c.id))
-              .map(characterDisplayName)
-              .join(', ') || '—'}
-          </dd>
-          <dt>Биография</dt>
-          <dd>{current.biography || '—'}</dd>
-          <dt>Тайна</dt>
-          {#each secrets as secret}<dd data-testid="character-secret">{secret.body}</dd>{:else}<dd>
-              {ready ? '—' : '…'}
-            </dd>{/each}
-        </dl>
-      {/if}
+          <section class="character-section">
+            <h3 class="character-label">Связи</h3>
+            {#if relatedCharacters.length}
+              <ul class="character-pills">
+                {#each relatedCharacters as c (c.id)}<li class="character-pill">{characterDisplayName(c)}</li>{/each}
+              </ul>
+            {:else}<p class="character-text">—</p>{/if}
+          </section>
+          <section class="character-section">
+            <h3 class="character-label">Биография</h3>
+            <p class="character-text">{current.biography || '—'}</p>
+          </section>
+          <section class="character-section">
+            <h3 class="character-label">Тайна</h3>
+            {#each secrets as secret}
+              <div class="character-secret" data-visibility={master ? secret.visibility : undefined}>
+                <p class="character-text" data-testid="character-secret">{secret.body}</p>
+                {#if master}<small class="character-label">{secretAudience(secret)}</small>{/if}
+              </div>
+            {:else}<p class="character-text">{ready ? '—' : '…'}</p>{/each}
+          </section>
+        {/if}
+      </div>
     </aside>
   {/if}
   {#if leaveRequest}
