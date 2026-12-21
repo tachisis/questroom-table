@@ -431,7 +431,12 @@
               {#if c.role_description}<span class="character-role">{c.role_description}</span>{/if}
               <small class="character-kind">
                 {c.kind === 'npc' ? 'NPC' : 'Игрок'}
-                {#if c.status === 'dead'}<i role="img" aria-label={statuses.dead} title={statuses.dead}>
+                {#if c.status === 'dead'}<i
+                    data-testid="character-dead-mark"
+                    role="img"
+                    aria-label={statuses.dead}
+                    title={statuses.dead}
+                  >
                     {@render icon('M12 3v18M7 8h10')}
                   </i>{/if}
               </small>
@@ -701,7 +706,11 @@
           <section class="character-section">
             <h3 class="character-label">Тайна</h3>
             {#each secrets as secret}
-              <div class="character-secret" data-visibility={master ? secret.visibility : undefined}>
+              <div
+                class="character-secret"
+                data-testid="character-secret-entry"
+                data-visibility={master ? secret.visibility : undefined}
+              >
                 <p class="character-text" data-testid="character-secret">{secret.body}</p>
                 {#if master}<small class="character-label">{secretAudience(secret)}</small>{/if}
               </div>
