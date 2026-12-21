@@ -9,6 +9,10 @@
   import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
   import { initPresence } from '../../stores/presence.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
+  import BlockTitle from '../../ui/BlockTitle.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
@@ -176,11 +180,11 @@
     <div class="table-scene-header">
       <div class="table-scene-name">
         {#if sceneActive}
-          <p class="table-label"><span>Активная сцена · <b>{mapLabel}</b></span></p>
-          <h2 class="table-block-title" data-testid="scene-title">{data?.scene.title ?? 'Загружаем сцену…'}</h2>
+          <FieldLabel as="p"><span>Активная сцена · <b>{mapLabel}</b></span></FieldLabel>
+          <BlockTitle data-testid="scene-title">{data?.scene.title ?? 'Загружаем сцену…'}</BlockTitle>
         {:else}
-          <p class="table-label"><span>Сцена · <b>не начата</b></span></p>
-          <h2 class="table-block-title">{isMaster ? 'Сцена не запущена' : 'Ждём мастера'}</h2>
+          <FieldLabel as="p"><span>Сцена · <b>не начата</b></span></FieldLabel>
+          <BlockTitle>{isMaster ? 'Сцена не запущена' : 'Ждём мастера'}</BlockTitle>
         {/if}
       </div>
       {#if isMaster && sceneActive}
@@ -191,13 +195,7 @@
             onclick={togglePanel}
             data-testid="master-panel-toggle"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle
-                cx="10"
-                cy="17"
-                r="2"
-              ></circle>
-            </svg>
+            <Icon name="sliders" />
             Панель мастера
           </SecondaryButton>
           <SecondaryButton
@@ -207,9 +205,7 @@
             data-testid="end-scene-button"
             data-confirm={endConfirm}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect class="table-stop-icon" x="6" y="6" width="12" height="12" rx="1.5"></rect>
-            </svg>
+            <Icon name="stop" filled />
             {ending ? 'Завершаем…' : endConfirm ? 'Точно завершить?' : 'Завершить сцену'}
           </SecondaryButton>
         </div>
@@ -238,17 +234,9 @@
                 </span>{/if}
             </em>
           </div>
-          <button
-            type="button"
-            class="table-close-button table-view-close"
-            aria-label="Закрыть фото"
-            title="Закрыть"
-            onclick={() => (openPhotoId = null)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <path d="M6 6l12 12M18 6L6 18"></path>
-            </svg>
-          </button>
+          <div class="table-view-close">
+            <IconButton icon="close" label="Закрыть фото" onclick={() => (openPhotoId = null)} />
+          </div>
         </div>
       {:else}
         <div class="table-view" data-testid="map-view">
@@ -344,11 +332,6 @@
         inset 0 0 0 1px var(--cyan),
         0 0 12px color-mix(in srgb, var(--cyan) 20%, transparent);
       color: var(--text-strong);
-    }
-
-    .table-stop-icon {
-      fill: currentColor;
-      stroke: none;
     }
   }
 

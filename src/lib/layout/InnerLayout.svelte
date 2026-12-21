@@ -5,6 +5,7 @@
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
   import DialogPanel from '../ui/DialogPanel.svelte'
+  import Icon from '../ui/Icon.svelte'
   import PrimaryButton from '../ui/PrimaryButton.svelte'
 
   let {
@@ -59,9 +60,7 @@
             <h2 class="dialog-title">Нет связи с сервером</h2>
             <p class="dialog-text">Проверь интернет и попробуй ещё раз.</p>
             <PrimaryButton size="medium" loading={retrying} disabled={retrying} onclick={retryConnection}>
-              <span>Повторить</span><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path>
-              </svg>
+              <span>Повторить</span><Icon name="retry" />
             </PrimaryButton>
           </DialogPanel>
         </div>

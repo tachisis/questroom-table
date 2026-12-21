@@ -1,6 +1,6 @@
 <script lang="ts">
   // Dashed tile that takes images by click or drag-and-drop and hands them to the form one by one
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import Icon from '../../ui/Icon.svelte'
 
   interface Props {
     label: string
@@ -68,7 +68,7 @@
       event.currentTarget.value = ''
     }}
   />
-  <SceneEditorIcon name={busy ? 'spinner' : 'plus'} />
+  <Icon name={busy ? 'spinner' : 'plus'} />
   {busy ? 'Загрузка…' : label}
   <small>{hint}</small>
 </label>

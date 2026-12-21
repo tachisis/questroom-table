@@ -1,16 +1,16 @@
 <script lang="ts">
+  import CornerFrame from './CornerFrame.svelte'
+
   let { variant = 'default' }: { variant?: 'default' | 'header' } = $props()
 </script>
 
 <div class="game-logo" class:is-header={variant === 'header'}>
   <span class="game-logo-frame">
-    <span class="game-logo-corner top-left" aria-hidden="true"></span>
-    <span class="game-logo-corner top-right" aria-hidden="true"></span>
-    <span class="game-logo-corner bottom-left" aria-hidden="true"></span>
-    <span class="game-logo-corner bottom-right" aria-hidden="true"></span>
     {#if variant === 'header'}
+      <CornerFrame size={10} thickness={2} glow={3} />
       <span class="game-logo-text">Квеструм</span>
     {:else}
+      <CornerFrame size={22} thickness={4} glow={6} flicker />
       <h1 class="game-logo-text">Квеструм</h1>
     {/if}
   </span>
@@ -31,65 +31,6 @@
     padding: 14px 36px;
   }
 
-  .game-logo-corner {
-    position: absolute;
-    width: 22px;
-    height: 22px;
-    border: 0 solid var(--red);
-    filter: drop-shadow(0 0 6px var(--red));
-    animation: logo-corner-flicker 7s linear infinite;
-    pointer-events: none;
-  }
-
-  .game-logo-corner.top-left {
-    top: 0;
-    left: 0;
-    border-top-width: 4px;
-    border-left-width: 4px;
-  }
-
-  .game-logo-corner.top-right {
-    top: 0;
-    right: 0;
-    border-top-width: 4px;
-    border-right-width: 4px;
-  }
-
-  .game-logo-corner.bottom-left {
-    bottom: 0;
-    left: 0;
-    border-bottom-width: 4px;
-    border-left-width: 4px;
-  }
-
-  .game-logo-corner.bottom-right {
-    right: 0;
-    bottom: 0;
-    border-right-width: 4px;
-    border-bottom-width: 4px;
-  }
-
-  @keyframes logo-corner-flicker {
-    0%,
-    30%,
-    32.5%,
-    34%,
-    71%,
-    73%,
-    100% {
-      opacity: 1;
-    }
-
-    31%,
-    33% {
-      opacity: 0.25;
-    }
-
-    72% {
-      opacity: 0.35;
-    }
-  }
-
   .game-logo-text {
     margin: 0;
     padding-left: 0.1em;
@@ -106,33 +47,6 @@
 
     .game-logo-frame {
       padding: 4px 10px;
-    }
-
-    .game-logo-corner {
-      width: 10px;
-      height: 10px;
-      filter: drop-shadow(0 0 3px var(--red));
-      animation: none;
-
-      &.top-left {
-        border-top-width: 2px;
-        border-left-width: 2px;
-      }
-
-      &.top-right {
-        border-top-width: 2px;
-        border-right-width: 2px;
-      }
-
-      &.bottom-left {
-        border-bottom-width: 2px;
-        border-left-width: 2px;
-      }
-
-      &.bottom-right {
-        border-right-width: 2px;
-        border-bottom-width: 2px;
-      }
     }
 
     .game-logo-text {
