@@ -155,6 +155,7 @@ src/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
       SecondaryButton.svelte вторичная кнопка 32 px (обычная, удаление, подтверждение) или ссылка
+      CheckboxField.svelte чекбокс с подписью и счётчиком
       OnlinePlayers.svelte онлайн-список пяти профилей
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы

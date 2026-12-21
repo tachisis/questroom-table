@@ -13,6 +13,7 @@
     type Dossier,
     type CharacterSecret,
   } from '../../repositories/characters.ts'
+  import CheckboxField from '../../ui/CheckboxField.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
@@ -310,26 +311,17 @@
   </div>
 {/snippet}
 {#snippet filterOption(key: string, title: string, count: number, checked: boolean)}
-  <label
-    class="character-filter"
-    class:is-checked={checked}
+  <!-- «Все персонажи» only resets; a refused change keeps the box as it was -->
+  <CheckboxField
+    {checked}
+    {count}
+    disabled={loading}
     data-filter={key === 'all' ? undefined : key}
     data-testid={key === 'all' ? 'character-reset' : undefined}
+    onchange={() => applyFilters(key)}
   >
-    <input
-      type="checkbox"
-      {checked}
-      onchange={(e) => {
-        // The box shows the filter state, not the click: «Все персонажи» only resets, and the
-        // change waits while the master decides about unsaved edits
-        e.currentTarget.checked = checked
-        applyFilters(key)
-      }}
-    />
-    <span class="character-checkbox" aria-hidden="true">{@render icon('M5 12.5l4.5 4.5L19 7.5')}</span>
-    <span class="character-filter-title">{title}</span>
-    <span class="character-filter-count">{count}</span>
-  </label>
+    {title}
+  </CheckboxField>
 {/snippet}
 {#snippet icon(path: string)}
   <svg class="character-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={path}></path></svg>
@@ -569,19 +561,18 @@
                   {#each catalog.filter((c) => c.id !== draft?.id && (c.name + ' ' + c.alias)
                         .toLowerCase()
                         .includes(relationQuery.toLowerCase())) as c}
-                    <label class="character-check">
-                      <input
-                        type="checkbox"
-                        data-relation-id={c.id}
-                        checked={draft.relations.includes(c.id)}
-                        onchange={(e) => {
-                          if (draft)
-                            draft.relations = e.currentTarget.checked
-                              ? [...draft.relations, c.id]
-                              : draft.relations.filter((id) => id !== c.id)
-                        }}
-                      />{characterDisplayName(c)}
-                    </label>
+                    <CheckboxField
+                      data-relation-id={c.id}
+                      checked={draft.relations.includes(c.id)}
+                      onchange={(on) => {
+                        if (draft)
+                          draft.relations = on
+                            ? [...draft.relations, c.id]
+                            : draft.relations.filter((id) => id !== c.id)
+                      }}
+                    >
+                      {characterDisplayName(c)}
+                    </CheckboxField>
                   {/each}
                 </div>
               </details>
@@ -618,14 +609,19 @@
                     </div>
                     {#if entry.visibility === 'selected'}
                       <div class="character-readers">
-                        {#each PLAYERS as player}<label class="character-check">
-                            <input
-                              type="checkbox"
-                              data-profile-id={player.id}
-                              bind:group={entry.readers}
-                              value={player.id}
-                            />{player.name}
-                          </label>{/each}
+                        {#each PLAYERS as player}
+                          <CheckboxField
+                            data-profile-id={player.id}
+                            checked={entry.readers.includes(player.id)}
+                            onchange={(on) => {
+                              entry.readers = on
+                                ? [...entry.readers, player.id]
+                                : entry.readers.filter((id) => id !== player.id)
+                            }}
+                          >
+                            {player.name}
+                          </CheckboxField>
+                        {/each}
                       </div>
                     {/if}
                   </div>
