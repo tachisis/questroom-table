@@ -16,7 +16,7 @@
   let { tone = 'error', icon, actions, children, ...rest }: Props = $props()
 </script>
 
-<div class="notice-box" data-tone={tone} {...rest}>
+<div class="notice-box" class:has-actions={!!actions} data-tone={tone} {...rest}>
   <Icon name={icon ?? (tone === 'error' ? 'alert' : 'info')} />
   <p class="notice-box-text">{@render children?.()}</p>
   {#if actions}<div class="notice-box-actions">{@render actions()}</div>{/if}
@@ -50,7 +50,17 @@
     flex: none;
     display: flex;
     gap: 8px;
-    margin: -4px 0;
+  }
+
+  /* With a button the row is taller than one line of text, so the icon and text centre on it */
+  .notice-box.has-actions {
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 12px;
+
+    > :global(.icon) {
+      margin-top: 0;
+    }
   }
 
   .notice-box[data-tone='info'] {
