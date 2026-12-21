@@ -361,13 +361,15 @@
     }
     return []
   })
-  const usageLine = $derived(
-    selectedId
-      ? usageItems.length
-        ? `в ${countLabel(usageItems.length, SCENE_FORMS)}`
-        : 'нигде не используется'
-      : 'новая',
-  )
+  // «Задействован в 1 сцене», «… в 3 сценах»; a location is feminine
+  const SCENE_IN_FORMS: [string, string, string] = ['сцене', 'сценах', 'сценах']
+  const usageLine = $derived.by(() => {
+    if (!selectedId) return 'новая'
+    const used = selectedTab === 'locations' ? 'Задействована' : 'Задействован'
+    return usageItems.length
+      ? `${used} в ${countLabel(usageItems.length, SCENE_IN_FORMS)}`
+      : `Не ${used.toLowerCase()} в сценах`
+  })
   const summaryStatus = $derived<SummaryStatus>(
     selectedTab === 'scenes' || selectedTab === 'history'
       ? isNewDraft
