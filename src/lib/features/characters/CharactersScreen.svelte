@@ -309,6 +309,28 @@
       </svg>{/if}
   </div>
 {/snippet}
+{#snippet filterOption(key: string, title: string, count: number, checked: boolean)}
+  <label
+    class="character-filter"
+    class:is-checked={checked}
+    data-filter={key === 'all' ? undefined : key}
+    data-testid={key === 'all' ? 'character-reset' : undefined}
+  >
+    <input
+      type="checkbox"
+      {checked}
+      onchange={(e) => {
+        // The box shows the filter state, not the click: «Все персонажи» only resets, and the
+        // change waits while the master decides about unsaved edits
+        e.currentTarget.checked = checked
+        applyFilters(key)
+      }}
+    />
+    <span class="character-checkbox" aria-hidden="true">{@render icon('M5 12.5l4.5 4.5L19 7.5')}</span>
+    <span class="character-filter-title">{title}</span>
+    <span class="character-filter-count">{count}</span>
+  </label>
+{/snippet}
 {#snippet icon(path: string)}
   <svg class="character-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={path}></path></svg>
 {/snippet}
@@ -356,27 +378,18 @@
         </button>
       {/if}
     </label>
-    <div class="character-filter-list" role="group" aria-label="Фильтры">
-      <button
-        class="character-filter"
-        data-testid="character-reset"
-        class:is-selected={!active.length}
-        onclick={() => applyFilters('all')}
-      >
-        Все персонажи <span>{catalog.length}</span>
-      </button>
+    <fieldset class="character-filter-list" disabled={loading}>
+      <legend class="character-label">Показать</legend>
+      {@render filterOption('all', 'Все персонажи', catalog.length, !active.length)}
       {#each filters as key}
-        <button
-          class="character-filter"
-          data-filter={key}
-          aria-pressed={active.includes(key)}
-          class:is-selected={active.includes(key)}
-          onclick={() => applyFilters(key)}
-        >
-          {categories[key]} <span>{catalog.filter((c) => belongs(c, key)).length}</span>
-        </button>
+        {@render filterOption(
+          key,
+          categories[key],
+          catalog.filter((c) => belongs(c, key)).length,
+          active.includes(key),
+        )}
       {/each}
-    </div>
+    </fieldset>
   </aside>
   <div class="character-pane character-list">
     <span class="iridescent-border" aria-hidden="true"></span>
