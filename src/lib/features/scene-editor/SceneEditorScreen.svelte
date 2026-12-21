@@ -9,6 +9,7 @@
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import SceneEditorIcon from './SceneEditorIcon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
+  import { readHistorySnapshot } from './history-snapshot.ts'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -193,13 +194,6 @@
     (data?.locations ?? []).map((location) => ({ id: location.id, title: location.title })),
   )
   const locationTitles = $derived(new Map((data?.locations ?? []).map((location) => [location.id, location.title])))
-  const completedScenesByLocation = $derived.by(() => {
-    const result = new Map<string, SceneEditorScene>()
-    data?.scenes.forEach((scene) => {
-      if (scene.status === 'completed' && !result.has(scene.location_id)) result.set(scene.location_id, scene)
-    })
-    return result
-  })
 
   const allEntries = $derived.by<NavigatorEntry[]>(() => {
     if (!data) return []
@@ -275,9 +269,6 @@
   const mapItems = $derived<MapItem[]>(
     currentLocationMaps.map((map, index) => {
       const locationIsActive = activeScene?.location_id === map.location_id
-      const historyScene = data?.scenes.find(
-        (scene) => scene.selected_map_id === map.id && scene.status === 'completed',
-      )
       const referencingScenes = data?.scenes.filter((scene) => scene.selected_map_id === map.id) ?? []
       let deleteReason = ''
       if (locationIsActive) deleteReason = 'Используется в активной сцене. Сначала заверши её на игровом столе.'
@@ -285,7 +276,6 @@
         deleteReason = `Карту выбрала сцена «${referencingScenes[0].title}». Сначала выбери в ней другую карту.`
       let editReason = ''
       if (locationIsActive) editReason = 'Локация в активной сцене: карты не правятся, пока сцена не завершится.'
-      else if (historyScene) editReason = `Карту выбрала завершённая сцена «${historyScene.title}».`
       return {
         id: map.id,
         number: index + 1,
@@ -321,11 +311,6 @@
       selected: sceneNpcIds.has(npc.id),
     })),
   )
-  const npcHistoryScene = $derived.by(() => {
-    if (!currentNpc || !data) return null
-    const sceneIds = new Set(data.sceneNpcs.filter((row) => row.npc_id === currentNpc.id).map((row) => row.scene_id))
-    return data.scenes.find((scene) => sceneIds.has(scene.id) && scene.status === 'completed') ?? null
-  })
   const portraitPreviewUrl = $derived(
     currentNpc?.portrait_path ? (assetPreviewUrls[`portraits:${currentNpc.portrait_path}`] ?? null) : null,
   )
@@ -334,6 +319,25 @@
     const snapshot = data?.snapshots.find((row) => row.scene_id === selectedId)?.snapshot
     return snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? snapshot : null
   })
+  // History shows the copy the scene saved, so later edits of NPCs, locations and maps do not leak into it
+  const historyView = $derived(readHistorySnapshot(historySnapshot))
+  const historyNpcs = $derived<NpcOption[]>(
+    (historyView?.npcs ?? []).map((npc) => ({
+      id: npc.id,
+      name: npcDisplayName(npc),
+      occupation: npc.occupation,
+      portraitUrl: npc.portraitPath ? (assetPreviewUrls[`portraits:${npc.portraitPath}`] ?? null) : null,
+      selected: true,
+    })),
+  )
+  const historyMap = $derived(
+    historyView?.map
+      ? {
+          label: historyView.map.label,
+          previewUrl: assetPreviewUrls[`location-maps:${historyView.map.storagePath}`] ?? null,
+        }
+      : null,
+  )
   const historyLineText = $derived(
     typeof historySnapshot?.scene_line_text === 'string' ? historySnapshot.scene_line_text : sceneLineText,
   )
@@ -467,6 +471,10 @@
         if (npc.portrait_path) assets.push({ bucket: 'portraits', path: npc.portrait_path })
       })
     }
+    if (historyView?.map?.storagePath) assets.push({ bucket: 'location-maps', path: historyView.map.storagePath })
+    historyView?.npcs.forEach((npc) => {
+      if (npc.portraitPath) assets.push({ bucket: 'portraits', path: npc.portraitPath })
+    })
     assets.forEach(({ bucket, path }) => void ensureAssetPreview(bucket, path))
   })
 
@@ -1580,7 +1588,6 @@
         isPersisted={selectedId !== null}
         {usageLine}
         {titleError}
-        historySceneTitle={selectedId ? (completedScenesByLocation.get(selectedId)?.title ?? '') : ''}
         liveSceneTitle={activeScene && activeScene.location_id === selectedId ? activeScene.title : ''}
         maps={mapItems}
         imageBusy={imageUploadBusy}
@@ -1603,7 +1610,6 @@
         isPersisted={selectedId !== null}
         {usageLine}
         {titleError}
-        historySceneTitle={npcHistoryScene?.title ?? ''}
         {portraitPreviewUrl}
         portraitExists={!!currentNpc?.portrait_path}
         bind:imageFile={selectedImageFile}
@@ -1619,10 +1625,9 @@
       <SceneEditorHistoryView
         {title}
         completedAt={formatLongDate(selectedScene.completed_at)}
-        locationTitle={locationTitles.get(locationId) ?? 'без локации'}
-        maps={mapItems}
-        {selectedMapId}
-        npcs={npcOptions.filter((npc) => npc.selected)}
+        locationTitle={historyView?.locationTitle || (locationTitles.get(locationId) ?? 'без локации')}
+        finalMap={historyMap}
+        npcs={historyNpcs}
         photos={photoItems}
         sceneLineText={historyLineText}
         masterNotes={historyNotes}

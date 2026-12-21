@@ -13,7 +13,6 @@
     isPersisted: boolean
     usageLine: string
     titleError: boolean
-    historySceneTitle: string
     portraitPreviewUrl: string | null
     portraitExists: boolean
     imageFile: File | null
@@ -34,7 +33,6 @@
     isPersisted,
     usageLine,
     titleError,
-    historySceneTitle,
     portraitPreviewUrl,
     portraitExists,
     imageFile = $bindable<File | null>(null),
@@ -54,7 +52,6 @@
     { key: 'mental', label: 'Менталка' },
   ]
   const DOTS = Array.from({ length: 10 }, (_, index) => index + 1)
-  const locked = $derived(!!historySceneTitle)
 
   function getStatTone(value: number) {
     if (value <= 3) return 'low'
@@ -63,21 +60,11 @@
   }
 
   function setStat(key: StatKey, value: number) {
-    if (locked || stats[key] === value) return
+    if (stats[key] === value) return
     stats = { ...stats, [key]: value }
     onStatChange()
   }
 </script>
-
-{#if locked}
-  <p class="scene-editor-notice is-info" data-testid="scene-editor-history-lock">
-    <SceneEditorIcon name="lock" />
-    <span>
-      Портрет, ФИО, кличка и показатели не правятся: NPC есть в завершённой сцене «{historySceneTitle}». Заметки править
-      можно.
-    </span>
-  </p>
-{/if}
 
 <div class="scene-editor-block scene-editor-npc-form-top">
   <div class="scene-editor-npc-form-portrait">
@@ -91,7 +78,7 @@
       aspectRatio="64 / 84"
       width="148px"
       bind:file={imageFile}
-      disabled={!isPersisted || locked || imageBusy}
+      disabled={!isPersisted || imageBusy}
       isLoading={imageBusy}
       errorMessage={imageError}
       onFileSelect={onPortraitSelect}
@@ -107,7 +94,6 @@
         data-testid="scene-editor-title-input"
         bind:value={title}
         placeholder="ФИО NPC"
-        disabled={locked}
         aria-invalid={titleError}
         oninput={onFieldInput}
         onblur={onFieldBlur}
@@ -121,7 +107,6 @@
         data-testid="scene-editor-alias-input"
         bind:value={alias}
         placeholder="Если ФИО неизвестно"
-        disabled={locked}
         aria-invalid={titleError}
         oninput={onFieldInput}
         onblur={onFieldBlur}
@@ -134,7 +119,6 @@
         data-testid="scene-editor-occupation-input"
         bind:value={occupation}
         placeholder="Например, смотритель"
-        disabled={locked}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
@@ -162,7 +146,6 @@
                   aria-label="{stat.label}: {dot}"
                   aria-pressed={dot === stats[stat.key]}
                   title="{dot} из 10"
-                  disabled={locked}
                   onclick={() => setStat(stat.key, dot)}
                 ></button>
               {/each}

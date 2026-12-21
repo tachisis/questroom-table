@@ -107,6 +107,26 @@ begin
     raise exception 'Cleared the only name of an NPC';
   exception when check_violation then null;
   end;
+
+  -- A completed scene keeps its own copy: its NPC, location and portrait file stay editable
+  if not exists(select from public.scenes where status='active') then
+    insert into public.locations(title) values ('History test') returning id into location_key;
+    insert into public.scenes(location_id,title) values (location_key,'History test') returning id into scene_key;
+    npc := (public.save_scene_editor_npc(null,'Old name','','',10::smallint,10::smallint,10::smallint,10::smallint)->>'id')::uuid;
+    update public.npcs set portrait_path='npcs/'||npc||'-old.jpg' where id=npc;
+    insert into public.scene_npcs(scene_id,npc_id) values (scene_key,npc);
+    perform public.start_scene(scene_key);
+    perform public.complete_active_scene();
+    perform public.save_scene_editor_npc(npc,'New name','Nick','',5::smallint,5::smallint,5::smallint,5::smallint);
+    update public.locations set title='History renamed' where id=location_key;
+    assert found;
+    update public.npcs set portrait_path='npcs/'||npc||'-new.jpg' where id=npc;
+    assert found;
+    assert (select snapshot #>> '{npcs,0,npc,name}' from public.scene_history_snapshots where scene_id=scene_key)='Old name';
+    assert (select snapshot #>> '{location,title}' from public.scene_history_snapshots where scene_id=scene_key)='History test';
+    assert public.can_read_questroom_asset('portraits','npcs/'||npc||'-old.jpg');
+    assert not public.can_delete_questroom_asset('portraits','npcs/'||npc||'-old.jpg');
+  end if;
 end;
 $$;
 rollback;

@@ -48,6 +48,7 @@ interface MockState {
     created_at: string
   }[]
   sceneNpcs: { scene_id: string; npc_id: string }[]
+  snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
   photoPatches: number
   photoPatchDelayMs: number
   uploadedPaths: string[]
@@ -122,6 +123,7 @@ function createMockState(): MockState {
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
     photos: [],
     sceneNpcs: [],
+    snapshots: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
     uploadedPaths: [],
@@ -166,7 +168,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'npc_notes') return json(state.npcNotes)
       if (path === 'scenes') return json(state.scenes)
       if (path === 'scene_master_notes') return json(state.sceneNotes)
-      if (path === 'scene_history_snapshots') return json([])
+      if (path === 'scene_history_snapshots') return json(state.snapshots)
       if (path === 'scene_photos') return json(state.photos)
       if (path === 'scene_npcs') return json(state.sceneNpcs)
     }
@@ -474,6 +476,36 @@ test('несохранённые правки защищены вопросом 
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   await asMaster.locator('a[href="#/table"]').first().click()
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
+})
+
+test('NPC из завершённой сцены правится, а история показывает его снимок', async ({ asMaster }) => {
+  const state = createMockState()
+  state.sceneNpcs.push({ scene_id: 'scene-2', npc_id: 'npc-1' })
+  state.snapshots.push({
+    scene_id: 'scene-2',
+    created_at: new Date().toISOString(),
+    snapshot: {
+      location: { id: 'loc-2', title: 'Старый пирс' },
+      selected_map: null,
+      npcs: [{ npc_id: 'npc-1', npc: { id: 'npc-1', name: 'Сторож тогда', alias: '', portrait_path: null } }],
+    },
+  })
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-1"]').click()
+  await expect(asMaster.getByTestId('scene-editor-title-input')).toBeEnabled()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сторож теперь')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.find((npc) => npc.id === 'npc-1')?.name).toBe('Сторож теперь')
+
+  await asMaster.getByTestId('scene-editor-tab-history').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-2"]').click()
+  await expect(asMaster.locator('[data-testid="scene-editor-history-npc"][data-npc-id="npc-1"]')).toContainText(
+    'Сторож тогда',
+  )
 })
 
 test('восстановление сцены сбрасывает поиск истории и оставляет сцену видимой в списке', async ({ asMaster }) => {
