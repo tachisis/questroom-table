@@ -290,7 +290,7 @@
         src={portraits[c.portrait_path]}
         alt={characterDisplayName(c)}
       />
-    {:else}<svg viewBox="0 0 120 120" aria-hidden="true">
+    {:else}<svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <circle cx="60" cy="42" r="24" /><path d="M10 120 Q12 74 60 74 Q108 74 110 120Z" />
       </svg>{/if}
   </div>
@@ -434,8 +434,9 @@
             <label>Описание роли в игре<input bind:value={draft.role_description} /></label>
             <ImageUpload
               label="Фотография"
-              helperText="Выберите фото или перетащите сюда"
-              aspectRatio="4 / 3"
+              helperText="Выбери фото или перетащи сюда"
+              aspectRatio="3 / 4"
+              width="180px"
               disabled={busy}
               bind:file
               imageSrc={draft.portrait_path ? portraits[draft.portrait_path] : null}
@@ -532,15 +533,18 @@
           </fieldset>
         </form>
       {:else if current}
+        <div class="character-dossier-intro">
+          <dl>
+            <dt>ФИО</dt>
+            <dd>{current.name || '—'}</dd>
+            <dt>Кличка</dt>
+            <dd>{current.alias || '—'}</dd>
+            <dt>Описание роли в игре</dt>
+            <dd>{current.role_description || '—'}</dd>
+          </dl>
+          {@render portrait(current)}
+        </div>
         <dl>
-          <dt>ФИО</dt>
-          <dd>{current.name || '—'}</dd>
-          <dt>Кличка</dt>
-          <dd>{current.alias || '—'}</dd>
-          <dt>Описание роли в игре</dt>
-          <dd>{current.role_description || '—'}</dd>
-          <dt>Фотография</dt>
-          <dd>{@render portrait(current)}</dd>
           <dt>Возраст</dt>
           <dd>{current.age || '—'}</dd>
           <dt>Занятие</dt>

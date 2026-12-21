@@ -144,7 +144,7 @@
 
 .character-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 14px;
   align-items: stretch;
 }
@@ -178,7 +178,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 4/3;
+  aspect-ratio: 3 / 4;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: radial-gradient(ellipse, var(--surface-selected), var(--bg));
   border-radius: var(--radius-s);
@@ -204,6 +204,21 @@
   dd {
     margin: 4px 0 16px;
     white-space: pre-wrap;
+  }
+
+  .character-dossier-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: 16px;
+    align-items: start;
+
+    .character-portrait {
+      margin-bottom: 16px;
+    }
+
+    dl {
+      margin: 0;
+    }
   }
 
   fieldset,
