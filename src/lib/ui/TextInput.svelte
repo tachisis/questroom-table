@@ -64,7 +64,9 @@
     text-transform: uppercase;
   }
 
-  .text-input.is-title::placeholder {
+  /* The placeholder takes the input's baseline, so a smaller placeholder font sat low;
+     an empty title field uses the placeholder font itself */
+  .text-input.is-title:placeholder-shown {
     font: 400 14px/1.2 var(--font-text);
     letter-spacing: 0;
     text-transform: none;
