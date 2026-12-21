@@ -6,6 +6,8 @@ type Client = SupabaseClient<Database>
 export type CharacterSecret = { body: string; visibility: 'master' | 'all' | 'selected'; readers: string[] }
 export type Dossier = {
   id: string
+  // Derived from the dossier link: npc_id for an NPC, profile_id for a player card
+  kind: 'npc' | 'player'
   npc_id: string | null
   profile_id: string | null
   name: string
@@ -22,12 +24,14 @@ export type Dossier = {
 export async function listCharacters(client: Client) {
   const { data, error } = await client.rpc('list_character_dossiers')
   if (error) throw toAppError(error)
-  return (data as Dossier[]).sort(
-    (a, b) =>
-      Number(!!a.npc_id) - Number(!!b.npc_id) ||
-      (a.name || a.alias).localeCompare(b.name || b.alias, 'ru', { sensitivity: 'base' }) ||
-      a.id.localeCompare(b.id),
-  )
+  return (data as Omit<Dossier, 'kind'>[])
+    .map((row): Dossier => ({ ...row, kind: row.npc_id ? 'npc' : 'player' }))
+    .sort(
+      (a, b) =>
+        Number(a.kind === 'npc') - Number(b.kind === 'npc') ||
+        (a.name || a.alias).localeCompare(b.name || b.alias, 'ru', { sensitivity: 'base' }) ||
+        a.id.localeCompare(b.id),
+    )
 }
 export async function readCharacterSecrets(client: Client, id: string) {
   const { data, error } = await client.rpc('read_character_secrets', { target: id })

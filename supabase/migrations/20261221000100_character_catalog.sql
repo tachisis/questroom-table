@@ -1,9 +1,8 @@
 create table public.character_dossiers (
   id uuid primary key default gen_random_uuid(),
   npc_id uuid unique references public.npcs on delete cascade,
-  profile_id text unique references public.characters(profile_id) on delete cascade,
+  profile_id text unique references public.profiles on delete cascade,
   alias text not null default '',
-  alias_only boolean not null default false,
   role_description text not null default '',
   age text not null default '' check (age ~ '^([0-9]+|неизвестен)?$'),
   status text not null default 'unknown' check (status in ('alive','dead','unknown')),
@@ -28,9 +27,10 @@ create table public.character_secrets (
 create index character_secrets_dossier on public.character_secrets(dossier_id);
 create table public.character_secret_readers (
   secret_id uuid references public.character_secrets on delete cascade,
-  profile_id text references public.characters(profile_id) on delete cascade,
+  profile_id text references public.profiles on delete cascade,
   primary key(secret_id,profile_id)
 );
+create index character_secret_readers_profile on public.character_secret_readers(profile_id);
 -- Only the recipient sees their refresh signal. No secret identifiers are published.
 create table public.character_refresh (
   recipient text primary key references public.profiles on delete cascade,
@@ -45,12 +45,74 @@ alter table public.character_refresh enable row level security;
 revoke all on public.character_dossiers, public.character_relations, public.character_secrets,
   public.character_secret_readers, public.character_refresh from public, anon, authenticated;
 grant select on public.character_refresh to authenticated;
+-- Public dossier fields: the biography and alias are open to every participant.
+grant select on public.character_dossiers to authenticated;
+create policy character_dossiers_read_participants on public.character_dossiers for select to authenticated
+using ((select public.current_profile_id()) is not null);
+-- The RPCs stay the only client path; the policies repeat their rule for direct reads.
+-- position is not granted: gaps in it would reveal hidden secrets.
+grant select (id, dossier_id, body, visibility) on public.character_secrets to authenticated;
+grant select on public.character_secret_readers to authenticated;
+-- Security definer: a player may not read character_secret_readers, even their own rows
+create function public.is_character_secret_reader(p_secret_id uuid) returns boolean language sql stable security definer
+set search_path = pg_catalog, public as $$
+  select exists (
+    select 1 from public.character_secret_readers r
+    where r.secret_id = p_secret_id and r.profile_id = public.current_profile_id()
+  );
+$$;
+revoke all on function public.is_character_secret_reader(uuid) from public, anon;
+grant execute on function public.is_character_secret_reader(uuid) to authenticated;
+create policy character_secrets_read_allowed on public.character_secrets for select to authenticated
+using (
+  (select public.is_master())
+  or visibility = 'all'
+  or (visibility = 'selected' and public.is_character_secret_reader(id))
+);
+create policy character_secret_readers_read_master on public.character_secret_readers for select to authenticated
+using ((select public.is_master()));
+
+-- Player cards come from profiles and the table state: the catalog cannot delete them, nor can the API.
+drop policy characters_write_master on public.characters;
+revoke delete on public.characters from authenticated;
+create policy characters_insert_master on public.characters for insert to authenticated
+with check ((select public.is_master()));
+create policy characters_update_master on public.characters for update to authenticated
+using ((select public.is_master()))
+with check ((select public.is_master()));
 create policy own_character_refresh on public.character_refresh for select to authenticated
   using (recipient = (select public.current_profile_id()));
 alter publication supabase_realtime add table public.character_refresh;
 
 insert into public.character_dossiers(npc_id) select id from public.npcs on conflict do nothing;
 insert into public.character_dossiers(profile_id) select profile_id from public.characters on conflict do nothing;
+
+-- PostgREST computed fields (select=*,alias): the scene editor and the table show the alias
+-- when the full name is empty.
+create function public.alias(public.npcs) returns text language sql stable security definer
+set search_path = pg_catalog, public as $$
+  select coalesce((select d.alias from public.character_dossiers d where d.npc_id = $1.id), '');
+$$;
+create function public.alias(public.characters) returns text language sql stable security definer
+set search_path = pg_catalog, public as $$
+  select coalesce((select d.alias from public.character_dossiers d where d.profile_id = $1.profile_id), '');
+$$;
+
+-- An NPC needs a full name or an alias. The save RPCs check the pair themselves and put the id
+-- of the NPC whose alias they are about to store in questroom.npc_with_alias: on insert the
+-- dossier row does not exist yet. They clear it before returning.
+create function public.check_npc_name() returns trigger language plpgsql security definer
+set search_path = pg_catalog, public as $$
+begin
+  if btrim(new.name) = '' and coalesce(current_setting('questroom.npc_with_alias', true), '') <> new.id::text
+    and not exists (select from public.character_dossiers d where d.npc_id = new.id and btrim(d.alias) <> '') then
+    raise exception 'Missing character name' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger npcs_check_name before insert or update of name on public.npcs
+for each row execute function public.check_npc_name();
 
 create function public.sync_character_dossier() returns trigger language plpgsql security definer
 set search_path = pg_catalog, public as $$
@@ -84,7 +146,7 @@ create function public.list_character_dossiers() returns jsonb language sql stab
 set search_path = pg_catalog, public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',d.id,'npc_id',d.npc_id,'profile_id',d.profile_id,
-    'name',case when d.alias_only and coalesce(n.name,c.name)=d.alias then '' else coalesce(n.name,c.name) end,
+    'name',coalesce(n.name,c.name),
     'alias',d.alias,'occupation',coalesce(n.occupation,c.occupation),'portrait_path',coalesce(n.portrait_path,c.portrait_path),
     'age',d.age,'status',d.status,'role_description',d.role_description,'biography',d.biography,
     'in_scene',public.is_master() and exists(select from public.scene_npcs sn where sn.npc_id=d.npc_id),
@@ -113,7 +175,6 @@ declare
   d public.character_dossiers;
   full_name text := regexp_replace(payload->>'name','^[[:space:]]+|[[:space:]]+$','','g');
   nickname text := regexp_replace(payload->>'alias','^[[:space:]]+|[[:space:]]+$','','g');
-  display_name text := coalesce(nullif(full_name,''),nickname);
   photo text := payload->>'portrait_path';
   job text := payload->>'occupation';
   item jsonb;
@@ -124,32 +185,44 @@ declare
   linked uuid[];
 begin
   if not public.is_master() then raise insufficient_privilege; end if;
-  if coalesce(display_name,'')='' then raise exception 'Missing character name'; end if;
+  if coalesce(full_name,'')='' and coalesce(nickname,'')='' then
+    raise exception 'Missing character name' using errcode = '23514';
+  end if;
+  full_name := coalesce(full_name,'');
+  nickname := coalesce(nickname,'');
   if payload->>'id' is null then
+    perform set_config('questroom.npc_with_alias', case when nickname <> '' then payload->>'npc_id' else '' end, true);
     insert into public.npcs(id,name,occupation,portrait_path)
-      values((payload->>'npc_id')::uuid,display_name,job,photo);
+      values((payload->>'npc_id')::uuid,full_name,job,photo);
     select * into strict d from public.character_dossiers where npc_id=(payload->>'npc_id')::uuid;
   else
     select * into strict d from public.character_dossiers where id=(payload->>'id')::uuid for update;
+    perform set_config('questroom.npc_with_alias', case when nickname <> '' then d.npc_id::text else '' end, true);
     if d.npc_id is not null then
       if exists(select from public.scene_npcs sn join public.scenes sc on sc.id=sn.scene_id
         join public.npcs n on n.id=sn.npc_id where n.id=d.npc_id and sc.status='completed'
-        and (n.name,n.occupation,n.portrait_path) is distinct from (display_name,job,photo)) then
+        and (n.name,n.occupation,n.portrait_path) is distinct from (full_name,job,photo)) then
         raise exception 'NPC in history';
       end if;
-      update public.npcs set name=display_name,occupation=job,portrait_path=photo
-        where id=d.npc_id and (name,occupation,portrait_path) is distinct from (display_name,job,photo);
+      update public.npcs set name=full_name,occupation=job,portrait_path=photo
+        where id=d.npc_id and (name,occupation,portrait_path) is distinct from (full_name,job,photo);
     else
-      update public.characters set name=display_name,occupation=job,portrait_path=photo
-        where profile_id=d.profile_id and (name,occupation,portrait_path) is distinct from (display_name,job,photo);
+      update public.characters set name=full_name,occupation=job,portrait_path=photo
+        where profile_id=d.profile_id and (name,occupation,portrait_path) is distinct from (full_name,job,photo);
     end if;
   end if;
-  update public.character_dossiers set alias=nickname,alias_only=full_name='',role_description=payload->>'role_description',
+  update public.character_dossiers set alias=nickname,role_description=payload->>'role_description',
     age=payload->>'age',status=payload->>'status',biography=payload->>'biography',updated_at=now()
-    where id=d.id and (alias,alias_only,role_description,age,status,biography) is distinct from
-      (nickname,full_name='',payload->>'role_description',payload->>'age',payload->>'status',payload->>'biography');
+    where id=d.id and (alias,role_description,age,status,biography) is distinct from
+      (nickname,payload->>'role_description',payload->>'age',payload->>'status',payload->>'biography');
   if found then update public.character_refresh set revision=gen_random_uuid(); end if;
+  if d.alias is distinct from nickname then
+    -- The scene editor and the table listen to their own tables: touch the row so they reread the alias.
+    update public.npcs set updated_at=now() where id=d.npc_id;
+    update public.characters set updated_at=now() where profile_id=d.profile_id;
+  end if;
 
+  perform set_config('questroom.npc_with_alias', '', true);
   linked := array(select value::uuid from jsonb_array_elements_text(payload->'relations') order by 1);
   if linked <> array(select case when first_id=d.id then second_id else first_id end
     from public.character_relations where d.id in(first_id,second_id) order by 1) then
@@ -171,8 +244,15 @@ begin
       insert into public.character_secrets(dossier_id,body,visibility,position)
         values(d.id,item->>'body',item->>'visibility',sequence_number) returning id into secret_id_new;
       if item->>'visibility'='selected' then
-        insert into public.character_secret_readers select secret_id_new,value from jsonb_array_elements_text(item->'readers');
+        insert into public.character_secret_readers
+          select distinct secret_id_new, c.profile_id
+          from jsonb_array_elements_text(item->'readers') r join public.characters c on c.profile_id = r.value
+          where c.profile_id <> 'master';
         if not found then raise exception 'Missing secret recipients'; end if;
+        if exists (select from jsonb_array_elements_text(item->'readers') r
+          where r.value = 'master' or not exists (select from public.characters c where c.profile_id = r.value)) then
+          raise exception 'Unknown secret recipient';
+        end if;
       end if;
     end loop;
     update public.character_refresh set revision=gen_random_uuid()
@@ -187,10 +267,54 @@ begin
 end;
 $$;
 
+-- The scene editor saves the NPC and its dossier alias together, so "full name or alias" holds
+-- in one transaction. Same history rule as npcs_update_without_history.
+create function public.save_scene_editor_npc(
+  p_id uuid, p_name text, p_alias text, p_occupation text,
+  p_sleep smallint, p_hunger smallint, p_physical smallint, p_mental smallint
+) returns jsonb language plpgsql security definer
+set search_path = pg_catalog, public as $$
+declare
+  full_name text := btrim(coalesce(p_name, ''));
+  nickname text := btrim(coalesce(p_alias, ''));
+  npc_key uuid := coalesce(p_id, gen_random_uuid());
+  saved public.npcs;
+begin
+  if not public.is_master() then raise insufficient_privilege; end if;
+  if full_name = '' and nickname = '' then
+    raise exception 'Missing character name' using errcode = '23514';
+  end if;
+  perform set_config('questroom.npc_with_alias', case when nickname <> '' then npc_key::text else '' end, true);
+  if p_id is null then
+    insert into public.npcs(id, name, occupation, sleep, hunger, physical, mental)
+      values (npc_key, full_name, btrim(coalesce(p_occupation, '')), p_sleep, p_hunger, p_physical, p_mental)
+      returning * into saved;
+  else
+    if exists (select from public.scene_npcs sn join public.scenes s on s.id = sn.scene_id
+      where sn.npc_id = p_id and s.status = 'completed') then
+      raise exception 'NPC in history' using errcode = '42501';
+    end if;
+    update public.npcs set name = full_name, occupation = btrim(coalesce(p_occupation, '')),
+      sleep = p_sleep, hunger = p_hunger, physical = p_physical, mental = p_mental
+      where id = p_id returning * into saved;
+    if not found then raise exception 'NPC not found' using errcode = 'P0002'; end if;
+  end if;
+  perform set_config('questroom.npc_with_alias', '', true);
+  update public.character_dossiers set alias = nickname, updated_at = now()
+    where npc_id = saved.id and alias is distinct from nickname;
+  if found then update public.character_refresh set revision = gen_random_uuid(); end if;
+  return to_jsonb(saved) || jsonb_build_object('alias', nickname);
+end;
+$$;
+
 revoke all on function public.sync_character_dossier(),public.list_character_dossiers(),
-  public.read_character_secrets(uuid),public.save_character_dossier(jsonb) from public,anon,authenticated;
+  public.read_character_secrets(uuid),public.save_character_dossier(jsonb),
+  public.save_scene_editor_npc(uuid,text,text,text,smallint,smallint,smallint,smallint),
+  public.check_npc_name(),public.alias(public.npcs),public.alias(public.characters) from public,anon,authenticated;
 grant execute on function public.list_character_dossiers(),public.read_character_secrets(uuid),
-  public.save_character_dossier(jsonb) to authenticated;
+  public.save_character_dossier(jsonb),
+  public.save_scene_editor_npc(uuid,text,text,text,smallint,smallint,smallint,smallint),
+  public.alias(public.npcs),public.alias(public.characters) to authenticated;
 
 create or replace function public.can_read_questroom_asset(p_bucket_id text, p_name text)
 returns boolean

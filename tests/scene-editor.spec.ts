@@ -14,6 +14,7 @@ interface MockState {
   npcs: {
     id: string
     name: string
+    alias: string
     occupation: string
     portrait_path: string | null
     sleep: number
@@ -80,6 +81,7 @@ function createMockState(): MockState {
       {
         id: 'npc-1',
         name: 'Сторож',
+        alias: '',
         occupation: 'Смотритель',
         portrait_path: null,
         sleep: 8,
@@ -216,22 +218,26 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json(created, 201)
     }
 
-    if (path === 'npcs' && method === 'POST') {
-      const body = request.postDataJSON() as Partial<MockState['npcs'][number]>
-      const created = {
-        id: `npc-${Date.now()}`,
-        name: body.name ?? 'NPC',
-        occupation: body.occupation ?? '',
-        portrait_path: null,
-        sleep: body.sleep ?? 10,
-        hunger: body.hunger ?? 10,
-        physical: body.physical ?? 10,
-        mental: body.mental ?? 10,
-        created_at: new Date().toISOString(),
+    if (path === 'rpc/save_scene_editor_npc' && method === 'POST') {
+      const body = request.postDataJSON() as Record<string, string | number | null>
+      if (!String(body.p_name).trim() && !String(body.p_alias).trim()) {
+        return json({ code: '23514', message: 'Missing character name' }, 400)
+      }
+      const values = {
+        name: String(body.p_name),
+        alias: String(body.p_alias),
+        occupation: String(body.p_occupation),
+        sleep: Number(body.p_sleep),
+        hunger: Number(body.p_hunger),
+        physical: Number(body.p_physical),
+        mental: Number(body.p_mental),
         updated_at: new Date().toISOString(),
       }
+      const existing = state.npcs.find((npc) => npc.id === body.p_id)
+      if (existing) return json(Object.assign(existing, values))
+      const created = { id: `npc-${Date.now()}`, portrait_path: null, created_at: values.updated_at, ...values }
       state.npcs.push(created)
-      return json(created, 201)
+      return json(created)
     }
 
     if (path === 'scene_photos' && method === 'PATCH') {
@@ -357,6 +363,22 @@ test('показатели NPC выставляются точками от 1 д
   await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
   expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
+})
+
+test('NPC сохраняется с одной кличкой, а без ФИО и клички — нет', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('   ')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toBeDisabled()
+
+  await asMaster.getByTestId('scene-editor-alias-input').fill('Шрам')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.find((npc) => npc.alias === 'Шрам')).toMatchObject({ name: '' })
 })
 
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {

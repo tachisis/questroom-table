@@ -6,6 +6,7 @@
   type StatKey = keyof NpcStats
   interface Props {
     title: string
+    alias: string
     occupation: string
     masterNotes: string
     stats: NpcStats
@@ -26,6 +27,7 @@
   }
   let {
     title = $bindable(''),
+    alias = $bindable(''),
     occupation = $bindable(''),
     masterNotes = $bindable(''),
     stats = $bindable<NpcStats>(),
@@ -71,7 +73,8 @@
   <p class="scene-editor-notice is-info" data-testid="scene-editor-history-lock">
     <SceneEditorIcon name="lock" />
     <span>
-      Портрет, имя и показатели не правятся: NPC есть в завершённой сцене «{historySceneTitle}». Заметки править можно.
+      Портрет, ФИО, кличка и показатели не правятся: NPC есть в завершённой сцене «{historySceneTitle}». Заметки править
+      можно.
     </span>
   </p>
 {/if}
@@ -84,7 +87,7 @@
       testId="scene-editor-npc-portrait-upload"
       imageSrc={portraitPreviewUrl}
       hasImage={portraitExists}
-      imageAlt={title ? `Портрет: ${title}` : 'Портрет NPC'}
+      imageAlt={title || alias ? `Портрет: ${title.trim() || alias.trim()}` : 'Портрет NPC'}
       aspectRatio="64 / 84"
       width="148px"
       bind:file={imageFile}
@@ -97,13 +100,27 @@
   </div>
   <div class="scene-editor-npc-form-fields">
     <label class="scene-editor-field">
-      <span class="scene-editor-label"><span>Имя</span><span>{usageLine}</span></span>
+      <span class="scene-editor-label"><span>ФИО</span><span>{usageLine}</span></span>
       <input
         class="scene-editor-input is-title"
         class:is-error={titleError}
         data-testid="scene-editor-title-input"
         bind:value={title}
-        placeholder="Имя NPC"
+        placeholder="ФИО NPC"
+        disabled={locked}
+        aria-invalid={titleError}
+        oninput={onFieldInput}
+        onblur={onFieldBlur}
+      />
+    </label>
+    <label class="scene-editor-field">
+      <span class="scene-editor-label"><span>Кличка</span><span>нужно ФИО или кличка</span></span>
+      <input
+        class="scene-editor-input"
+        class:is-error={titleError}
+        data-testid="scene-editor-alias-input"
+        bind:value={alias}
+        placeholder="Если ФИО неизвестно"
         disabled={locked}
         aria-invalid={titleError}
         oninput={onFieldInput}

@@ -8,6 +8,7 @@
   import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -17,7 +18,6 @@
     addSceneEditorSceneNpc,
     createSceneEditorLocation,
     createSceneEditorMap,
-    createSceneEditorNpc,
     createSceneEditorPhoto,
     createSceneEditorScene,
     deleteSceneEditorLocation,
@@ -36,6 +36,7 @@
     updateSceneEditorLocation,
     updateSceneEditorMap,
     updateSceneEditorNpc,
+    saveSceneEditorNpc,
     updateSceneEditorPhoto,
     updateSceneEditorScene,
     uploadSceneEditorAsset,
@@ -71,6 +72,7 @@
 
   interface FormSnapshot {
     title: string
+    alias: string
     occupation: string
     sceneLineText: string
     masterNotes: string
@@ -101,6 +103,7 @@
   }
   const FIELD_NAMES: Record<keyof FormSnapshot, string> = {
     title: 'название',
+    alias: 'кличка',
     occupation: 'род занятий',
     sceneLineText: 'строка сцены',
     masterNotes: 'заметки мастера',
@@ -117,6 +120,7 @@
   let searchQuery = $state('')
   let locationFilter = $state('')
   let title = $state('')
+  let alias = $state('')
   let occupation = $state('')
   let sceneLineText = $state('')
   let masterNotes = $state('')
@@ -180,8 +184,10 @@
     return !areSnapshotsEqual(captureSnapshot(), savedSnapshot)
   })
   const hasUnsavedWork = $derived(isDirty || saving || saveError || imageUploadBusy)
+  // An NPC needs a full name or an alias, everything else needs a title
+  const hasTitle = $derived(!!title.trim() || (selectedTab === 'npcs' && !!alias.trim()))
   const canSave = $derived(
-    formOpen && !readOnly && !!title.trim() && (selectedTab !== 'scenes' || !!locationId) && npcStatsValid,
+    formOpen && !readOnly && hasTitle && (selectedTab !== 'scenes' || !!locationId) && npcStatsValid,
   )
   const locationOptions = $derived(
     (data?.locations ?? []).map((location) => ({ id: location.id, title: location.title })),
@@ -215,7 +221,7 @@
     if (selectedTab === 'npcs') {
       return source.npcs.map((npc) => ({
         id: npc.id,
-        title: npc.name,
+        title: npcDisplayName(npc),
         meta: npc.occupation,
         when: '',
         live: !!activeScene && source.sceneNpcs.some((row) => row.npc_id === npc.id && row.scene_id === activeScene.id),
@@ -309,7 +315,7 @@
   const npcOptions = $derived<NpcOption[]>(
     (data?.npcs ?? []).map((npc) => ({
       id: npc.id,
-      name: npc.name,
+      name: npcDisplayName(npc),
       occupation: npc.occupation,
       portraitUrl: npc.portrait_path ? (assetPreviewUrls[`portraits:${npc.portrait_path}`] ?? null) : null,
       selected: sceneNpcIds.has(npc.id),
@@ -440,7 +446,9 @@
       if (key === 'stats') return JSON.stringify(current.stats) !== JSON.stringify(savedSnapshot?.stats)
       const before = savedSnapshot?.[key] as string
       const after = current[key] as string
-      return key === 'title' || key === 'occupation' ? before.trim() !== after.trim() : before !== after
+      return key === 'title' || key === 'alias' || key === 'occupation'
+        ? before.trim() !== after.trim()
+        : before !== after
     })
     return changes.map((key) => FIELD_NAMES[key])
   })
@@ -476,7 +484,7 @@
       mapLabel: scene ? (data.maps.find((map) => map.id === scene.selected_map_id)?.label ?? '') : '',
       visiblePhotos: photos.filter((photo) => !photo.hidden).length,
       totalPhotos: photos.length,
-      npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map((npc) => npc.name),
+      npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map(npcDisplayName),
       editingActive: !!scene && selectedTab === 'scenes' && selectedId === scene.id,
     })
   })
@@ -586,6 +594,7 @@
   function captureSnapshot(): FormSnapshot {
     return {
       title,
+      alias,
       occupation,
       sceneLineText,
       masterNotes,
@@ -599,6 +608,7 @@
   function areSnapshotsEqual(a: FormSnapshot, b: FormSnapshot): boolean {
     return (
       a.title.trim() === b.title.trim() &&
+      a.alias.trim() === b.alias.trim() &&
       a.occupation.trim() === b.occupation.trim() &&
       a.sceneLineText === b.sceneLineText &&
       a.masterNotes === b.masterNotes &&
@@ -654,7 +664,7 @@
     const next = data.npcs.some((item) => item.id === npc.id)
       ? data.npcs.map((item) => (item.id === npc.id ? npc : item))
       : [...data.npcs, npc]
-    next.sort((a, b) => a.name.localeCompare(b.name))
+    next.sort((a, b) => npcDisplayName(a).localeCompare(npcDisplayName(b), 'ru'))
     data = { ...data, npcs: next }
   }
 
@@ -984,6 +994,7 @@
 
   function clearFields() {
     title = ''
+    alias = ''
     occupation = ''
     sceneLineText = ''
     masterNotes = ''
@@ -1003,6 +1014,7 @@
       const location = source.locations.find((item) => item.id === id)
       if (!location) return
       title = location.title
+      alias = ''
       occupation = ''
       sceneLineText = ''
       masterNotes = ''
@@ -1014,6 +1026,7 @@
       const npc = source.npcs.find((item) => item.id === id)
       if (!npc) return
       title = npc.name
+      alias = npc.alias
       occupation = npc.occupation
       sceneLineText = ''
       masterNotes = source.npcNotes.get(id) ?? ''
@@ -1025,6 +1038,7 @@
       const scene = source.scenes.find((item) => item.id === id)
       if (!scene) return
       title = scene.title
+      alias = ''
       occupation = ''
       locationId = scene.location_id
       selectedMapId = scene.selected_map_id ?? ''
@@ -1165,6 +1179,7 @@
         selectedId === null ||
         !prev ||
         snapshot.title.trim() !== prev.title.trim() ||
+        snapshot.alias.trim() !== prev.alias.trim() ||
         snapshot.occupation.trim() !== prev.occupation.trim() ||
         snapshot.stats.sleep !== prev.stats.sleep ||
         snapshot.stats.hunger !== prev.stats.hunger ||
@@ -1175,20 +1190,19 @@
 
       if (entityChanged) {
         const wasNew = selectedId === null
-        const values = {
+        const saved = await saveSceneEditorNpc(supabase, selectedId, {
           name: snapshot.title.trim(),
+          alias: snapshot.alias.trim(),
           occupation: snapshot.occupation.trim(),
           ...snapshot.stats,
-        }
-        const saved = selectedId
-          ? await updateSceneEditorNpc(supabase, selectedId, values)
-          : await createSceneEditorNpc(supabase, values)
+        })
         selectedId = saved.id
         draftOpen = false
         upsertNpcInData(saved)
         savedSnapshot = {
           ...(savedSnapshot ?? snapshot),
           title: saved.name,
+          alias: saved.alias,
           occupation: saved.occupation,
           stats: { sleep: saved.sleep, hunger: saved.hunger, physical: saved.physical, mental: saved.mental },
           masterNotes: wasNew ? '' : (prev?.masterNotes ?? ''),
@@ -1293,8 +1307,9 @@
     clearAutosaveTimer()
     if (!formOpen || readOnly) return true
     if (!canSave) {
-      if (!title.trim()) {
-        errorMessage = selectedTab === 'npcs' ? 'Укажи имя NPC перед сохранением.' : 'Укажи название перед сохранением.'
+      if (!hasTitle) {
+        errorMessage =
+          selectedTab === 'npcs' ? 'Укажи ФИО или кличку NPC перед сохранением.' : 'Укажи название перед сохранением.'
         titleError = true
       } else if (selectedTab === 'scenes' && !locationId) errorMessage = 'Сначала создай или выбери локацию.'
       else if (selectedTab === 'npcs' && !npcStatsValid) {
@@ -1321,7 +1336,7 @@
   function handleFieldInput() {
     clearAutosaveTimer()
     saveError = false
-    if (title.trim()) titleError = false
+    if (hasTitle) titleError = false
     errorMessage = ''
     if (!isDirty) {
       if (!saving) saveStatus = 'Все изменения сохранены'
@@ -1581,6 +1596,7 @@
     {:else if formOpen && selectedTab === 'npcs'}
       <SceneEditorNpcForm
         bind:title
+        bind:alias
         bind:occupation
         bind:masterNotes
         bind:stats

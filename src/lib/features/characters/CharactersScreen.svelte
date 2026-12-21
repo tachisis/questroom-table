@@ -13,7 +13,11 @@
     type Dossier,
     type CharacterSecret,
   } from '../../repositories/characters.ts'
+  import DialogPanel from '../../ui/DialogPanel.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
+  import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { characterDisplayName } from './display-name.ts'
   import { prepareImage } from '../scene-editor/image-processing.ts'
   import './characters.css'
 
@@ -22,6 +26,7 @@
   const statuses = { alive: 'Жив', dead: 'Мёртв', unknown: 'Неизвестно' }
   const categories = { npc: 'NPC', alive: 'Живые', dead: 'Мёртвые', unknown: 'Неизвестно' }
   const filters = Object.keys(categories) as (keyof typeof categories)[]
+  const DELETE_CONFIRM_MS = 4000
   let catalog = $state<Dossier[]>([])
   let active = $state<string[]>([])
   let query = $state('')
@@ -36,6 +41,10 @@
   let busy = $state(false)
   let loading = $state(true)
   let ready = $state(false)
+  // Navigation waiting for the master to confirm that unsaved edits may be dropped
+  let leaveRequest = $state<(() => void) | null>(null)
+  let deleteArmed = $state(false)
+  let deleteArmTimer: ReturnType<typeof setTimeout> | undefined
   let originalSecrets: CharacterSecret[] = []
   let initial = ''
   let version = 0
@@ -48,18 +57,29 @@
     return !!search && [c.name, c.alias].some((v) => v.toLocaleLowerCase('ru') === search)
   }
   function belongs(c: Dossier, key: string) {
-    return key === 'npc' ? !!c.npc_id : c.status === key
+    return key === 'npc' ? c.kind === 'npc' : c.status === key
   }
-  const filtered = $derived(catalog.filter((c) => c.id === pinned || active.every((k) => belongs(c, k))))
+  // «NPC» narrows the result; the status filters add up: «Живые» + «Мёртвые» shows both
+  function passesFilters(c: Dossier) {
+    if (active.includes('npc') && c.kind !== 'npc') return false
+    const statuses = active.filter((key) => key !== 'npc')
+    return !statuses.length || statuses.includes(c.status)
+  }
+  const filtered = $derived(catalog.filter((c) => c.id === pinned || passesFilters(c)))
   const hits = $derived(filtered.filter(matches))
   const visible = $derived([...hits, ...filtered.filter((c) => !matches(c))])
-  function allowLeave() {
-    return (
-      !busy &&
-      (!draft ||
-        (!file && JSON.stringify([draft, entries]) === initial) ||
-        confirm('Отменить несохранённые изменения?'))
-    )
+  const dirty = $derived(!!draft && (!!file || JSON.stringify([draft, entries]) !== initial))
+  // Runs proceed now, or after the master agrees to drop unsaved edits
+  function guardLeave(proceed: () => void) {
+    if (busy) return
+    if (dirty) leaveRequest = proceed
+    else proceed()
+  }
+  function discardAndLeave() {
+    const proceed = leaveRequest
+    leaveRequest = null
+    closeForm()
+    proceed?.()
   }
   function closeForm() {
     draft = null
@@ -67,23 +87,41 @@
     entries = []
     relationQuery = ''
     error = ''
+    disarmDelete()
+  }
+  function disarmDelete() {
+    clearTimeout(deleteArmTimer)
+    deleteArmTimer = undefined
+    deleteArmed = false
   }
   function selectCharacter(id: string) {
-    if (!allowLeave()) return
-    closeForm()
-    selected = id
-    void loadSecrets()
+    guardLeave(() => {
+      closeForm()
+      selected = id
+      void loadSecrets()
+    })
   }
   function applyFilters(key?: string) {
-    if (!allowLeave()) return
-    closeForm()
-    if (key === 'all') {
-      active = []
-      query = ''
-    } else if (key) active = active.includes(key) ? active.filter((k) => k !== key) : [...active, key]
-    pinned = ''
-    if (search || !key || !filtered.some((c) => c.id === selected)) selected = hits.length === 1 ? hits[0].id : ''
-    void loadSecrets()
+    guardLeave(() => {
+      const hadSearch = !!search
+      const before = selected
+      closeForm()
+      if (key === 'all') {
+        active = []
+        query = ''
+      } else if (key) active = active.includes(key) ? active.filter((k) => k !== key) : [...active, key]
+      pinned = ''
+      if (!key) {
+        // The query changed: one match opens, several wait for a click, none or a cleared query closes
+        selected = hits.length === 1 ? hits[0].id : ''
+      } else if (key === 'all' && hadSearch) {
+        selected = ''
+      } else if (!(search ? hits : filtered).some((c) => c.id === selected)) {
+        // A filter changed: the dossier stays open while its card is still in the result
+        selected = hits.length === 1 ? hits[0].id : ''
+      }
+      if (selected !== before) void loadSecrets()
+    })
   }
   async function loadSecrets() {
     const token = ++request
@@ -141,7 +179,12 @@
   onMount(() => {
     window.addEventListener('offline', clearSecrets)
     window.addEventListener('focus', refreshCatalog)
-    router.setBeforeLeaveGuard(allowLeave)
+    router.setBeforeLeaveGuard((proceed) => {
+      if (busy) return false
+      if (!dirty) return true
+      leaveRequest = proceed
+      return false
+    })
     void refreshCatalog()
     const stop = watchCharacters(supabase, profileId, refreshCatalog)
     window.addEventListener('online', refreshCatalog)
@@ -154,16 +197,20 @@
       router.setBeforeLeaveGuard(null)
       window.removeEventListener('online', refreshCatalog)
       catalog = []
+      clearTimeout(deleteArmTimer)
       Object.values(portraits).forEach((url) => URL.revokeObjectURL(url))
     }
   })
   function editCharacter(c?: Dossier) {
-    if (!allowLeave()) return
+    guardLeave(() => openForm(c))
+  }
+  function openForm(c?: Dossier) {
     closeForm()
     draft = c
       ? $state.snapshot(c)
       : {
           id: '',
+          kind: 'npc',
           npc_id: crypto.randomUUID(),
           profile_id: null,
           name: '',
@@ -214,8 +261,15 @@
       busy = false
     }
   }
+  // Second press of the same button deletes, like everywhere else on the site
   async function removeCharacter() {
-    if (!current || busy || !confirm('Удалить NPC вместе со всеми связями и тайнами?')) return
+    if (!current || busy) return
+    if (!deleteArmed) {
+      deleteArmed = true
+      deleteArmTimer = setTimeout(disarmDelete, DELETE_CONFIRM_MS)
+      return
+    }
+    disarmDelete()
     busy = true
     try {
       const cleaned = await deleteCharacter(supabase, current)
@@ -233,7 +287,10 @@
 
 {#snippet portrait(c: Dossier)}
   <div class="character-portrait">
-    {#if c.portrait_path && portraits[c.portrait_path]}<img src={portraits[c.portrait_path]} alt={c.name || c.alias} />
+    {#if c.portrait_path && portraits[c.portrait_path]}<img
+        src={portraits[c.portrait_path]}
+        alt={characterDisplayName(c)}
+      />
     {:else}<svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="42" r="24" /><path d="M10 120 Q12 74 60 74 Q108 74 110 120Z" />
       </svg>{/if}
@@ -272,14 +329,14 @@
   <div class="character-list">
     <header>
       <h1>Досье / Список персонажей</h1>
-      {#if master}<button
-          class="character-action"
+      {#if master}<PrimaryButton
+          size="small"
           data-testid="character-add"
           disabled={busy || loading}
           onclick={() => editCharacter()}
         >
-          + Добавить
-        </button>{/if}
+          <span>+ Добавить</span>
+        </PrimaryButton>{/if}
     </header>
     {#if error}<div role="alert" data-testid="character-error">
         {error}
@@ -302,14 +359,14 @@
           data-testid="character-card"
           data-character-id={c.id}
           data-selected={selected === c.id}
-          class:is-selected={selected === c.id || matches(c)}
+          class:is-selected={selected === c.id}
           onclick={() => selectCharacter(c.id)}
         >
           {@render portrait(c)}
-          <strong>{c.name || c.alias}</strong>
+          <strong>{characterDisplayName(c)}</strong>
           {#if c.name && c.alias}<span>{c.alias}</span>{/if}
           <span>{c.role_description}</span>
-          <small>{c.npc_id ? 'NPC' : 'Игрок'}</small>
+          <small>{c.kind === 'npc' ? 'NPC' : 'Игрок'}</small>
         </button>
       {/each}
     </div>
@@ -322,9 +379,8 @@
           aria-label="Закрыть"
           data-testid="character-close"
           onclick={() => {
-            if (draft) {
-              if (allowLeave()) closeForm()
-            } else selectCharacter('')
+            if (draft) guardLeave(closeForm)
+            else selectCharacter('')
           }}
         >
           ×
@@ -359,7 +415,7 @@
               Возраст<input pattern="[0-9]+|неизвестен" placeholder="Число или неизвестен" bind:value={draft.age} />
             </label>
             <label>Занятие<input bind:value={draft.occupation} /></label>
-            <span>Тип · {draft.npc_id ? 'NPC' : 'Игрок'}</span>
+            <span>Тип · {draft.kind === 'npc' ? 'NPC' : 'Игрок'}</span>
             <label>
               Статус<select bind:value={draft.status}>
                 {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
@@ -382,7 +438,7 @@
                           ? [...draft.relations, c.id]
                           : draft.relations.filter((id) => id !== c.id)
                     }}
-                  />{c.name || c.alias}
+                  />{characterDisplayName(c)}
                 </label>
               {/each}
             </details>
@@ -409,35 +465,33 @@
                       />{player.name}
                     </label>{/each}
                 {/if}
-                <button type="button" onclick={() => entries.splice(index, 1)}>Удалить тайну</button>
+                <SecondaryButton tone="danger" onclick={() => entries.splice(index, 1)}>Удалить тайну</SecondaryButton>
               </div>
             {/each}
-            <button
-              type="button"
+            <SecondaryButton
               data-testid="character-add-secret"
               onclick={() => entries.push({ body: '', visibility: 'master', readers: [] })}
             >
               + Добавить тайну
-            </button>
-            <button class="character-action" data-testid="character-save">Сохранить</button>
-            <button
-              type="button"
-              onclick={() => {
-                if (allowLeave()) closeForm()
-              }}
-            >
-              Отмена
-            </button>
+            </SecondaryButton>
+            <div class="character-form-actions">
+              <PrimaryButton type="submit" data-testid="character-save" loading={busy}>
+                <span>Сохранить</span>
+              </PrimaryButton>
+              <SecondaryButton data-testid="character-cancel" onclick={() => guardLeave(closeForm)}>
+                Отмена
+              </SecondaryButton>
+            </div>
             {#if draft.id && draft.npc_id}
-              <button
-                type="button"
-                class="character-delete"
+              <SecondaryButton
+                tone={deleteArmed ? 'confirm' : 'danger'}
                 data-testid="character-delete"
+                data-armed={deleteArmed}
                 disabled={current?.in_scene || !current}
                 onclick={removeCharacter}
               >
-                Удалить персонажа
-              </button>
+                {deleteArmed ? 'Точно удалить?' : 'Удалить персонажа'}
+              </SecondaryButton>
               {#if current?.in_scene}<span>Сначала уберите NPC из всех сцен.</span>{/if}
             {/if}
           </fieldset>
@@ -457,14 +511,14 @@
           <dt>Занятие</dt>
           <dd>{current.occupation || '—'}</dd>
           <dt>Тип</dt>
-          <dd>{current.npc_id ? 'NPC' : 'Игрок'}</dd>
+          <dd>{current.kind === 'npc' ? 'NPC' : 'Игрок'}</dd>
           <dt>Статус</dt>
           <dd>{statuses[current.status]}</dd>
           <dt>Связи</dt>
           <dd>
             {catalog
               .filter((c) => current?.relations.includes(c.id))
-              .map((c) => c.name || c.alias)
+              .map(characterDisplayName)
               .join(', ') || '—'}
           </dd>
           <dt>Биография</dt>
@@ -474,10 +528,36 @@
               {ready ? '—' : '…'}
             </dd>{/each}
         </dl>
-        {#if master}<button data-testid="character-edit" disabled={!ready} onclick={() => editCharacter(current)}>
+        {#if master}<SecondaryButton
+            data-testid="character-edit"
+            disabled={!ready}
+            onclick={() => editCharacter(current)}
+          >
             Редактировать досье
-          </button>{/if}
+          </SecondaryButton>{/if}
       {/if}
     </aside>
+  {/if}
+  {#if leaveRequest}
+    <div
+      class="character-confirm-overlay"
+      data-testid="character-confirm-overlay"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="character-confirm-title"
+    >
+      <DialogPanel>
+        <h2 id="character-confirm-title" class="dialog-title">Изменения не сохранены</h2>
+        <p class="dialog-text">Сбросить правки досье, включая связи и доступ к тайнам?</p>
+        <div class="character-form-actions">
+          <SecondaryButton tone="danger" data-testid="character-confirm-discard" onclick={discardAndLeave}>
+            Сбросить
+          </SecondaryButton>
+          <SecondaryButton data-testid="character-confirm-stay" onclick={() => (leaveRequest = null)}>
+            Продолжить редактирование
+          </SecondaryButton>
+        </div>
+      </DialogPanel>
+    </div>
   {/if}
 </section>

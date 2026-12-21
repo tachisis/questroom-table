@@ -45,7 +45,8 @@
     color: var(--text-title);
   }
 
-  button,
+  /* Native controls only: PrimaryButton and SecondaryButton keep their own look */
+  button:not(.primary-button, .secondary-button),
   input,
   textarea,
   select {
@@ -64,7 +65,7 @@
     cursor: pointer;
   }
 
-  button:disabled {
+  button:not(.primary-button, .secondary-button):disabled {
     opacity: 0.55;
     cursor: default;
   }
@@ -84,15 +85,25 @@
     background: var(--surface-selected);
   }
 
-  .character-action {
-    background: var(--button);
-    color: var(--text-strong);
-  }
-
-  .character-delete,
   [role='alert'] {
     color: var(--red-text);
   }
+
+  .character-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.character-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 .character-filters {
@@ -205,7 +216,7 @@
 
 @media (hover: hover) {
   .character-catalog {
-    button:hover:not(:disabled) {
+    button:not(.primary-button, .secondary-button):hover:not(:disabled) {
       border-color: var(--cyan-light);
     }
   }

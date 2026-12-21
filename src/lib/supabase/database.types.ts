@@ -20,7 +20,6 @@ export type Database = {
           npc_id: string | null
           profile_id: string | null
           alias: string
-          alias_only: boolean
           role_description: string
           age: string
           status: string
@@ -33,7 +32,6 @@ export type Database = {
           npc_id?: string | null
           profile_id?: string | null
           alias?: string
-          alias_only?: boolean
           role_description?: string
           age?: string
           status?: string
@@ -46,7 +44,6 @@ export type Database = {
           npc_id?: string | null
           profile_id?: string | null
           alias?: string
-          alias_only?: boolean
           role_description?: string
           age?: string
           status?: string
@@ -66,8 +63,8 @@ export type Database = {
             foreignKeyName: "character_dossiers_profile_id_fkey"
             columns: ["profile_id"]
             isOneToOne: true
-            referencedRelation: "characters"
-            referencedColumns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -181,8 +178,8 @@ export type Database = {
             foreignKeyName: "character_secret_readers_profile_id_fkey"
             columns: ["profile_id"]
             isOneToOne: false
-            referencedRelation: "characters"
-            referencedColumns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -690,6 +687,28 @@ export type Database = {
       list_character_dossiers: { Args: never; Returns: Json }
       read_character_secrets: { Args: { target: string }; Returns: Json }
       save_character_dossier: { Args: { payload: Json }; Returns: string }
+      save_scene_editor_npc: {
+        Args: {
+          p_alias: string
+          p_hunger: number
+          p_id: string | null
+          p_mental: number
+          p_name: string
+          p_occupation: string
+          p_physical: number
+          p_sleep: number
+        }
+        Returns: Json
+      }
+      alias:
+        | {
+            Args: { "": Database["public"]["Tables"]["npcs"]["Row"] }
+            Returns: string
+          }
+        | {
+            Args: { "": Database["public"]["Tables"]["characters"]["Row"] }
+            Returns: string
+          }
       adjust_player_stat: {
         Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
         Returns: undefined

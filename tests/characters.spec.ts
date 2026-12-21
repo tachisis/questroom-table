@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import type { Dossier } from '../src/lib/repositories/characters.ts'
 
-const player: Dossier = {
+const player: Omit<Dossier, 'kind'> = {
   id: 'player',
   profile_id: 'den',
   npc_id: null,
@@ -62,4 +62,64 @@ test('Master cannot delete a player or a scene NPC and must supply a name or ali
   await expect(page.getByTestId('character-error')).toBeVisible()
   await page.getByTestId('character-add-secret').click()
   await expect(page.getByTestId('character-visibility')).toHaveValue('master')
+})
+test('Status filters add up, and a filter change keeps the dossier open while the card stays', async ({
+  asPlayer: page,
+}) => {
+  await openCatalog(page)
+  await page.locator('[data-filter="alive"]').click()
+  await page.locator('[data-filter="dead"]').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(2)
+  await page.locator('[data-character-id="npc"]').click()
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+  await page.locator('[data-filter="npc"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+})
+test('Several matches move up, open nothing and highlight only the clicked card', async ({ asPlayer: page }) => {
+  const twin = { ...npc, id: 'twin', npc_id: 'twin', status: 'alive' as const }
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player, twin] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  await page.getByTestId('character-search').fill('ася')
+  await expect(page.getByTestId('character-card').last()).toHaveAttribute('data-character-id', 'player')
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0)
+  await page.locator('[data-character-id="twin"]').click()
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(1)
+  await page.locator('[data-filter="alive"]').click()
+  await expect(page.getByTestId('character-dossier')).toBeVisible()
+})
+test('Master deletes an NPC by a second press and confirms dropping unsaved edits', async ({ asMaster: page }) => {
+  const free = { ...npc, id: 'free', npc_id: 'free', alias: 'Борис', in_scene: false }
+  let deletes = 0
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) =>
+    route.fulfill({ json: deletes ? [player] : [player, free] }),
+  )
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/rest/v1/npcs*', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    deletes += 1
+    return route.fulfill({ status: 204, body: '' })
+  })
+  await page.goto('./#/characters')
+  await page.locator('[data-character-id="free"]').click()
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-alias').fill('Боря')
+  await page.getByTestId('character-cancel').click()
+  await expect(page.getByTestId('character-confirm-overlay')).toBeVisible()
+  await page.getByTestId('character-confirm-stay').click()
+  await expect(page.getByTestId('character-alias')).toHaveValue('Боря')
+  await page.getByTestId('character-cancel').click()
+  await page.getByTestId('character-confirm-discard').click()
+  await expect(page.getByTestId('character-alias')).toHaveCount(0)
+
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-delete').click()
+  await expect(page.getByTestId('character-delete')).toHaveAttribute('data-armed', 'true')
+  expect(deletes).toBe(0)
+  await page.getByTestId('character-delete').click()
+  await expect(page.getByTestId('character-card')).toHaveCount(1)
+  expect(deletes).toBe(1)
 })

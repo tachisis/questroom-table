@@ -41,9 +41,12 @@ begin
     raise exception 'Player could write a dossier';
   exception when insufficient_privilege then null;
   end;
+  assert (select count(*) from public.character_secrets where dossier_id=target)=2;
+  assert not exists(select from public.character_secrets where dossier_id=target and body='private');
+  assert not exists(select from public.character_secret_readers);
   begin
-    perform 1 from public.character_secrets;
-    raise exception 'Direct secret access';
+    perform position from public.character_secrets;
+    raise exception 'Secret positions are readable';
   exception when insufficient_privilege then null;
   end;
 
@@ -61,6 +64,17 @@ begin
   assert public.read_character_secrets(target)='[{"body":"shared"},{"body":"public"}]'::jsonb;
 
   perform set_config('request.jwt.claim.sub',current_setting('test.master'),true);
+  begin
+    delete from public.characters where profile_id='den';
+    raise exception 'Deleted a player card';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.save_character_dossier(jsonb_set(draft,'{secrets,1,readers}','["master"]'));
+    raise exception 'Master became a secret recipient';
+  exception when raise_exception then
+    if sqlerrm = 'Master became a secret recipient' then raise; end if;
+  end;
   insert into public.locations(title) values ('Catalog test') returning id into location_key;
   insert into public.scenes(location_id,title) values (location_key,'Catalog test') returning id into scene_key;
   insert into public.scene_npcs(scene_id,npc_id) values (scene_key,npc);
@@ -74,6 +88,25 @@ begin
   assert not exists(select from jsonb_array_elements(public.list_character_dossiers())
     where value->>'id'=target::text or (value->'relations') ? target::text);
   assert public.read_character_secrets(target)='[]'::jsonb;
+
+  -- Alias only: the full name stays empty, the alias is shown instead
+  draft := public.save_scene_editor_npc(null,'  ',' Шрам ','',10::smallint,10::smallint,10::smallint,10::smallint);
+  npc := (draft->>'id')::uuid;
+  assert draft->>'name'='' and draft->>'alias'='Шрам';
+  assert (select public.alias(n) from public.npcs n where n.id=npc)='Шрам';
+  assert exists(select from jsonb_array_elements(public.list_character_dossiers())
+    where value->>'npc_id'=npc::text and value->>'name'='' and value->>'alias'='Шрам');
+  begin
+    perform public.save_scene_editor_npc(npc,'','','',10::smallint,10::smallint,10::smallint,10::smallint);
+    raise exception 'Saved an NPC without a name or alias';
+  exception when check_violation then null;
+  end;
+  insert into public.npcs(name) values ('Безымянный') returning id into npc;
+  begin
+    update public.npcs set name='' where id=npc;
+    raise exception 'Cleared the only name of an NPC';
+  exception when check_violation then null;
+  end;
 end;
 $$;
 rollback;

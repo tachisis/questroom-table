@@ -9,8 +9,9 @@ export type TableScene = Tables<'scenes'>
 export type TableLocation = Tables<'locations'>
 export type TableMap = Tables<'location_maps'>
 export type TablePhoto = Tables<'scene_photos'>
-export type TableNpc = Tables<'npcs'>
-export type TableCharacter = Tables<'characters'>
+// alias comes from the dossier (computed field public.alias): shown when the full name is empty
+export type TableNpc = Tables<'npcs'> & { alias: string }
+export type TableCharacter = Tables<'characters'> & { alias: string }
 export type TableRoll = Tables<'rolls'>
 export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
 
@@ -76,11 +77,14 @@ export async function loadActiveScene(client: Client, sceneId: string): Promise<
 
 // Master: all NPCs (the card selector and the panel). Player: RLS leaves the NPCs of the active scene.
 export async function listTableNpcs(client: Client): Promise<TableNpc[]> {
-  return unwrap<TableNpc[]>(client.from('npcs').select('*').order('name'))
+  const npcs = await unwrap<TableNpc[]>(client.from('npcs').select('*, alias'))
+  // Same key as the catalog: the full name, or the alias when there is none
+  const key = (npc: TableNpc) => npc.name.trim() || npc.alias.trim()
+  return npcs.sort((a, b) => key(a).localeCompare(key(b), 'ru', { sensitivity: 'base' }) || a.id.localeCompare(b.id))
 }
 
 export async function listTableCharacters(client: Client): Promise<TableCharacter[]> {
-  return unwrap<TableCharacter[]>(client.from('characters').select('*'))
+  return unwrap<TableCharacter[]>(client.from('characters').select('*, alias'))
 }
 
 // RLS: the master reads every player's notes, a player only their own
