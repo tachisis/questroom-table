@@ -228,6 +228,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — библиотека локаций и документов, вложения и план миграций
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
