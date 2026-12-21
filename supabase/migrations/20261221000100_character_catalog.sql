@@ -114,6 +114,7 @@ $$;
 create trigger npcs_check_name before insert or update of name on public.npcs
 for each row execute function public.check_npc_name();
 
+-- Signal updates of every row say "where true": Supabase's safeupdate rejects UPDATE without WHERE.
 create function public.sync_character_dossier() returns trigger language plpgsql security definer
 set search_path = pg_catalog, public as $$
 begin
@@ -131,7 +132,7 @@ begin
     if (old.name, old.occupation, old.portrait_path) is not distinct from
        (new.name, new.occupation, new.portrait_path) then return null; end if;
   end if;
-  update public.character_refresh set revision = gen_random_uuid();
+  update public.character_refresh set revision = gen_random_uuid() where true;
   return null;
 end;
 $$;
@@ -215,7 +216,7 @@ begin
     age=payload->>'age',status=payload->>'status',biography=payload->>'biography',updated_at=now()
     where id=d.id and (alias,role_description,age,status,biography) is distinct from
       (nickname,payload->>'role_description',payload->>'age',payload->>'status',payload->>'biography');
-  if found then update public.character_refresh set revision=gen_random_uuid(); end if;
+  if found then update public.character_refresh set revision = gen_random_uuid() where true; end if;
   if d.alias is distinct from nickname then
     -- The scene editor and the table listen to their own tables: touch the row so they reread the alias.
     update public.npcs set updated_at=now() where id=d.npc_id;
@@ -228,7 +229,7 @@ begin
     from public.character_relations where d.id in(first_id,second_id) order by 1) then
     delete from public.character_relations where d.id in(first_id,second_id);
     insert into public.character_relations select least(d.id,x),greatest(d.id,x) from unnest(linked) x;
-    update public.character_refresh set revision=gen_random_uuid();
+    update public.character_refresh set revision = gen_random_uuid() where true;
   end if;
 
   old_secrets := public.read_character_secrets(d.id);
@@ -302,7 +303,7 @@ begin
   perform set_config('questroom.npc_with_alias', '', true);
   update public.character_dossiers set alias = nickname, updated_at = now()
     where npc_id = saved.id and alias is distinct from nickname;
-  if found then update public.character_refresh set revision = gen_random_uuid(); end if;
+  if found then update public.character_refresh set revision = gen_random_uuid() where true; end if;
   return to_jsonb(saved) || jsonb_build_object('alias', nickname);
 end;
 $$;
