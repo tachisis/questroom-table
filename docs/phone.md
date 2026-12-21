@@ -262,8 +262,8 @@
 
 - `repositories/phone.ts` — функции выше и контакты; сюда же переезжает `sendPhoneMessage`;
 - `stores/phone.svelte.ts` — `initPhone()`: подписка на `phone_refresh`, непрочитанные, открытая переписка, отправка с повтором. По сигналу и после переподключения всё перечитывается, устаревшие ответы отбрасываются;
-- `ui/PhoneFrame.svelte`, `ui/MessageBubble.svelte`, `ui/PhoneNotification.svelte` — вид без данных, с историями Storybook;
-- `features/phone/` — `PhoneDialog.svelte` с экранами списка, контактов и переписки. Его подключает `TableScreen`.
+- `features/phone/` — `PhoneDialog.svelte` с экранами списка, контактов и переписки, `PhoneFrame.svelte` (корпус), `MessageBubble.svelte` и `PhoneNotification.svelte`. Нужны только телефону, поэтому лежат здесь, а не в `ui/`. `PhoneDialog` подключает `TableScreen`;
+- из `ui/` берём готовое: `Icon` (`phone`, `send`, `close`; стрелку «назад» добавить в набор), `SelectField` для «От кого», `SearchField` для выбора NPC, `SecondaryButton` для «Убрать» и кнопок телефона. Поле ввода и круглые кнопки внутри корпуса — свои, по образцу questroom-game.
 
 `TableScreen` закрывает фото и панель по Esc на уровне окна: пока телефон открыт, этот обработчик должен молчать.
 

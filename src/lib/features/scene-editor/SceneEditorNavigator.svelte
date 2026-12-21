@@ -1,6 +1,11 @@
 <script lang="ts">
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import SearchField from '../../ui/SearchField.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
-  import SceneEditorIcon from './SceneEditorIcon.svelte'
+  import SelectField from '../../ui/SelectField.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
+  import TabButton from '../../ui/TabButton.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import type { EditorTab, EditorTabItem, LocationOption, NavigatorEntry } from './types.ts'
 
   interface Props {
@@ -71,57 +76,53 @@
 
   <div class="scene-editor-navigator-tabs" role="tablist" aria-label="Разделы редактора">
     {#each tabs as tab (tab.id)}
-      <button
-        class="scene-editor-navigator-tab"
-        class:is-selected={selectedTab === tab.id}
+      <TabButton
+        selected={selectedTab === tab.id}
+        count={tab.count}
         data-testid="scene-editor-tab-{tab.id}"
-        type="button"
         role="tab"
         id="scene-editor-tab-{tab.id}"
         aria-selected={selectedTab === tab.id}
         aria-controls="scene-editor-workspace"
         onclick={() => onSelectTab(tab.id)}
       >
-        {tab.label}<i>{tab.count}</i>
-      </button>
+        {tab.label}
+      </TabButton>
     {/each}
   </div>
 
   <div class="scene-editor-navigator-find">
-    <label class="scene-editor-navigator-search">
-      <span class="scene-editor-visually-hidden">Поиск по названию</span>
-      <SceneEditorIcon name="search" />
-      <input
-        class="scene-editor-input"
-        data-testid="scene-editor-search-input"
-        bind:value={searchQuery}
-        type="search"
-        placeholder={listText.search}
-      />
-    </label>
+    <SearchField
+      size="small"
+      label="Поиск по названию"
+      placeholder={listText.search}
+      data-testid="scene-editor-search-input"
+      bind:value={searchQuery}
+    />
     {#if showFilter}
-      <label class="scene-editor-select is-small">
-        <span class="scene-editor-visually-hidden">Фильтр по локации</span>
-        <select data-testid="scene-editor-location-filter" bind:value={locationFilter}>
-          <option value="">Все локации</option>
-          {#each locations as location (location.id)}
-            <option value={location.id}>{location.title}</option>
-          {/each}
-        </select>
-        <SceneEditorIcon name="chevron" />
-      </label>
+      <SelectField
+        size="small"
+        aria-label="Фильтр по локации"
+        data-testid="scene-editor-location-filter"
+        bind:value={locationFilter}
+      >
+        <option value="">Все локации</option>
+        {#each locations as location (location.id)}
+          <option value={location.id}>{location.title}</option>
+        {/each}
+      </SelectField>
     {/if}
   </div>
 
   {#if activeTab.createLabel}
     <SecondaryButton wide data-testid="scene-editor-create-button" onclick={onCreateDraft}>
-      <SceneEditorIcon name="plus" />{activeTab.createLabel}
+      <Icon name="plus" />{activeTab.createLabel}
     </SecondaryButton>
   {/if}
 
-  <p class="scene-editor-label">
+  <FieldLabel as="p">
     <span>{listText.label} · <b>{totalCount}</b></span><span>{listText.sort}</span>
-  </p>
+  </FieldLabel>
 
   <div class="scene-editor-navigator-list scene-editor-scroll" data-testid="scene-editor-list" aria-live="polite">
     {#if isNewDraft}
@@ -169,9 +170,11 @@
       </button>
     {:else}
       {#if !isNewDraft}
-        <p class="scene-editor-hint scene-editor-navigator-empty" data-testid="scene-editor-list-empty">
-          {isFiltered ? 'Ничего не нашлось. Попробуй другое название или сбрось фильтр.' : listText.empty}
-        </p>
+        <div class="scene-editor-navigator-empty">
+          <StatusMessage data-testid="scene-editor-list-empty">
+            {isFiltered ? 'Ничего не нашлось. Попробуй другое название или сбрось фильтр.' : listText.empty}
+          </StatusMessage>
+        </div>
       {/if}
     {/each}
   </div>
@@ -184,46 +187,6 @@
     gap: 8px;
   }
 
-  .scene-editor-navigator-tab {
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-m);
-    background: var(--surface-tile);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 500 11px/1 var(--font-mono);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transition:
-      box-shadow 0.25s,
-      color 0.25s;
-
-    i {
-      color: var(--text-muted);
-      font-style: normal;
-    }
-  }
-
-  .scene-editor-navigator-tab.is-selected {
-    background: var(--surface-selected);
-    box-shadow:
-      inset 0 0 0 1px var(--red),
-      0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
-    color: var(--text-strong);
-
-    i {
-      color: var(--red-text);
-    }
-  }
-
-  .scene-editor-navigator-tab:focus-visible,
   .scene-editor-navigator-item:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 2px;
@@ -233,24 +196,6 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-  }
-
-  .scene-editor-navigator-search {
-    position: relative;
-    display: flex;
-    align-items: center;
-
-    :global(.scene-editor-icon) {
-      position: absolute;
-      left: 10px;
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-
-    input {
-      height: 32px;
-      padding-left: 34px;
-    }
   }
 
   .scene-editor-navigator-list {
@@ -383,17 +328,14 @@
 
   .scene-editor-navigator-empty {
     margin-top: 8px;
-    text-align: center;
+
+    :global(.status-message) {
+      justify-content: center;
+      text-align: center;
+    }
   }
 
   @media (hover: hover) {
-    .scene-editor-navigator-tab:hover:not(.is-selected) {
-      box-shadow:
-        inset 0 0 0 1px var(--cyan),
-        0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
-    }
-
     .scene-editor-navigator-item:hover:not(.is-selected) {
       box-shadow:
         inset 0 0 0 1px var(--cyan),

@@ -40,7 +40,7 @@ test('Player catalog sorts players first and narrows the grid while typing', asy
   await page.getByTestId('character-search').fill('ас')
   await expect(page.getByTestId('character-card')).toHaveCount(1)
   await expect(page.getByTestId('character-card').first()).toHaveAttribute('data-selected', 'true')
-  await page.getByTestId('character-search-clear').click()
+  await page.getByTestId('search-field-clear').click()
   await expect(page.getByTestId('character-card')).toHaveCount(2)
   await expect(page.getByTestId('character-dossier')).toHaveCount(0)
   await page.getByTestId('character-search').fill('АСЯ')

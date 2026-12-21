@@ -3,6 +3,9 @@
   import { TABLE_PARTICIPANTS, type ProfileId } from '../../auth/profiles.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { presence } from '../../stores/presence.svelte.ts'
+  import CornerFrame from '../../ui/CornerFrame.svelte'
+  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import OnlinePlayers from '../../ui/OnlinePlayers.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -37,11 +40,8 @@
 
 <div class="waiting-view table-scroll" data-testid="waiting-view">
   <div class="waiting-box" class:is-master={isMaster}>
-    <span class="waiting-corner is-top-left" aria-hidden="true"></span>
-    <span class="waiting-corner is-top-right" aria-hidden="true"></span>
-    <span class="waiting-corner is-bottom-left" aria-hidden="true"></span>
-    <span class="waiting-corner is-bottom-right" aria-hidden="true"></span>
-    <p class="table-label waiting-label"><span>Ожидание</span></p>
+    <CornerFrame tone="cyan" size={14} thickness={2} glow={0} />
+    <FieldLabel as="p" tone="info"><span>Ожидание</span></FieldLabel>
     <h3 class="waiting-title">{isMaster ? 'Выбери сцену' : 'Сцена скоро начнётся'}</h3>
     <p class="waiting-text">
       {isMaster
@@ -51,13 +51,13 @@
 
     {#if isMaster}
       <div class="waiting-scenes" role="radiogroup" aria-label="Готовые сцены" data-testid="ready-scenes">
-        <p class="table-label">
+        <FieldLabel as="p">
           <span>
             {showAll ? 'Все сцены' : 'Последние сцены'} ·
             <b>{showAll ? scenes.length : `${Math.min(RECENT_COUNT, scenes.length)} из ${scenes.length}`}</b>
           </span>
           <span>новые сверху</span>
-        </p>
+        </FieldLabel>
         {#if gameTable.readyScenesLoaded && scenes.length === 0}
           <p class="waiting-empty">Готовых сцен нет. Подготовь сцену в редакторе.</p>
         {:else}
@@ -92,24 +92,18 @@
               data-testid="ready-scenes-toggle"
             >
               {showAll ? 'Свернуть' : `Показать все · ${scenes.length}`}
-              <svg class:is-up={showAll} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+              <span class="waiting-more-chevron" class:is-up={showAll}><Icon name="chevron" /></span>
             </button>
           {/if}
         {/if}
       </div>
       <div class="waiting-actions">
         <PrimaryButton disabled={!picked || starting} onclick={startPickedScene} data-testid="start-scene-button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="waiting-play" d="M8 5.5v13l10.5-6.5z"></path></svg>
+          <Icon name="play" filled />
           <span>{starting ? 'Запускаем…' : 'Запустить сцену'}</span>
         </PrimaryButton>
         <SecondaryButton href="#/scene-editor">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle
-              cx="10"
-              cy="17"
-              r="2"
-            ></circle>
-          </svg>
+          <Icon name="sliders" />
           Редактор сцен
         </SecondaryButton>
       </div>
@@ -157,42 +151,6 @@
     padding: 16px 28px;
   }
 
-  .waiting-corner {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border: 0 solid var(--cyan);
-    opacity: 0.7;
-  }
-
-  .waiting-corner.is-top-left {
-    top: 0;
-    left: 0;
-    border-width: 2px 0 0 2px;
-  }
-
-  .waiting-corner.is-top-right {
-    top: 0;
-    right: 0;
-    border-width: 2px 2px 0 0;
-  }
-
-  .waiting-corner.is-bottom-left {
-    bottom: 0;
-    left: 0;
-    border-width: 0 0 2px 2px;
-  }
-
-  .waiting-corner.is-bottom-right {
-    right: 0;
-    bottom: 0;
-    border-width: 0 2px 2px 0;
-  }
-
-  .waiting-label {
-    color: var(--cyan-text);
-  }
-
   .waiting-title {
     margin: 0;
     color: var(--text-title);
@@ -217,7 +175,7 @@
     margin-top: 4px;
     text-align: left;
 
-    > .table-label {
+    > :global(.field-label) {
       margin-bottom: 4px;
     }
   }
@@ -345,19 +303,20 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
 
-    svg {
+    :global(.icon) {
       width: 14px;
       height: 14px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
       stroke-width: 2;
-      transition: transform 0.2s;
     }
+  }
 
-    svg.is-up {
-      transform: rotate(180deg);
-    }
+  .waiting-more-chevron {
+    display: flex;
+    transition: transform 0.2s;
+  }
+
+  .waiting-more-chevron.is-up {
+    transform: rotate(180deg);
   }
 
   .waiting-more:focus-visible {
@@ -371,11 +330,6 @@
     justify-content: center;
     gap: 12px;
     margin-top: 8px;
-
-    .waiting-play {
-      fill: currentColor;
-      stroke: none;
-    }
   }
 
   .waiting-seats {
