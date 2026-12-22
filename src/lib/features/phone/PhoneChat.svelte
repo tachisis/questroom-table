@@ -19,7 +19,7 @@
   let { assets }: { assets: TableAssetUrls } = $props()
 
   let feed = $state<HTMLElement>()
-  let input = $state<HTMLInputElement>()
+  let input = $state<HTMLTextAreaElement>()
   let confirmingId = $state('')
   let confirmTimer: ReturnType<typeof setTimeout> | undefined
   // Incoming messages that arrived below while the reader was higher up
@@ -113,6 +113,17 @@
     else feed?.focus({ preventScroll: true })
   })
 
+  // The field grows with its text up to max-height, then scrolls inside
+  $effect(() => {
+    void phone.draft
+    if (!input || !feed) return
+    const top = feed.scrollTop
+    input.style.height = 'auto'
+    input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`
+    if (atBottom) scrollToEnd()
+    else feed.scrollTop = top
+  })
+
   onDestroy(() => clearTimeout(confirmTimer))
 
   function scrollToEnd() {
@@ -134,8 +145,9 @@
     input?.focus({ preventScroll: true })
   }
 
+  // Shift+Enter is left to the browser: it breaks the line
   function sendOnEnter(event: KeyboardEvent) {
-    if (event.key !== 'Enter' || event.isComposing) return
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
     event.preventDefault()
     send()
   }
@@ -225,8 +237,8 @@
         <p class="phone-owner" data-testid="phone-reply-as">Ответ от: <b>{partyName(self)}</b></p>
       {/if}
       <div class="phone-composer-row">
-        <input
-          type="text"
+        <textarea
+          rows="1"
           autocomplete="off"
           enterkeyhint="send"
           maxlength="1000"
@@ -235,8 +247,7 @@
           data-testid="phone-input"
           bind:this={input}
           bind:value={phone.draft}
-          onkeydown={sendOnEnter}
-        />
+          onkeydown={sendOnEnter}></textarea>
         <button
           type="button"
           class="phone-send"
@@ -353,27 +364,31 @@
 
   .phone-composer-row {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
 
-    input {
+    textarea {
       min-width: 0;
       height: 44px;
+      max-height: 124px;
       flex: 1;
-      padding: 0 16px;
+      padding: 11px 16px;
       border: 1px solid var(--line);
-      border-radius: var(--radius-pill);
+      border-radius: var(--radius-phone-input);
       background: var(--phone-screen);
       color: var(--text);
-      font: 400 14px/1 var(--font-text);
+      font: 400 14px/20px var(--font-text);
       outline: none;
+      resize: none;
+      scrollbar-color: var(--line) transparent;
+      scrollbar-width: thin;
     }
 
-    input::placeholder {
+    textarea::placeholder {
       color: var(--text-muted);
     }
 
-    input:focus {
+    textarea:focus {
       border-color: var(--red);
     }
   }

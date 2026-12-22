@@ -189,6 +189,44 @@ test('A failed message keeps its text, and «Повторить» after a lost a
   expect(new Set(mock.sent.map((item) => item.recipients[0].id)).size).toBe(1)
 })
 
+test('Shift+Enter breaks the line, the field grows with the text, Enter sends it as it is', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  for (let index = 0; index < 30; index += 1) mock.add(anon, `Сообщение ${index}`, { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  const input = page.getByTestId('phone-input')
+  const height = () => input.evaluate((element) => (element as HTMLElement).offsetHeight)
+  await expect(input).toBeFocused()
+  expect(await height()).toBe(44)
+
+  await page.keyboard.type('Раз')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('Два')
+  await expect(input).toHaveValue('Раз\nДва')
+  await expect.poll(height).toBe(64)
+  expect(mock.sent).toHaveLength(0)
+  // The newest message stays above the taller field
+  await expect(bubble(page, anon.messages.at(-1)!.id)).toBeInViewport({ ratio: 1 })
+
+  // Five lines at most, then the text scrolls inside
+  for (let line = 0; line < 6; line += 1) await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('Три')
+  await expect.poll(height).toBe(124)
+
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveValue('')
+  await expect.poll(height).toBe(44)
+  expect(mock.sent[0].body).toBe(`Раз\nДва${'\n'.repeat(6)}Три`)
+  const sent = page.locator('[data-testid="message-bubble"][data-side="outgoing"]')
+  // Eight lines of 20 px
+  expect(await sent.locator('p').evaluate((element) => (element as HTMLElement).offsetHeight)).toBeGreaterThan(8 * 18)
+})
+
 test('A draft survives closing the phone and a small window', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
   mock.add(mock.thread(DEN, ANON), 'Раз', { unread: false })

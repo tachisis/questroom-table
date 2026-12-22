@@ -70,11 +70,16 @@ test('NPC не из книжки приходит Дэну неизвестны�
   expect((await den.rpc('delete_phone_message', { p_id: messageId })).error).not.toBeNull()
 
   await asPlayer.getByTestId('phone-input').fill('e2e кто это?')
+  await asPlayer.getByTestId('phone-input').press('Shift+Enter')
+  await asPlayer.getByTestId('phone-input').pressSequentially('ответь')
   await asPlayer.getByTestId('phone-input').press('Enter')
   await expect(asMaster.getByTestId('phone-notification')).toBeVisible()
   await asMaster.getByTestId('phone-notification-open').click()
   await expect(asMaster.getByTestId('phone-dialog')).toHaveAttribute('data-owner', 'master')
   await expect(asMaster.locator('[data-testid="message-bubble"][data-side="incoming"]')).toHaveCount(1)
+  // The line break reaches the other side
+  const saved = await master.from('phone_messages').select('body').eq('recipient_npc_id', npc.id)
+  expect(saved.data).toEqual([{ body: 'e2e кто это?\nответь' }])
 
   const book = await master.rpc('set_phone_contact', { p_profile_id: 'den', p_npc_id: npc.id, p_in_book: true })
   expect(book.error).toBeNull()
