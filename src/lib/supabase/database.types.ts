@@ -386,6 +386,7 @@ export type Database = {
           has_written: boolean
           id: string
           in_book: boolean
+          label: string
           npc_id: string
           number: string
           profile_id: string
@@ -395,6 +396,7 @@ export type Database = {
           has_written?: boolean
           id?: string
           in_book: boolean
+          label?: string
           npc_id: string
           number: string
           profile_id: string
@@ -403,6 +405,7 @@ export type Database = {
           has_written?: boolean
           id?: string
           in_book?: boolean
+          label?: string
           npc_id?: string
           number?: string
           profile_id?: string
@@ -850,6 +853,10 @@ export type Database = {
         Returns: undefined
       }
       restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      save_phone_contact: {
+        Args: { p_contact: string; p_label: string }
+        Returns: undefined
+      }
       send_phone_message: {
         Args: { p_body: string; p_recipients: Json; p_self: string }
         Returns: Json

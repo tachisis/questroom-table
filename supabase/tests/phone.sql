@@ -1,4 +1,4 @@
--- Run in a test database after 20261222000100_phone.sql. All fixture writes are rolled back.
+-- Run in a test database after 20261222000100_phone.sql and 20261222000150_phone_saved_contacts.sql. All fixture writes are rolled back.
 -- Rights and the «who may write to whom» table of docs/phone.md, called the way the browser calls them.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$
@@ -63,7 +63,6 @@ begin
   assert pg_temp.refused($q$select pg_temp.sent('player:den', 'player:master', 'x')$q$) = '22023';
   assert pg_temp.refused($q$select pg_temp.sent('player:kolya', 'player:kostya', 'x')$q$) = '42501';
   assert pg_temp.refused($q$select pg_temp.sent('anon', 'player:kostya', 'x')$q$) = '42501';
-  assert pg_temp.refused($q$select pg_temp.sent('player:den', 'anon', 'x')$q$) = '42501';
   assert pg_temp.refused(format($q$select pg_temp.sent('player:den', 'npc:%s', 'x')$q$, npc_a)) = '42501';
   assert pg_temp.refused(format($q$select public.set_phone_contact('den', '%s', true)$q$, npc_a)) = '42501';
   assert pg_temp.refused($q$select public.resolve_phone_party('anon')$q$) = '42501';
@@ -86,7 +85,10 @@ begin
     public.list_phone_messages('player:den', contact_a));
   assert not (chat::text like '%' || npc_a || '%' or chat::text like '%' || npc_b || '%' or chat::text like '%Тест%'
     or chat::text like '%secret job%' or chat::text like '%npcs/a.webp%');
-  assert jsonb_array_length(public.list_phone_contacts('player:den')) = 3;
+  -- the book: three players and the anonym, who can be written to first
+  assert jsonb_array_length(public.list_phone_contacts('player:den')) = 4;
+  assert public.list_phone_contacts('player:den') @> '[{"key": "anon"}]';
+  assert public.list_phone_messages('player:den', 'anon') ->> 'locked' is null;
   -- another player cannot use Den's contact
   perform pg_temp.act_as('kolya');
   assert pg_temp.refused(format($q$select pg_temp.sent('player:kolya', '%s', 'x')$q$, contact_a)) = '22023';
@@ -110,16 +112,44 @@ begin
   assert pg_temp.refused($q$select pg_temp.sent('player:den', 'player:kolya', 'x')$q$) = '42501';
   assert pg_temp.refused(format($q$select public.mark_phone_thread_read('player:den', 'npc:%s', now(), '%s')$q$, npc_a, message)) = '42501';
 
+  -- the master sees what Den sees, plus who it really is
+  assert exists (select from jsonb_array_elements(chat) t where t #>> '{peer,key}' = 'npc:' || npc_a
+    and t #>> '{peer,kind}' = 'unknown' and t #>> '{peer,name}' = '' and t #>> '{peer,real_name}' = 'Тест Альфа'
+    and t #>> '{peer,number}' is not null and t #>> '{peer,portrait_path}' is null);
+  assert not public.list_phone_contacts('anon') @> '[{"key": "anon"}]';
+
+  -- Den saves the unknown number under a name of his own; it says nothing about the NPC
+  perform pg_temp.act_as('kolya');
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', 'x')$q$, contact_a)) = '22023';
+  perform pg_temp.act_as('den');
+  assert pg_temp.refused($q$select public.save_phone_contact('anon', 'x')$q$) = '22023';
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', repeat('x', 61))$q$, contact_a)) = '23514';
+  perform public.save_phone_contact(contact_a, E'  Голос \n из  будки ');
+  chat := public.list_phone_contacts('player:den');
+  assert jsonb_array_length(chat) = 5 and not chat::text like '%Тест%' and not chat::text like '%' || npc_a || '%';
+  assert public.list_phone_messages('player:den', contact_a) #>> '{peer,name}' = 'Голос из будки';
+  assert public.list_phone_messages('player:den', contact_a) #>> '{peer,kind}' = 'unknown';
+  perform pg_temp.act_as('master');
+  chat := public.list_phone_messages('player:den', 'npc:' || npc_a) -> 'peer';
+  assert chat ->> 'name' = 'Голос из будки' and chat ->> 'real_name' = 'Тест Альфа';
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', 'x')$q$, contact_a)) = '42501';
+
   -- the book opens the name in old messages; out of the book again, the reply stays possible
   perform public.set_phone_contact('den', npc_a, true);
   perform pg_temp.act_as('den');
   assert public.list_phone_messages('player:den', contact_a) #>> '{peer,name}' = 'Тест Альфа';
-  assert jsonb_array_length(public.list_phone_contacts('player:den')) = 4;
+  assert jsonb_array_length(public.list_phone_contacts('player:den')) = 5;
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', 'x')$q$, contact_a)) = '42501';
   perform pg_temp.act_as('master');
   perform public.set_phone_contact('den', npc_a, false);
   perform pg_temp.act_as('den');
   chat := public.list_phone_messages('player:den', contact_a);
-  assert chat #>> '{peer,kind}' = 'unknown' and chat ->> 'locked' is null;
+  assert chat #>> '{peer,kind}' = 'unknown' and chat #>> '{peer,name}' = 'Голос из будки' and chat ->> 'locked' is null;
+  perform public.save_phone_contact(contact_a, '');
+  assert public.list_phone_messages('player:den', contact_a) #>> '{peer,name}' = '';
+  assert jsonb_array_length(public.list_phone_contacts('player:den')) = 4;
+  -- a saved number can be written to even when its messages are gone
+  perform public.save_phone_contact(contact_b, 'Бродяга');
 
   -- deletion: only the master, only the anonym's and NPCs' messages; the right to answer goes with them
   assert pg_temp.refused(format($q$select public.delete_phone_message('%s')$q$, message)) = '42501';
@@ -129,7 +159,10 @@ begin
   assert pg_temp.refused(format($q$select public.delete_phone_message('%s')$q$,
     (select id from public.phone_messages where sender_profile_id = 'den' limit 1))) = '42501';
   perform pg_temp.act_as('den');
+  assert public.list_phone_messages('player:den', contact_b) ->> 'locked' is null;
+  perform public.save_phone_contact(contact_b, '');
   assert public.list_phone_messages('player:den', contact_b) ->> 'locked' = 'no-messages';
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', 'x')$q$, contact_b)) = '42501';
   assert pg_temp.refused(format($q$select pg_temp.sent('player:den', '%s', 'x')$q$, contact_b)) = '42501';
 
   -- added and removed before writing: a different reason
@@ -142,6 +175,7 @@ begin
   perform public.set_phone_contact('kolya', npc_b, false);
   perform pg_temp.act_as('kolya');
   assert public.list_phone_messages('player:kolya', contact_b) ->> 'locked' = 'not-in-book';
+  assert pg_temp.refused(format($q$select public.save_phone_contact('%s', 'x')$q$, contact_b)) = '42501';
 
   -- everyone at once, a repeat with the same ids adds nothing, a foreign id is refused
   perform pg_temp.act_as('master');

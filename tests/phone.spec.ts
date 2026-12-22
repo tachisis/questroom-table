@@ -112,9 +112,58 @@ test('Two unknown senders are two conversations; the counter at «back» grows, 
   await expect(page.getByTestId('message-bubble')).toHaveCount(1)
 
   // The master put the sender into the book: the name replaces the number
-  first.peer = party('npc', 'contact:a', NPC.name, { in_book: true })
+  first.peer = party('npc', 'contact:a', NPC.name)
   mock.signal()
   await expect(page.getByTestId('phone-chat-title')).toHaveText(NPC.name)
+})
+
+test('Den saves an unknown number under his own name, renames it and removes it', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  mock.contacts = [KOLYA, ANON]
+  const unknown = mock.thread(DEN, party('unknown', 'contact:a', '', { number: '4821' }))
+  mock.add(unknown, 'Беги', { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await page.getByTestId('phone-tab-contacts').click()
+  // The anonym is always there
+  await expect(contact(page, 'anon')).toBeVisible()
+  await expect(contact(page, 'contact:a')).toHaveCount(0)
+
+  await page.getByTestId('phone-tab-messages').click()
+  await thread(page, 'contact:a').click()
+  const title = page.getByTestId('phone-chat-title')
+  const name = page.getByTestId('phone-contact-name')
+  const unnamed = await title.textContent()
+  await page.getByTestId('phone-contact-save-open').click()
+  await expect(name).toBeFocused()
+  await expect(page.getByTestId('phone-contact-save')).toBeDisabled()
+  // Esc closes the form, not the phone
+  await name.press('Escape')
+  await expect(page.getByTestId('phone-contact-form')).toHaveCount(0)
+  await expect(page.getByTestId('phone-input')).toBeFocused()
+
+  await page.getByTestId('phone-contact-save-open').click()
+  await name.fill('  Голос из будки ')
+  await name.press('Enter')
+  await expect(title).toHaveText('Голос из будки')
+  await expect(page.getByTestId('phone-contact-save-open')).toHaveCount(0)
+
+  await page.getByTestId('phone-back').click()
+  await page.getByTestId('phone-tab-contacts').click()
+  await contact(page, 'contact:a').click()
+  await page.getByTestId('phone-contact-edit').click()
+  await expect(name).toHaveValue('Голос из будки')
+  await name.fill('Бродяга')
+  await page.getByTestId('phone-contact-save').click()
+  await expect(title).toHaveText('Бродяга')
+
+  await page.getByTestId('phone-contact-edit').click()
+  await page.getByTestId('phone-contact-forget').click()
+  await expect(page.getByTestId('phone-contact-forget')).toHaveAttribute('data-confirm', 'true')
+  await page.getByTestId('phone-contact-forget').click()
+  await expect(title).toHaveText(unnamed!)
+  await expect(page.getByTestId('phone-contact-save-open')).toBeVisible()
 })
 
 test('«Нет связи» of a conversation does not stay on the list, which is read again', async ({ asPlayer: page }) => {
@@ -303,7 +352,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
 }) => {
   const mock = new PhoneMock()
   mock.contacts = [KOLYA, DEN]
-  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id }]
+  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id, in_book: true, label: '' }]
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
@@ -369,7 +418,7 @@ test('Until the phone books are read, the new message does not claim that the se
 }) => {
   const mock = new PhoneMock()
   mock.contacts = [KOLYA, DEN]
-  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id }]
+  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id, in_book: true, label: '' }]
   await mock.install(page)
   await mockActiveScene(page)
   let releaseBooks = () => {}
@@ -399,7 +448,10 @@ test('The master deletes an own message by a second press; a player’s message 
   await mock.install(page)
   await page.goto('./#/table')
   await expect(page.getByTestId('master-phone-count')).toHaveAttribute('data-count', '1')
+  // The player wrote this one; the conversation itself is named from the master's side
+  await expect(page.getByTestId('phone-notification-sender')).toHaveText('Дэн → Аноним')
   await openMasterPhone(page)
+  await expect(thread(page, 'player:den').getByTestId('phone-thread-name')).toHaveText('Аноним → Дэн')
   await thread(page, 'player:den').click()
   await expect(bubble(page, playerId).getByTestId('message-delete')).toHaveCount(0)
 
@@ -417,6 +469,33 @@ test('The master deletes an own message by a second press; a player’s message 
   await page.getByTestId('message-delete-confirm').click()
   await expect(bubble(page, ownId)).toHaveCount(0)
   await expect(bubble(page, playerId)).toBeVisible()
+})
+
+test('In a player’s phone the master sees the player’s names and who is behind them', async ({ asMaster: page }) => {
+  const mock = new PhoneMock()
+  const key = `npc:${NPC.id}`
+  const hidden = party('unknown', key, '', { number: '4821', real_name: NPC.name })
+  mock.contacts = [KOLYA, ANON]
+  mock.add(mock.thread(DEN, hidden, 'view'), 'Беги', { unread: false })
+  await mock.install(page)
+  await mockActiveScene(page)
+  await page.goto('./#/table')
+  await page.getByTestId('character-pane').locator('[data-profile-id="den"]').click()
+  await page.getByTestId('character-phone-open').click()
+  await expect(thread(page, key).getByTestId('phone-thread-name')).toHaveText(`Неизвестный [${NPC.name}]`)
+
+  // Den saved the number: his name for it, still with the real one, and nothing here for the master to press
+  hidden.name = 'Голос из будки'
+  mock.contacts.push(hidden)
+  mock.signal()
+  await expect(thread(page, key).getByTestId('phone-thread-name')).toHaveText(`Голос из будки [${NPC.name}]`)
+  await thread(page, key).click()
+  await expect(page.getByTestId('phone-chat-title')).toHaveText(`Голос из будки [${NPC.name}]`)
+  await expect(page.getByTestId('phone-contact-edit')).toHaveCount(0)
+  await page.getByTestId('phone-back').click()
+  await page.getByTestId('phone-tab-contacts').click()
+  await expect(contact(page, key)).toBeVisible()
+  await expect(page.getByTestId('phone-contact-remove')).toHaveCount(0)
 })
 
 test('The master only looks into a player’s phone and edits the book there', async ({ asMaster: page }) => {

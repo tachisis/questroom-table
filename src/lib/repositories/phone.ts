@@ -12,14 +12,14 @@ export type PhonePartyKey = string
 export interface PhoneParty {
   key: PhonePartyKey
   kind: 'anon' | 'player' | 'npc' | 'unknown'
-  // Empty for the anonym and an unknown sender, and for a player card without a name
+  // Empty for the anonym and a player card without a name. Unknown sender: the name the player saved it under
   name: string
   occupation: string
   portrait_path: string | null
   // Unknown sender: four digits that tell one from another
   number?: string
-  // NPC in a player's phone; null when there is no phone book to ask
-  in_book?: boolean | null
+  // Unknown sender, for the master looking into a player's phone: who it is
+  real_name?: string
 }
 
 export interface PhoneMessage {
@@ -57,6 +57,9 @@ export interface UnreadPhoneMessage {
 export interface PhoneBookEntry {
   profile_id: string
   npc_id: string
+  in_book: boolean
+  // The player's own name for an NPC that is not in the book
+  label: string
 }
 
 type MessagePlace = Pick<PhoneMessage, 'id' | 'created_at'>
@@ -100,9 +103,9 @@ export function listUnreadPhoneMessages(client: Client): Promise<UnreadPhoneMess
   return unwrap(client.rpc('list_unread_phone_messages'))
 }
 
-// Which NPCs are in which player's book. RLS: master only.
+// Which NPCs each player knows and how. RLS: master only.
 export function listPhoneBooks(client: Client): Promise<PhoneBookEntry[]> {
-  return unwrap(client.from('phone_contacts').select('profile_id, npc_id').eq('in_book', true))
+  return unwrap(client.from('phone_contacts').select('profile_id, npc_id, in_book, label'))
 }
 
 // Message ids come from the client: a repeat with the same id does not make a second message
@@ -137,4 +140,9 @@ export async function deletePhoneMessage(client: Client, messageId: string): Pro
 
 export async function setPhoneContact(client: Client, profileId: string, npcId: string, inBook: boolean) {
   await unwrap(client.rpc('set_phone_contact', { p_profile_id: profileId, p_npc_id: npcId, p_in_book: inBook }))
+}
+
+// A player's own name for an unknown number; empty: out of the contacts
+export async function savePhoneContact(client: Client, contact: PhonePartyKey, label: string) {
+  await unwrap(client.rpc('save_phone_contact', { p_contact: contact, p_label: label }))
 }

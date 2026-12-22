@@ -5,7 +5,6 @@
   import { phone } from '../../stores/phone.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
   import Icon from '../../ui/Icon.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneAddContact from './PhoneAddContact.svelte'
   import PhoneChat from './PhoneChat.svelte'
@@ -109,18 +108,11 @@
         <header class="phone-header">
           <div class="phone-header-text">
             <h2 class="phone-title" tabindex="-1" bind:this={heading}>
-              {phone.screen === 'contacts' ? 'Контакты' : 'Сообщения'}
+              {phone.screen === 'contacts' ? 'Контакты' : 'Переписки'}
             </h2>
             <p class="phone-owner" data-testid="phone-owner">{ownerLabel}</p>
           </div>
         </header>
-        {#if phone.owner === 'master' && phone.screen === 'messages'}
-          <div class="phone-compose-open">
-            <SecondaryButton wide onclick={() => phone.showScreen('compose')} data-testid="phone-compose-open">
-              <Icon name="plus" />Новое сообщение
-            </SecondaryButton>
-          </div>
-        {/if}
         {#if phone.screen === 'contacts'}<PhoneContacts {assets} />{:else}<PhoneMessageList {assets} />{/if}
       {/if}
       {#if phone.screen !== 'chat' && phone.notice}
@@ -130,29 +122,37 @@
         <p class="phone-notice" role="status" data-testid="phone-connection">Нет связи с сервером. Пробую ещё раз…</p>
       {/if}
       {#if phone.screen === 'messages' || phone.screen === 'contacts'}
-        <div class="phone-tabs" role="tablist" aria-label="Разделы телефона">
+        <nav class="phone-tabs" aria-label="Разделы телефона">
           <button
             type="button"
-            role="tab"
             class="phone-tab"
-            aria-selected={phone.screen === 'messages'}
+            aria-current={phone.screen === 'messages' ? 'page' : undefined}
             data-testid="phone-tab-messages"
             onclick={() => phone.showScreen('messages')}
           >
-            <Icon name="message" />Сообщения
+            <Icon name="message" />Переписки
             <CountBadge count={phone.otherUnreadCount} />
           </button>
+          {#if phone.owner === 'master'}
+            <button
+              type="button"
+              class="phone-tab"
+              data-testid="phone-compose-open"
+              onclick={() => phone.showScreen('compose')}
+            >
+              <Icon name="plus" />Новое сообщение
+            </button>
+          {/if}
           <button
             type="button"
-            role="tab"
             class="phone-tab"
-            aria-selected={phone.screen === 'contacts'}
+            aria-current={phone.screen === 'contacts' ? 'page' : undefined}
             data-testid="phone-tab-contacts"
             onclick={() => phone.showScreen('contacts')}
           >
             <Icon name="person" />Контакты
           </button>
-        </div>
+        </nav>
       {/if}
     </div>
   </div>
@@ -262,16 +262,11 @@
     }
   }
 
-  .phone-compose-open {
-    flex: none;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--phone-line);
-  }
-
   .phone-tabs {
     flex: none;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-columns: minmax(max-content, 1fr);
+    grid-auto-flow: column;
     padding: 0 14px 12px;
     border-top: 1px solid var(--phone-line);
     background: var(--phone-chrome);
@@ -304,11 +299,11 @@
     }
   }
 
-  .phone-tab[aria-selected='true'] {
+  .phone-tab[aria-current='page'] {
     color: var(--text-title);
   }
 
-  .phone-tab[aria-selected='true']::before {
+  .phone-tab[aria-current='page']::before {
     position: absolute;
     top: -1px;
     right: 24%;

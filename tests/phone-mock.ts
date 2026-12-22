@@ -10,7 +10,7 @@ export interface MockParty {
   occupation: string
   portrait_path: null
   number?: string
-  in_book?: boolean
+  real_name?: string
 }
 
 interface MockMessage {
@@ -49,7 +49,7 @@ const now = () => new Date().toISOString()
 export class PhoneMock {
   threads: MockThread[] = []
   contacts: MockParty[] = []
-  books: { profile_id: string; npc_id: string }[] = []
+  books: { profile_id: string; npc_id: string; in_book: boolean; label: string }[] = []
   // Answers to send_phone_message are lost while true: 'before' the message is saved or 'after' it
   loseSend: 'before' | 'after' | null = null
   sent: { self: string; recipients: { id: string; to: string }[]; body: string }[] = []
@@ -124,9 +124,21 @@ export class PhoneMock {
       const key = `npc:${String(args.p_npc_id)}`
       this.contacts = this.contacts.filter((item) => item.key !== key)
       if (args.p_in_book) {
-        this.books.push({ profile_id: String(args.p_profile_id), npc_id: String(args.p_npc_id) })
+        this.books.push({
+          profile_id: String(args.p_profile_id),
+          npc_id: String(args.p_npc_id),
+          in_book: true,
+          label: '',
+        })
         this.contacts.push(party('npc', key, NPC.name, { occupation: NPC.occupation }))
       }
+      return null
+    }
+    if (name === 'save_phone_contact') {
+      const known = this.threads.find((item) => item.peer.key === args.p_contact)!.peer
+      known.name = String(args.p_label)
+      this.contacts = this.contacts.filter((item) => item !== known)
+      if (known.name) this.contacts.push(known)
       return null
     }
     if (name === 'delete_phone_message') {

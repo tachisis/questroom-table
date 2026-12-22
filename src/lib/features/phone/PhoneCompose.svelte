@@ -11,6 +11,7 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import { characterDisplayName } from '../characters/display-name.ts'
+  import { UNKNOWN_NAME } from './phone-format.ts'
 
   let heading = $state<HTMLElement>()
 
@@ -32,13 +33,20 @@
       ? []
       : TABLE_PLAYER_ORDER.filter(
           (id) => (message.to === 'all' || message.to === id) && !phone.isInBook(id, message.from),
-        ).map((id) => NAMES[id]),
+        ),
   )
   const hint = $derived.by(() => {
-    if (unknownTo.length === TABLE_PLAYER_ORDER.length) return 'Все увидят: Отправитель неизвестен'
     if (unknownTo.length) {
-      const names = [unknownTo.slice(0, -1).join(', '), unknownTo.at(-1)].filter(Boolean).join(' и ')
-      return `${names} ${unknownTo.length > 1 ? 'увидят' : 'увидит'}: Отправитель неизвестен`
+      // A player may have saved the number under a name of their own
+      const seenAs = Map.groupBy(unknownTo, (id) => phone.savedName(id, message.from) || UNKNOWN_NAME)
+      return [...seenAs]
+        .map(([name, ids]) => {
+          if (ids.length === TABLE_PLAYER_ORDER.length) return `Все увидят: ${name}`
+          const names = ids.map((id) => NAMES[id])
+          const list = [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' и ')
+          return `${list} ${ids.length > 1 ? 'увидят' : 'увидит'}: ${name}`
+        })
+        .join('. ')
     }
     return message.to === 'all' ? 'Каждый получит личное сообщение' : ''
   })
@@ -55,7 +63,7 @@
   <button
     type="button"
     class="phone-back"
-    aria-label="Назад к сообщениям"
+    aria-label="Назад к перепискам"
     data-testid="phone-back"
     onclick={() => phone.showScreen('messages')}
   >

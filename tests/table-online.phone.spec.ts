@@ -81,6 +81,18 @@ test('NPC не из книжки приходит Дэну неизвестны�
   const saved = await master.from('phone_messages').select('body').eq('recipient_npc_id', npc.id)
   expect(saved.data).toEqual([{ body: 'e2e кто это?\nответь' }])
 
+  // Den saves the number under his own name; the master sees it with the real one
+  await asPlayer.getByTestId('phone-contact-save-open').click()
+  await asPlayer.getByTestId('phone-contact-name').fill('e2e голос')
+  await asPlayer.getByTestId('phone-contact-save').click()
+  await expect(asPlayer.getByTestId('phone-chat-title')).toHaveText('e2e голос')
+  const contacts = await den.rpc('list_phone_contacts', { p_self: 'player:den' })
+  expect(contacts.data).toContainEqual(expect.objectContaining({ kind: 'anon' }))
+  expect(contacts.data).toContainEqual(expect.objectContaining({ kind: 'unknown', name: 'e2e голос' }))
+  expect(JSON.stringify(contacts.data)).not.toContain(name)
+  const seen = await master.rpc('list_phone_messages', { p_self: 'player:den', p_peer: npcKey })
+  expect(seen.data).toMatchObject({ peer: { kind: 'unknown', name: 'e2e голос', real_name: name } })
+
   const book = await master.rpc('set_phone_contact', { p_profile_id: 'den', p_npc_id: npc.id, p_in_book: true })
   expect(book.error).toBeNull()
   await expect(asPlayer.getByTestId('phone-chat-title')).toHaveText(name)

@@ -11,6 +11,7 @@ import {
   listPhoneThreads,
   listUnreadPhoneMessages,
   markPhoneThreadRead,
+  savePhoneContact,
   sendPhoneMessage,
   setPhoneContact,
   type PhoneBookEntry,
@@ -257,7 +258,7 @@ function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElem
   void contactsReloader.reload()
 }
 
-// Players in the order of the table, then NPCs by name
+// Players in the order of the table, then the anonym (its name is empty) and everyone else by name
 function sortContacts(value: PhoneParty[]) {
   const place = (party: PhoneParty) => {
     const index = TABLE_PLAYER_ORDER.findIndex((id) => party.key === `player:${id}`)
@@ -612,7 +613,11 @@ export const phone = {
   },
   // Does this player see the NPC's name? Master only
   isInBook(playerId: ProfileId, npcId: string): boolean {
-    return !!books?.some((entry) => entry.profile_id === playerId && entry.npc_id === npcId)
+    return !!books?.some((entry) => entry.in_book && entry.profile_id === playerId && entry.npc_id === npcId)
+  },
+  // The player's own name for an NPC outside the book; empty: an unknown number. Master only
+  savedName(playerId: ProfileId, npcId: string): string {
+    return books?.find((entry) => entry.profile_id === playerId && entry.npc_id === npcId)?.label ?? ''
   },
 
   open: openPhone,
@@ -626,6 +631,10 @@ export const phone = {
 
   deleteMessage(id: string) {
     return runAction(() => deletePhoneMessage(supabase, id), 'Не удалось удалить сообщение. Попробуй ещё раз.')
+  },
+  // A player's own phone. An empty name removes the contact
+  saveContact(contact: PhonePartyKey, name: string) {
+    return runAction(() => savePhoneContact(supabase, contact, name), 'Не удалось изменить контакт. Попробуй ещё раз.')
   },
   setContact(playerId: string, npcId: string, inBook: boolean) {
     return runAction(

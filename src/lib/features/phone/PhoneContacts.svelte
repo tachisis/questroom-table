@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Контакты»: the phone book. In a player's phone the master edits it: adds NPCs and removes them.
+  // Numbers the player saved are the player's own: they are renamed and removed in the conversation.
   import { onDestroy } from 'svelte'
-  import { TABLE_PLAYER_ORDER } from '../../auth/profiles.ts'
   import type { PhoneParty } from '../../repositories/phone.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -19,10 +19,15 @@
   let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
   const players = $derived((phone.contacts ?? []).filter((party) => party.kind === 'player'))
-  const npcs = $derived((phone.contacts ?? []).filter((party) => party.kind === 'npc'))
-  const hasBook = $derived(TABLE_PLAYER_ORDER.some((id) => phone.owner === `player:${id}`))
+  const others = $derived((phone.contacts ?? []).filter((party) => party.kind !== 'player'))
 
   onDestroy(() => clearTimeout(confirmTimer))
+
+  function note(party: PhoneParty) {
+    if (party.kind === 'player') return `Игрок · ${playerNick(party.key)}`
+    if (party.kind === 'anon') return 'номер скрыт'
+    return party.kind === 'unknown' ? `номер …${party.number}` : party.occupation
+  }
 
   function pressRemove(party: PhoneParty) {
     clearTimeout(confirmTimer)
@@ -39,8 +44,8 @@
 {#snippet contactText(party: PhoneParty)}
   <PhoneAvatar {party} {assets} />
   <span class="phone-row-text">
-    <span class="phone-name">{partyName(party)}</span>
-    <span class="phone-note">{party.kind === 'player' ? `Игрок · ${playerNick(party.key)}` : party.occupation}</span>
+    <span class="phone-name" class:is-pair={!!party.real_name}>{partyName(party)}</span>
+    <span class="phone-note">{note(party)}</span>
   </span>
 {/snippet}
 
@@ -58,10 +63,10 @@
         {@render contactText(party)}
       </button>
     {/each}
-    {#if hasBook && (npcs.length || phone.isViewing)}
-      <div class="phone-contacts-section"><FieldLabel as="p"><span>NPC</span></FieldLabel></div>
-      {#each npcs as party (party.key)}
-        {#if phone.isViewing}
+    {#if others.length}
+      <div class="phone-contacts-section"><FieldLabel as="p"><span>Остальные</span></FieldLabel></div>
+      {#each others as party (party.key)}
+        {#if phone.isViewing && party.kind === 'npc'}
           {@const confirming = confirmingKey === party.key}
           <div class="phone-row" data-testid="phone-contact" data-contact={party.key}>
             {@render contactText(party)}

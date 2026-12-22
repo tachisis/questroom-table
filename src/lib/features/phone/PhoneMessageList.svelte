@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «Сообщения»: the conversations of the open phone, newest first
+  // «Переписки»: the conversations of the open phone, newest first
   import type { PhoneThread } from '../../repositories/phone.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
@@ -9,11 +9,16 @@
 
   let { assets }: { assets: TableAssetUrls } = $props()
 
+  function author(thread: PhoneThread) {
+    if (thread.last.outgoing) return phone.isViewing ? `${playerNick(thread.self.key)}: ` : 'Ты: '
+    // The title names both sides, so the text says which of them wrote it
+    return phone.owner === 'master' ? `${playerNick(thread.peer.key)}: ` : ''
+  }
+
   function preview(thread: PhoneThread) {
     // Several unknown senders look alike: the number tells them apart
-    const number = thread.peer.kind === 'unknown' ? `…${thread.peer.number} · ` : ''
-    const author = !thread.last.outgoing ? '' : phone.isViewing ? `${playerNick(thread.self.key)}: ` : 'Ты: '
-    return number + author + thread.last.body
+    const number = thread.peer.kind === 'unknown' && !thread.peer.name ? `…${thread.peer.number} · ` : ''
+    return number + author(thread) + thread.last.body
   }
 </script>
 
@@ -32,7 +37,11 @@
       <PhoneAvatar party={thread.peer} {assets} />
       <span class="phone-row-text">
         <span class="phone-row-line">
-          <span class="phone-name" data-testid="phone-thread-name">
+          <span
+            class="phone-name"
+            class:is-pair={phone.owner === 'master' || !!thread.peer.real_name}
+            data-testid="phone-thread-name"
+          >
             {phone.owner === 'master' ? conversationTitle(thread.self, thread.peer) : partyName(thread.peer)}
           </span>
           <span class="phone-time">{formatThreadTime(thread.last.created_at)}</span>
@@ -44,6 +53,6 @@
       </span>
     </button>
   {:else}
-    {#if phone.threads}<p class="phone-empty" data-testid="phone-empty">Сообщений пока нет</p>{/if}
+    {#if phone.threads}<p class="phone-empty" data-testid="phone-empty">Переписок пока нет</p>{/if}
   {/each}
 </div>

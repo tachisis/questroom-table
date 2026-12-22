@@ -140,6 +140,15 @@ button.phone-row {
   white-space: nowrap;
 }
 
+/* Two people in one name: the end matters as much as the start */
+.phone-name.is-pair {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .phone-note {
   min-width: 0;
   flex: 1;

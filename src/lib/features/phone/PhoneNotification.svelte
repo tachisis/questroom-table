@@ -7,7 +7,7 @@
   import Icon from '../../ui/Icon.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneAvatar from './PhoneAvatar.svelte'
-  import { conversationTitle, formatNewMessages, formatTime, partyName } from './phone-format.ts'
+  import { formatNewMessages, formatTime, incomingTitle, partyName } from './phone-format.ts'
 
   const JUST_NOW_MS = 60_000
 
@@ -24,7 +24,7 @@
   )
   const sender = $derived.by(() => {
     if (!last) return ''
-    const name = isMaster ? conversationTitle(last.self, last.peer) : partyName(last.peer)
+    const name = isMaster ? incomingTitle(last.self, last.peer) : partyName(last.peer)
     return otherSenders > 0 ? `${name} и ещё ${otherSenders}` : name
   })
 

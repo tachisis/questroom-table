@@ -6,10 +6,12 @@
   import { presence } from '../../stores/presence.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import MessageBubble from './MessageBubble.svelte'
   import PhoneAvatar from './PhoneAvatar.svelte'
+  import PhoneContactForm from './PhoneContactForm.svelte'
   import { conversationTitle, formatDay, partyName } from './phone-format.ts'
 
   const NEAR_BOTTOM_PX = 40
@@ -35,6 +37,7 @@
   const chat = $derived(phone.chat)
   const peer = $derived(chat?.peerInfo ?? null)
   const self = $derived(chat?.data?.self ?? chat?.selfInfo ?? null)
+  let namingContact = $state(false)
   const locked = $derived(chat?.data?.locked ?? (phone.isViewing ? 'view' : null))
   const canDelete = $derived(phone.profileId === 'master' && !phone.isViewing)
   const items = $derived<(PhoneMessage | PendingPhoneMessage)[]>([
@@ -51,9 +54,10 @@
     if (!peer) return ''
     if (peer.kind === 'player') return online ? 'в сети' : 'не в сети'
     if (peer.kind === 'unknown') return `номер …${peer.number}`
-    if (peer.kind === 'npc' && phone.isViewing && peer.in_book === false) return 'нет в книжке'
     return 'был(а) недавно'
   })
+  // A player names an unknown number. Not one that can no longer be written to: the server refuses it
+  const canNameContact = $derived(peer?.kind === 'unknown' && !!chat?.data && !locked)
   const lockText = $derived(
     locked === 'view'
       ? 'Телефон игрока открыт только для просмотра'
@@ -140,6 +144,11 @@
     if (feed.scrollTop < NEAR_TOP_PX) phone.loadOlder()
   }
 
+  function closeContactForm() {
+    namingContact = false
+    void tick().then(() => (input ?? feed)?.focus({ preventScroll: true }))
+  }
+
   function send() {
     phone.sendDraft()
     input?.focus({ preventScroll: true })
@@ -172,8 +181,8 @@
       type="button"
       class="phone-back"
       aria-label={phone.otherUnreadCount
-        ? `Назад к сообщениям, непрочитанных в других переписках: ${phone.otherUnreadCount}`
-        : 'Назад к сообщениям'}
+        ? `Назад к перепискам, непрочитанных в других переписках: ${phone.otherUnreadCount}`
+        : 'Назад к перепискам'}
       data-testid="phone-back"
       onclick={() => phone.showScreen('messages')}
     >
@@ -182,10 +191,33 @@
     </button>
     <PhoneAvatar party={peer} {assets} />
     <div class="phone-header-text">
-      <h2 class="phone-name" data-testid="phone-chat-title">{title}</h2>
+      <h2
+        class="phone-name"
+        class:is-pair={phone.owner === 'master' || !!peer.real_name}
+        data-testid="phone-chat-title"
+      >
+        {title}
+      </h2>
       <span class="phone-chat-status" class:is-online={online} data-testid="phone-chat-status">{status}</span>
     </div>
+    {#if canNameContact && peer.name && !namingContact}
+      <IconButton
+        icon="pencil"
+        label="Изменить контакт"
+        data-testid="phone-contact-edit"
+        onclick={() => (namingContact = true)}
+      />
+    {/if}
   </header>
+  {#if canNameContact && namingContact}
+    <PhoneContactForm party={peer} onclose={closeContactForm} />
+  {:else if canNameContact && !peer.name}
+    <div class="phone-contact-offer">
+      <SecondaryButton wide data-testid="phone-contact-save-open" onclick={() => (namingContact = true)}>
+        <Icon name="plus" />Добавить в контакты
+      </SecondaryButton>
+    </div>
+  {/if}
 
   <div class="phone-chat-body">
     <!-- The feed scrolls with the keyboard, so it takes focus -->
@@ -274,6 +306,13 @@
 
   .phone-chat-status.is-online {
     color: var(--cyan-text);
+  }
+
+  .phone-contact-offer {
+    flex: none;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--phone-line);
+    background: var(--phone-chrome);
   }
 
   .phone-chat-body {
