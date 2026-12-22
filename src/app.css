@@ -52,6 +52,15 @@
   --stat-mid: #f2c14e;
   --stat-high: #3fd68a;
 
+  /* character phone */
+  --phone-body: #020305;
+  --phone-screen: #0a0e18;
+  --phone-chrome: #0f1524;
+  --phone-line: #1d2740;
+  --phone-avatar: #1b2440;
+  --phone-bubble-in: #172036;
+  --phone-bubble-out: #7a1219;
+
   /* iridescent border: color stops only, .iridescent-border supplies the angle
      (a whole conic-gradient in a variable would freeze at angle 0) */
   --iridescent-cyan:
@@ -71,6 +80,10 @@
   --radius-s: 8px;
   --radius-xs: 6px;
   --radius-pill: 999px;
+  --radius-phone: 46px;
+  --radius-phone-screen: 36px;
+  --radius-bubble: 16px;
+  --radius-bubble-tail: 4px;
 }
 
 html,

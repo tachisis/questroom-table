@@ -8,6 +8,7 @@
   import { NAMES, TABLE_PLAYER_ORDER, type ProfileId } from '../../auth/profiles.ts'
   import { STAT_KEYS, type ActiveSceneData, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
+  import { phone } from '../../stores/phone.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -54,10 +55,35 @@
   // Characters tab
   let recipients = $state<ProfileId[]>([...TABLE_PLAYER_ORDER])
   let lastChange = $state('')
-  let messageTo = $state<ProfileId>(TABLE_PLAYER_ORDER[0])
+  // 'anon' or an NPC id; back to the anonym after every message, so the next one does not go out in an NPC's name
+  let messageFrom = $state('anon')
+  let messageTo = $state<ProfileId | 'all'>(TABLE_PLAYER_ORDER[0])
+  let lastPlayer: ProfileId = TABLE_PLAYER_ORDER[0]
   let messageText = $state('')
   let messageStatus = $state('')
   let sending = $state(false)
+  // Ids of the last attempt: pressing «Отправить» again after a lost answer must not send the same text twice
+  let attempt: { key: string; recipients: { id: string; to: string }[] } | null = null
+  const sender = $derived(gameTable.npcs.find((npc) => npc.id === messageFrom))
+  const senderUnknownTo = $derived(
+    sender
+      ? TABLE_PLAYER_ORDER.filter(
+          (id) => (messageTo === 'all' || messageTo === id) && !phone.isInBook(id, sender.id),
+        ).map((id) => NAMES[id])
+      : [],
+  )
+  const unknownHint = $derived.by(() => {
+    if (!senderUnknownTo.length) return ''
+    if (senderUnknownTo.length === TABLE_PLAYER_ORDER.length) return 'Все увидят: Отправитель неизвестен'
+    const names = [senderUnknownTo.slice(0, -1).join(', '), senderUnknownTo.at(-1)].filter(Boolean).join(' и ')
+    return `${names} ${senderUnknownTo.length > 1 ? 'увидят' : 'увидит'}: Отправитель неизвестен`
+  })
+
+  // The chosen NPC was deleted: the message waits for a new press, now from the anonym
+  $effect(() => {
+    if (messageFrom !== 'anon' && gameTable.npcs.length && !sender) messageFrom = 'anon'
+  })
+
   const everyoneSelected = $derived(recipients.length === TABLE_PLAYER_ORDER.length)
 
   function toggleRecipient(id: ProfileId) {
@@ -79,12 +105,25 @@
     const text = messageText.trim()
     if (!text || sending) return
     sending = true
+    messageStatus = ''
     const to = messageTo
+    const from = sender ? `npc:${sender.id}` : 'anon'
+    const fromName = sender ? characterDisplayName(sender) : 'Аноним'
+    const key = JSON.stringify([from, to, text])
+    if (attempt?.key !== key) {
+      const ids = to === 'all' ? TABLE_PLAYER_ORDER : [to]
+      attempt = { key, recipients: ids.map((id) => ({ id: crypto.randomUUID(), to: `player:${id}` })) }
+    }
     try {
-      if (await gameTable.sendPhoneMessage(to, text)) {
-        messageText = ''
-        messageStatus = `Отправлено · ${NAMES[to]} · ${formatClock(new Date())}`
-      }
+      await phone.sendAs(from, attempt.recipients, text)
+      attempt = null
+      messageText = ''
+      messageFrom = 'anon'
+      if (to === 'all') messageTo = lastPlayer
+      const toName = to === 'all' ? 'все игроки' : NAMES[to]
+      messageStatus = `Отправлено · ${fromName} → ${toName} · ${formatClock(new Date())}`
+    } catch (error) {
+      gameTable.reportError(error)
     } finally {
       sending = false
     }
@@ -345,25 +384,62 @@
 
       <section class="master-panel-section">
         <FieldLabel as="p"><span>Сообщение в телефон</span></FieldLabel>
+        <label class="table-visually-hidden" for="master-panel-message-from">От кого сообщение</label>
+        <SelectField
+          id="master-panel-message-from"
+          size="small"
+          icon="person"
+          disabled={sending}
+          bind:value={messageFrom}
+          data-testid="master-panel-message-from"
+        >
+          <option value="anon">От кого: Аноним</option>
+          {#each gameTable.npcs as npc (npc.id)}
+            <option value={npc.id}>От кого: {characterDisplayName(npc)}</option>
+          {/each}
+        </SelectField>
         <label class="table-visually-hidden" for="master-panel-message-to">Кому сообщение</label>
-        <SelectField id="master-panel-message-to" size="small" icon="phone" bind:value={messageTo}>
+        <SelectField
+          id="master-panel-message-to"
+          size="small"
+          icon="phone"
+          disabled={sending}
+          bind:value={messageTo}
+          onchange={() => {
+            if (messageTo !== 'all') lastPlayer = messageTo
+          }}
+          data-testid="master-panel-message-to"
+        >
+          <option value="all">Кому: все игроки</option>
           {#each TABLE_PLAYER_ORDER as id (id)}
             {@const name = characterName(id)}
-            <option value={id}>{name ? `${NAMES[id]} · ${name}` : NAMES[id]}</option>
+            <option value={id}>Кому: {name ? `${NAMES[id]} · ${name}` : NAMES[id]}</option>
           {/each}
         </SelectField>
         <label class="table-visually-hidden" for="master-panel-message-text">Текст сообщения</label>
         <TextArea
           id="master-panel-message-text"
-          placeholder="Неизвестный номер: «Не оборачивайся»"
+          placeholder="Например: «Не оборачивайся»"
+          maxlength={1000}
+          readonly={sending}
           bind:value={messageText}
           data-testid="master-panel-message"
         />
         <div class="master-panel-send">
-          <p class="master-panel-sent" class:is-sent={!!messageStatus} aria-live="polite">
-            {messageStatus || 'Придёт как SMS на телефон персонажа'}
+          <p
+            class="master-panel-sent"
+            class:is-sent={!unknownHint && !!messageStatus}
+            aria-live="polite"
+            data-testid="master-panel-message-status"
+            data-state={unknownHint ? 'unknown-sender' : messageStatus ? 'sent' : 'idle'}
+          >
+            {unknownHint || messageStatus || 'Придёт на телефон персонажа'}
           </p>
-          <SecondaryButton disabled={!messageText.trim() || sending} onclick={sendMessage}>
+          <SecondaryButton
+            disabled={!messageText.trim() || sending}
+            onclick={sendMessage}
+            data-testid="master-panel-message-send"
+          >
             <Icon name="send" />
             Отправить
           </SecondaryButton>
@@ -842,14 +918,11 @@
 
   .master-panel-sent {
     min-width: 0;
-    overflow: hidden;
     margin: 0;
     color: var(--text-muted);
-    font: 500 11px/1.2 var(--font-mono);
+    font: 500 11px/1.4 var(--font-mono);
     letter-spacing: 0.1em;
-    text-overflow: ellipsis;
     text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .master-panel-sent.is-sent {

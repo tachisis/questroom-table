@@ -1,6 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures.ts'
+import { clientFor, test, expect } from './fixtures.ts'
 import type { Database } from '../src/lib/supabase/database.types.ts'
 
 // Scenarios of an active scene on the shared table: the master changes it, Den sees the result without reload.
@@ -8,21 +8,6 @@ import type { Database } from '../src/lib/supabase/database.types.ts'
 
 type Client = SupabaseClient<Database>
 const STATS = ['sleep', 'hunger', 'physical', 'mental'] as const
-
-// The browser's own session, so the client acts with the same rights as the page
-async function clientFor(page: Page): Promise<Client> {
-  const url = process.env.VITE_SUPABASE_URL!
-  const storageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
-  const stored = await page.evaluate((key) => localStorage.getItem(key), storageKey)
-  const session: unknown = stored ? JSON.parse(stored) : null
-  if (typeof session !== 'object' || session === null || !('access_token' in session)) {
-    throw new Error('storageState has no Supabase session')
-  }
-  const accessToken = String(session.access_token)
-  return createClient<Database>(url, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
-    accessToken: async () => accessToken,
-  })
-}
 
 async function must<T>(query: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
   const { data, error } = await query

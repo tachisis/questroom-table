@@ -1,0 +1,127 @@
+// The character phone (docs/phone.md). Everything goes through RPC: a player may not read the tables,
+// where npc_id would reveal an unknown sender.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../supabase/database.types.ts'
+import { toAppError } from '../supabase/errors.ts'
+
+type Client = SupabaseClient<Database>
+
+// A side of a conversation: 'anon', 'player:den', 'npc:<id>' (master) or 'contact:<id>' (a player's NPC)
+export type PhonePartyKey = string
+
+export interface PhoneParty {
+  key: PhonePartyKey
+  kind: 'anon' | 'player' | 'npc' | 'unknown'
+  // Empty for the anonym and an unknown sender, and for a player card without a name
+  name: string
+  occupation: string
+  portrait_path: string | null
+  // Unknown sender: four digits that tell one from another
+  number?: string
+  // NPC in a player's phone; null when there is no phone book to ask
+  in_book?: boolean | null
+}
+
+export interface PhoneMessage {
+  id: string
+  body: string
+  created_at: string
+  // Sent by the phone's own side
+  outgoing: boolean
+}
+
+export interface PhoneThread {
+  self: PhoneParty
+  peer: PhoneParty
+  last: PhoneMessage
+  unread: number
+}
+
+export interface PhoneConversation {
+  self: PhoneParty
+  peer: PhoneParty
+  // Why there is no input; null when writing is allowed
+  locked: 'view' | 'no-messages' | 'not-in-book' | 'self' | null
+  has_more: boolean
+  // Oldest first
+  messages: PhoneMessage[]
+}
+
+export interface UnreadPhoneMessage {
+  id: string
+  created_at: string
+  self: PhoneParty
+  peer: PhoneParty
+}
+
+export interface PhoneBookEntry {
+  profile_id: string
+  npc_id: string
+}
+
+async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
+  const { data, error, status } = await result
+  if (error) throw toAppError(error, status)
+  return data as T
+}
+
+export function listPhoneThreads(client: Client, owner: string): Promise<PhoneThread[]> {
+  return unwrap(client.rpc('list_phone_threads', { p_owner: owner }))
+}
+
+// The newest `limit` messages
+export function listPhoneMessages(
+  client: Client,
+  self: PhonePartyKey,
+  peer: PhonePartyKey,
+  limit: number,
+): Promise<PhoneConversation> {
+  return unwrap(client.rpc('list_phone_messages', { p_self: self, p_peer: peer, p_limit: limit }))
+}
+
+export function listPhoneContacts(client: Client, self: PhonePartyKey): Promise<PhoneParty[]> {
+  return unwrap(client.rpc('list_phone_contacts', { p_self: self }))
+}
+
+export function listUnreadPhoneMessages(client: Client): Promise<UnreadPhoneMessage[]> {
+  return unwrap(client.rpc('list_unread_phone_messages'))
+}
+
+// Which NPCs are in which player's book. RLS: master only.
+export function listPhoneBooks(client: Client): Promise<PhoneBookEntry[]> {
+  return unwrap(client.from('phone_contacts').select('profile_id, npc_id').eq('in_book', true))
+}
+
+// Message ids come from the client: a repeat with the same id does not make a second message
+export function sendPhoneMessage(
+  client: Client,
+  self: PhonePartyKey,
+  recipients: { id: string; to: PhonePartyKey }[],
+  body: string,
+): Promise<{ id: string; created_at: string }[]> {
+  return unwrap(client.rpc('send_phone_message', { p_self: self, p_recipients: recipients, p_body: body }))
+}
+
+export async function markPhoneThreadRead(
+  client: Client,
+  self: PhonePartyKey,
+  peer: PhonePartyKey,
+  last: Pick<PhoneMessage, 'id' | 'created_at'>,
+): Promise<void> {
+  await unwrap(
+    client.rpc('mark_phone_thread_read', {
+      p_self: self,
+      p_peer: peer,
+      p_last_at: last.created_at,
+      p_last_id: last.id,
+    }),
+  )
+}
+
+export async function deletePhoneMessage(client: Client, messageId: string): Promise<void> {
+  await unwrap(client.rpc('delete_phone_message', { p_id: messageId }))
+}
+
+export async function setPhoneContact(client: Client, profileId: string, npcId: string, inBook: boolean) {
+  await unwrap(client.rpc('set_phone_contact', { p_profile_id: profileId, p_npc_id: npcId, p_in_book: inBook }))
+}

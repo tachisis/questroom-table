@@ -1,0 +1,566 @@
+// The character phone: unread messages for the whole site and the phone that is open now (docs/phone.md).
+// phone_refresh is a signal to re-read through the repository, as everywhere (docs/architecture.md).
+import { TABLE_PLAYER_ORDER, type ProfileId } from '../auth/profiles.ts'
+import { listTableNpcs, type TableNpc } from '../repositories/game-table.ts'
+import {
+  deletePhoneMessage,
+  listPhoneBooks,
+  listPhoneContacts,
+  listPhoneMessages,
+  listPhoneThreads,
+  listUnreadPhoneMessages,
+  markPhoneThreadRead,
+  sendPhoneMessage,
+  setPhoneContact,
+  type PhoneBookEntry,
+  type PhoneConversation,
+  type PhoneMessage,
+  type PhoneParty,
+  type PhonePartyKey,
+  type PhoneThread,
+  type UnreadPhoneMessage,
+} from '../repositories/phone.ts'
+import { supabase } from '../supabase/client.ts'
+import { toAppError } from '../supabase/errors.ts'
+import { createReloader, type Reloader } from './reloader.ts'
+
+const PAGE_SIZE = 50
+const MARK_READ_RETRY_MS = 5000
+
+// 'master' (the anonym and all NPCs), 'player:den' or 'npc:<id>'
+export type PhoneOwner = string
+export type PhoneScreen = 'messages' | 'contacts' | 'add' | 'chat'
+
+export interface PendingPhoneMessage extends PhoneMessage {
+  threadKey: string
+  self: PhonePartyKey
+  peer: PhonePartyKey
+  status: 'sending' | 'failed'
+}
+
+interface Chat {
+  self: PhonePartyKey
+  peer: PhonePartyKey
+  // Known from the list before the messages arrive
+  peerInfo: PhoneParty
+  selfInfo: PhoneParty | null
+  data: PhoneConversation | null
+}
+
+// removeChannel is async: a new session in the same tick must not get the old channel back
+let channelCount = 0
+let session = 0
+
+let profileId = $state<ProfileId | null>(null)
+let unread = $state<UnreadPhoneMessage[]>([])
+let dismissedIds = $state<string[]>([])
+let books = $state<PhoneBookEntry[]>([])
+// Grows by one when something new arrives; PhoneLayer plays the sound
+let incomingCount = $state(0)
+let unreadLoaded = false
+const seenIncomingIds = new Set<string>()
+
+let owner = $state<PhoneOwner | null>(null)
+let ownerName = $state('')
+let screen = $state<PhoneScreen>('messages')
+let threads = $state<PhoneThread[] | null>(null)
+let contacts = $state<PhoneParty[] | null>(null)
+let npcs = $state<TableNpc[] | null>(null)
+let chat = $state<Chat | null>(null)
+let loadingOlder = $state(false)
+let connectionLost = $state(false)
+let notice = $state('')
+let drafts = $state<Record<string, string>>({})
+let pending = $state<PendingPhoneMessage[]>([])
+let opener: HTMLElement | null = null
+
+let markedMessageId = ''
+let markRetryTimer: ReturnType<typeof setTimeout> | undefined
+// Messages of one conversation go one at a time and keep their order
+const sendQueues = new Map<string, Promise<void>>()
+
+const noop: Reloader = { reload: async () => {}, dispose: () => {} }
+let unreadReloader = noop
+let booksReloader = noop
+let threadsReloader = noop
+let contactsReloader = noop
+let npcsReloader = noop
+let chatReloader = noop
+
+const isViewing = () => profileId === 'master' && !!owner?.startsWith('player:')
+// The master's phone starts conversations as the anonym
+const ownSide = (): PhonePartyKey => (owner === 'master' ? 'anon' : (owner ?? ''))
+const threadKeyOf = (self: PhonePartyKey, peer: PhonePartyKey) => `${self}|${peer}`
+const isAfter = (a: { created_at: string }, b: { created_at: string }) =>
+  Date.parse(a.created_at) > Date.parse(b.created_at)
+
+function reportReadError(error: unknown) {
+  console.error(error)
+  connectionLost = true
+}
+
+// The other side or the phone's NPC is gone: a retry will not bring it back
+function isGone(error: unknown) {
+  return toAppError(error).kind === 'server'
+}
+
+function noteIncoming(ids: string[], silent: boolean) {
+  const fresh = ids.filter((id) => !seenIncomingIds.has(id))
+  for (const id of fresh) seenIncomingIds.add(id)
+  if (fresh.length && !silent) incomingCount += 1
+}
+
+function reloadAll() {
+  for (const reloader of [
+    unreadReloader,
+    booksReloader,
+    threadsReloader,
+    contactsReloader,
+    npcsReloader,
+    chatReloader,
+  ]) {
+    void reloader.reload()
+  }
+}
+
+function disposePhoneReloaders() {
+  for (const reloader of [threadsReloader, contactsReloader, npcsReloader, chatReloader]) reloader.dispose()
+  threadsReloader = contactsReloader = npcsReloader = chatReloader = noop
+  clearTimeout(markRetryTimer)
+}
+
+export function initPhone(currentProfileId: ProfileId) {
+  session += 1
+  profileId = currentProfileId
+
+  unreadReloader = createReloader(
+    () => listUnreadPhoneMessages(supabase),
+    (value) => {
+      // What piled up before the visit arrives silently
+      noteIncoming(
+        value.map((message) => message.id),
+        !unreadLoaded,
+      )
+      unreadLoaded = true
+      unread = value
+    },
+    console.error,
+  )
+  if (currentProfileId === 'master') {
+    booksReloader = createReloader(
+      () => listPhoneBooks(supabase),
+      (value) => (books = value),
+      console.error,
+    )
+  }
+
+  const channel = supabase
+    .channel(`questroom-phone-${++channelCount}`)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'phone_refresh', filter: `recipient=eq.${currentProfileId}` },
+      reloadAll,
+    )
+    // SUBSCRIBED comes a few seconds before the server starts to listen to the table: a message sent in between
+    // gives no signal, so read once more when it does
+    .on('system', {}, (payload: { extension?: string; status?: string }) => {
+      if (payload.extension === 'postgres_changes' && payload.status === 'ok') reloadAll()
+    })
+  // A saved session opens the section before the socket has its token, and the server refuses the filter to a guest
+  // for good. setAuth waits for the session.
+  const currentSession = session
+  const subscribe = () => {
+    if (currentSession !== session) return
+    // Signals missed while disconnected are lost: read everything again
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') reloadAll()
+    })
+  }
+  supabase.realtime.setAuth().then(subscribe, subscribe)
+  reloadAll()
+  document.addEventListener('visibilitychange', markChatRead)
+
+  return () => {
+    session += 1
+    document.removeEventListener('visibilitychange', markChatRead)
+    void supabase.removeChannel(channel)
+    closePhone()
+    unreadReloader.dispose()
+    booksReloader.dispose()
+    unreadReloader = booksReloader = noop
+    // The next participant on this device must not find anything of the previous one
+    profileId = null
+    unread = []
+    unreadLoaded = false
+    dismissedIds = []
+    books = []
+    drafts = {}
+    pending = []
+    seenIncomingIds.clear()
+    sendQueues.clear()
+  }
+}
+
+function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElement | null }) {
+  disposePhoneReloaders()
+  owner = target.owner
+  ownerName = target.name ?? ''
+  opener = target.opener ?? null
+  screen = 'messages'
+  threads = null
+  contacts = null
+  npcs = null
+  chat = null
+  notice = ''
+  connectionLost = false
+
+  const phoneOwner = target.owner
+  const handleError = (error: unknown) => {
+    if (isGone(error)) closePhone()
+    else reportReadError(error)
+  }
+  threadsReloader = createReloader(
+    () => listPhoneThreads(supabase, phoneOwner),
+    (value) => {
+      threads = value
+      connectionLost = false
+    },
+    handleError,
+  )
+  contactsReloader = createReloader(
+    () => listPhoneContacts(supabase, phoneOwner === 'master' ? 'anon' : phoneOwner),
+    (value) => {
+      contacts = sortContacts(value)
+      connectionLost = false
+    },
+    handleError,
+  )
+  void threadsReloader.reload()
+  void contactsReloader.reload()
+}
+
+// Players in the order of the table, then NPCs by name
+function sortContacts(value: PhoneParty[]) {
+  const place = (party: PhoneParty) => {
+    const index = TABLE_PLAYER_ORDER.findIndex((id) => party.key === `player:${id}`)
+    return index < 0 ? TABLE_PLAYER_ORDER.length : index
+  }
+  return [...value].sort(
+    (a, b) =>
+      place(a) - place(b) || a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' }) || (a.key < b.key ? -1 : 1),
+  )
+}
+
+function closePhone() {
+  disposePhoneReloaders()
+  owner = null
+  chat = null
+}
+
+function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
+  chatReloader.dispose()
+  chatReloader = noop
+  clearTimeout(markRetryTimer)
+  chat = null
+  notice = ''
+  screen = next
+  npcsReloader.dispose()
+  npcsReloader = noop
+  if (next === 'add') {
+    npcsReloader = createReloader(
+      () => listTableNpcs(supabase),
+      (value) => {
+        npcs = value
+        connectionLost = false
+      },
+      reportReadError,
+    )
+    void npcsReloader.reload()
+  }
+}
+
+function openChat(peerInfo: PhoneParty, selfInfo: PhoneParty | null = null) {
+  chatReloader.dispose()
+  clearTimeout(markRetryTimer)
+  const self = selfInfo?.key ?? ownSide()
+  const peer = peerInfo.key
+  chat = { self, peer, peerInfo, selfInfo, data: null }
+  screen = 'chat'
+  notice = ''
+  markedMessageId = ''
+  loadingOlder = false
+
+  chatReloader = createReloader(
+    () => {
+      const loaded = chat?.data?.messages.length ?? 0
+      // One spare page: the oldest shown message must stay in the answer when new ones arrive
+      return listPhoneMessages(supabase, self, peer, loaded ? loaded + PAGE_SIZE : PAGE_SIZE)
+    },
+    (value) => applyConversation(value),
+    (error) => {
+      if (isGone(error)) showScreen('messages')
+      else reportReadError(error)
+    },
+  )
+  void chatReloader.reload()
+}
+
+function applyConversation(value: PhoneConversation) {
+  if (!chat) return
+  connectionLost = false
+  const previous = chat.data?.messages ?? []
+  const key = threadKeyOf(chat.self, chat.peer)
+  const last = previous.at(-1)
+  const viewing = isViewing()
+  if (!viewing) {
+    const incoming = value.messages.filter((message) => !message.outgoing && (!last || isAfter(message, last)))
+    noteIncoming(
+      incoming.map((message) => message.id),
+      !chat.data,
+    )
+  }
+
+  let { messages, has_more } = value
+  if (previous.length && !loadingOlder) {
+    const shown = messages.filter((message) => !isAfter(previous[0], message))
+    // Empty when everything shown was deleted: older messages take its place
+    if (shown.length) {
+      has_more = has_more || shown.length < messages.length
+      messages = shown
+    }
+  }
+  loadingOlder = false
+  chat.data = { ...value, messages, has_more }
+  chat.peerInfo = value.peer
+  const savedIds = new Set(messages.map((message) => message.id))
+  pending = pending.filter((message) => !savedIds.has(message.id))
+
+  // The master deleted the last message: the conversation no longer exists
+  if (previous.length && !messages.length && !pending.some((message) => message.threadKey === key)) {
+    showScreen('messages')
+    return
+  }
+  markChatRead()
+}
+
+function loadOlder() {
+  if (loadingOlder || !chat?.data?.has_more) return
+  loadingOlder = true
+  void chatReloader.reload()
+}
+
+// Only what the participant really sees: the conversation is open and the browser tab is visible
+function markChatRead() {
+  clearTimeout(markRetryTimer)
+  if (!chat?.data || isViewing() || document.visibilityState !== 'visible') return
+  const last = chat.data.messages.findLast((message) => !message.outgoing)
+  if (!last || last.id === markedMessageId) return
+  const { self, peer } = chat
+  const currentSession = session
+  markedMessageId = last.id
+  unread = unread.filter((message) => message.self.key !== self || message.peer.key !== peer || isAfter(message, last))
+  markPhoneThreadRead(supabase, self, peer, last).then(
+    () => {
+      if (currentSession === session) void unreadReloader.reload()
+    },
+    (error) => {
+      console.error(error)
+      if (currentSession !== session || markedMessageId !== last.id) return
+      markedMessageId = ''
+      markRetryTimer = setTimeout(markChatRead, MARK_READ_RETRY_MS)
+    },
+  )
+}
+
+function sendDraft() {
+  if (!chat?.data || chat.data.locked) return
+  const { self, peer } = chat
+  const threadKey = threadKeyOf(self, peer)
+  const body = (drafts[threadKey] ?? '').trim()
+  if (!body) return
+  const id = crypto.randomUUID()
+  pending.push({
+    id,
+    threadKey,
+    self,
+    peer,
+    body,
+    created_at: new Date().toISOString(),
+    outgoing: true,
+    status: 'sending',
+  })
+  drafts[threadKey] = ''
+  notice = ''
+  queueDelivery(id, threadKey)
+}
+
+function retryMessage(id: string) {
+  const message = pending.find((item) => item.id === id)
+  if (!message || message.status !== 'failed') return
+  message.status = 'sending'
+  queueDelivery(id, message.threadKey)
+}
+
+function queueDelivery(id: string, threadKey: string) {
+  const queued = (sendQueues.get(threadKey) ?? Promise.resolve()).then(() => deliverMessage(id))
+  sendQueues.set(threadKey, queued)
+}
+
+async function deliverMessage(id: string) {
+  const currentSession = session
+  const message = pending.find((item) => item.id === id)
+  if (!message) return
+  const { self, peer, body, threadKey } = message
+  const isOpen = () => !!chat && threadKeyOf(chat.self, chat.peer) === threadKey
+  try {
+    const [saved] = await sendPhoneMessage(supabase, self, [{ id, to: peer }], body)
+    if (currentSession !== session) return
+    pending = pending.filter((item) => item.id !== id)
+    if (isOpen() && chat?.data && !chat.data.messages.some((item) => item.id === id)) {
+      chat.data.messages.push({ id, body, created_at: saved.created_at, outgoing: true })
+    }
+  } catch (error) {
+    if (currentSession !== session) return
+    console.error(error)
+    const { kind } = toAppError(error)
+    if (kind !== 'forbidden' && kind !== 'server') {
+      const failed = pending.find((item) => item.id === id)
+      if (failed) failed.status = 'failed'
+      return
+    }
+    // Refused for good: the text goes back to the draft, the re-read below shows why
+    pending = pending.filter((item) => item.id !== id)
+    drafts[threadKey] = [body, drafts[threadKey]].filter(Boolean).join(' ')
+    if (isOpen()) notice = 'Сообщение не отправлено'
+  }
+  if (isOpen()) void chatReloader.reload()
+  void threadsReloader.reload()
+}
+
+// Runs an action of the master and re-reads; false when it failed
+async function runAction(action: () => Promise<void>, failure: string): Promise<boolean> {
+  const currentSession = session
+  notice = ''
+  try {
+    await action()
+    return true
+  } catch (error) {
+    console.error(error)
+    if (currentSession === session) notice = failure
+    return false
+  } finally {
+    if (currentSession === session) reloadAll()
+  }
+}
+
+export const phone = {
+  get isOpen() {
+    return owner !== null
+  },
+  get owner() {
+    return owner
+  },
+  get ownerName() {
+    return ownerName
+  },
+  get opener() {
+    return opener
+  },
+  get profileId() {
+    return profileId
+  },
+  // The master looks into a player's phone
+  get isViewing() {
+    return isViewing()
+  },
+  get screen() {
+    return screen
+  },
+  get threads() {
+    return threads
+  },
+  get contacts() {
+    return contacts
+  },
+  get npcs() {
+    return npcs
+  },
+  get chat() {
+    return chat
+  },
+  get loadingOlder() {
+    return loadingOlder
+  },
+  get connectionLost() {
+    return connectionLost
+  },
+  get notice() {
+    return notice
+  },
+  get incomingCount() {
+    return incomingCount
+  },
+  get unread() {
+    return unread
+  },
+  // Counter of one phone: everything for the owner's own one, one NPC for the master's NPC phones
+  unreadCount(phoneOwner: PhoneOwner): number {
+    if (profileId !== 'master' || phoneOwner === 'master') return unread.length
+    return unread.filter((message) => message.self.key === phoneOwner).length
+  },
+  // Unread messages of the open phone outside the open conversation
+  get otherUnreadCount(): number {
+    if (!owner || isViewing()) return 0
+    const total = this.unreadCount(owner)
+    if (!chat) return total
+    const { self, peer } = chat
+    return total - unread.filter((message) => message.self.key === self && message.peer.key === peer).length
+  },
+  get notificationVisible() {
+    return owner === null && unread.some((message) => !dismissedIds.includes(message.id))
+  },
+  dismissNotification() {
+    dismissedIds = unread.map((message) => message.id)
+  },
+
+  get draft(): string {
+    return chat ? (drafts[threadKeyOf(chat.self, chat.peer)] ?? '') : ''
+  },
+  set draft(value: string) {
+    if (chat) drafts[threadKeyOf(chat.self, chat.peer)] = value
+  },
+  get pendingMessages(): PendingPhoneMessage[] {
+    if (!chat) return []
+    const key = threadKeyOf(chat.self, chat.peer)
+    const savedIds = new Set(chat.data?.messages.map((message) => message.id))
+    return pending.filter((message) => message.threadKey === key && !savedIds.has(message.id))
+  },
+
+  // Does this player see the NPC's name? Master only
+  isInBook(playerId: ProfileId, npcId: string): boolean {
+    return books.some((entry) => entry.profile_id === playerId && entry.npc_id === npcId)
+  },
+
+  open: openPhone,
+  close: closePhone,
+  showScreen,
+  openChat,
+  loadOlder,
+  sendDraft,
+  retryMessage,
+
+  deleteMessage(id: string) {
+    return runAction(() => deletePhoneMessage(supabase, id), 'Не удалось удалить сообщение. Попробуй ещё раз.')
+  },
+  setContact(playerId: string, npcId: string, inBook: boolean) {
+    return runAction(
+      () => setPhoneContact(supabase, playerId, npcId, inBook),
+      'Не удалось изменить книжку. Попробуй ещё раз.',
+    )
+  },
+  // The form in the master panel: throws, the form keeps its text and shows the error
+  async sendAs(self: PhonePartyKey, recipients: { id: string; to: PhonePartyKey }[], body: string): Promise<void> {
+    await sendPhoneMessage(supabase, self, recipients, body)
+    void threadsReloader.reload()
+  },
+}

@@ -37,6 +37,9 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
 | `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
 | `scene_npcs` | мастер; игрок — связи активной сцены | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
+| `phone_messages` | мастер; игрок — только функциями | мастер, пока не применена `20261222000200`; затем — (RPC) | — (RPC) | — (RPC) | нет |
+| `phone_contacts` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — | нет |
+| `phone_refresh` | своя строка | — (триггеры) | — (триггеры) | — | да |
 
 ## Storage
 
@@ -56,9 +59,13 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 
 После миграции `20261221000100` клиент пишет досье, связи, тайны и получателей только функциями мастера `save_character_dossier` и `save_scene_editor_npc`: прав на запись в эти таблицы у ролей нет. Общие поля досье (`character_dossiers`) читают все участники. Тайны читаются по тем же правилам и политикой RLS, и функцией `read_character_secrets`: мастер — всё, игрок — записи «все» и назначенные ему; колонка `position` не выдаётся. Список получателей (`character_secret_readers`) читает только мастер. Каталог читается через `list_character_dossiers` без игровых показателей и заметок. Профиль определяется по сессии. Удалить карточку игрока (`characters`) нельзя: политика удаления снята, право `delete` отозвано. Для портретов участников каталога разрешено чтение текущего пути вне зависимости от сцены. Доступ к строкам NPC остаётся прежним.
 
+## Телефон
+
+Игрок не читает `phone_messages` и `phone_contacts` напрямую: по `npc_id` каталог персонажей выдал бы неизвестного отправителя. Функции (`20261222000100_phone.sql`) отдают игроку только `phone_contacts.id` и четыре цифры номера, а имя и портрет — если NPC в его книжке. Профиль определяется по сессии; чужой телефон, книжку и отправку от имени NPC или анонима функции разрешают только мастеру (`42501`). Удалить можно только сообщение анонима или NPC и только мастеру. В Realtime идёт `phone_refresh` без текста и ID сообщений. Всё это проверяет `supabase/tests/phone.sql`.
+
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`, `phone_messages`, `phone_contacts`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id` или `npc_id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.
