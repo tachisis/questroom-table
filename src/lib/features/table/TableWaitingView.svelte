@@ -1,8 +1,9 @@
 <script lang="ts">
   // Centre of the table before a scene starts. The master picks a ready scene and starts it.
-  import { TABLE_PARTICIPANTS, type ProfileId } from '../../auth/profiles.ts'
+  import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { presence } from '../../stores/presence.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import CornerFrame from '../../ui/CornerFrame.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -110,7 +111,7 @@
     {/if}
 
     <div class="waiting-seats">
-      <OnlinePlayers online={presence.online} {profileId} participants={TABLE_PARTICIPANTS} />
+      <OnlinePlayers online={presence.online} {profileId} participants={profiles.participants} />
     </div>
   </div>
 </div>

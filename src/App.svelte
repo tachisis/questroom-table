@@ -3,9 +3,9 @@
   import { auth, initAuth } from './lib/stores/auth.svelte.ts'
   import { initPhone, phone } from './lib/stores/phone.svelte.ts'
   import { initPresence } from './lib/stores/presence.svelte.ts'
+  import { profiles } from './lib/stores/profiles.svelte.ts'
   import { initRouter, router } from './lib/router/router.svelte.ts'
   import { isWindowTooSmall } from './lib/viewport/viewport.svelte.ts'
-  import { NAMES } from './lib/auth/profiles.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
@@ -86,7 +86,7 @@
   <LoginScreen />
 {:else}
   <InnerLayout
-    profileName={auth.profileId ? NAMES[auth.profileId] : undefined}
+    profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
     isMaster={auth.profileId === 'master'}
     activeRoute={router.route}
     connectionLost={auth.connectionError !== null}

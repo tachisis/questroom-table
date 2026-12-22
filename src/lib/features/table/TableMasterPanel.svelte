@@ -5,9 +5,10 @@
 <script lang="ts">
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
   import { onDestroy } from 'svelte'
-  import { NAMES, TABLE_PLAYER_ORDER, type ProfileId } from '../../auth/profiles.ts'
+  import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, type ActiveSceneData, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -50,20 +51,20 @@
   }
 
   // Stats tab
-  let recipients = $state<ProfileId[]>([...TABLE_PLAYER_ORDER])
+  // Everyone is selected at first, also when the list of players arrives later than the panel opens
+  let excluded = $state<ProfileId[]>([])
+  const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
   let lastChange = $state('')
-  const everyoneSelected = $derived(recipients.length === TABLE_PLAYER_ORDER.length)
+  const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
 
   function toggleRecipient(id: ProfileId) {
-    recipients = recipients.includes(id)
-      ? recipients.filter((item) => item !== id)
-      : TABLE_PLAYER_ORDER.filter((item) => item === id || recipients.includes(item))
+    excluded = excluded.includes(id) ? excluded.filter((item) => item !== id) : [...excluded, id]
   }
 
   async function adjustSelected(stat: StatKey, label: string, delta: 1 | -1) {
     const ids = [...recipients]
     if (!ids.length) return
-    const who = ids.length === TABLE_PLAYER_ORDER.length ? 'всем' : ids.map((id) => NAMES[id]).join(', ')
+    const who = ids.length === profiles.playerIds.length ? 'всем' : ids.map((id) => profiles.nameOf(id)).join(', ')
     if (await gameTable.adjustPlayers(ids, stat, delta)) {
       lastChange = `✓ ${label} ${delta > 0 ? '+1' : '−1'} · ${who} · ${formatClock(new Date())}`
     }
@@ -249,7 +250,7 @@
           <span>
             Кому ·
             <b>
-              {everyoneSelected ? `все ${recipients.length}` : `${recipients.length} из ${TABLE_PLAYER_ORDER.length}`}
+              {everyoneSelected ? `все ${recipients.length}` : `${recipients.length} из ${profiles.playerIds.length}`}
             </b>
           </span>
         </FieldLabel>
@@ -260,11 +261,11 @@
             data-testid="master-panel-recipient"
             data-profile-id="all"
             data-selected={everyoneSelected}
-            onclick={() => (recipients = everyoneSelected ? [] : [...TABLE_PLAYER_ORDER])}
+            onclick={() => (excluded = everyoneSelected ? [...profiles.playerIds] : [])}
           >
             Все
           </TabButton>
-          {#each TABLE_PLAYER_ORDER as id (id)}
+          {#each profiles.playerIds as id (id)}
             <TabButton
               selected={recipients.includes(id)}
               aria-pressed={recipients.includes(id)}
@@ -273,7 +274,7 @@
               data-selected={recipients.includes(id)}
               onclick={() => toggleRecipient(id)}
             >
-              {NAMES[id]}
+              {profiles.nameOf(id)}
             </TabButton>
           {/each}
         </div>

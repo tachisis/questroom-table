@@ -7,7 +7,8 @@ import { join } from 'node:path'
 async function expectCountMatchesSlots(players: Locator) {
   await expect(async () => {
     const online = await players.locator('[data-status="online"]').count()
-    expect(await players.getByTestId('online-players-title').textContent()).toBe(`За столом · ${online} из 5`)
+    const total = await players.locator('[data-profile-id]').count()
+    expect(await players.getByTestId('online-players-title').textContent()).toBe(`За столом · ${online} из ${total}`)
   }).toPass()
 }
 

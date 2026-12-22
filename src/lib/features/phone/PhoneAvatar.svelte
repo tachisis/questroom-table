@@ -2,7 +2,7 @@
   // Portrait of a side of the conversation, or its letter: «А» for the anonym, «?» for an unknown sender
   import type { PhoneParty } from '../../repositories/phone.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
-  import { partyLetter } from './phone-format.ts'
+  import { partyLetter } from './phone-names.ts'
 
   interface Props {
     party: PhoneParty

@@ -1,8 +1,8 @@
 <script lang="ts">
   // «Новое сообщение»: the master writes first, as the anonym or any NPC, to one player or to all of them
-  import { NAMES, TABLE_PLAYER_ORDER } from '../../auth/profiles.ts'
   import type { PhoneParty } from '../../repositories/phone.ts'
   import { phone } from '../../stores/phone.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
@@ -11,7 +11,7 @@
   import TextArea from '../../ui/TextArea.svelte'
   import { characterDisplayName } from '../characters/display-name.ts'
   import PhoneHeader from './PhoneHeader.svelte'
-  import { UNKNOWN_NAME } from './phone-format.ts'
+  import { UNKNOWN_NAME } from './phone-names.ts'
 
   const message = $derived(phone.newMessage)
   const npcs = $derived(
@@ -29,7 +29,7 @@
   const unknownTo = $derived(
     message.from === 'anon' || !phone.booksLoaded
       ? []
-      : TABLE_PLAYER_ORDER.filter(
+      : profiles.playerIds.filter(
           (id) => (message.to === 'all' || message.to === id) && !phone.isInBook(id, message.from),
         ),
   )
@@ -39,8 +39,8 @@
       const seenAs = Map.groupBy(unknownTo, (id) => phone.savedName(id, message.from) || UNKNOWN_NAME)
       return [...seenAs]
         .map(([name, ids]) => {
-          if (ids.length === TABLE_PLAYER_ORDER.length) return `Все увидят: ${name}`
-          const names = ids.map((id) => NAMES[id])
+          if (ids.length === profiles.playerIds.length) return `Все увидят: ${name}`
+          const names = ids.map((id) => profiles.nameOf(id))
           const list = [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' и ')
           return `${list} ${ids.length > 1 ? 'увидят' : 'увидит'}: ${name}`
         })
@@ -51,7 +51,7 @@
 
   function playerLabel(id: string) {
     const name = phone.contacts?.find((party) => party.key === `player:${id}`)?.name
-    return name ? `${NAMES[id]} · ${name}` : NAMES[id]
+    return name ? `${profiles.nameOf(id)} · ${name}` : profiles.nameOf(id)
   }
 </script>
 
@@ -89,8 +89,8 @@
       data-testid="phone-compose-to"
     >
       <option value="" disabled>Выбери получателя</option>
-      <option value="all">Все игроки</option>
-      {#each TABLE_PLAYER_ORDER as id (id)}<option value={id}>{playerLabel(id)}</option>{/each}
+      <option value="all" disabled={!profiles.players.length}>Все игроки</option>
+      {#each profiles.playerIds as id (id)}<option value={id}>{playerLabel(id)}</option>{/each}
     </SelectField>
   </div>
   <div class="phone-compose-field">

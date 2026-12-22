@@ -5,10 +5,11 @@
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
   import { onDestroy } from 'svelte'
-  import { NAMES, TABLE_PLAYER_ORDER, type ProfileId } from '../../auth/profiles.ts'
+  import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import CountBadge from '../../ui/CountBadge.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -31,15 +32,21 @@
   let { isMaster, profileId, assets }: Props = $props()
 
   type Selection = { kind: 'player'; profileId: ProfileId } | { kind: 'npc'; npcId: string }
-  let selection = $state<Selection>({ kind: 'player', profileId: TABLE_PLAYER_ORDER[0] })
+  // null is the first player: the list may arrive later than the table opens
+  let selection = $state<Selection | null>(null)
+  const chosen = $derived.by((): Selection => {
+    if (selection?.kind === 'npc') return selection
+    if (selection && profiles.playerIds.includes(selection.profileId)) return selection
+    return { kind: 'player', profileId: profiles.playerIds[0] ?? '' }
+  })
 
   // A player always sees their own card
-  const shown = $derived<Selection>(isMaster ? selection : { kind: 'player', profileId })
+  const shown = $derived<Selection>(isMaster ? chosen : { kind: 'player', profileId })
   const npc = $derived(shown.kind === 'npc' ? gameTable.npcs.find((item) => item.id === shown.npcId) : undefined)
   const character = $derived(
     shown.kind === 'player' ? gameTable.characters.find((item) => item.profile_id === shown.profileId) : undefined,
   )
-  const playerName = $derived(shown.kind === 'player' ? NAMES[shown.profileId] : '')
+  const playerName = $derived(shown.kind === 'player' ? profiles.nameOf(shown.profileId) : '')
   const statTarget = $derived<StatTarget>(
     shown.kind === 'player' ? { kind: 'character', profileId: shown.profileId } : { kind: 'npc', npcId: shown.npcId },
   )
@@ -77,16 +84,14 @@
 
   // The NPC was deleted in the editor: fall back to the first player
   $effect(() => {
-    if (selection.kind === 'npc' && gameTable.npcs.length && !npc) {
-      selection = { kind: 'player', profileId: TABLE_PLAYER_ORDER[0] }
-    }
+    if (selection?.kind === 'npc' && gameTable.npcs.length && !npc) selection = null
   })
 
   onDestroy(() => void notes.dispose())
 
   function selectNpc(event: Event) {
     const npcId = (event.currentTarget as HTMLSelectElement).value
-    selection = npcId ? { kind: 'npc', npcId } : { kind: 'player', profileId: TABLE_PLAYER_ORDER[0] }
+    selection = npcId ? { kind: 'npc', npcId } : null
   }
 
   function phoneLabel(name: string, count: number) {
@@ -105,7 +110,7 @@
     {#if isMaster}
       <div class="character-pane-picker">
         <div class="character-pane-tabs" role="group" aria-label="Персонаж игрока">
-          {#each TABLE_PLAYER_ORDER as id (id)}
+          {#each profiles.playerIds as id (id)}
             {@const selected = shown.kind === 'player' && shown.profileId === id}
             <TabButton
               {selected}
@@ -114,7 +119,7 @@
               data-profile-id={id}
               onclick={() => (selection = { kind: 'player', profileId: id })}
             >
-              {NAMES[id]}
+              {profiles.nameOf(id)}
             </TabButton>
           {/each}
         </div>
@@ -149,103 +154,112 @@
       </div>
     {/if}
 
-    <div
-      class="character-card"
-      data-testid="character-card"
-      data-kind={shown.kind}
-      data-profile-id={shown.kind === 'player' ? shown.profileId : undefined}
-    >
-      {#if portrait}
-        <img class="character-card-portrait" src={portrait} alt="Портрет: {cardName}" />
-      {:else}
-        <span class="character-card-portrait is-empty" aria-hidden="true">{cardName.slice(0, 1)}</span>
-      {/if}
-      <div class="character-card-info">
-        <h2 class="character-card-name">{cardName}</h2>
-        <FieldLabel as="p">
-          {#if shown.kind === 'npc'}
-            <span>NPC · <b>мастер</b></span>
-          {:else}
-            <span>Игрок · <b>{playerName}</b></span>
-          {/if}
-        </FieldLabel>
-        {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
-      </div>
-      <span class="character-pane-phone">
-        <IconButton
-          icon="phone"
-          title="Телефон персонажа"
-          label={phoneLabel('Телефон персонажа', phoneCount)}
-          data-testid="character-phone-open"
-          onclick={(event: MouseEvent) =>
-            phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
-        />
-        <CountBadge count={phoneCount} data-testid="character-phone-count" />
-      </span>
-    </div>
-
-    <div class="character-stats" role="list" aria-label="Показатели">
-      {#each STAT_KEYS as stat, index (stat)}
-        {@const value = gameTable.statValue(statTarget, stat)}
-        <div class="character-stat" role="listitem" data-testid="character-stat" data-stat={stat} data-value={value}>
-          <span class="character-stat-name">{STAT_LABELS[index]}</span>
-          {#if canEditStats}
-            <StatDots {value} label={STAT_LABELS[index]} size="small" onselect={(dot) => clickDot(stat, dot, value)} />
-            <div class="character-stat-steps">
-              <button
-                type="button"
-                class="character-stat-step"
-                aria-label="Уменьшить: {STAT_LABELS[index]}"
-                data-testid="character-stat-step"
-                data-delta="-1"
-                disabled={value <= 1}
-                onclick={() => void gameTable.setStat(statTarget, stat, value - 1)}
-              >
-                <Icon name="minus" />
-              </button>
-              <button
-                type="button"
-                class="character-stat-step"
-                aria-label="Увеличить: {STAT_LABELS[index]}"
-                data-testid="character-stat-step"
-                data-delta="1"
-                disabled={value >= 10}
-                onclick={() => void gameTable.setStat(statTarget, stat, value + 1)}
-              >
-                <Icon name="plus" />
-              </button>
-            </div>
-          {:else}
-            <StatDots {value} label={STAT_LABELS[index]} size="small" />
-          {/if}
+    {#if shown.kind === 'player' && !shown.profileId}
+      <p class="table-notes-box" data-testid="character-pane-empty">Игроков пока нет.</p>
+    {:else}
+      <div
+        class="character-card"
+        data-testid="character-card"
+        data-kind={shown.kind}
+        data-profile-id={shown.kind === 'player' ? shown.profileId : undefined}
+      >
+        {#if portrait}
+          <img class="character-card-portrait" src={portrait} alt="Портрет: {cardName}" />
+        {:else}
+          <span class="character-card-portrait is-empty" aria-hidden="true">{cardName.slice(0, 1)}</span>
+        {/if}
+        <div class="character-card-info">
+          <h2 class="character-card-name">{cardName}</h2>
+          <FieldLabel as="p">
+            {#if shown.kind === 'npc'}
+              <span>NPC · <b>мастер</b></span>
+            {:else}
+              <span>Игрок · <b>{playerName}</b></span>
+            {/if}
+          </FieldLabel>
+          {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
         </div>
-      {/each}
-    </div>
+        <span class="character-pane-phone">
+          <IconButton
+            icon="phone"
+            title="Телефон персонажа"
+            label={phoneLabel('Телефон персонажа', phoneCount)}
+            data-testid="character-phone-open"
+            onclick={(event: MouseEvent) =>
+              phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
+          />
+          <CountBadge count={phoneCount} data-testid="character-phone-count" />
+        </span>
+      </div>
 
-    <div class="character-notes">
-      <BlockTitle>
-        {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
-      </BlockTitle>
-      {#if notesEditable}
-        <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
-        <TextArea
-          id="character-notes-field"
-          size="fill"
-          data-testid="character-notes"
-          data-editable="true"
-          readonly={!notesLoaded}
-          aria-busy={!notesLoaded}
-          placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
-          value={notes.value}
-          oninput={(event) => notes.input(event.currentTarget.value)}
-          onblur={() => void notes.flush()}
-        />
-      {:else}
-        <p class="table-notes-box" data-testid="character-notes" data-editable="false">
-          {serverNotes || 'Игрок пока ничего не записал.'}
-        </p>
-      {/if}
-    </div>
+      <div class="character-stats" role="list" aria-label="Показатели">
+        {#each STAT_KEYS as stat, index (stat)}
+          {@const value = gameTable.statValue(statTarget, stat)}
+          <div class="character-stat" role="listitem" data-testid="character-stat" data-stat={stat} data-value={value}>
+            <span class="character-stat-name">{STAT_LABELS[index]}</span>
+            {#if canEditStats}
+              <StatDots
+                {value}
+                label={STAT_LABELS[index]}
+                size="small"
+                onselect={(dot) => clickDot(stat, dot, value)}
+              />
+              <div class="character-stat-steps">
+                <button
+                  type="button"
+                  class="character-stat-step"
+                  aria-label="Уменьшить: {STAT_LABELS[index]}"
+                  data-testid="character-stat-step"
+                  data-delta="-1"
+                  disabled={value <= 1}
+                  onclick={() => void gameTable.setStat(statTarget, stat, value - 1)}
+                >
+                  <Icon name="minus" />
+                </button>
+                <button
+                  type="button"
+                  class="character-stat-step"
+                  aria-label="Увеличить: {STAT_LABELS[index]}"
+                  data-testid="character-stat-step"
+                  data-delta="1"
+                  disabled={value >= 10}
+                  onclick={() => void gameTable.setStat(statTarget, stat, value + 1)}
+                >
+                  <Icon name="plus" />
+                </button>
+              </div>
+            {:else}
+              <StatDots {value} label={STAT_LABELS[index]} size="small" />
+            {/if}
+          </div>
+        {/each}
+      </div>
+
+      <div class="character-notes">
+        <BlockTitle>
+          {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
+        </BlockTitle>
+        {#if notesEditable}
+          <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
+          <TextArea
+            id="character-notes-field"
+            size="fill"
+            data-testid="character-notes"
+            data-editable="true"
+            readonly={!notesLoaded}
+            aria-busy={!notesLoaded}
+            placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
+            value={notes.value}
+            oninput={(event) => notes.input(event.currentTarget.value)}
+            onblur={() => void notes.flush()}
+          />
+        {:else}
+          <p class="table-notes-box" data-testid="character-notes" data-editable="false">
+            {serverNotes || 'Игрок пока ничего не записал.'}
+          </p>
+        {/if}
+      </div>
+    {/if}
   </div>
 </aside>
 

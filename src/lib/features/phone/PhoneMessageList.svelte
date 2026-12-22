@@ -4,7 +4,8 @@
   import { phone } from '../../stores/phone.svelte.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneRow from './PhoneRow.svelte'
-  import { conversationTitle, formatThreadTime, partyName, playerNick } from './phone-format.ts'
+  import { formatThreadTime } from './phone-format.ts'
+  import { conversationTitle, partyName, playerNick } from './phone-names.ts'
 
   let { assets }: { assets: TableAssetUrls } = $props()
 

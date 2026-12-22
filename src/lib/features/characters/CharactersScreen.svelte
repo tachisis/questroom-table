@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { PLAYERS } from '../../auth/profiles.ts'
   import { router } from '../../router/router.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import { downloadSceneEditorAsset } from '../../repositories/scene-editor.ts'
   import {
@@ -306,7 +306,7 @@
   function secretAudience(secret: CharacterSecret) {
     if (secret.visibility === 'all') return 'Видят все'
     if (secret.visibility === 'master') return 'Только мастер'
-    const names = PLAYERS.filter((p) => secret.readers.includes(p.id)).map((p) => p.name)
+    const names = profiles.players.filter((p) => secret.readers.includes(p.id)).map((p) => p.name)
     return `Видят: ${names.join(', ')}`
   }
   const relatedCharacters = $derived(current ? catalog.filter((c) => current?.relations.includes(c.id)) : [])
@@ -547,7 +547,7 @@
                     </div>
                     {#if entry.visibility === 'selected'}
                       <div class="character-readers">
-                        {#each PLAYERS as player}
+                        {#each profiles.players as player (player.id)}
                           <CheckboxField
                             data-profile-id={player.id}
                             checked={entry.readers.includes(player.id)}
