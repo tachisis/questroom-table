@@ -117,6 +117,55 @@ test('Two unknown senders are two conversations; the counter at «back» grows, 
   await expect(page.getByTestId('phone-chat-title')).toHaveText(NPC.name)
 })
 
+test('«Нет связи» of a conversation does not stay on the list, which is read again', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  mock.add(anon, 'Раз', { unread: false })
+  await mock.install(page)
+  await page.route('**/rest/v1/rpc/list_phone_messages', (route) => route.abort())
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect(page.getByTestId('phone-connection')).toBeVisible()
+
+  // No signal about this one: only going back reads it
+  mock.add(anon, 'Два')
+  await page.getByTestId('phone-back').click()
+  await expect(thread(page, 'anon').getByTestId('phone-thread-count')).toHaveAttribute('data-count', '1')
+  await expect(page.getByTestId('phone-connection')).toHaveCount(0)
+})
+
+test('A message deleted above does not move what the reader looks at', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  for (let index = 0; index < 40; index += 1) mock.add(anon, `Сообщение ${index}`, { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect(page.getByTestId('message-bubble')).toHaveCount(40)
+  // In the page: the phone may still be moving in, so measure inside the feed
+  const place = (id: string) =>
+    page.getByTestId('phone-feed').evaluate((feed, messageId) => {
+      const element = feed.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)!
+      return element.offsetTop - feed.scrollTop
+    }, id)
+  const watched = anon.messages[20].id
+  await page.getByTestId('phone-feed').evaluate(
+    (feed, id) =>
+      new Promise((resolve) => {
+        feed.addEventListener('scroll', () => resolve(null), { once: true })
+        feed.querySelector(`[data-message-id="${id}"]`)!.scrollIntoView({ block: 'center' })
+      }),
+    watched,
+  )
+  const before = await place(watched)
+  const [deleted] = anon.messages.splice(5, 1)
+  mock.signal()
+  await expect(bubble(page, deleted.id)).toHaveCount(0)
+  expect(Math.abs((await place(watched)) - before)).toBeLessThan(2)
+})
+
 test('A failed message keeps its text, and «Повторить» after a lost answer makes no duplicate', async ({
   asPlayer: page,
 }) => {
@@ -315,6 +364,14 @@ test('The master deletes an own message by a second press; a player’s message 
   await openMasterPhone(page)
   await thread(page, 'player:den').click()
   await expect(bubble(page, playerId).getByTestId('message-delete')).toHaveCount(0)
+
+  // A new message does not take the focus away from what the master is about to press
+  await expect(page.getByTestId('phone-input')).toBeFocused()
+  await bubble(page, ownId).getByTestId('message-delete').focus()
+  const nextId = mock.add(conversation, 'Эй')
+  mock.signal()
+  await expect(bubble(page, nextId)).toBeVisible()
+  await expect(bubble(page, ownId).getByTestId('message-delete')).toBeFocused()
 
   await bubble(page, ownId).hover()
   await bubble(page, ownId).getByTestId('message-delete').click()

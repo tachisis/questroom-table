@@ -281,7 +281,11 @@ function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
   clearTimeout(markRetryTimer)
   chat = null
   notice = ''
+  // The failed read may belong to the screen that is left, and nobody repeats it any more
+  connectionLost = false
   screen = next
+  if (next === 'messages') void threadsReloader.reload()
+  if (next === 'contacts') void contactsReloader.reload()
   npcsReloader.dispose()
   npcsReloader = noop
   // An unfinished text keeps its sender and recipient; an empty form always starts from the anonym
@@ -309,6 +313,7 @@ function openChat(peerInfo: PhoneParty, selfInfo: PhoneParty | null = null) {
   chat = { self, peer, peerInfo, selfInfo, data: null }
   screen = 'chat'
   notice = ''
+  connectionLost = false
   markedMessageId = ''
   loadingOlder = false
 

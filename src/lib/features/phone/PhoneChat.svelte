@@ -28,7 +28,7 @@
   // null: the conversation was empty; undefined: not read yet
   let openedWithLast = $state<PhoneMessage | null>()
   let atBottom = true
-  let shownFirstId = ''
+  let shownIds = ''
   let shownLastId = ''
   let shownSavedIds = new Set<string>()
 
@@ -64,7 +64,7 @@
 
   // Where the feed stood before the new list is drawn
   $effect.pre(() => {
-    const first = items[0]?.id ?? ''
+    const ids = items.map((message) => message.id).join()
     const last = items.at(-1)
     if (!chat?.data) return
     const saved = chat.data.messages
@@ -75,19 +75,25 @@
     const arrivedIds =
       lastKnown < 0 ? [] : saved.slice(lastKnown + 1).flatMap((message) => (message.outgoing ? [] : [message.id]))
     shownSavedIds = new Set(saved.map((message) => message.id))
-    if (first === shownFirstId && (last?.id ?? '') === shownLastId && !arrivedIds.length) return
-    const olderAdded = !opening && first !== shownFirstId && last?.id === shownLastId
+    if (ids === shownIds) return
     const lastChanged = (last?.id ?? '') !== shownLastId
-    const height = feed?.scrollHeight ?? 0
-    const top = feed?.scrollTop ?? 0
     const stick = opening || atBottom || (lastChanged && last && 'status' in last)
-    shownFirstId = first
+    // The first message in sight that survives keeps its place: older ones may load and any may be deleted above it
+    const top = feed?.scrollTop ?? 0
+    const inSight = [...(feed?.querySelectorAll<HTMLElement>('.message-bubble') ?? [])]
+      .filter((element) => element.offsetTop + element.offsetHeight > top)
+      .map((element) => ({ element, offset: element.offsetTop }))
+    shownIds = ids
     shownLastId = last?.id ?? ''
     void tick().then(() => {
       if (!feed) return
-      if (stick) scrollToEnd()
-      else if (olderAdded) feed.scrollTop = top + feed.scrollHeight - height
-      else if (arrivedIds.length) newBelowIds = [...newBelowIds, ...arrivedIds]
+      if (stick) {
+        scrollToEnd()
+      } else {
+        const anchor = inSight.find(({ element }) => element.isConnected)
+        if (anchor) feed.scrollTop = top + anchor.element.offsetTop - anchor.offset
+        if (arrivedIds.length) newBelowIds = [...newBelowIds, ...arrivedIds]
+      }
       // Too few messages left to scroll, for example after a deletion
       if (feed.scrollHeight <= feed.clientHeight) phone.loadOlder()
     })
@@ -98,9 +104,11 @@
     if (phone.pendingMessages.some((message) => message.status === 'failed') && atBottom) scrollToEnd()
   })
 
-  // The input appears once the conversation is read; without it the keyboard scrolls the feed
+  // The input appears once the conversation is read; without it the keyboard scrolls the feed.
+  // Only then: every later re-read must leave the focus where it is
+  const loaded = $derived(!!chat?.data)
   $effect(() => {
-    if (!chat?.data) return
+    if (!loaded) return
     if (input) input.focus({ preventScroll: true })
     else feed?.focus({ preventScroll: true })
   })
