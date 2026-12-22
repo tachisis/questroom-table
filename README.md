@@ -234,6 +234,14 @@ docs/                    спецификации, дизайн-система, 
 
 **Проверка PR.** Каждый PR запускает [.github/workflows/check.yml](.github/workflows/check.yml): Prettier → Stylelint → проверка типов.
 
+**Тесты на PR.** [.github/workflows/e2e.yml](.github/workflows/e2e.yml) запускает `npm test` на `questroom-test` для каждого PR, кроме тех, где меняются только документы. Вручную: Actions → E2E → Run workflow.
+
+- Нужны секреты репозитория (Settings → Secrets and variables → Actions → Secrets), значения те же, что в `.env.test.local`: `TEST_SUPABASE_URL`, `TEST_SUPABASE_PUBLISHABLE_KEY`, `TEST_PASSWORD_MASTER`, `TEST_PASSWORD_DEN`, `TEST_PASSWORD_KOLYA`, `TEST_PASSWORD_KOSTYA`, `TEST_PASSWORD_VADIM`. Сменили пароль тестового профиля в Supabase — обновите и секрет.
+- База одна на всех, поэтому прогоны идут по очереди. Локальный `npm test` в эту очередь не встаёт и может помешать прогону на GitHub.
+- Если на `questroom-test` идёт сцена, тесты стола падают с «Another scene is already active»: завершите её и перезапустите прогон.
+- Упавший тест повторяется один раз; прошедший со второй попытки отмечен в логе как `flaky`.
+- Отчёты и скриншоты не сохраняются: репозиторий публичный, а в них могут попасть пароли и сессии. Причину падения смотрите в логе прогона.
+
 **Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → Stylelint → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
 ## Документация
