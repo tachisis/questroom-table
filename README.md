@@ -34,6 +34,8 @@ npx supabase db push --remote              # применить их по пор
 
 Телефону нужны миграции `20261222000100_phone.sql` и `20261222000150_phone_saved_contacts.sql`; права проверяет [supabase/tests/phone.sql](supabase/tests/phone.sql) так же, в откатываемой транзакции. На проде `20261222000200_phone_close_direct_insert.sql` применяется только после деплоя нового сайта: `db push` применил бы все сразу, а старая форма мастера ещё пишет в таблицу напрямую.
 
+`20261222000300_require_profile.sql` применяется до деплоя: без неё новый сайт не покажет, кто в сети. Проверка прав — [supabase/tests/require-profile.sql](supabase/tests/require-profile.sql), тоже в откатываемой транзакции.
+
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
