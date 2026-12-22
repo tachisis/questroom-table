@@ -133,7 +133,7 @@ body {
 .scene-image {
   position: absolute;
   inset: -3%;
-  background: var(--bg) url('./assets/bg.webp') center/cover no-repeat;
+  background: var(--bg) url('./game/background.webp') center/cover no-repeat;
   animation: drift 48s ease-in-out infinite alternate;
   will-change: transform;
 }

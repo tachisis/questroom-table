@@ -24,7 +24,7 @@ export function pluralize(count: number, [one, few, many]: [string, string, stri
   return `${count} ${word}`
 }
 
-// «Парк · 3 карты · 5 фото · 2 NPC»
+// «Локация 1 · 3 карты · 5 фото · 2 NPC»
 export function formatSceneMeta(location: string, maps: number, photos: number, npcs: number): string {
   return [location, pluralize(maps, ['карта', 'карты', 'карт']), `${photos} фото`, npcs ? `${npcs} NPC` : 'без NPC']
     .filter(Boolean)

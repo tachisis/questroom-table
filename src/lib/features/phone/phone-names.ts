@@ -11,7 +11,7 @@ export function playerNick(key: string): string {
 
 export function partyName(party: PhoneParty): string {
   if (party.kind === 'anon') return 'Аноним'
-  // The master also sees who hides behind the number: «Неизвестный [Дино]»
+  // The master also sees who hides behind the number: «Неизвестный [Имя NPC]»
   if (party.kind === 'unknown') return (party.name || UNKNOWN_NAME) + (party.real_name ? ` [${party.real_name}]` : '')
   return party.name || playerNick(party.key)
 }

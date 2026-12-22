@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GAME } from '../../game/game.ts'
   import GameLogo from '../ui/GameLogo.svelte'
   import Icon from '../ui/Icon.svelte'
   import SecondaryButton from '../ui/SecondaryButton.svelte'
@@ -19,7 +20,7 @@
 </script>
 
 <header class="table-header" data-testid="inner-header">
-  <a class="table-header-logo" href="#/table" aria-label="Квеструм — на игровой стол">
+  <a class="table-header-logo" href="#/table" aria-label="{GAME.name} — на игровой стол">
     <GameLogo variant="header" />
   </a>
   <nav class="table-header-nav" aria-label="Основная навигация">

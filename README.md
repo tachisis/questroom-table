@@ -102,12 +102,10 @@ npm run gen:types
    VITE_SUPABASE_URL=https://<test-project>.supabase.co
    VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 
-   # Пароли тестовых пользователей. Без VITE_: в сборку не попадают, их читают только тесты.
+   # Пароли мастера и одного игрока. Без VITE_: в сборку не попадают, их читают только тесты.
+   # <ID> — id игрока из таблицы profiles заглавными буквами.
    TEST_PASSWORD_MASTER=…
-   TEST_PASSWORD_DEN=…
-   TEST_PASSWORD_KOLYA=…
-   TEST_PASSWORD_KOSTYA=…
-   TEST_PASSWORD_VADIM=…
+   TEST_PASSWORD_<ID>=…
    ```
 
 2. Один раз поставить браузер и запустить:
@@ -117,7 +115,7 @@ npm run gen:types
    npm test
    ```
 
-   Перед тестами Playwright через интерфейс входит под каждым профилем и сохраняет локальные сессии в `.auth/`. Все профили должны иметь пароли в `.env.test.local`.
+   Перед тестами Playwright через интерфейс входит мастером и игроком, чей пароль задан, и сохраняет локальные сессии в `.auth/`. Если паролей игроков несколько, берётся первый по `id`. В тестовом проекте нужны мастер и не меньше трёх игроков.
 
 ## Как устроен проект
 
@@ -127,7 +125,10 @@ src/
   main.ts                монтирует App
   App.svelte             запускает auth и hash-роутер, выбирает экран по сессии и адресу
   app.css                токены дизайн-системы, фон и общие слои
-  assets/bg.webp         фон сцены
+  game/                  всё, что относится к одной игре
+    game.ts              название, новости бегущей строки, названия показателей
+    background.webp      фон сцены
+    favicon.svg          иконка вкладки
   lib/
     stores/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
@@ -237,13 +238,17 @@ docs/                    спецификации, дизайн-система, 
 
 **Тесты на PR.** [.github/workflows/e2e.yml](.github/workflows/e2e.yml) запускает `npm test` на `questroom-test` для каждого PR, кроме тех, где меняются только документы. Вручную: Actions → E2E → Run workflow.
 
-- Нужны секреты репозитория (Settings → Secrets and variables → Actions → Secrets), значения те же, что в `.env.test.local`: `TEST_SUPABASE_URL`, `TEST_SUPABASE_PUBLISHABLE_KEY`, `TEST_PASSWORD_MASTER`, `TEST_PASSWORD_DEN`, `TEST_PASSWORD_KOLYA`, `TEST_PASSWORD_KOSTYA`, `TEST_PASSWORD_VADIM`. Сменили пароль тестового профиля в Supabase — обновите и секрет.
+- Нужны секреты репозитория (Settings → Secrets and variables → Actions → Secrets), значения те же, что в `.env.test.local`: `TEST_SUPABASE_URL`, `TEST_SUPABASE_PUBLISHABLE_KEY`, `TEST_PASSWORD_MASTER` и пароль одного игрока; имя его секрета записано в `e2e.yml`. Сменили пароль тестового профиля в Supabase — обновите и секрет.
 - База одна на всех, поэтому прогоны идут по очереди. Локальный `npm test` в эту очередь не встаёт и может помешать прогону на GitHub.
 - Если на `questroom-test` идёт сцена, тесты стола падают с «Another scene is already active»: завершите её и перезапустите прогон.
 - Упавший тест повторяется один раз; прошедший со второй попытки отмечен в логе как `flaky`.
 - Отчёты и скриншоты не сохраняются: репозиторий публичный, а в них могут попасть пароли и сессии. Причину падения смотрите в логе прогона.
 
 **Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → Stylelint → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
+
+## Другая игра
+
+Сайт обслуживает одну игру. Чтобы запустить на нём другую, нужны свой репозиторий с этим кодом и свой проект Supabase. В коде меняются только `src/game/` (название, новости, названия показателей, фон, иконка вкладки), при желании цвета в `src/app.css` и путь сайта `base` в `vite.config.ts`. Игроки, персонажи и локации — данные в базе. Чистая установка базы ещё не готова: старые миграции заводят игроков первой игры ([docs/players.md](docs/players.md), раздел 10, шаг 5).
 
 ## Документация
 

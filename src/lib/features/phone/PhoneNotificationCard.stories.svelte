@@ -14,7 +14,7 @@
     args: {
       party: STORY_PARTIES.npc,
       assets: STORY_ASSETS,
-      sender: 'Василиса Ярцева',
+      sender: 'Имя NPC',
       count: 1,
       time: 'сейчас',
       onopen: () => {},

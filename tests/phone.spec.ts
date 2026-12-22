@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 import { formatNewMessages } from '../src/lib/features/phone/phone-format.ts'
 import { isLaterMessage } from '../src/lib/repositories/phone.ts'
 import { test, expect } from './fixtures.ts'
-import { ANON, DEN, KOLYA, NPC, PhoneMock, mockActiveScene, party } from './phone-mock.ts'
+import { ANON, PLAYER, OTHER_PLAYER, NPC, PhoneMock, mockActiveScene, party } from './phone-mock.ts'
+import { ALL_PLAYER_IDS, OTHER_PLAYER_ID, PLAYER_ID, PLAYER_NAME, PLAYER_PASSWORD } from './test-profiles.ts'
 
 const phone = (page: Page) => page.getByTestId('phone-dialog')
 const bubble = (page: Page, id: string) => page.locator(`[data-testid="message-bubble"][data-message-id="${id}"]`)
@@ -32,11 +33,11 @@ test('Messages are ordered as on the server: microseconds, then id', () => {
   expect(isLaterMessage(at('.5'), { id: 'a', created_at: '2026-12-22T15:00:00.4+01:00' })).toBe(true)
 })
 
-test('Den gets a message in another section, opens it from the notification and answers', async ({
+test('A player gets a message in another section, opens it from the notification and answers', async ({
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   await mock.install(page)
   await page.goto('./#/characters')
   await expect(page.getByTestId('phone-notification')).toHaveCount(0)
@@ -60,7 +61,7 @@ test('Den gets a message in another section, opens it from the notification and 
     'sent',
   )
   await expect(page.getByTestId('phone-input')).toHaveValue('')
-  expect(mock.sent).toMatchObject([{ self: 'player:den', recipients: [{ to: 'anon' }], body: 'Кто это?' }])
+  expect(mock.sent).toMatchObject([{ self: PLAYER.key, recipients: [{ to: 'anon' }], body: 'Кто это?' }])
 
   await page.keyboard.press('Escape')
   await expect(phone(page)).toHaveCount(0)
@@ -72,7 +73,7 @@ test('The cross hides the notification but not the counter, and the next message
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   mock.add(anon, 'Раз')
   await mock.install(page)
   await page.goto('./#/table')
@@ -90,8 +91,8 @@ test('Two unknown senders are two conversations; the counter at «back» grows, 
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const first = mock.thread(DEN, party('unknown', 'contact:a', '', { number: '4821' }))
-  const second = mock.thread(DEN, party('unknown', 'contact:b', '', { number: '1177' }))
+  const first = mock.thread(PLAYER, party('unknown', 'contact:a', '', { number: '4821' }))
+  const second = mock.thread(PLAYER, party('unknown', 'contact:b', '', { number: '1177' }))
   mock.add(first, 'Беги')
   const deletedId = mock.add(first, 'Ошибка мастера')
   mock.add(second, 'Стой')
@@ -118,10 +119,12 @@ test('Two unknown senders are two conversations; the counter at «back» grows, 
   await expect(page.getByTestId('phone-chat-title')).toHaveText(NPC.name)
 })
 
-test('Den saves an unknown number under his own name, renames it and removes it', async ({ asPlayer: page }) => {
+test('A player saves an unknown number under a name of their own, renames it and removes it', async ({
+  asPlayer: page,
+}) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA, ANON]
-  const unknown = mock.thread(DEN, party('unknown', 'contact:a', '', { number: '4821' }))
+  mock.contacts = [OTHER_PLAYER, ANON]
+  const unknown = mock.thread(PLAYER, party('unknown', 'contact:a', '', { number: '4821' }))
   mock.add(unknown, 'Беги', { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -169,7 +172,7 @@ test('Den saves an unknown number under his own name, renames it and removes it'
 
 test('«Нет связи» of a conversation does not stay on the list, which is read again', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   mock.add(anon, 'Раз', { unread: false })
   await mock.install(page)
   await page.route('**/rest/v1/rpc/list_phone_messages', (route) => route.abort())
@@ -187,7 +190,7 @@ test('«Нет связи» of a conversation does not stay on the list, which i
 
 test('A message deleted above does not move what the reader looks at', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   for (let index = 0; index < 40; index += 1) mock.add(anon, `Сообщение ${index}`, { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -220,12 +223,12 @@ test('A failed message keeps its text, and «Повторить» after a lost a
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA]
+  mock.contacts = [OTHER_PLAYER]
   await mock.install(page)
   await page.goto('./#/table')
   await openOwnPhone(page)
   await page.getByTestId('phone-tab-contacts').click()
-  await contact(page, 'player:kolya').click()
+  await contact(page, OTHER_PLAYER.key).click()
   await expect(page.getByTestId('phone-feed')).toHaveAttribute('data-loaded', 'true')
 
   mock.loseSend = 'after'
@@ -243,7 +246,7 @@ test('Shift+Enter breaks the line, the field grows with the text, Enter sends it
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   for (let index = 0; index < 30; index += 1) mock.add(anon, `Сообщение ${index}`, { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -279,7 +282,7 @@ test('Shift+Enter breaks the line, the field grows with the text, Enter sends it
 
 test('A draft survives closing the phone and a small window', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
-  mock.add(mock.thread(DEN, ANON), 'Раз', { unread: false })
+  mock.add(mock.thread(PLAYER, ANON), 'Раз', { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
   await openOwnPhone(page)
@@ -306,7 +309,7 @@ test('A draft survives closing the phone and a small window', async ({ asPlayer:
 
 test('Older messages load on scroll and keep the place in the feed', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   for (let index = 0; index < 120; index += 1) mock.add(anon, `Сообщение ${index}`, { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -352,8 +355,8 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   asMaster: page,
 }) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA, DEN]
-  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id, in_book: true, label: '' }]
+  mock.contacts = [OTHER_PLAYER, PLAYER]
+  mock.books = [{ profile_id: OTHER_PLAYER_ID, npc_id: NPC.id, in_book: true, label: '' }]
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
@@ -367,11 +370,11 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   await expect(from).toHaveValue('anon')
 
   await from.selectOption(NPC.id)
-  await text.fill('Парк закрыт')
+  await text.fill('Ворота закрыты')
   await expect(send).toBeDisabled()
-  await to.selectOption('den')
+  await to.selectOption(PLAYER_ID)
   await expect(hint).toHaveAttribute('data-unknown', '1')
-  await to.selectOption('kolya')
+  await to.selectOption(OTHER_PLAYER_ID)
   await expect(hint).toHaveAttribute('data-unknown', '0')
   await to.selectOption('all')
   await expect(hint).toHaveAttribute('data-unknown', '3')
@@ -386,7 +389,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   mock.loseSend = 'after'
   await send.click()
   await expect(page.getByTestId('phone-notice')).toBeVisible()
-  await expect(text).toHaveValue('Парк закрыт')
+  await expect(text).toHaveValue('Ворота закрыты')
   mock.loseSend = null
   await send.click()
   await expect(phone(page)).toHaveAttribute('data-screen', 'messages')
@@ -394,32 +397,29 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   expect(mock.sent).toHaveLength(2)
   expect(mock.sent[1]).toEqual(mock.sent[0])
   expect(mock.sent[0].self).toBe(`npc:${NPC.id}`)
-  expect(mock.sent[0].recipients.map((item) => item.to).sort()).toEqual([
-    'player:den',
-    'player:kolya',
-    'player:kostya',
-    'player:vadim',
-  ])
+  expect(mock.sent[0].recipients.map((item) => item.to).sort()).toEqual(
+    ALL_PLAYER_IDS.map((id) => `player:${id}`).sort(),
+  )
 
   // One recipient: the conversation opens with the message in it
   await page.getByTestId('phone-tab-compose').click()
   await expect(from).toHaveValue('anon')
   await expect(text).toHaveValue('')
-  await to.selectOption('den')
+  await to.selectOption(PLAYER_ID)
   await text.fill('Не оборачивайся')
   await expect(send).toBeInViewport({ ratio: 1 })
   await send.click()
   await expect(phone(page)).toHaveAttribute('data-screen', 'chat')
   await expect(page.locator('[data-testid="message-bubble"][data-side="outgoing"]')).toHaveCount(1)
-  expect(mock.sent[2]).toMatchObject({ self: 'anon', recipients: [{ to: 'player:den' }], body: 'Не оборачивайся' })
+  expect(mock.sent[2]).toMatchObject({ self: 'anon', recipients: [{ to: PLAYER.key }], body: 'Не оборачивайся' })
 })
 
 test('Until the phone books are read, the new message does not claim that the sender is unknown', async ({
   asMaster: page,
 }) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA, DEN]
-  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id, in_book: true, label: '' }]
+  mock.contacts = [OTHER_PLAYER, PLAYER]
+  mock.books = [{ profile_id: OTHER_PLAYER_ID, npc_id: NPC.id, in_book: true, label: '' }]
   await mock.install(page)
   await mockActiveScene(page)
   let releaseBooks = () => {}
@@ -443,17 +443,17 @@ test('The master deletes an own message by a second press; a player’s message 
   asMaster: page,
 }) => {
   const mock = new PhoneMock()
-  const conversation = mock.thread(ANON, DEN)
+  const conversation = mock.thread(ANON, PLAYER)
   const ownId = mock.add(conversation, 'Не тот текст', { outgoing: true })
   const playerId = mock.add(conversation, 'Кто это?')
   await mock.install(page)
   await page.goto('./#/table')
   await expect(page.getByTestId('master-phone-count')).toHaveAttribute('data-count', '1')
   // The player wrote this one; the conversation itself is named from the master's side
-  await expect(page.getByTestId('phone-notification-sender')).toHaveText('Дэн → Аноним')
+  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${PLAYER_NAME} → Аноним`)
   await openMasterPhone(page)
-  await expect(thread(page, 'player:den').getByTestId('phone-row-name')).toHaveText('Аноним → Дэн')
-  await thread(page, 'player:den').click()
+  await expect(thread(page, PLAYER.key).getByTestId('phone-row-name')).toHaveText(`Аноним → ${PLAYER_NAME}`)
+  await thread(page, PLAYER.key).click()
   await expect(bubble(page, playerId).getByTestId('message-delete')).toHaveCount(0)
 
   // A new message does not take the focus away from what the master is about to press
@@ -476,16 +476,16 @@ test('In a player’s phone the master sees the player’s names and who is behi
   const mock = new PhoneMock()
   const key = `npc:${NPC.id}`
   const hidden = party('unknown', key, '', { number: '4821', real_name: NPC.name })
-  mock.contacts = [KOLYA, ANON]
-  mock.add(mock.thread(DEN, hidden, 'view'), 'Беги', { unread: false })
+  mock.contacts = [OTHER_PLAYER, ANON]
+  mock.add(mock.thread(PLAYER, hidden, 'view'), 'Беги', { unread: false })
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page.getByTestId('character-pane').locator('[data-profile-id="den"]').click()
+  await page.getByTestId('character-pane').locator(`[data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
   await expect(thread(page, key).getByTestId('phone-row-name')).toHaveText(`Неизвестный [${NPC.name}]`)
 
-  // Den saved the number: his name for it, still with the real one, and nothing here for the master to press
+  // The player saved the number: their name for it, still with the real one, and nothing here for the master to press
   hidden.name = 'Голос из будки'
   mock.contacts.push(hidden)
   mock.signal()
@@ -501,16 +501,16 @@ test('In a player’s phone the master sees the player’s names and who is behi
 
 test('The master only looks into a player’s phone and edits the book there', async ({ asMaster: page }) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA]
-  const conversation = mock.thread(DEN, KOLYA, 'view')
+  mock.contacts = [OTHER_PLAYER]
+  const conversation = mock.thread(PLAYER, OTHER_PLAYER, 'view')
   mock.add(conversation, 'Слышал?', { unread: false })
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page.getByTestId('character-pane').locator('[data-profile-id="den"]').click()
+  await page.getByTestId('character-pane').locator(`[data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
-  await expect(phone(page)).toHaveAttribute('data-owner', 'player:den')
-  await thread(page, 'player:kolya').click()
+  await expect(phone(page)).toHaveAttribute('data-owner', PLAYER.key)
+  await thread(page, OTHER_PLAYER.key).click()
   await expect(page.getByTestId('phone-chat-lock')).toHaveAttribute('data-reason', 'view')
   await expect(page.getByTestId('phone-input')).toHaveCount(0)
   expect(mock.readCalls).toBe(0)
@@ -550,11 +550,11 @@ test('New messages are counted in correct Russian', () => {
   ])
 })
 
-test('The right to answer is lost while Den writes: the text comes back and the lock says why', async ({
+test('The right to answer is lost while the player writes: the text comes back and the lock says why', async ({
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const unknown = mock.thread(DEN, party('unknown', 'contact:a', '', { number: '4821' }))
+  const unknown = mock.thread(PLAYER, party('unknown', 'contact:a', '', { number: '4821' }))
   mock.add(unknown, 'Беги', { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -581,7 +581,7 @@ test('«Выйти» erases the unsent text: the next participant on the device 
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  mock.add(mock.thread(DEN, ANON), 'Раз', { unread: false })
+  mock.add(mock.thread(PLAYER, ANON), 'Раз', { unread: false })
   await mock.install(page)
   // The session of storageState is shared with the other tests, so the server must not revoke it
   await page.route('**/auth/v1/logout*', (route) => route.fulfill({ status: 204 }))
@@ -593,8 +593,8 @@ test('«Выйти» erases the unsent text: the next participant on the device 
   await page.getByTestId('logout-button').click()
 
   // The same page without a reload: only the store can have forgotten the text
-  await page.locator('[data-testid="profile-tile"][data-profile-id="den"]').click()
-  await page.getByTestId('password-input').fill(process.env.TEST_PASSWORD_DEN!)
+  await page.locator(`[data-testid="profile-tile"][data-profile-id="${PLAYER_ID}"]`).click()
+  await page.getByTestId('password-input').fill(PLAYER_PASSWORD)
   await page.getByTestId('password-input').press('Enter')
   await openOwnPhone(page)
   await thread(page, 'anon').click()
@@ -604,7 +604,7 @@ test('«Выйти» erases the unsent text: the next participant on the device 
 
 test('A message is read only when the browser tab is visible', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   mock.add(anon, 'Раз', { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
@@ -631,14 +631,14 @@ test('The notification names the last of several senders, stays hidden in other 
   asPlayer: page,
 }) => {
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
-  const kolya = mock.thread(DEN, KOLYA)
+  const anon = mock.thread(PLAYER, ANON)
+  const other = mock.thread(PLAYER, OTHER_PLAYER)
   mock.add(anon, 'Раз')
-  mock.add(kolya, 'Два')
+  mock.add(other, 'Два')
   await mock.install(page)
   await page.goto('./#/table')
   const notification = page.getByTestId('phone-notification')
-  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${KOLYA.name} и ещё 1`)
+  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${OTHER_PLAYER.name} и ещё 1`)
   await page.getByTestId('phone-notification-hide').click()
   await page.getByTestId('header-characters-link').click()
   await expect(page).toHaveURL(/#\/characters/)
@@ -649,7 +649,7 @@ test('The notification names the last of several senders, stays hidden in other 
   await expect(notification).toHaveAttribute('data-count', '3')
   // Read on another device of the same profile
   anon.unread.clear()
-  kolya.unread.clear()
+  other.unread.clear()
   mock.signal()
   await expect(notification).toHaveCount(0)
 })
@@ -678,7 +678,7 @@ test('The sound plays once per new message, also in an open phone, and not for w
   })
   const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones)
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   mock.add(anon, 'Раз')
   await mock.install(page)
   await page.goto('./#/table')
@@ -704,7 +704,7 @@ test('The sound plays once per new message, also in an open phone, and not for w
 test('Text of a message stays text', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
   const text = '<img src=x onerror="window.hacked = 1"> https://example.com'
-  const id = mock.add(mock.thread(DEN, ANON), text, { unread: false })
+  const id = mock.add(mock.thread(PLAYER, ANON), text, { unread: false })
   await mock.install(page)
   await page.goto('./#/table')
   await openOwnPhone(page)
@@ -718,11 +718,11 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
 }) => {
   const mock = new PhoneMock()
   const npc = party('npc', `npc:${NPC.id}`, NPC.name)
-  mock.add(mock.thread(npc, DEN), 'Где билет?')
-  const other = mock.thread(ANON, KOLYA)
+  mock.add(mock.thread(npc, PLAYER), 'Где билет?')
+  const other = mock.thread(ANON, OTHER_PLAYER)
   mock.add(other, 'Кто это?')
   mock.add(other, 'Эй')
-  mock.contacts = [KOLYA, DEN]
+  mock.contacts = [OTHER_PLAYER, PLAYER]
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
@@ -735,13 +735,13 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
   await page.getByTestId('character-phone-open').click()
   await expect(phone(page)).toHaveAttribute('data-owner', npc.key)
   await expect(page.getByTestId('phone-thread')).toHaveCount(1)
-  await thread(page, 'player:den').click()
+  await thread(page, PLAYER.key).click()
   // Enter sends nothing until the conversation is read
   await expect(page.getByTestId('phone-feed')).toHaveAttribute('data-loaded', 'true')
   await page.getByTestId('phone-input').fill('Билетов нет')
   await page.getByTestId('phone-input').press('Enter')
   await expect(page.locator('[data-testid="message-bubble"][data-status="sent"][data-side="outgoing"]')).toHaveCount(1)
-  expect(mock.sent).toMatchObject([{ self: npc.key, recipients: [{ to: 'player:den' }] }])
+  expect(mock.sent).toMatchObject([{ self: npc.key, recipients: [{ to: PLAYER.key }] }])
 
   await page.keyboard.press('Escape')
   await expect(phone(page)).toHaveCount(0)
@@ -752,7 +752,7 @@ test('The NPC of an unfinished message is deleted: the sender becomes the anonym
   asMaster: page,
 }) => {
   const mock = new PhoneMock()
-  mock.contacts = [KOLYA, DEN]
+  mock.contacts = [OTHER_PLAYER, PLAYER]
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
@@ -760,12 +760,12 @@ test('The NPC of an unfinished message is deleted: the sender becomes the anonym
   await page.getByTestId('phone-tab-compose').click()
   const from = page.getByTestId('phone-compose-from')
   await from.selectOption(NPC.id)
-  await page.getByTestId('phone-compose-to').selectOption('den')
-  await page.getByTestId('phone-compose-text').fill('Парк закрыт')
+  await page.getByTestId('phone-compose-to').selectOption(PLAYER_ID)
+  await page.getByTestId('phone-compose-text').fill('Ворота закрыты')
 
   await page.route(/\/rest\/v1\/npcs(\?|$)/, (route) => route.fulfill({ json: [] }))
   mock.signal()
   await expect(from).toHaveValue('anon')
-  await expect(page.getByTestId('phone-compose-text')).toHaveValue('Парк закрыт')
+  await expect(page.getByTestId('phone-compose-text')).toHaveValue('Ворота закрыты')
   expect(mock.sent).toHaveLength(0)
 })
