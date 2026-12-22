@@ -176,12 +176,12 @@ test('строка сцены и NPC на столе доходят до Дэн�
   await expect(asMaster.locator('[data-testid="master-panel-npc-remove"]')).toHaveCount(1)
 })
 
-// Holds every scene_npcs write of the page until the test lets it through
-async function holdNpcWrites(page: Page) {
+// Holds every matching write of the page until the test lets it through
+async function holdWrites(page: Page, url: string) {
   const held: { method: string; route: Route }[] = []
-  await page.route('**/rest/v1/scene_npcs*', async (route) => {
+  await page.route(url, async (route) => {
     const method = route.request().method()
-    if (method === 'DELETE' || method === 'POST') held.push({ method, route })
+    if (['DELETE', 'POST', 'PATCH'].includes(method)) held.push({ method, route })
     else await route.continue()
   })
   return { held, methods: () => held.map((item) => item.method) }
@@ -192,7 +192,7 @@ test('NPC, которого убрали и сразу вернули, оста�
   asPlayer,
 }) => {
   const { master, sceneId, npcId } = await startScene(asMaster, asPlayer)
-  const { held, methods } = await holdNpcWrites(asMaster)
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/scene_npcs*')
   const onTable = asMaster.getByTestId('master-panel-npc-remove')
 
   await openPanelTab(asMaster, 'scene')
@@ -217,7 +217,7 @@ test('NPC, которого убрали и сразу вернули, оста�
 
 test('последний клик по NPC сохраняется, даже если первый запрос не прошёл', async ({ asMaster, asPlayer }) => {
   const { master, sceneId, npcId } = await startScene(asMaster, asPlayer)
-  const { held, methods } = await holdNpcWrites(asMaster)
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/scene_npcs*')
   const onTable = asMaster.getByTestId('master-panel-npc-remove')
 
   await openPanelTab(asMaster, 'scene')
@@ -300,6 +300,98 @@ test('показатели: Дэн видит только свою карточ
   await expect(asMaster.locator('[data-testid="master-panel-recipient"][data-selected="true"]')).toHaveCount(1)
   await asMaster.locator('[data-testid="master-panel-stat-step"][data-stat="hunger"][data-delta="1"]').click()
   await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '6')
+})
+
+test('последний клик по показателю сохраняется, даже если первый запрос не прошёл', async ({ asMaster, asPlayer }) => {
+  const { master } = await startScene(asMaster, asPlayer)
+  await run(master.from('characters').update({ sleep: 8 }).eq('profile_id', 'den'))
+  await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
+  const sleep = stat(asMaster, 'sleep')
+  await expect(sleep).toHaveAttribute('data-value', '8')
+
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/characters*')
+  for (const value of ['3', '6', '3']) {
+    await sleep.locator(`[data-testid="stat-dot"][data-dot="${value}"]`).click()
+    await expect(sleep).toHaveAttribute('data-value', value)
+  }
+  expect(methods()).toEqual(['PATCH'])
+
+  await held[0].route.abort()
+  // The middle click is outdated, only the last one is sent
+  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  await expect(sleep).toHaveAttribute('data-value', '3')
+  await held[1].route.continue()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '3')
+  await expect(sleep).toHaveAttribute('data-value', '3')
+})
+
+test('показатель, изменённый после возврата на стол, ждёт прежнего незаконченного запроса', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master } = await startScene(asMaster, asPlayer)
+  await run(master.from('characters').update({ sleep: 8 }).eq('profile_id', 'den'))
+  const denTab = asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]')
+  const sleep = stat(asMaster, 'sleep')
+  await denTab.click()
+  await expect(sleep).toHaveAttribute('data-value', '8')
+
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/characters*')
+  await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
+  await expect.poll(methods).toEqual(['PATCH'])
+  await asMaster.getByTestId('header-characters-link').click()
+  await expect(asMaster.getByTestId('table-screen')).toHaveCount(0)
+  await asMaster.getByTestId('header-table-link').click()
+  await denTab.click()
+  await expect(sleep).toHaveAttribute('data-value', '8')
+
+  await sleep.locator('[data-testid="stat-dot"][data-dot="6"]').click()
+  await expect(sleep).toHaveAttribute('data-value', '6')
+  expect(methods()).toEqual(['PATCH'])
+  await held[0].route.continue()
+  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  await held[1].route.continue()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '6')
+  await expect(sleep).toHaveAttribute('data-value', '6')
+})
+
+test('«+» сразу после клика по точке считает от нового значения, пока карточка перечитывается', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master } = await startScene(asMaster, asPlayer)
+  await run(master.from('characters').update({ sleep: 8, hunger: 5 }).eq('profile_id', 'den'))
+  await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
+  const sleep = stat(asMaster, 'sleep')
+  await expect(sleep).toHaveAttribute('data-value', '8')
+  await expect(stat(asMaster, 'hunger')).toHaveAttribute('data-value', '5')
+
+  const reads: Route[] = []
+  let holding = true
+  await asMaster.route('**/rest/v1/characters*', async (route) => {
+    if (holding && route.request().method() === 'GET') reads.push(route)
+    else await route.continue()
+  })
+  const saved = asMaster.waitForResponse((response) => response.request().method() === 'PATCH')
+  await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
+  await saved
+  // The re-read after the write and the one from its own Realtime event, then one more that supersedes both
+  await expect.poll(() => reads.length).toBeGreaterThanOrEqual(2)
+  await run(master.from('characters').update({ hunger: 6 }).eq('profile_id', 'den'))
+  await expect.poll(() => reads.length).toBeGreaterThanOrEqual(3)
+  for (const route of reads.slice(0, -1)) {
+    const answered = asMaster.waitForResponse((response) => response.request() === route.request())
+    await route.continue()
+    await (await answered).finished()
+  }
+
+  // The newest read is still on its way
+  await sleep.locator('[data-testid="character-stat-step"][data-delta="1"]').click()
+  await expect(sleep).toHaveAttribute('data-value', '4')
+  holding = false
+  await reads[reads.length - 1].continue()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '4')
+  await expect(sleep).toHaveAttribute('data-value', '4')
 })
 
 test('заметки: Дэн пишет свои, мастер читает их без правки и пишет заметки NPC', async ({ asMaster, asPlayer }) => {
