@@ -28,13 +28,20 @@ export function initTableState() {
   const channel = supabase
     .channel('questroom-table-state')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'table_state' }, () => void reloadTableState())
-    .subscribe((status) => {
+  // A channel joined before the socket has the session token is a guest's: it stays silent for good
+  let stopped = false
+  const subscribe = () => {
+    if (stopped) return
+    channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') void reloadTableState()
     })
+  }
+  supabase.realtime.setAuth().then(subscribe, subscribe)
 
   void reloadTableState()
 
   return () => {
+    stopped = true
     readVersion += 1
     clearTimeout(retryTimer)
     void supabase.removeChannel(channel)

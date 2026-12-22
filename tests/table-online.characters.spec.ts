@@ -67,6 +67,12 @@ test('Каталог, открытый по прямой ссылке, сам п
 
   const { master, npcId, dossierId, remove } = await createNpc(asMaster)
   const card = cardOf(asPlayer, dossierId)
+  // A new NPC is hidden until the master opens the dossier
+  await asMaster.goto('./#/characters')
+  await expect(cardOf(asMaster, dossierId)).toHaveAttribute('data-revealed', 'false')
+  await expect(card).toHaveCount(0)
+  await cardOf(asMaster, dossierId).click()
+  await asMaster.getByTestId('character-reveal').click()
   await expect(card).toBeVisible()
 
   const name = `e2e-${Date.now()}-renamed`
@@ -116,6 +122,8 @@ test('Каталог обновляется сам, если быстро уйт
   })
   await expect.poll(() => subscriptions).toEqual(['ok', 'ok'])
 
-  const { dossierId } = await createNpc(asMaster)
+  const { master, npcId, dossierId } = await createNpc(asMaster)
+  const opened = await master.from('npcs').update({ revealed: true }).eq('id', npcId)
+  if (opened.error) throw opened.error
   await expect(cardOf(asPlayer, dossierId)).toBeVisible()
 })

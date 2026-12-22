@@ -3,6 +3,7 @@
   import { router } from '../../router/router.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
+  import { setNpcRevealed } from '../../repositories/game-table.ts'
   import { downloadSceneEditorAsset } from '../../repositories/scene-editor.ts'
   import {
     deleteCharacter,
@@ -19,6 +20,7 @@
   import CheckboxField from '../../ui/CheckboxField.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
@@ -242,6 +244,7 @@
           portrait_path: null,
           biography: '',
           relations: [],
+          revealed: false,
           status: 'unknown',
           in_scene: false,
         }
@@ -299,6 +302,20 @@
       await refreshCatalog()
     } catch {
       error = 'Не удалось удалить NPC. Проверь, нет ли его в готовой или активной сцене.'
+    } finally {
+      busy = false
+    }
+  }
+  // Applies at once, without the form: opening an NPC is an event of the game
+  async function toggleRevealed() {
+    if (!current?.npc_id || busy) return
+    busy = true
+    error = ''
+    try {
+      await setNpcRevealed(supabase, current.npc_id, !current.revealed)
+      await refreshCatalog()
+    } catch {
+      error = 'Не удалось изменить видимость персонажа. Попробуй ещё раз.'
     } finally {
       busy = false
     }
@@ -395,11 +412,13 @@
             role={c.role_description}
             kind={c.kind === 'npc' ? 'npc' : 'player'}
             dead={c.status === 'dead'}
+            concealed={!c.revealed}
             selected={selected === c.id}
             portraitUrl={c.portrait_path ? portraits[c.portrait_path] : null}
             data-testid="character-card"
             data-character-id={c.id}
             data-selected={selected === c.id}
+            data-revealed={c.revealed}
             onclick={() => selectCharacter(c.id)}
           />
         {/each}
@@ -571,6 +590,9 @@
                   + Добавить тайну
                 </SecondaryButton>
               </div>
+              {#if !draft.id}
+                <StatusMessage>Новый NPC скрыт от игроков. Открыть его можно в досье или на столе.</StatusMessage>
+              {/if}
               <div class="character-form-actions">
                 <PrimaryButton type="submit" data-testid="character-save" loading={busy}>
                   <span>Сохранить</span>
@@ -598,6 +620,17 @@
             </fieldset>
           </form>
         {:else if current}
+          {#if master && current.kind === 'npc'}
+            <div class="character-access">
+              <StatusMessage tone={current.revealed ? 'info' : 'hint'} data-testid="character-access">
+                {current.revealed ? 'Игроки видят это досье.' : 'Скрыт от игроков.'}
+              </StatusMessage>
+              <SecondaryButton data-testid="character-reveal" disabled={busy} onclick={() => void toggleRevealed()}>
+                <Icon name={current.revealed ? 'eye-off' : 'eye'} />
+                {current.revealed ? 'Скрыть' : 'Открыть игрокам'}
+              </SecondaryButton>
+            </div>
+          {/if}
           <div class="character-dossier-intro">
             <div class="character-dossier-names">
               <p class="character-dossier-name">{current.name || '—'}</p>

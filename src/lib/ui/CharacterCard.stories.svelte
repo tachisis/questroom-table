@@ -30,3 +30,4 @@
 <Story name="С кличкой" args={{ name: 'Николай Ярцев', alias: 'Коля', role: 'Журналист', kind: 'player' }} />
 <Story name="Выбрана" args={{ selected: true }} />
 <Story name="Мёртв" args={{ name: 'Тимофей', role: 'Муж Василисы', dead: true }} />
+<Story name="Скрыт от игроков" args={{ name: 'Имя NPC', role: 'Роль', concealed: true }} />

@@ -6,7 +6,12 @@
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
   import { onDestroy } from 'svelte'
   import type { ProfileId } from '../../repositories/profiles.ts'
-  import { STAT_KEYS, type ActiveSceneData, type StatKey } from '../../repositories/game-table.ts'
+  import {
+    STAT_KEYS,
+    STAT_REASON_MAX_LENGTH,
+    type ActiveSceneData,
+    type StatKey,
+  } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
@@ -17,9 +22,11 @@
   import PillList from '../../ui/PillList.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
   import { STAT_LABELS } from './TableCharacterPane.svelte'
   import { formatClock } from './format.ts'
   import { NoteDraft } from './note-draft.svelte.ts'
+  import { StatReason } from './stat-reason.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -55,6 +62,7 @@
   let excluded = $state<ProfileId[]>([])
   const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
   let lastChange = $state('')
+  const reason = new StatReason()
   const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
 
   function toggleRecipient(id: ProfileId) {
@@ -65,7 +73,7 @@
     const ids = [...recipients]
     if (!ids.length) return
     const who = ids.length === profiles.playerIds.length ? 'всем' : ids.map((id) => profiles.nameOf(id)).join(', ')
-    if (await gameTable.adjustPlayers(ids, stat, delta)) {
+    if (await gameTable.adjustPlayers(ids, stat, delta, reason.use())) {
       lastChange = `✓ ${label} ${delta > 0 ? '+1' : '−1'} · ${who} · ${formatClock(new Date())}`
     }
   }
@@ -83,7 +91,10 @@
     notes.sync(sceneId, server?.sceneId === sceneId ? server.content : '')
   })
 
-  onDestroy(() => void notes.dispose())
+  onDestroy(() => {
+    reason.clear()
+    void notes.dispose()
+  })
 </script>
 
 <svelte:window onpointerdown={closeNpcMenuOutside} />
@@ -313,6 +324,15 @@
             </div>
           {/each}
         </div>
+        <TextInput
+          size="small"
+          maxlength={STAT_REASON_MAX_LENGTH}
+          aria-label="Причина изменения показателя для игроков"
+          placeholder="Причина: игроки её увидят"
+          data-testid="master-panel-stat-reason"
+          value={reason.value}
+          oninput={(event) => reason.input(event.currentTarget.value)}
+        />
         <p class="master-panel-done" class:is-empty={!lastChange} aria-live="polite">
           {lastChange || 'Изменения видны игрокам сразу'}
         </p>

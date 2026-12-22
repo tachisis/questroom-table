@@ -19,6 +19,8 @@ export type Dossier = {
   status: 'alive' | 'dead' | 'unknown'
   biography: string
   relations: string[]
+  // false: players do not see this NPC. Always true for a player card
+  revealed: boolean
   in_scene: boolean
 }
 export async function listCharacters(client: Client) {

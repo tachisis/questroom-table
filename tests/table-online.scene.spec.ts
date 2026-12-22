@@ -259,6 +259,93 @@ test('скрытое мастером фото пропадает у Дэна, �
   await expect(playerThumb).toBeVisible()
 })
 
+test('NPC на столе: Дэн видит «Неизвестного», а имя — после того как мастер его открыл', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, den, npcId } = await startScene(asMaster, asPlayer)
+  const { name } = await must(master.from('npcs').select('name').eq('id', npcId).single())
+  const itemOf = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
+
+  await expect(itemOf(asPlayer)).toHaveAttribute('data-revealed', 'false')
+  await expect(itemOf(asPlayer).getByTestId('npc-strip-name')).not.toContainText(name)
+  await expect(asPlayer.getByTestId('npc-strip-reveal')).toHaveCount(0)
+  await expect(itemOf(asMaster).getByTestId('npc-strip-name')).toHaveText(name)
+  // Neither the table nor the functions give the name away
+  expect(await must(den.from('npcs').select('id'))).toEqual([])
+  expect(JSON.stringify(await must(den.rpc('list_scene_npcs')))).not.toContain(name)
+  expect(JSON.stringify(await must(den.rpc('list_character_dossiers')))).not.toContain(npcId)
+
+  await itemOf(asMaster).getByTestId('npc-strip-reveal').click()
+  await expect(itemOf(asPlayer)).toHaveAttribute('data-revealed', 'true')
+  await expect(itemOf(asPlayer).getByTestId('npc-strip-name')).toHaveText(name)
+  // A new name comes without a reload too
+  await run(
+    master
+      .from('npcs')
+      .update({ name: `${name}-2` })
+      .eq('id', npcId),
+  )
+  await expect(itemOf(asPlayer).getByTestId('npc-strip-name')).toHaveText(`${name}-2`)
+
+  await itemOf(asMaster).getByTestId('npc-strip-reveal').click()
+  await expect(itemOf(asPlayer)).toHaveAttribute('data-revealed', 'false')
+  await run(master.from('scene_npcs').delete().eq('npc_id', npcId))
+  await expect(itemOf(asPlayer)).toHaveCount(0)
+})
+
+test('«Показать всем» открывает фото у Дэна, даже скрытое, а «Убрать у всех» закрывает', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, photoId } = await startScene(asMaster, asPlayer)
+  await run(master.from('scene_photos').update({ hidden: true }).eq('id', photoId))
+  const playerThumb = asPlayer.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`)
+  const viewer = asPlayer.getByTestId('photo-viewer')
+  await expect(playerThumb).toHaveCount(0)
+
+  await asMaster.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`).click()
+  const show = asMaster.getByTestId('photo-show-everyone')
+  await show.click()
+  await expect(viewer).toBeVisible()
+  await expect(asPlayer.getByTestId('photo-show-everyone')).toHaveCount(0)
+  await expect(show).toHaveAttribute('data-shown', 'true')
+
+  // Den may close the photo; a table opened during the showing joins it
+  await asPlayer.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await asPlayer.reload()
+  await expect(viewer).toBeVisible()
+
+  await show.click()
+  await expect(viewer).toHaveCount(0)
+  await expect(playerThumb).toBeVisible()
+})
+
+test('Дэн видит, насколько изменился показатель и почему', async ({ asMaster, asPlayer }) => {
+  const { master } = await startScene(asMaster, asPlayer)
+  await run(master.from('characters').update({ mental: 8, sleep: 5 }).eq('profile_id', 'den'))
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-value', '8')
+  await asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]').click()
+  await expect(stat(asMaster, 'mental')).toHaveAttribute('data-value', '8')
+  // The series of the setup is over: a change more than 15 s later starts a new one
+  await asPlayer.waitForTimeout(16_000)
+
+  const reason = `e2e причина ${Date.now()}`
+  await asMaster.getByTestId('character-stat-reason').fill(reason)
+  const minus = stat(asMaster, 'mental').locator('[data-testid="character-stat-step"][data-delta="-1"]')
+  await minus.click()
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-change', '-1')
+  await minus.click()
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-change', '-2')
+  const change = asPlayer.locator('[data-testid="character-stat-change"][data-stat="mental"]')
+  await expect(change).toContainText(reason)
+  // The highlight fades, the line stays, and the reason does not stick to the next change
+  await expect(stat(asPlayer, 'mental')).not.toHaveAttribute('data-change')
+  await expect(change).toContainText(reason)
+  await expect(asMaster.getByTestId('character-stat-reason')).toHaveValue('', { timeout: 15_000 })
+})
+
 test('показатели: Дэн видит только свою карточку, мастер меняет точками, «±» и массово из панели', async ({
   asMaster,
   asPlayer,
@@ -309,16 +396,16 @@ test('последний клик по показателю сохраняетс
   const sleep = stat(asMaster, 'sleep')
   await expect(sleep).toHaveAttribute('data-value', '8')
 
-  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/characters*')
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/rpc/set_player_stat')
   for (const value of ['3', '6', '3']) {
     await sleep.locator(`[data-testid="stat-dot"][data-dot="${value}"]`).click()
     await expect(sleep).toHaveAttribute('data-value', value)
   }
-  expect(methods()).toEqual(['PATCH'])
+  expect(methods()).toEqual(['POST'])
 
   await held[0].route.abort()
   // The middle click is outdated, only the last one is sent
-  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  await expect.poll(methods).toEqual(['POST', 'POST'])
   await expect(sleep).toHaveAttribute('data-value', '3')
   await held[1].route.continue()
   await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '3')
@@ -336,9 +423,9 @@ test('показатель, изменённый после возврата н�
   await denTab.click()
   await expect(sleep).toHaveAttribute('data-value', '8')
 
-  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/characters*')
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/rpc/set_player_stat')
   await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
-  await expect.poll(methods).toEqual(['PATCH'])
+  await expect.poll(methods).toEqual(['POST'])
   await asMaster.getByTestId('header-characters-link').click()
   await expect(asMaster.getByTestId('table-screen')).toHaveCount(0)
   await asMaster.getByTestId('header-table-link').click()
@@ -347,9 +434,9 @@ test('показатель, изменённый после возврата н�
 
   await sleep.locator('[data-testid="stat-dot"][data-dot="6"]').click()
   await expect(sleep).toHaveAttribute('data-value', '6')
-  expect(methods()).toEqual(['PATCH'])
+  expect(methods()).toEqual(['POST'])
   await held[0].route.continue()
-  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  await expect.poll(methods).toEqual(['POST', 'POST'])
   await held[1].route.continue()
   await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '6')
   await expect(sleep).toHaveAttribute('data-value', '6')
@@ -372,7 +459,7 @@ test('«+» сразу после клика по точке считает от
     if (holding && route.request().method() === 'GET') reads.push(route)
     else await route.continue()
   })
-  const saved = asMaster.waitForResponse((response) => response.request().method() === 'PATCH')
+  const saved = asMaster.waitForResponse((response) => response.url().endsWith('/rpc/set_player_stat'))
   await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
   await saved
   // The re-read after the write and the one from its own Realtime event, then one more that supersedes both

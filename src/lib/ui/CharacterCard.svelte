@@ -11,21 +11,33 @@
     role?: string | null
     kind: 'npc' | 'player'
     dead?: boolean
+    // An NPC the players do not see yet: only the master gets such cards
+    concealed?: boolean
     selected?: boolean
     portraitUrl?: string | null
   } & Omit<HTMLButtonAttributes, 'class'>
 
-  let { name, alias, role, kind, dead = false, selected = false, portraitUrl, ...rest }: Props = $props()
+  let {
+    name,
+    alias,
+    role,
+    kind,
+    dead = false,
+    concealed = false,
+    selected = false,
+    portraitUrl,
+    ...rest
+  }: Props = $props()
 </script>
 
-<button class="character-card" class:is-selected={selected} type="button" {...rest}>
+<button class="character-card" class:is-selected={selected} class:is-concealed={concealed} type="button" {...rest}>
   <CharacterPortrait url={portraitUrl} alt={name} {dead} />
   <span class="character-card-body">
     <strong class="character-card-name">{name}</strong>
     {#if alias}<span class="character-card-alias">{alias}</span>{/if}
     {#if role}<span class="character-card-role">{role}</span>{/if}
     <small class="character-card-kind">
-      {kind === 'npc' ? 'NPC' : 'Игрок'}
+      {kind === 'npc' ? 'NPC' : 'Игрок'}{concealed ? ' · скрыт' : ''}
       {#if dead}<i data-testid="character-dead-mark" role="img" aria-label="Мёртв" title="Мёртв">
           <Icon name="cross" />
         </i>{/if}
@@ -67,6 +79,12 @@
     box-shadow:
       inset 0 0 0 1px var(--red),
       0 0 18px color-mix(in srgb, var(--red-glow) 40%, transparent);
+  }
+
+  .character-card.is-concealed {
+    :global(.character-portrait) {
+      opacity: 0.45;
+    }
   }
 
   .character-card-body {
