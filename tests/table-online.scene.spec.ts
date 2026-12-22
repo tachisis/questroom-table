@@ -176,6 +176,33 @@ test('строка сцены и NPC на столе доходят до Дэн�
   await expect(asMaster.locator('[data-testid="master-panel-npc-remove"]')).toHaveCount(1)
 })
 
+test('NPC, которого убрали и сразу вернули, остаётся на столе, даже если удаление шло долго', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId, npcId } = await startScene(asMaster, asPlayer)
+  // A slow delete: without a queue the insert overtakes it, and the delete then takes the NPC off the table
+  await asMaster.route('**/rest/v1/scene_npcs*', async (route) => {
+    if (route.request().method() === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  const responseTo = (method: string) =>
+    asMaster.waitForResponse(
+      (response) => response.url().includes('/rest/v1/scene_npcs') && response.request().method() === method,
+    )
+
+  await openPanelTab(asMaster, 'scene')
+  const responses = Promise.all([responseTo('DELETE'), responseTo('POST')])
+  await asMaster.getByTestId('master-panel-npc-remove').click()
+  await expect(asMaster.getByTestId('master-panel-npc-remove')).toHaveCount(0)
+  await asMaster.getByTestId('master-panel-npc-menu').click()
+  await asMaster.locator(`[data-testid="master-panel-npc-option"][data-npc-id="${npcId}"]`).click()
+  await responses
+
+  expect(await must(master.from('scene_npcs').select('npc_id').eq('scene_id', sceneId))).toEqual([{ npc_id: npcId }])
+  await expect(asMaster.getByTestId('master-panel-npc-remove')).toHaveCount(1)
+})
+
 test('скрытое мастером фото пропадает у Дэна, даже открытое', async ({ asMaster, asPlayer }) => {
   const { photoId } = await startScene(asMaster, asPlayer)
   const playerThumb = asPlayer.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`)
