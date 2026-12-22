@@ -50,7 +50,8 @@
     </div>
   {:else}
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
-    <div class="inner-layout-content">
+    <!-- Takes focus back when the phone closes and what opened it is gone -->
+    <div class="inner-layout-content" tabindex="-1">
       <div class="inner-layout-section" inert={connectionLost}>
         {@render children?.()}
       </div>
@@ -90,6 +91,7 @@
     inset: 64px 0 52px;
     overflow: auto;
     padding: 16px;
+    outline: none;
   }
 
   .inner-layout-section {

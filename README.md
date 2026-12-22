@@ -32,6 +32,8 @@ npx supabase db push --remote              # применить их по пор
 
 Для раздела `#/characters` нужна миграция `20261221000100_character_catalog.sql`. После её применения на тестовом проекте запустите [SQL-проверку каталога](supabase/tests/character-catalog.sql) в SQL Editor целиком. Она проверяет права мастера и игроков, взаимные связи, портреты и отзыв доступа к тайне. Тестовые записи откатываются транзакцией.
 
+Телефону нужны миграции `20261222000100_phone.sql` и `20261222000150_phone_saved_contacts.sql`; права проверяет [supabase/tests/phone.sql](supabase/tests/phone.sql) так же, в откатываемой транзакции. На проде `20261222000200_phone_close_direct_insert.sql` применяется только после деплоя нового сайта: `db push` применил бы все сразу, а старая форма мастера ещё пишет в таблицу напрямую.
+
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
@@ -129,7 +131,9 @@ src/
       profiles.ts        пять профилей: id, имя, иконка
     stores/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
-      presence.svelte.ts участники за столом через Presence
+      presence.svelte.ts участники в сети через Presence
+      phone.svelte.ts    телефон персонажа: непрочитанные, переписка, отправка
+      reloader.ts        перечитка по сигналу без устаревших ответов
       table-state.svelte.ts состояние сцены и строка стола через Realtime
       game-table.svelte.ts  данные стола: сцена, карты, фото, NPC, персонажи, заметки, броски
     router/
@@ -160,7 +164,8 @@ src/
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       Icon.svelte        общий набор иконок 24 × 24 (контур или заливка)
-      IconButton.svelte  квадратная кнопка-иконка 32 px
+      IconButton.svelte  кнопка-иконка: квадрат 32 px или круг 44 px
+      ConfirmButton.svelte  вторичная кнопка со вторым нажатием для подтверждения
       FieldLabel.svelte, BlockTitle.svelte  метка поля и заголовок блока
       TextInput.svelte, TextArea.svelte, SelectField.svelte, SearchField.svelte  поля ввода
       StatusMessage.svelte, NoticeBox.svelte  строка сообщения и плашка-предупреждение
@@ -211,7 +216,7 @@ supabase/
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
-tests/                   Playwright: вход, Presence, запуск сцены и toAppError
+tests/                   Playwright: вход, Presence, запуск сцены, телефон и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)
 .env.example             все переменные окружения с описанием, без значений
 docs/                    спецификации, дизайн-система, журнал решений

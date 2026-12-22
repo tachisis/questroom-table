@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MasterPanelTab = 'scene' | 'characters' | 'notes'
+  export type MasterPanelTab = 'scene' | 'stats' | 'notes'
 </script>
 
 <script lang="ts">
@@ -14,8 +14,6 @@
   import IconButton from '../../ui/IconButton.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
-  import SelectField from '../../ui/SelectField.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import { STAT_LABELS } from './TableCharacterPane.svelte'
@@ -36,7 +34,7 @@
 
   const TABS: { id: MasterPanelTab; label: string }[] = [
     { id: 'scene', label: 'Сцена' },
-    { id: 'characters', label: 'Персонажи' },
+    { id: 'stats', label: 'Показатели' },
     { id: 'notes', label: 'Заметки' },
   ]
 
@@ -51,13 +49,9 @@
     if (npcMenuOpen && npcMenu && !npcMenu.contains(event.target as Node)) npcMenuOpen = false
   }
 
-  // Characters tab
+  // Stats tab
   let recipients = $state<ProfileId[]>([...TABLE_PLAYER_ORDER])
   let lastChange = $state('')
-  let messageTo = $state<ProfileId>(TABLE_PLAYER_ORDER[0])
-  let messageText = $state('')
-  let messageStatus = $state('')
-  let sending = $state(false)
   const everyoneSelected = $derived(recipients.length === TABLE_PLAYER_ORDER.length)
 
   function toggleRecipient(id: ProfileId) {
@@ -73,26 +67,6 @@
     if (await gameTable.adjustPlayers(ids, stat, delta)) {
       lastChange = `✓ ${label} ${delta > 0 ? '+1' : '−1'} · ${who} · ${formatClock(new Date())}`
     }
-  }
-
-  async function sendMessage() {
-    const text = messageText.trim()
-    if (!text || sending) return
-    sending = true
-    const to = messageTo
-    try {
-      if (await gameTable.sendPhoneMessage(to, text)) {
-        messageText = ''
-        messageStatus = `Отправлено · ${NAMES[to]} · ${formatClock(new Date())}`
-      }
-    } finally {
-      sending = false
-    }
-  }
-
-  function characterName(id: ProfileId) {
-    const character = gameTable.characters.find((item) => item.profile_id === id)
-    return character ? characterDisplayName(character) || undefined : undefined
   }
 
   // Notes tab
@@ -269,7 +243,7 @@
           {/each}
         </div>
       </section>
-    {:else if tab === 'characters'}
+    {:else if tab === 'stats'}
       <section class="master-panel-section">
         <FieldLabel as="p">
           <span>
@@ -341,33 +315,6 @@
         <p class="master-panel-done" class:is-empty={!lastChange} aria-live="polite">
           {lastChange || 'Изменения видны игрокам сразу'}
         </p>
-      </section>
-
-      <section class="master-panel-section">
-        <FieldLabel as="p"><span>Сообщение в телефон</span></FieldLabel>
-        <label class="table-visually-hidden" for="master-panel-message-to">Кому сообщение</label>
-        <SelectField id="master-panel-message-to" size="small" icon="phone" bind:value={messageTo}>
-          {#each TABLE_PLAYER_ORDER as id (id)}
-            {@const name = characterName(id)}
-            <option value={id}>{name ? `${NAMES[id]} · ${name}` : NAMES[id]}</option>
-          {/each}
-        </SelectField>
-        <label class="table-visually-hidden" for="master-panel-message-text">Текст сообщения</label>
-        <TextArea
-          id="master-panel-message-text"
-          placeholder="Неизвестный номер: «Не оборачивайся»"
-          bind:value={messageText}
-          data-testid="master-panel-message"
-        />
-        <div class="master-panel-send">
-          <p class="master-panel-sent" class:is-sent={!!messageStatus} aria-live="polite">
-            {messageStatus || 'Придёт как SMS на телефон персонажа'}
-          </p>
-          <SecondaryButton disabled={!messageText.trim() || sending} onclick={sendMessage}>
-            <Icon name="send" />
-            Отправить
-          </SecondaryButton>
-        </div>
       </section>
     {:else}
       <section class="master-panel-section is-grow">
@@ -831,29 +778,6 @@
 
   .master-panel-done.is-empty {
     color: var(--text-muted);
-  }
-
-  .master-panel-send {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .master-panel-sent {
-    min-width: 0;
-    overflow: hidden;
-    margin: 0;
-    color: var(--text-muted);
-    font: 500 11px/1.2 var(--font-mono);
-    letter-spacing: 0.1em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .master-panel-sent.is-sent {
-    color: var(--cyan-text);
   }
 
   @media (hover: hover) {

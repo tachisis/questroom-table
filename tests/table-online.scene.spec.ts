@@ -1,6 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures.ts'
+import { clientFor, test, expect } from './fixtures.ts'
 import type { Database } from '../src/lib/supabase/database.types.ts'
 
 // Scenarios of an active scene on the shared table: the master changes it, Den sees the result without reload.
@@ -8,21 +8,6 @@ import type { Database } from '../src/lib/supabase/database.types.ts'
 
 type Client = SupabaseClient<Database>
 const STATS = ['sleep', 'hunger', 'physical', 'mental'] as const
-
-// The browser's own session, so the client acts with the same rights as the page
-async function clientFor(page: Page): Promise<Client> {
-  const url = process.env.VITE_SUPABASE_URL!
-  const storageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
-  const stored = await page.evaluate((key) => localStorage.getItem(key), storageKey)
-  const session: unknown = stored ? JSON.parse(stored) : null
-  if (typeof session !== 'object' || session === null || !('access_token' in session)) {
-    throw new Error('storageState has no Supabase session')
-  }
-  const accessToken = String(session.access_token)
-  return createClient<Database>(url, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
-    accessToken: async () => accessToken,
-  })
-}
 
 async function must<T>(query: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
   const { data, error } = await query
@@ -145,7 +130,7 @@ function stat(page: Page, name: (typeof STATS)[number]) {
   return page.getByTestId('character-pane').locator(`[data-testid="character-stat"][data-stat="${name}"]`)
 }
 
-async function openPanelTab(asMaster: Page, tab: 'scene' | 'characters' | 'notes') {
+async function openPanelTab(asMaster: Page, tab: 'scene' | 'stats' | 'notes') {
   const panel = asMaster.getByTestId('master-panel')
   if (!(await panel.isVisible())) await asMaster.getByTestId('master-panel-toggle').click()
   await asMaster.locator(`[data-testid="master-panel-tab"][data-tab="${tab}"]`).click()
@@ -247,7 +232,7 @@ test('показатели: Дэн видит только свою карточ
   // Mass +1 for Den only
   await stat(asMaster, 'hunger').locator('[data-testid="stat-dot"][data-dot="5"]').click()
   await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '5')
-  await openPanelTab(asMaster, 'characters')
+  await openPanelTab(asMaster, 'stats')
   await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="all"]').click()
   await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="den"]').click()
   await expect(asMaster.locator('[data-testid="master-panel-recipient"][data-selected="true"]')).toHaveCount(1)

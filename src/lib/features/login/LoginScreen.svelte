@@ -131,6 +131,8 @@
     class="profile-tile {cls}"
     class:is-selected={selected === p.id}
     type="button"
+    data-testid="profile-tile"
+    data-profile-id={p.id}
     disabled={locked}
     aria-pressed={selected === p.id}
     onclick={() => selectProfile(p.id)}
@@ -170,6 +172,7 @@
         <div class="password-input" class:is-error={phase === 'error'} class:is-disabled={locked}>
           <input
             id="pwd"
+            data-testid="password-input"
             bind:this={input}
             bind:value={password}
             type={show ? 'text' : 'password'}

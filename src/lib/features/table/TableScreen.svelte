@@ -7,7 +7,7 @@
   import { NAMES } from '../../auth/profiles.ts'
   import { auth } from '../../stores/auth.svelte.ts'
   import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
-  import { initPresence } from '../../stores/presence.svelte.ts'
+  import { phone } from '../../stores/phone.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -44,12 +44,6 @@
   // The init functions read store state on their first reload: untracked, so a store change does not re-run
   // them and reset the table (a scene started while the table was open stayed on «Загружаем сцену…»)
   $effect(() => untrack(() => initTableState()))
-
-  $effect(() => {
-    const id = profileId
-    if (!id) return
-    return untrack(() => initPresence(id))
-  })
 
   $effect(() => {
     const id = profileId
@@ -115,7 +109,8 @@
   }
 
   function closeOnEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return
+    // Esc under the open phone belongs to the phone
+    if (event.key !== 'Escape' || phone.isOpen) return
     if (openPhotoId) openPhotoId = null
     else if (panelTab) panelTab = null
   }
