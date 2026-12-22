@@ -21,7 +21,6 @@ import {
   saveSceneLine,
   saveSceneNotes,
   selectSceneMap,
-  sendPhoneMessage,
   setCharacterStat,
   setNpcStat,
   setScenePhotoHidden,
@@ -36,9 +35,8 @@ import {
 } from '../repositories/game-table.ts'
 import { toAppError } from '../supabase/errors.ts'
 import { supabase } from '../supabase/client.ts'
+import { createReloader as createStoreReloader, type Reloader } from './reloader.ts'
 
-// ponytail: fixed delay, no backoff, as in table-state.svelte.ts
-const RETRY_DELAY_MS = 5000
 const ERROR_VISIBLE_MS = 6000
 // supabase.removeChannel is async: a remount in the same tick would get the old, already subscribed channel back
 let channelCount = 0
@@ -69,40 +67,12 @@ const statQueues = new Map<string, Promise<void>>()
 let errorMessage = $state('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
 
-interface Reloader {
-  reload: () => Promise<void>
-  dispose: () => void
-}
-
-// The latest started read wins; a failed latest read retries after a pause
+// Table reads show their error on the table as well
 function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void, onError?: () => void): Reloader {
-  let version = 0
-  let disposed = false
-  let retryTimer: ReturnType<typeof setTimeout> | undefined
-
-  async function reload() {
-    clearTimeout(retryTimer)
-    const current = ++version
-    try {
-      const value = await read()
-      if (disposed || current !== version) return
-      apply(value)
-    } catch (error) {
-      if (disposed || current !== version) return
-      onError?.()
-      showError(error)
-      retryTimer = setTimeout(() => void reload(), RETRY_DELAY_MS)
-    }
-  }
-
-  return {
-    reload,
-    dispose() {
-      disposed = true
-      version += 1
-      clearTimeout(retryTimer)
-    },
-  }
+  return createStoreReloader(read, apply, (error) => {
+    onError?.()
+    showError(error)
+  })
 }
 
 const noop: Reloader = { reload: async () => {}, dispose: () => {} }
@@ -478,16 +448,6 @@ export const gameTable = {
       return null
     } finally {
       void reloaders.rolls.reload()
-    }
-  },
-
-  async sendPhoneMessage(recipientProfileId: string, body: string): Promise<boolean> {
-    try {
-      await sendPhoneMessage(supabase, recipientProfileId, body)
-      return true
-    } catch (error) {
-      showError(error)
-      return false
     }
   },
 }

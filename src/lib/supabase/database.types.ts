@@ -381,31 +381,134 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_contacts: {
+        Row: {
+          has_written: boolean
+          id: string
+          in_book: boolean
+          label: string
+          npc_id: string
+          number: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          has_written?: boolean
+          id?: string
+          in_book: boolean
+          label?: string
+          npc_id: string
+          number: string
+          profile_id: string
+        }
+        Update: {
+          has_written?: boolean
+          id?: string
+          in_book?: boolean
+          label?: string
+          npc_id?: string
+          number?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_contacts_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "phone_contacts_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       phone_messages: {
         Row: {
           body: string
           created_at: string
           id: string
-          recipient_profile_id: string
+          read_at: string | null
+          recipient_npc_id: string | null
+          recipient_profile_id: string | null
+          sender_npc_id: string | null
+          sender_profile_id: string | null
         }
         ComputedFields: never
         Insert: {
           body: string
           created_at?: string
           id?: string
-          recipient_profile_id: string
+          read_at?: string | null
+          recipient_npc_id?: string | null
+          recipient_profile_id?: string | null
+          sender_npc_id?: string | null
+          sender_profile_id?: string | null
         }
         Update: {
           body?: string
           created_at?: string
           id?: string
-          recipient_profile_id?: string
+          read_at?: string | null
+          recipient_npc_id?: string | null
+          recipient_profile_id?: string | null
+          sender_npc_id?: string | null
+          sender_profile_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "phone_messages_recipient_npc_id_fkey"
+            columns: ["recipient_npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "phone_messages_recipient_profile_id_fkey"
             columns: ["recipient_profile_id"]
             isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "phone_messages_sender_npc_id_fkey"
+            columns: ["sender_npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "phone_messages_sender_profile_id_fkey"
+            columns: ["sender_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      phone_refresh: {
+        Row: {
+          recipient: string
+          revision: string
+        }
+        ComputedFields: never
+        Insert: {
+          recipient: string
+          revision?: string
+        }
+        Update: {
+          recipient?: string
+          revision?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_refresh_recipient_fkey"
+            columns: ["recipient"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -730,11 +833,40 @@ export type Database = {
         Returns: string
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      delete_phone_message: { Args: { p_id: string }; Returns: undefined }
       delete_scene: { Args: { p_scene_id: string }; Returns: string }
       is_master: { Args: Record<PropertyKey, never>; Returns: boolean }
+      list_phone_contacts: { Args: { p_self: string }; Returns: Json }
+      list_phone_messages: {
+        Args: { p_limit?: number; p_peer: string; p_self: string }
+        Returns: Json
+      }
+      list_phone_threads: { Args: { p_owner: string }; Returns: Json }
+      list_unread_phone_messages: { Args: never; Returns: Json }
+      mark_phone_thread_read: {
+        Args: {
+          p_last_at: string
+          p_last_id: string
+          p_peer: string
+          p_self: string
+        }
+        Returns: undefined
+      }
       restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      save_phone_contact: {
+        Args: { p_contact: string; p_label: string }
+        Returns: undefined
+      }
+      send_phone_message: {
+        Args: { p_body: string; p_recipients: Json; p_self: string }
+        Returns: Json
+      }
       set_npc_stat: {
         Args: { p_npc_id: string; p_stat: string; p_value: number }
+        Returns: undefined
+      }
+      set_phone_contact: {
+        Args: { p_in_book: boolean; p_npc_id: string; p_profile_id: string }
         Returns: undefined
       }
       start_scene: { Args: { p_scene_id: string }; Returns: string }
