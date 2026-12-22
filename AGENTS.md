@@ -10,6 +10,7 @@
 - [Общий лэйаут](docs/layout.md)
 - [Игровой стол](docs/game-table.md)
 - [Телефон персонажа](docs/phone.md)
+- [Раздел «Игроки»](docs/players.md)
 - [Архитектура фронтенда](docs/architecture.md)
 - [Безопасность данных](docs/security.md)
 
