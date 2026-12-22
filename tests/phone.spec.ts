@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { formatNewMessages } from '../src/lib/features/phone/phone-format.ts'
 import { isLaterMessage } from '../src/lib/repositories/phone.ts'
 import { test, expect } from './fixtures.ts'
 import { ANON, DEN, KOLYA, NPC, PhoneMock, mockActiveScene, party } from './phone-mock.ts'
@@ -533,4 +534,236 @@ test('The master only looks into a player’s phone and edits the book there', a
   await expect(added.getByTestId('phone-contact-remove')).toHaveAttribute('data-confirm', 'true')
   await added.getByTestId('phone-contact-remove').click()
   await expect(added).toHaveCount(0)
+})
+
+test('New messages are counted in correct Russian', () => {
+  const counts = [1, 2, 5, 11, 12, 21, 22, 111].map(formatNewMessages)
+  expect(counts).toEqual([
+    '1 новое сообщение',
+    '2 новых сообщения',
+    '5 новых сообщений',
+    '11 новых сообщений',
+    '12 новых сообщений',
+    '21 новое сообщение',
+    '22 новых сообщения',
+    '111 новых сообщений',
+  ])
+})
+
+test('The right to answer is lost while Den writes: the text comes back and the lock says why', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  const unknown = mock.thread(DEN, party('unknown', 'contact:a', '', { number: '4821' }))
+  mock.add(unknown, 'Беги', { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'contact:a').click()
+  await page.getByTestId('phone-input').fill('Кто это?')
+
+  mock.refuseSend = true
+  unknown.locked = 'no-messages'
+  await page.getByTestId('phone-send').click()
+  await expect(page.getByTestId('phone-chat-lock')).toHaveAttribute('data-reason', 'no-messages')
+  await expect(page.getByTestId('phone-notice')).toBeVisible()
+  await expect(page.getByTestId('phone-input')).toHaveCount(0)
+  await expect(page.locator('[data-testid="message-bubble"][data-side="outgoing"]')).toHaveCount(0)
+
+  // The master adds the NPC to the book: the text is still there
+  mock.refuseSend = false
+  unknown.locked = null
+  mock.signal()
+  await expect(page.getByTestId('phone-input')).toHaveValue('Кто это?')
+})
+
+test('«Выйти» erases the unsent text: the next participant on the device does not find it', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(DEN, ANON), 'Раз', { unread: false })
+  await mock.install(page)
+  // The session of storageState is shared with the other tests, so the server must not revoke it
+  await page.route('**/auth/v1/logout*', (route) => route.fulfill({ status: 204 }))
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await page.getByTestId('phone-input').fill('Секрет')
+  await page.getByTestId('phone-close').click()
+  await page.getByTestId('logout-button').click()
+
+  // The same page without a reload: only the store can have forgotten the text
+  await page.locator('[data-testid="profile-tile"][data-profile-id="den"]').click()
+  await page.getByTestId('password-input').fill(process.env.TEST_PASSWORD_DEN!)
+  await page.getByTestId('password-input').press('Enter')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect(page.getByTestId('phone-feed')).toHaveAttribute('data-loaded', 'true')
+  await expect(page.getByTestId('phone-input')).toHaveValue('')
+})
+
+test('A message is read only when the browser tab is visible', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  mock.add(anon, 'Раз', { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect.poll(() => mock.readCalls).toBe(1)
+
+  const setVisibility = (state: string) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+  await setVisibility('hidden')
+  const id = mock.add(anon, 'Два')
+  mock.signal()
+  await expect(bubble(page, id)).toBeVisible()
+  expect(anon.unread.size).toBe(1)
+  expect(mock.readCalls).toBe(1)
+  await setVisibility('visible')
+  await expect.poll(() => anon.unread.size).toBe(0)
+})
+
+test('The notification names the last of several senders, stays hidden in other sections and goes when all is read elsewhere', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  const kolya = mock.thread(DEN, KOLYA)
+  mock.add(anon, 'Раз')
+  mock.add(kolya, 'Два')
+  await mock.install(page)
+  await page.goto('./#/table')
+  const notification = page.getByTestId('phone-notification')
+  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${KOLYA.name} и ещё 1`)
+  await page.getByTestId('phone-notification-hide').click()
+  await page.getByTestId('header-characters-link').click()
+  await expect(page).toHaveURL(/#\/characters/)
+  await expect(notification).toHaveCount(0)
+
+  mock.add(anon, 'Три')
+  mock.signal()
+  await expect(notification).toHaveAttribute('data-count', '3')
+  // Read on another device of the same profile
+  anon.unread.clear()
+  kolya.unread.clear()
+  mock.signal()
+  await expect(notification).toHaveCount(0)
+})
+
+test('The sound plays once per new message, also in an open phone, and not for what came before', async ({
+  asPlayer: page,
+}) => {
+  // Counts the beeps instead of playing them: two tones each
+  await page.addInitScript(() => {
+    const param = { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }
+    const node = { connect: (next: unknown) => next, gain: param }
+    const counter = window as unknown as { tones: number; AudioContext: unknown }
+    counter.tones = 0
+    counter.AudioContext = class {
+      state = 'running'
+      currentTime = 0
+      destination = {}
+      createGain = () => node
+      createOscillator = () => ({
+        frequency: param,
+        connect: () => node,
+        start: () => (counter.tones += 1),
+        stop: () => {},
+      })
+    }
+  })
+  const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones)
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  mock.add(anon, 'Раз')
+  await mock.install(page)
+  await page.goto('./#/table')
+  await expect(page.getByTestId('character-phone-count')).toHaveAttribute('data-count', '1')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect.poll(() => anon.unread.size).toBe(0)
+  expect(await tones()).toBe(0)
+
+  const id = mock.add(anon, 'Два')
+  mock.signal()
+  await expect(bubble(page, id)).toBeVisible()
+  await expect.poll(tones).toBe(2)
+  // The same message comes from the conversation and from the unread list, and again with the next signal
+  mock.signal()
+  await expect.poll(() => anon.unread.size).toBe(0)
+  const last = mock.add(anon, 'Три')
+  mock.signal()
+  await expect(bubble(page, last)).toBeVisible()
+  await expect.poll(tones).toBe(4)
+})
+
+test('Text of a message stays text', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  const text = '<img src=x onerror="window.hacked = 1"> https://example.com'
+  const id = mock.add(mock.thread(DEN, ANON), text, { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, 'anon').click()
+  await expect(bubble(page, id)).toContainText(text)
+  await expect(bubble(page, id).locator('img, a')).toHaveCount(0)
+})
+
+test('An NPC’s phone holds only that NPC, the master answers as them, and Esc leaves the master panel open', async ({
+  asMaster: page,
+}) => {
+  const mock = new PhoneMock()
+  const npc = party('npc', `npc:${NPC.id}`, NPC.name)
+  mock.add(mock.thread(npc, DEN), 'Где билет?')
+  const other = mock.thread(ANON, KOLYA)
+  mock.add(other, 'Кто это?')
+  mock.add(other, 'Эй')
+  mock.contacts = [KOLYA, DEN]
+  await mock.install(page)
+  await mockActiveScene(page)
+  await page.goto('./#/table')
+  await page.getByTestId('master-panel-toggle').click()
+  await expect(page.getByTestId('master-panel')).toBeVisible()
+  await page.getByTestId('character-npc-select').selectOption(NPC.id)
+  await expect(page.getByTestId('character-phone-count')).toHaveAttribute('data-count', '1')
+  await expect(page.getByTestId('master-phone-count')).toHaveAttribute('data-count', '3')
+
+  await page.getByTestId('character-phone-open').click()
+  await expect(phone(page)).toHaveAttribute('data-owner', npc.key)
+  await expect(page.getByTestId('phone-thread')).toHaveCount(1)
+  await thread(page, 'player:den').click()
+  await page.getByTestId('phone-input').fill('Билетов нет')
+  await page.getByTestId('phone-input').press('Enter')
+  await expect(page.locator('[data-testid="message-bubble"][data-status="sent"][data-side="outgoing"]')).toHaveCount(1)
+  expect(mock.sent).toMatchObject([{ self: npc.key, recipients: [{ to: 'player:den' }] }])
+
+  await page.keyboard.press('Escape')
+  await expect(phone(page)).toHaveCount(0)
+  await expect(page.getByTestId('master-panel')).toBeVisible()
+})
+
+test('The NPC of an unfinished message is deleted: the sender becomes the anonym and nothing is sent', async ({
+  asMaster: page,
+}) => {
+  const mock = new PhoneMock()
+  mock.contacts = [KOLYA, DEN]
+  await mock.install(page)
+  await mockActiveScene(page)
+  await page.goto('./#/table')
+  await openMasterPhone(page)
+  await page.getByTestId('phone-tab-compose').click()
+  const from = page.getByTestId('phone-compose-from')
+  await from.selectOption(NPC.id)
+  await page.getByTestId('phone-compose-to').selectOption('den')
+  await page.getByTestId('phone-compose-text').fill('Парк закрыт')
+
+  await page.route(/\/rest\/v1\/npcs(\?|$)/, (route) => route.fulfill({ json: [] }))
+  mock.signal()
+  await expect(from).toHaveValue('anon')
+  await expect(page.getByTestId('phone-compose-text')).toHaveValue('Парк закрыт')
+  expect(mock.sent).toHaveLength(0)
 })

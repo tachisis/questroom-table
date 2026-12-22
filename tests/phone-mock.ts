@@ -52,6 +52,8 @@ export class PhoneMock {
   books: { profile_id: string; npc_id: string; in_book: boolean; label: string }[] = []
   // Answers to send_phone_message are lost while true: 'before' the message is saved or 'after' it
   loseSend: 'before' | 'after' | null = null
+  // The server refuses every message: the right to answer is gone
+  refuseSend = false
   sent: { self: string; recipients: { id: string; to: string }[]; body: string }[] = []
   readCalls = 0
   private sockets = new Map<WebSocketRoute, Map<string, (payload: unknown) => void>>()
@@ -172,6 +174,7 @@ export class PhoneMock {
       const args = (route.request().postDataJSON() ?? {}) as Record<string, unknown>
       if (name !== 'send_phone_message') return route.fulfill({ json: this.answer(name, args) })
       if (this.loseSend === 'before') return route.abort()
+      if (this.refuseSend) return route.fulfill({ status: 403, json: { code: '42501', message: 'PHONE_REPLY_CLOSED' } })
       const saved = this.send(args)
       return this.loseSend === 'after' ? route.abort() : route.fulfill({ json: saved })
     })
