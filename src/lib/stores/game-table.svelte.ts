@@ -155,6 +155,7 @@ export function initGameTable(currentProfileId: ProfileId) {
   readyScenes = []
   readyScenesLoaded = false
   pendingStats = {}
+  statQueues.clear()
   pendingNpcs.clear()
   errorMessage = ''
 
@@ -352,22 +353,30 @@ export const gameTable = {
     const key = statKey(target, stat)
     pendingStats[key] = clamped
     const affected = target.kind === 'character' ? reloaders.characters : reloaders.npcs
+    // By place in the queue, not by value: a later click with the same value is still a different change
+    const isLatest = () => statQueues.get(key) === queued
     const queued = (statQueues.get(key) ?? Promise.resolve()).then(async () => {
       // A newer click is already waiting: only the latest value needs to reach the server
-      if (pendingStats[key] !== clamped) return
-      await write(
-        () =>
-          target.kind === 'character'
-            ? setCharacterStat(supabase, target.profileId, stat, clamped)
-            : setNpcStat(supabase, target.npcId, stat, clamped),
-        affected,
-      )
+      if (!isLatest()) return
+      await write(async () => {
+        // The saved value goes into the row at once: a newer re-read can supersede the one below, and the old
+        // value would show until it arrives
+        if (target.kind === 'character') {
+          await setCharacterStat(supabase, target.profileId, stat, clamped)
+          characters = characters.map((row) =>
+            row.profile_id === target.profileId ? { ...row, [stat]: clamped } : row,
+          )
+        } else {
+          await setNpcStat(supabase, target.npcId, stat, clamped)
+          npcs = npcs.map((row) => (row.id === target.npcId ? { ...row, [stat]: clamped } : row))
+        }
+      }, affected)
       // A newer click on the same stat owns the pending value now
-      if (pendingStats[key] === clamped) delete pendingStats[key]
+      if (isLatest()) delete pendingStats[key]
     })
     statQueues.set(key, queued)
     await queued
-    if (statQueues.get(key) === queued) statQueues.delete(key)
+    if (isLatest()) statQueues.delete(key)
   },
 
   async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1): Promise<boolean> {
