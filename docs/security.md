@@ -1,8 +1,8 @@
 # Безопасность данных
 
-Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/); все запросы из «Проверки на живом проекте» прогнаны на `questroom-test` Dec 17, 2026
+22 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
 
-Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. Статус ниже сверен с SQL и подтверждён на `questroom-test` запросами из раздела «Проверка на живом проекте». На `questroom-prod` миграции ещё не применены, там есть только `profiles`: после применения прогнать там те же запросы.
+Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-test` и `questroom-prod` применены все 20 миграций, по `20261222000200` включительно. Политики, гранты и функции обеих баз совпадают. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
 
 Обозначения: ✅ — выполнено по SQL; ⚠️ — известный недочёт; — — нет политики, операция запрещена.
 
@@ -10,13 +10,13 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 
 - ✅ RLS включён на всех таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
-- ⚠️ Гранты почти минимальные. Проверено на `questroom-test`: `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` таких прав нет ни на одной таблице. На `profiles` обе роли читают только `id` и `email`: это колоночный грант, в `role_table_grants` его не видно. Но у `anon` и `authenticated` на всех 13 таблицах остались выданные Supabase по умолчанию `REFERENCES`, `TRIGGER`, `TRUNCATE` и `MAINTAIN`. Через API сайта ими не воспользоваться: PostgREST не выполняет `TRUNCATE`, `LOCK TABLE` и DDL. RLS при этом `TRUNCATE` не останавливает, а `MAINTAIN` разрешает `LOCK TABLE`. `MAINTAIN` (Postgres 17) в `role_table_grants` не видно, его показывает второй запрос на гранты ниже. Их отзывает миграция `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц; после её применения на обоих проектах первый запрос на гранты ниже должен показать у `anon` пустой список, второй — ни одной строки, и пункт станет ✅.
+- ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id` и `email` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
 - ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
 - ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, JWT с ролью `service_role` и, если есть `.env.test.local`, тестовые пароли длиной от 8 символов (короткие случайно совпадают с кодом, скрипт о них предупреждает). CI запускает его после `npm run build`.
-- ✅ Регистрации нет: пользователей Auth заводит владелец проекта, `profiles.id` ограничен check-ом известными ключами.
+- ✅ Регистрации нет: на обоих проектах выключена настройка «Allow new users to sign up» (Authentication → Providers). Миграции её не задают, поэтому в новом проекте её выключают вручную. Пользователей Auth заводит владелец проекта, `profiles.id` ограничен check-ом известными ключами.
 
 ## Таблицы
 
@@ -25,19 +25,25 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 | Таблица | select | insert | update | delete | Realtime |
 | --- | --- | --- | --- | --- | --- |
 | `profiles` | все и `anon`, только `id`, `email` | — | — | — | нет |
-| `characters` | все | мастер | мастер | мастер | да |
-| `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | нет |
+| `characters` | все | мастер | мастер | — | да |
+| `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
 | `locations` | все | мастер | мастер | мастер | да |
 | `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонки `status` | мастер, кроме активной | да |
 | `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
 | `table_state` | все | — (RPC) | — (RPC) | — | да |
 | `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
-| `location_maps` | мастер; игрок — выбранную карту активной сцены, только если мастер её не скрыл | мастер | мастер, если карта не в истории и локация не в активной сцене | мастер; карту активной сцены не даёт удалить триггер | да |
-| `npcs` | мастер; игрок — NPC активной сцены | мастер | мастер, если NPC не в истории | мастер; NPC активной сцены — триггер | да |
+| `location_maps` | мастер; игрок — выбранную карту активной сцены, только если мастер её не скрыл | мастер | мастер, если локация не в активной сцене | мастер; карту активной сцены не даёт удалить триггер | да |
+| `npcs` | мастер; игрок — NPC активной сцены | мастер | мастер | мастер; NPC готовой или активной сцены удалить нельзя (FK и триггер) | да |
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
 | `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
 | `scene_npcs` | мастер; игрок — связи активной сцены | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
-| `phone_messages` | мастер; игрок — только функциями | мастер, пока не применена `20261222000200`; затем — (RPC) | — (RPC) | — (RPC) | нет |
+| `rolls` | все | свой профиль, только `profile_id` и `value` | — | — (старые удаляет триггер) | да |
+| `character_dossiers` | любой участник с профилем | — (RPC) | — (RPC) | — (каскад) | нет |
+| `character_relations` | — (RPC) | — (RPC) | — | — (RPC) | нет |
+| `character_secrets` | мастер; игрок — «все» и назначенные ему, без колонки `position` | — (RPC) | — | — (RPC) | нет |
+| `character_secret_readers` | мастер | — (RPC) | — | — (RPC) | нет |
+| `character_refresh` | своя строка | — | — (RPC и триггеры) | — | да |
+| `phone_messages` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — (RPC) | нет |
 | `phone_contacts` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — | нет |
 | `phone_refresh` | своя строка | — (триггеры) | — (триггеры) | — | да |
 
@@ -65,10 +71,10 @@ Dec 17, 2026 · статус сверен с SQL в [supabase/migrations/](../su
 
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`. Не в публикации: `profiles`, `character_notes`, `phone_messages`, `phone_contacts`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `rolls`, `character_notes`. Не в публикации: `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
 
-- `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots` и строк, которые ему не видны.
-- ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id` или `npc_id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.
+- `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots`, чужих `character_notes` и строк, которые ему не видны.
+- ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id`, `npc_id` или `profile_id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.
 - Если строка после изменения стала невидимой (фото скрыли), событие игроку не придёт; клиент перечитывает список ([decisions.md](decisions.md), 2026-12-15).
 
 ## Проверка на живом проекте
