@@ -65,7 +65,7 @@ let pendingStats = $state<Record<string, number>>({})
 // Writes to one stat go one at a time, so an older click can never land after a newer one
 const statQueues = new Map<string, Promise<void>>()
 // NPCs the master has just put on or taken off the table, by scene and NPC, until the server has the change
-const pendingNpcs = new Map<string, boolean>()
+const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: boolean }>()
 // Adding and removing one NPC go one at a time: a parallel insert can overtake the delete before it and be lost
 const npcQueues = new Map<string, Promise<void>>()
 let errorMessage = $state('')
@@ -95,15 +95,10 @@ function statKey(target: StatTarget, stat: StatKey) {
   return target.kind === 'character' ? `character:${target.profileId}:${stat}` : `npc:${target.npcId}:${stat}`
 }
 
-function npcKey(sceneId: string, npcId: string) {
-  return `${sceneId}:${npcId}`
-}
-
 // A re-read that comes while a change is still on its way must not show the old set of NPCs
 function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
   const ids = new Set(data.npcIdsOnTable)
-  for (const [key, onTable] of pendingNpcs) {
-    const [sceneId, npcId] = key.split(':')
+  for (const { sceneId, npcId, onTable } of pendingNpcs.values()) {
     if (sceneId !== data.scene.id) continue
     if (onTable) ids.add(npcId)
     else ids.delete(npcId)
@@ -432,18 +427,20 @@ export const gameTable = {
     const data = sceneData
     if (!data) return
     const sceneId = data.scene.id
-    const key = npcKey(sceneId, npcId)
-    pendingNpcs.set(key, onTable)
+    const key = `${sceneId}:${npcId}`
+    // Compared by identity: a later click with the same value is still a different change
+    const change = { sceneId, npcId, onTable }
+    pendingNpcs.set(key, change)
     sceneData = withPendingNpcs(data)
     const queued = (npcQueues.get(key) ?? Promise.resolve()).then(async () => {
-      // A newer click changed the choice, or the server already has it
-      if (pendingNpcs.get(key) !== onTable) return
+      // A newer click is already waiting: only the latest choice needs to reach the server
+      if (pendingNpcs.get(key) !== change) return
       await write(async () => {
         try {
           await (onTable ? addSceneNpc(supabase, sceneId, npcId) : removeSceneNpc(supabase, sceneId, npcId))
         } finally {
           // Before the re-read, so that it shows the server's version; a newer click keeps its own value
-          if (pendingNpcs.get(key) === onTable) pendingNpcs.delete(key)
+          if (pendingNpcs.get(key) === change) pendingNpcs.delete(key)
         }
       }, reloaders.scene)
     })

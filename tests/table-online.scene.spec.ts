@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { clientFor, test, expect } from './fixtures.ts'
 import type { Database } from '../src/lib/supabase/database.types.ts'
 
@@ -176,31 +176,66 @@ test('строка сцены и NPC на столе доходят до Дэн�
   await expect(asMaster.locator('[data-testid="master-panel-npc-remove"]')).toHaveCount(1)
 })
 
-test('NPC, которого убрали и сразу вернули, остаётся на столе, даже если удаление шло долго', async ({
+// Holds every scene_npcs write of the page until the test lets it through
+async function holdNpcWrites(page: Page) {
+  const held: { method: string; route: Route }[] = []
+  await page.route('**/rest/v1/scene_npcs*', async (route) => {
+    const method = route.request().method()
+    if (method === 'DELETE' || method === 'POST') held.push({ method, route })
+    else await route.continue()
+  })
+  return { held, methods: () => held.map((item) => item.method) }
+}
+
+test('NPC, которого убрали и сразу вернули, остаётся на столе: вставка ждёт удаления', async ({
   asMaster,
   asPlayer,
 }) => {
   const { master, sceneId, npcId } = await startScene(asMaster, asPlayer)
-  // A slow delete: without a queue the insert overtakes it, and the delete then takes the NPC off the table
-  await asMaster.route('**/rest/v1/scene_npcs*', async (route) => {
-    if (route.request().method() === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 1500))
-    await route.continue()
-  })
-  const responseTo = (method: string) =>
-    asMaster.waitForResponse(
-      (response) => response.url().includes('/rest/v1/scene_npcs') && response.request().method() === method,
-    )
+  const { held, methods } = await holdNpcWrites(asMaster)
+  const onTable = asMaster.getByTestId('master-panel-npc-remove')
 
   await openPanelTab(asMaster, 'scene')
-  const responses = Promise.all([responseTo('DELETE'), responseTo('POST')])
-  await asMaster.getByTestId('master-panel-npc-remove').click()
-  await expect(asMaster.getByTestId('master-panel-npc-remove')).toHaveCount(0)
+  await onTable.click()
+  await expect(onTable).toHaveCount(0)
   await asMaster.getByTestId('master-panel-npc-menu').click()
   await asMaster.locator(`[data-testid="master-panel-npc-option"][data-npc-id="${npcId}"]`).click()
-  await responses
+  await expect(onTable).toHaveCount(1)
+  expect(methods()).toEqual(['DELETE'])
 
+  await held[0].route.continue()
+  await expect.poll(methods).toEqual(['DELETE', 'POST'])
+  // The scene was re-read between the two writes, without the NPC, and the panel still shows the choice
+  await expect(onTable).toHaveCount(1)
+
+  const inserted = asMaster.waitForResponse((response) => response.request() === held[1].route.request())
+  await held[1].route.continue()
+  await inserted
   expect(await must(master.from('scene_npcs').select('npc_id').eq('scene_id', sceneId))).toEqual([{ npc_id: npcId }])
-  await expect(asMaster.getByTestId('master-panel-npc-remove')).toHaveCount(1)
+  await expect(onTable).toHaveCount(1)
+})
+
+test('последний клик по NPC сохраняется, даже если первый запрос не прошёл', async ({ asMaster, asPlayer }) => {
+  const { master, sceneId, npcId } = await startScene(asMaster, asPlayer)
+  const { held, methods } = await holdNpcWrites(asMaster)
+  const onTable = asMaster.getByTestId('master-panel-npc-remove')
+
+  await openPanelTab(asMaster, 'scene')
+  await asMaster.getByTestId('master-panel-npc-menu').click()
+  const option = asMaster.locator(`[data-testid="master-panel-npc-option"][data-npc-id="${npcId}"]`)
+  for (const selected of ['false', 'true', 'false']) {
+    await option.click()
+    await expect(option).toHaveAttribute('aria-selected', selected)
+  }
+
+  await held[0].route.abort()
+  // The middle click is outdated, only the last one is sent
+  await expect.poll(methods).toEqual(['DELETE', 'DELETE'])
+  const removed = asMaster.waitForResponse((response) => response.request() === held[1].route.request())
+  await held[1].route.continue()
+  await removed
+  expect(await must(master.from('scene_npcs').select('npc_id').eq('scene_id', sceneId))).toEqual([])
+  await expect(onTable).toHaveCount(0)
 })
 
 test('скрытое мастером фото пропадает у Дэна, даже открытое', async ({ asMaster, asPlayer }) => {
