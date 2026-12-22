@@ -13,7 +13,7 @@
   import CountBadge from '../../ui/CountBadge.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import SelectField from '../../ui/SelectField.svelte'
   import StatDots from '../../ui/StatDots.svelte'
   import TabButton from '../../ui/TabButton.svelte'
@@ -135,15 +135,14 @@
             {/each}
           </SelectField>
           <span class="character-pane-phone">
-            <SecondaryButton
+            <IconButton
+              icon="message"
               title="Телефон мастера"
-              aria-label={phoneLabel('Телефон мастера', masterPhoneCount)}
+              label={phoneLabel('Телефон мастера', masterPhoneCount)}
               data-testid="master-phone-open"
               onclick={(event: MouseEvent) =>
                 phone.open({ owner: 'master', opener: event.currentTarget as HTMLElement })}
-            >
-              <Icon name="message" />
-            </SecondaryButton>
+            />
             <CountBadge count={masterPhoneCount} data-testid="master-phone-count" />
           </span>
         </div>
@@ -173,15 +172,14 @@
         {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
       </div>
       <span class="character-pane-phone">
-        <SecondaryButton
+        <IconButton
+          icon="phone"
           title="Телефон персонажа"
-          aria-label={phoneLabel('Телефон персонажа', phoneCount)}
+          label={phoneLabel('Телефон персонажа', phoneCount)}
           data-testid="character-phone-open"
           onclick={(event: MouseEvent) =>
             phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
-        >
-          <Icon name="phone" />
-        </SecondaryButton>
+        />
         <CountBadge count={phoneCount} data-testid="character-phone-count" />
       </span>
     </div>
@@ -336,11 +334,6 @@
       z-index: 1;
       top: -4px;
       right: -4px;
-    }
-
-    :global(.secondary-button) {
-      width: 32px;
-      padding: 0;
     }
   }
 

@@ -4,12 +4,19 @@
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { partyLetter } from './phone-format.ts'
 
-  let { party, assets }: { party: PhoneParty; assets: TableAssetUrls } = $props()
+  interface Props {
+    party: PhoneParty
+    assets: Pick<TableAssetUrls, 'url'>
+    // 40 px in the phone, 44 px in the notification
+    size?: 'medium' | 'large'
+  }
+
+  let { party, assets, size = 'medium' }: Props = $props()
 
   const url = $derived(assets.url('portraits', party.portrait_path))
 </script>
 
-<span class="phone-avatar" aria-hidden="true">
+<span class="phone-avatar" data-size={size} aria-hidden="true">
   {#if url}<img src={url} alt="" />{:else}{partyLetter(party)}{/if}
 </span>
 
@@ -34,5 +41,10 @@
       object-fit: cover;
       object-position: 50% 15%;
     }
+  }
+
+  .phone-avatar[data-size='large'] {
+    width: 44px;
+    height: 44px;
   }
 </style>

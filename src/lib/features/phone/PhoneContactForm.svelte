@@ -1,44 +1,36 @@
 <script lang="ts">
   // A player saves an unknown number under any name, renames it or takes it out of the contacts
-  import { onDestroy, onMount } from 'svelte'
-  import type { PhoneParty } from '../../repositories/phone.ts'
-  import { phone } from '../../stores/phone.svelte.ts'
+  import { onMount } from 'svelte'
+  import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import TextInput from '../../ui/TextInput.svelte'
 
-  const CONFIRM_MS = 4000
+  interface Props {
+    // Empty: the number is not saved yet
+    savedName: string
+    // An empty name removes the contact; false: not saved, the form stays open
+    onsave: (name: string) => Promise<boolean>
+    onclose: () => void
+  }
 
-  let { party, onclose }: { party: PhoneParty; onclose: () => void } = $props()
+  let { savedName, onsave, onclose }: Props = $props()
 
   let form = $state<HTMLFormElement>()
   // The form opens with the saved name; a re-read must not overwrite what is being typed
   // svelte-ignore state_referenced_locally
-  let name = $state(party.name)
+  let name = $state(savedName)
   let saving = $state(false)
-  let confirming = $state(false)
-  let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
   onMount(() => form?.querySelector('input')?.focus({ preventScroll: true }))
-  onDestroy(() => clearTimeout(confirmTimer))
 
   async function save(value: string) {
     if (saving) return
     saving = true
-    const saved = await phone.saveContact(party.key, value)
+    const saved = await onsave(value)
     saving = false
     // The conversation may have been left while the name was on its way
     if (saved && form?.isConnected) onclose()
-  }
-
-  function pressRemove() {
-    clearTimeout(confirmTimer)
-    if (confirming) {
-      void save('')
-      return
-    }
-    confirming = true
-    confirmTimer = setTimeout(() => (confirming = false), CONFIRM_MS)
   }
 
   // Esc closes the form and leaves the phone open
@@ -74,16 +66,14 @@
       Сохранить
     </SecondaryButton>
     <SecondaryButton onclick={onclose} data-testid="phone-contact-cancel">Отмена</SecondaryButton>
-    {#if party.name}
-      <SecondaryButton
-        tone={confirming ? 'confirm' : 'danger'}
+    {#if savedName}
+      <ConfirmButton
+        label="Удалить"
+        question="Точно?"
         disabled={saving}
         data-testid="phone-contact-forget"
-        data-confirm={confirming}
-        onclick={pressRemove}
-      >
-        {confirming ? 'Точно?' : 'Удалить'}
-      </SecondaryButton>
+        onconfirm={() => void save('')}
+      />
     {/if}
   </div>
 </form>

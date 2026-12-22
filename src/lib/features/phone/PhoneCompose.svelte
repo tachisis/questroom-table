@@ -1,6 +1,5 @@
 <script lang="ts">
   // «Новое сообщение»: the master writes first, as the anonym or any NPC, to one player or to all of them
-  import { onMount } from 'svelte'
   import { NAMES, TABLE_PLAYER_ORDER } from '../../auth/profiles.ts'
   import type { PhoneParty } from '../../repositories/phone.ts'
   import { phone } from '../../stores/phone.svelte.ts'
@@ -11,9 +10,8 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import { characterDisplayName } from '../characters/display-name.ts'
+  import PhoneHeader from './PhoneHeader.svelte'
   import { UNKNOWN_NAME } from './phone-format.ts'
-
-  let heading = $state<HTMLElement>()
 
   const message = $derived(phone.newMessage)
   const npcs = $derived(
@@ -51,29 +49,17 @@
     return message.to === 'all' ? 'Каждый получит личное сообщение' : ''
   })
 
-  onMount(() => heading?.focus({ preventScroll: true }))
-
   function playerLabel(id: string) {
     const name = phone.contacts?.find((party) => party.key === `player:${id}`)?.name
     return name ? `${NAMES[id]} · ${name}` : NAMES[id]
   }
 </script>
 
-<header class="phone-header has-back">
-  <button
-    type="button"
-    class="phone-back"
-    aria-label="Назад к перепискам"
-    data-testid="phone-back"
-    onclick={() => phone.showScreen('messages')}
-  >
-    <Icon name="left" />
-  </button>
-  <div class="phone-header-text">
-    <h2 class="phone-title" tabindex="-1" bind:this={heading}>Новое сообщение</h2>
-    <p class="phone-owner">Телефон мастера</p>
-  </div>
-</header>
+<PhoneHeader
+  title="Новое сообщение"
+  subtitle="Телефон мастера"
+  back={{ label: 'Назад к перепискам', onclick: () => phone.showScreen('messages') }}
+/>
 <form
   class="phone-compose"
   data-testid="phone-compose"

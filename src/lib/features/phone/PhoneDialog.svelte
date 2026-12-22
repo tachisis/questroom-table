@@ -3,14 +3,16 @@
   // Mounted while the phone is open; the store decides what it shows.
   import { onDestroy, onMount } from 'svelte'
   import { phone } from '../../stores/phone.svelte.ts'
-  import CountBadge from '../../ui/CountBadge.svelte'
-  import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneAddContact from './PhoneAddContact.svelte'
   import PhoneChat from './PhoneChat.svelte'
   import PhoneCompose from './PhoneCompose.svelte'
   import PhoneContacts from './PhoneContacts.svelte'
+  import PhoneHeader from './PhoneHeader.svelte'
   import PhoneMessageList from './PhoneMessageList.svelte'
+  import PhoneTabs from './PhoneTabs.svelte'
   import { playerNick } from './phone-format.ts'
 
   const CLOSE_MS = 500
@@ -18,7 +20,6 @@
   let { assets }: { assets: TableAssetUrls } = $props()
 
   let dialog = $state<HTMLDialogElement>()
-  let heading = $state<HTMLElement>()
   let closing = $state(false)
   let closeTimer: ReturnType<typeof setTimeout> | undefined
   let pressedOutside = false
@@ -30,12 +31,6 @@
   )
 
   onMount(() => dialog?.showModal())
-
-  // Lists put focus on their title: the pressed button is gone, and focus must not fall out of the phone
-  $effect(() => {
-    void phone.screen
-    heading?.focus({ preventScroll: true })
-  })
 
   onDestroy(() => {
     clearTimeout(closeTimer)
@@ -86,16 +81,9 @@
   }}
 >
   <div class="phone-frame">
-    <button
-      type="button"
-      class="phone-close"
-      aria-label="Закрыть телефон"
-      title="Закрыть"
-      data-testid="phone-close"
-      onclick={close}
-    >
-      <Icon name="close" />
-    </button>
+    <span class="phone-close">
+      <IconButton icon="close" size="large" label="Закрыть телефон" data-testid="phone-close" onclick={close} />
+    </span>
     <div class="phone-screen">
       <span class="phone-camera" aria-hidden="true"></span>
       {#if phone.screen === 'chat'}
@@ -105,54 +93,30 @@
       {:else if phone.screen === 'compose'}
         <PhoneCompose />
       {:else}
-        <header class="phone-header">
-          <div class="phone-header-text">
-            <h2 class="phone-title" tabindex="-1" bind:this={heading}>
-              {phone.screen === 'contacts' ? 'Контакты' : 'Переписки'}
-            </h2>
-            <p class="phone-owner" data-testid="phone-owner">{ownerLabel}</p>
-          </div>
-        </header>
+        {#key phone.screen}
+          <PhoneHeader title={phone.screen === 'contacts' ? 'Контакты' : 'Переписки'} subtitle={ownerLabel} />
+        {/key}
         {#if phone.screen === 'contacts'}<PhoneContacts {assets} />{:else}<PhoneMessageList {assets} />{/if}
       {/if}
       {#if phone.screen !== 'chat' && phone.notice}
-        <p class="phone-notice" role="alert" data-testid="phone-notice">{phone.notice}</p>
+        <div class="phone-notice">
+          <StatusMessage tone="error" role="alert" data-testid="phone-notice">{phone.notice}</StatusMessage>
+        </div>
       {/if}
       {#if phone.connectionLost}
-        <p class="phone-notice" role="status" data-testid="phone-connection">Нет связи с сервером. Пробую ещё раз…</p>
+        <div class="phone-notice">
+          <StatusMessage tone="error" role="status" data-testid="phone-connection">
+            Нет связи с сервером. Пробую ещё раз…
+          </StatusMessage>
+        </div>
       {/if}
       {#if phone.screen === 'messages' || phone.screen === 'contacts'}
-        <nav class="phone-tabs" aria-label="Разделы телефона">
-          <button
-            type="button"
-            class="phone-tab"
-            aria-current={phone.screen === 'messages' ? 'page' : undefined}
-            data-testid="phone-tab-messages"
-            onclick={() => phone.showScreen('messages')}
-          >
-            <Icon name="message" />Переписки
-            <CountBadge count={phone.otherUnreadCount} />
-          </button>
-          {#if phone.owner === 'master'}
-            <button
-              type="button"
-              class="phone-tab"
-              data-testid="phone-compose-open"
-              onclick={() => phone.showScreen('compose')}
-            >
-              <Icon name="plus" />Новое сообщение
-            </button>
-          {/if}
-          <button
-            type="button"
-            class="phone-tab"
-            aria-current={phone.screen === 'contacts' ? 'page' : undefined}
-            data-testid="phone-tab-contacts"
-            onclick={() => phone.showScreen('contacts')}
-          >
-            <Icon name="person" />Контакты
-          </button>
-        </nav>
+        <PhoneTabs
+          current={phone.screen}
+          unread={phone.otherUnreadCount}
+          canCompose={phone.owner === 'master'}
+          onselect={(target) => phone.showScreen(target)}
+        />
       {/if}
     </div>
   </div>
@@ -241,76 +205,6 @@
     position: absolute;
     top: -6px;
     right: -58px;
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--surface-disabled);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--text);
-    cursor: pointer;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-
-    :global(.icon) {
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  .phone-tabs {
-    flex: none;
-    display: grid;
-    grid-auto-columns: minmax(max-content, 1fr);
-    grid-auto-flow: column;
-    padding: 0 14px 12px;
-    border-top: 1px solid var(--phone-line);
-    background: var(--phone-chrome);
-  }
-
-  .phone-tab {
-    position: relative;
-    height: 56px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    font: 500 12px/1 var(--font-text);
-
-    :global(.icon) {
-      width: 20px;
-      height: 20px;
-    }
-
-    :global(.count-badge) {
-      position: absolute;
-      top: 5px;
-      left: calc(50% + 10px);
-    }
-  }
-
-  .phone-tab[aria-current='page'] {
-    color: var(--text-title);
-  }
-
-  .phone-tab[aria-current='page']::before {
-    position: absolute;
-    top: -1px;
-    right: 24%;
-    left: 24%;
-    height: 2px;
-    background: var(--red);
-    content: '';
   }
 
   @keyframes phone-in {
@@ -348,17 +242,6 @@
   @keyframes phone-backdrop-out {
     to {
       opacity: 0;
-    }
-  }
-
-  @media (hover: hover) {
-    .phone-close:hover {
-      box-shadow: inset 0 0 0 1px var(--red);
-      color: var(--red-text);
-    }
-
-    .phone-tab:hover {
-      color: var(--text-title);
     }
   }
 

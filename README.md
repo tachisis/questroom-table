@@ -164,7 +164,8 @@ src/
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       Icon.svelte        общий набор иконок 24 × 24 (контур или заливка)
-      IconButton.svelte  квадратная кнопка-иконка 32 px
+      IconButton.svelte  кнопка-иконка: квадрат 32 px или круг 44 px
+      ConfirmButton.svelte  вторичная кнопка со вторым нажатием для подтверждения
       FieldLabel.svelte, BlockTitle.svelte  метка поля и заголовок блока
       TextInput.svelte, TextArea.svelte, SelectField.svelte, SearchField.svelte  поля ввода
       StatusMessage.svelte, NoticeBox.svelte  строка сообщения и плашка-предупреждение

@@ -1,4 +1,4 @@
-/* Shared by the phone screens: header, rows and texts. Proportions come from questroom-game and the phone mockups. */
+/* Shared by the phone screens: lists and texts. Proportions come from questroom-game and the phone mockups. */
 .phone-dialog,
 .phone-notification {
   box-sizing: border-box;
@@ -11,25 +11,6 @@
     outline: 2px solid var(--cyan);
     outline-offset: 2px;
   }
-
-  button.phone-row:focus-visible {
-    outline-offset: -3px;
-  }
-}
-
-.phone-header {
-  min-height: 102px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 46px 14px 10px;
-  border-bottom: 1px solid var(--phone-line);
-  background: var(--phone-chrome);
-}
-
-.phone-header.has-back {
-  padding-left: 4px;
 }
 
 .phone-header-text {
@@ -38,14 +19,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.phone-title {
-  margin: 0;
-  color: var(--text-title);
-  font: 500 20px/1.2 var(--font-display);
-  letter-spacing: 0.06em;
-  outline: none;
 }
 
 .phone-owner {
@@ -63,70 +36,12 @@
   }
 }
 
-.phone-back {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-
-  .icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .count-badge {
-    position: absolute;
-    top: 0;
-    right: -4px;
-  }
-}
-
 .phone-list {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
-}
-
-.phone-row {
-  width: 100%;
-  min-height: 64px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 0;
-  border-bottom: 1px solid var(--phone-line);
-  background: none;
-  color: var(--text);
-  text-align: left;
-}
-
-button.phone-row {
-  cursor: pointer;
-}
-
-.phone-row-text {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.phone-row-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
 }
 
 .phone-name {
@@ -165,16 +80,6 @@ button.phone-row {
   font: 400 11px/1 var(--font-mono);
 }
 
-.phone-row.is-unread {
-  .phone-note {
-    color: var(--text);
-  }
-
-  .phone-time {
-    color: var(--red-text);
-  }
-}
-
 .phone-empty {
   margin: 0;
   padding: 48px 24px;
@@ -185,20 +90,8 @@ button.phone-row {
 
 .phone-notice {
   flex: none;
-  margin: 0;
+  display: flex;
+  justify-content: center;
   padding: 8px 14px;
   background: var(--phone-chrome);
-  color: var(--red-text);
-  font: 400 12px/1.4 var(--font-text);
-  text-align: center;
-}
-
-@media (hover: hover) {
-  .phone-back:hover {
-    color: var(--red-text);
-  }
-
-  button.phone-row:hover {
-    background: var(--phone-chrome);
-  }
 }

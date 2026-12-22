@@ -4,14 +4,16 @@
   import { isLaterMessage, type PhoneMessage } from '../../repositories/phone.ts'
   import { phone, type PendingPhoneMessage } from '../../stores/phone.svelte.ts'
   import { presence } from '../../stores/presence.svelte.ts'
-  import CountBadge from '../../ui/CountBadge.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import StatusMessage from '../../ui/StatusMessage.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import MessageBubble from './MessageBubble.svelte'
   import PhoneAvatar from './PhoneAvatar.svelte'
   import PhoneContactForm from './PhoneContactForm.svelte'
+  import PhoneHeader from './PhoneHeader.svelte'
   import { conversationTitle, formatDay, partyName } from './phone-format.ts'
 
   const NEAR_BOTTOM_PX = 40
@@ -38,6 +40,7 @@
   const peer = $derived(chat?.peerInfo ?? null)
   const self = $derived(chat?.data?.self ?? chat?.selfInfo ?? null)
   let namingContact = $state(false)
+  let composerHeight = $state(0)
   const locked = $derived(chat?.data?.locked ?? (phone.isViewing ? 'view' : null))
   const canDelete = $derived(phone.profileId === 'master' && !phone.isViewing)
   const items = $derived<(PhoneMessage | PendingPhoneMessage)[]>([
@@ -117,15 +120,10 @@
     else feed?.focus({ preventScroll: true })
   })
 
-  // The field grows with its text up to max-height, then scrolls inside
+  // The field grows with its text and takes the height from the feed
   $effect(() => {
-    void phone.draft
-    if (!input || !feed) return
-    const top = feed.scrollTop
-    input.style.height = 'auto'
-    input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`
+    void composerHeight
     if (atBottom) scrollToEnd()
-    else feed.scrollTop = top
   })
 
   onDestroy(() => clearTimeout(confirmTimer))
@@ -176,19 +174,15 @@
 </script>
 
 {#if chat && peer}
-  <header class="phone-header has-back">
-    <button
-      type="button"
-      class="phone-back"
-      aria-label={phone.otherUnreadCount
-        ? `Назад к перепискам, непрочитанных в других переписках: ${phone.otherUnreadCount}`
-        : 'Назад к перепискам'}
-      data-testid="phone-back"
-      onclick={() => phone.showScreen('messages')}
-    >
-      <Icon name="left" />
-      <CountBadge count={phone.otherUnreadCount} data-testid="phone-back-count" />
-    </button>
+  <PhoneHeader
+    back={{
+      label: phone.otherUnreadCount
+        ? `Назад к перепискам, непрочитанных в других: ${phone.otherUnreadCount}`
+        : 'Назад к перепискам',
+      count: phone.otherUnreadCount,
+      onclick: () => phone.showScreen('messages'),
+    }}
+  >
     <PhoneAvatar party={peer} {assets} />
     <div class="phone-header-text">
       <h2
@@ -208,9 +202,13 @@
         onclick={() => (namingContact = true)}
       />
     {/if}
-  </header>
+  </PhoneHeader>
   {#if canNameContact && namingContact}
-    <PhoneContactForm party={peer} onclose={closeContactForm} />
+    <PhoneContactForm
+      savedName={peer.name}
+      onsave={(name) => phone.saveContact(peer.key, name)}
+      onclose={closeContactForm}
+    />
   {:else if canNameContact && !peer.name}
     <div class="phone-contact-offer">
       <SecondaryButton wide data-testid="phone-contact-save-open" onclick={() => (namingContact = true)}>
@@ -253,43 +251,49 @@
     </div>
     {#if hasNewBelow}
       <div class="phone-new-messages">
-        <SecondaryButton onclick={scrollToEnd} data-testid="phone-new-messages">
-          <Icon name="chevron" />Новые сообщения
-        </SecondaryButton>
+        <span>
+          <SecondaryButton onclick={scrollToEnd} data-testid="phone-new-messages">
+            <Icon name="chevron" />Новые сообщения
+          </SecondaryButton>
+        </span>
       </div>
     {/if}
   </div>
 
-  {#if phone.notice}<p class="phone-notice" role="alert" data-testid="phone-notice">{phone.notice}</p>{/if}
+  {#if phone.notice}
+    <div class="phone-notice">
+      <StatusMessage tone="error" role="alert" data-testid="phone-notice">{phone.notice}</StatusMessage>
+    </div>
+  {/if}
   {#if locked}
     <p class="phone-chat-lock" data-testid="phone-chat-lock" data-reason={locked}>{lockText}</p>
   {:else}
-    <div class="phone-composer">
+    <div class="phone-composer" bind:offsetHeight={composerHeight}>
       {#if phone.profileId === 'master' && self}
         <p class="phone-owner" data-testid="phone-reply-as">Ответ от: <b>{partyName(self)}</b></p>
       {/if}
       <div class="phone-composer-row">
-        <textarea
-          rows="1"
+        <TextArea
+          size="message"
           autocomplete="off"
           enterkeyhint="send"
-          maxlength="1000"
+          maxlength={1000}
           placeholder="Сообщение"
           aria-label="Сообщение"
           data-testid="phone-input"
-          bind:this={input}
+          bind:element={input}
           bind:value={phone.draft}
-          onkeydown={sendOnEnter}></textarea>
-        <button
-          type="button"
-          class="phone-send"
-          aria-label="Отправить"
+          onkeydown={sendOnEnter}
+        />
+        <IconButton
+          icon="send"
+          size="large"
+          tone="primary"
+          label="Отправить"
           data-testid="phone-send"
           disabled={!phone.draft.trim() || !chat.data}
           onclick={send}
-        >
-          <Icon name="send" />
-        </button>
+        />
       </div>
     </div>
   {/if}
@@ -370,7 +374,9 @@
     justify-content: center;
     pointer-events: none;
 
-    :global(.secondary-button) {
+    /* The button is translucent, and the messages scroll under it */
+    span {
+      border-radius: var(--radius-s);
       background: var(--phone-chrome);
       pointer-events: auto;
     }
@@ -405,54 +411,5 @@
     display: flex;
     align-items: flex-end;
     gap: 8px;
-
-    textarea {
-      min-width: 0;
-      height: 44px;
-      max-height: 124px;
-      flex: 1;
-      padding: 11px 16px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-phone-input);
-      background: var(--phone-screen);
-      color: var(--text);
-      font: 400 14px/20px var(--font-text);
-      outline: none;
-      resize: none;
-      scrollbar-color: var(--line) transparent;
-      scrollbar-width: thin;
-    }
-
-    textarea::placeholder {
-      color: var(--text-muted);
-    }
-
-    textarea:focus {
-      border-color: var(--red);
-    }
-  }
-
-  .phone-send {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--red-deep);
-    color: var(--text-strong);
-    cursor: pointer;
-
-    :global(.icon) {
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  .phone-send:disabled {
-    background: var(--line);
-    cursor: default;
   }
 </style>

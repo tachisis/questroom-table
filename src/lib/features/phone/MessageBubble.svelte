@@ -2,7 +2,7 @@
   // One message: incoming on the left, outgoing on the right in red. The master may delete a sent one for everyone:
   // the first press asks, the second deletes (the parent keeps which message is being asked about).
   import type { PhoneMessage } from '../../repositories/phone.ts'
-  import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { formatTime } from './phone-format.ts'
 
@@ -44,17 +44,15 @@
       )}{#if message.outgoing && status === 'sent'}{' ✓✓'}{/if}{/if}
   </span>
   {#if deletable}
-    <button
-      type="button"
-      class="message-bubble-delete"
-      class:is-confirming={confirming}
-      aria-label="Удалить сообщение у всех"
-      title="Удалить у всех"
-      data-testid="message-delete"
-      onclick={ondelete}
-    >
-      <Icon name="trash" />
-    </button>
+    <span class="message-bubble-delete" class:is-confirming={confirming}>
+      <IconButton
+        icon="trash"
+        tone={confirming ? 'danger' : 'plain'}
+        label="Удалить у всех"
+        data-testid="message-delete"
+        onclick={ondelete}
+      />
+    </span>
   {/if}
 </div>
 {#if status === 'failed'}
@@ -120,37 +118,9 @@
 
   .message-bubble-delete {
     position: absolute;
-    right: calc(100% + 2px);
-    bottom: 0;
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition:
-      opacity 0.2s,
-      color 0.2s;
-
-    :global(.icon) {
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  /* the hit area reaches 44 px */
-  .message-bubble-delete::before {
-    position: absolute;
-    inset: -4px;
-    content: '';
-  }
-
-  .message-bubble-delete.is-confirming {
-    color: var(--red-text);
+    right: calc(100% + 6px);
+    bottom: 2px;
+    transition: opacity 0.2s;
   }
 
   .message-bubble-note {
@@ -176,7 +146,7 @@
   }
 
   @media (hover: hover) {
-    .message-bubble-delete:not(.is-confirming, :focus-visible) {
+    .message-bubble-delete:not(.is-confirming, :focus-within) {
       opacity: 0;
     }
 
@@ -184,10 +154,6 @@
       .message-bubble-delete {
         opacity: 1;
       }
-    }
-
-    .message-bubble-delete:hover {
-      color: var(--red-text);
     }
   }
 

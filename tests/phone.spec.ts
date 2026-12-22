@@ -180,7 +180,7 @@ test('«Нет связи» of a conversation does not stay on the list, which i
   // No signal about this one: only going back reads it
   mock.add(anon, 'Два')
   await page.getByTestId('phone-back').click()
-  await expect(thread(page, 'anon').getByTestId('phone-thread-count')).toHaveAttribute('data-count', '1')
+  await expect(thread(page, 'anon').getByTestId('phone-row-count')).toHaveAttribute('data-count', '1')
   await expect(page.getByTestId('phone-connection')).toHaveCount(0)
 })
 
@@ -357,7 +357,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   await mockActiveScene(page)
   await page.goto('./#/table')
   await openMasterPhone(page)
-  await page.getByTestId('phone-compose-open').click()
+  await page.getByTestId('phone-tab-compose').click()
   const from = page.getByTestId('phone-compose-from')
   const to = page.getByTestId('phone-compose-to')
   const text = page.getByTestId('phone-compose-text')
@@ -377,7 +377,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
 
   // An unfinished message waits with its sender and recipient
   await page.getByTestId('phone-back').click()
-  await page.getByTestId('phone-compose-open').click()
+  await page.getByTestId('phone-tab-compose').click()
   await expect(from).toHaveValue(NPC.id)
   await expect(to).toHaveValue('all')
 
@@ -401,7 +401,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   ])
 
   // One recipient: the conversation opens with the message in it
-  await page.getByTestId('phone-compose-open').click()
+  await page.getByTestId('phone-tab-compose').click()
   await expect(from).toHaveValue('anon')
   await expect(text).toHaveValue('')
   await to.selectOption('den')
@@ -429,7 +429,7 @@ test('Until the phone books are read, the new message does not claim that the se
   })
   await page.goto('./#/table')
   await openMasterPhone(page)
-  await page.getByTestId('phone-compose-open').click()
+  await page.getByTestId('phone-tab-compose').click()
   await page.getByTestId('phone-compose-from').selectOption(NPC.id)
   await page.getByTestId('phone-compose-to').selectOption('all')
   const hint = page.getByTestId('phone-compose-hint')
@@ -451,7 +451,7 @@ test('The master deletes an own message by a second press; a player’s message 
   // The player wrote this one; the conversation itself is named from the master's side
   await expect(page.getByTestId('phone-notification-sender')).toHaveText('Дэн → Аноним')
   await openMasterPhone(page)
-  await expect(thread(page, 'player:den').getByTestId('phone-thread-name')).toHaveText('Аноним → Дэн')
+  await expect(thread(page, 'player:den').getByTestId('phone-row-name')).toHaveText('Аноним → Дэн')
   await thread(page, 'player:den').click()
   await expect(bubble(page, playerId).getByTestId('message-delete')).toHaveCount(0)
 
@@ -482,13 +482,13 @@ test('In a player’s phone the master sees the player’s names and who is behi
   await page.goto('./#/table')
   await page.getByTestId('character-pane').locator('[data-profile-id="den"]').click()
   await page.getByTestId('character-phone-open').click()
-  await expect(thread(page, key).getByTestId('phone-thread-name')).toHaveText(`Неизвестный [${NPC.name}]`)
+  await expect(thread(page, key).getByTestId('phone-row-name')).toHaveText(`Неизвестный [${NPC.name}]`)
 
   // Den saved the number: his name for it, still with the real one, and nothing here for the master to press
   hidden.name = 'Голос из будки'
   mock.contacts.push(hidden)
   mock.signal()
-  await expect(thread(page, key).getByTestId('phone-thread-name')).toHaveText(`Голос из будки [${NPC.name}]`)
+  await expect(thread(page, key).getByTestId('phone-row-name')).toHaveText(`Голос из будки [${NPC.name}]`)
   await thread(page, key).click()
   await expect(page.getByTestId('phone-chat-title')).toHaveText(`Голос из будки [${NPC.name}]`)
   await expect(page.getByTestId('phone-contact-edit')).toHaveCount(0)
