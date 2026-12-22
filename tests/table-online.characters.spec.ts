@@ -1,8 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
-import { test, expect } from './fixtures.ts'
-import type { Database } from '../src/lib/supabase/database.types.ts'
+import type { Page } from '@playwright/test'
+import { clientFor, test, expect } from './fixtures.ts'
 
-// The catalog against the test database: a section opened by its address gets changes without a reload.
+// The catalog against the test database: an open section gets changes without a reload.
 // The e2e NPC is deleted at the end, so the test project stays as it was.
 test.describe.configure({ timeout: 90_000 })
 
@@ -13,61 +12,110 @@ test.afterEach(async () => {
   removeNpc = null
 })
 
-test('Каталог, открытый по прямой ссылке, сам показывает нового NPC, его правку и удаление', async ({ asPlayer }) => {
-  // Without the wait the first read could show the NPC and hide a dead subscription
-  const listening = new Promise<string>((resolve) => {
-    asPlayer.on('websocket', (socket) => {
-      // Vite has a socket of its own
-      if (!socket.url().includes('/realtime/')) return
-      socket.on('framereceived', ({ payload }) => {
-        const [, , topic, event, body] = JSON.parse(String(payload)) as [
-          string | null,
-          string | null,
-          string,
-          string,
-          { status: string },
-        ]
-        if (topic.startsWith('realtime:character-catalog') && event === 'system') resolve(body.status)
-      })
+// Answers of the server to the catalog subscriptions, in order: «ok» means it listens to the table.
+// Without waiting for it the first read could show the change and hide a dead subscription.
+function watchSubscriptions(page: Page) {
+  const statuses: string[] = []
+  page.on('websocket', (socket) => {
+    // Vite has a socket of its own
+    if (!socket.url().includes('/realtime/')) return
+    socket.on('framereceived', ({ payload }) => {
+      const [, , topic, event, body] = JSON.parse(String(payload)) as [
+        string | null,
+        string | null,
+        string,
+        string,
+        { extension?: string; status: string },
+      ]
+      if (topic.startsWith('realtime:character-catalog') && event === 'system' && body.extension === 'postgres_changes')
+        statuses.push(body.status)
     })
   })
-  await asPlayer.goto('./#/characters')
-  await expect(asPlayer.getByTestId('character-card').first()).toBeVisible()
-  expect(await listening).toBe('ok')
+  return statuses
+}
 
-  const master = createClient<Database>(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { persistSession: false },
-  })
-  const { data: profile } = await master.from('profiles').select('email').eq('id', 'master').single()
-  const signedIn = await master.auth.signInWithPassword({
-    email: profile!.email,
-    password: process.env.TEST_PASSWORD_MASTER!,
-  })
-  if (signedIn.error) throw signedIn.error
-
-  const { data: npc, error } = await master
+async function createNpc(asMaster: Page) {
+  await asMaster.goto('./#/scene-editor')
+  const master = await clientFor(asMaster)
+  const npc = await master
     .from('npcs')
     .insert({ name: `e2e-${Date.now()}-npc`, occupation: 'e2e' })
     .select('id')
     .single()
-  if (error) throw error
+  if (npc.error) throw npc.error
   const remove = async () => {
-    const { error } = await master.from('npcs').delete().eq('id', npc.id)
+    const { error } = await master.from('npcs').delete().eq('id', npc.data.id)
     if (error) throw error
   }
   removeNpc = remove
-
-  const dossier = await master.from('character_dossiers').select('id').eq('npc_id', npc.id).single()
+  const dossier = await master.from('character_dossiers').select('id').eq('npc_id', npc.data.id).single()
   if (dossier.error) throw dossier.error
-  const card = asPlayer.locator(`[data-testid="character-card"][data-character-id="${dossier.data.id}"]`)
+  return { master, npcId: npc.data.id, dossierId: dossier.data.id, remove }
+}
+
+const cardOf = (page: Page, dossierId: string) =>
+  page.locator(`[data-testid="character-card"][data-character-id="${dossierId}"]`)
+
+test('Каталог, открытый по прямой ссылке, сам показывает нового NPC, правку, тайну и удаление', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const subscriptions = watchSubscriptions(asPlayer)
+  await asPlayer.goto('./#/characters')
+  await expect(asPlayer.getByTestId('character-card').first()).toBeVisible()
+  await expect.poll(() => subscriptions).toEqual(['ok'])
+
+  const { master, npcId, dossierId, remove } = await createNpc(asMaster)
+  const card = cardOf(asPlayer, dossierId)
   await expect(card).toBeVisible()
 
-  const newName = `e2e-${Date.now()}-renamed`
-  const renamed = await master.from('npcs').update({ name: newName }).eq('id', npc.id)
+  const name = `e2e-${Date.now()}-renamed`
+  const renamed = await master.from('npcs').update({ name }).eq('id', npcId)
   if (renamed.error) throw renamed.error
-  await expect(card).toContainText(newName)
+  await expect(card).toContainText(name)
+
+  await card.click()
+  await expect(asPlayer.getByTestId('character-dossier')).toBeVisible()
+  const secret = `e2e тайна ${Date.now()}`
+  const opened = await master.rpc('save_character_dossier', {
+    payload: {
+      id: dossierId,
+      name,
+      alias: '',
+      occupation: 'e2e',
+      portrait_path: null,
+      role_description: '',
+      age: '',
+      status: 'alive',
+      biography: '',
+      relations: [],
+      original_secrets: [],
+      secrets: [{ body: secret, visibility: 'selected', readers: ['den'] }],
+    },
+  })
+  if (opened.error) throw opened.error
+  await expect(asPlayer.getByTestId('character-dossier')).toContainText(secret)
 
   await remove()
   removeNpc = null
   await expect(card).toHaveCount(0)
+})
+
+test('Каталог обновляется сам, если быстро уйти из раздела и вернуться', async ({ asMaster, asPlayer }) => {
+  const subscriptions = watchSubscriptions(asPlayer)
+  await asPlayer.goto('./#/characters')
+  await expect.poll(() => subscriptions).toEqual(['ok'])
+
+  // Back before the server has answered that the first channel is closed
+  await asPlayer.evaluate(async () => {
+    const left = new Promise((resolve) => addEventListener('hashchange', resolve, { once: true }))
+    location.hash = '#/table'
+    await left
+    await new Promise((resolve) => setTimeout(resolve))
+    location.hash = '#/characters'
+  })
+  await expect.poll(() => subscriptions).toEqual(['ok', 'ok'])
+
+  const { dossierId } = await createNpc(asMaster)
+  await expect(cardOf(asPlayer, dossierId)).toBeVisible()
 })

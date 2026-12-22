@@ -38,10 +38,12 @@ export async function readCharacterSecrets(client: Client, id: string) {
   if (error) throw toAppError(error)
   return (data as CharacterSecret[]).map((s) => ({ ...s, readers: s.readers ?? [], visibility: s.visibility ?? 'all' }))
 }
+// A section opened again must not depend on how fast the library forgets the closed channel of the same name
+let channelCount = 0
 export function watchCharacters(client: Client, profile: string, refresh: () => void) {
   let stopped = false
   const channel = client
-    .channel('character-catalog-' + profile)
+    .channel(`character-catalog-${profile}-${++channelCount}`)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'character_refresh', filter: 'recipient=eq.' + profile },
