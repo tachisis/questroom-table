@@ -92,7 +92,7 @@ test('сохранённая сессия остаётся открытой бе
   await asPlayer.route(blockSupabase, (route) => route.abort())
   await asPlayer.goto('./#/table')
   await expect(table(asPlayer)).toBeVisible()
-  await expect(asPlayer.getByRole('alert')).toContainText('Нет связи с сервером')
+  await expect(asPlayer.getByTestId('connection-overlay')).toContainText('Нет связи с сервером')
 
   await asPlayer.unroute(blockSupabase)
   await asPlayer.getByRole('button', { name: 'Повторить' }).click()
@@ -107,7 +107,7 @@ test('истёкший токен без связи: стол открыт, па
   await asPlayer.goto('./#/table')
   await expect(table(asPlayer)).toBeVisible()
   // supabase-js retries the token refresh for up to 30 s before giving up
-  await expect(asPlayer.getByRole('alert')).toContainText('Нет связи с сервером', { timeout: 40_000 })
+  await expect(asPlayer.getByTestId('connection-overlay')).toContainText('Нет связи с сервером', { timeout: 40_000 })
 })
 
 test('сервер отклонил токен: экран выбора профиля, повторный вход сохраняет адрес', async ({ asPlayer }) => {
