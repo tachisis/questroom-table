@@ -170,7 +170,12 @@ export async function saveSceneLine(client: Client, sceneId: string, text: strin
 }
 
 export async function addSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {
-  await run(client.from('scene_npcs').insert({ scene_id: sceneId, npc_id: npcId }))
+  // Already on the table (added from another device) is not an error
+  await run(
+    client
+      .from('scene_npcs')
+      .upsert({ scene_id: sceneId, npc_id: npcId }, { onConflict: 'scene_id,npc_id', ignoreDuplicates: true }),
+  )
 }
 
 export async function removeSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {
