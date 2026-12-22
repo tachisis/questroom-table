@@ -130,7 +130,7 @@ function stat(page: Page, name: (typeof STATS)[number]) {
   return page.getByTestId('character-pane').locator(`[data-testid="character-stat"][data-stat="${name}"]`)
 }
 
-async function openPanelTab(asMaster: Page, tab: 'scene' | 'characters' | 'notes') {
+async function openPanelTab(asMaster: Page, tab: 'scene' | 'stats' | 'notes') {
   const panel = asMaster.getByTestId('master-panel')
   if (!(await panel.isVisible())) await asMaster.getByTestId('master-panel-toggle').click()
   await asMaster.locator(`[data-testid="master-panel-tab"][data-tab="${tab}"]`).click()
@@ -232,7 +232,7 @@ test('показатели: Дэн видит только свою карточ
   // Mass +1 for Den only
   await stat(asMaster, 'hunger').locator('[data-testid="stat-dot"][data-dot="5"]').click()
   await expect(stat(asPlayer, 'hunger')).toHaveAttribute('data-value', '5')
-  await openPanelTab(asMaster, 'characters')
+  await openPanelTab(asMaster, 'stats')
   await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="all"]').click()
   await asMaster.locator('[data-testid="master-panel-recipient"][data-profile-id="den"]').click()
   await expect(asMaster.locator('[data-testid="master-panel-recipient"][data-selected="true"]')).toHaveCount(1)

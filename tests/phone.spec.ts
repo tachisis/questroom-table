@@ -175,40 +175,51 @@ test('Older messages load on scroll and keep the place in the feed', async ({ as
   await expect(bubble(page, id)).toBeInViewport()
 })
 
-test('The master writes as an NPC, sees who does not know them, and the form returns to the anonym', async ({
+test('The master writes a new message as an NPC, sees who does not know them, and the next form is empty', async ({
   asMaster: page,
 }) => {
   const mock = new PhoneMock()
+  mock.contacts = [KOLYA, DEN]
   mock.books = [{ profile_id: 'kolya', npc_id: NPC.id }]
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page.getByTestId('master-panel-toggle').click()
-  await page.locator('[data-testid="master-panel-tab"][data-tab="characters"]').click()
-  const status = page.getByTestId('master-panel-message-status')
-  const from = page.getByTestId('master-panel-message-from')
-  const to = page.getByTestId('master-panel-message-to')
+  await openMasterPhone(page)
+  await page.getByTestId('phone-compose-open').click()
+  const from = page.getByTestId('phone-compose-from')
+  const to = page.getByTestId('phone-compose-to')
+  const text = page.getByTestId('phone-compose-text')
+  const hint = page.getByTestId('phone-compose-hint')
+  const send = page.getByTestId('phone-compose-send')
   await expect(from).toHaveValue('anon')
 
   await from.selectOption(NPC.id)
+  await text.fill('Парк закрыт')
+  await expect(send).toBeDisabled()
   await to.selectOption('den')
-  await expect(status).toHaveAttribute('data-state', 'unknown-sender')
+  await expect(hint).toHaveAttribute('data-unknown', '1')
   await to.selectOption('kolya')
-  await expect(status).toHaveAttribute('data-state', 'idle')
+  await expect(hint).toHaveAttribute('data-unknown', '0')
   await to.selectOption('all')
-  await expect(status).toHaveAttribute('data-state', 'unknown-sender')
+  await expect(hint).toHaveAttribute('data-unknown', '3')
 
-  await page.getByTestId('master-panel-message').fill('Парк закрыт')
-  mock.loseSend = 'before'
-  await page.getByTestId('master-panel-message-send').click()
-  await expect(page.getByTestId('table-error')).toBeVisible()
-  await expect(page.getByTestId('master-panel-message')).toHaveValue('Парк закрыт')
+  // An unfinished message waits with its sender and recipient
+  await page.getByTestId('phone-back').click()
+  await page.getByTestId('phone-compose-open').click()
+  await expect(from).toHaveValue(NPC.id)
+  await expect(to).toHaveValue('all')
+
+  // The answer is lost after the message was saved: the second press repeats the same ids
+  mock.loseSend = 'after'
+  await send.click()
+  await expect(page.getByTestId('phone-notice')).toBeVisible()
+  await expect(text).toHaveValue('Парк закрыт')
   mock.loseSend = null
-  await page.getByTestId('master-panel-message-send').click()
-  await expect(status).toHaveAttribute('data-state', 'sent')
-  await expect(from).toHaveValue('anon')
-  await expect(to).toHaveValue('kolya')
-  expect(mock.sent).toHaveLength(1)
+  await send.click()
+  await expect(phone(page)).toHaveAttribute('data-screen', 'messages')
+  await expect(page.getByTestId('phone-thread')).toHaveCount(4)
+  expect(mock.sent).toHaveLength(2)
+  expect(mock.sent[1]).toEqual(mock.sent[0])
   expect(mock.sent[0].self).toBe(`npc:${NPC.id}`)
   expect(mock.sent[0].recipients.map((item) => item.to).sort()).toEqual([
     'player:den',
@@ -216,6 +227,18 @@ test('The master writes as an NPC, sees who does not know them, and the form ret
     'player:kostya',
     'player:vadim',
   ])
+
+  // One recipient: the conversation opens with the message in it
+  await page.getByTestId('phone-compose-open').click()
+  await expect(from).toHaveValue('anon')
+  await expect(text).toHaveValue('')
+  await to.selectOption('den')
+  await text.fill('Не оборачивайся')
+  await expect(send).toBeInViewport({ ratio: 1 })
+  await send.click()
+  await expect(phone(page)).toHaveAttribute('data-screen', 'chat')
+  await expect(page.locator('[data-testid="message-bubble"][data-side="outgoing"]')).toHaveCount(1)
+  expect(mock.sent[2]).toMatchObject({ self: 'anon', recipients: [{ to: 'player:den' }], body: 'Не оборачивайся' })
 })
 
 test('The master deletes an own message by a second press; a player’s message has no delete', async ({

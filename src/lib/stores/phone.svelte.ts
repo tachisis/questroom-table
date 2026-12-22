@@ -29,7 +29,14 @@ const MARK_READ_RETRY_MS = 5000
 
 // 'master' (the anonym and all NPCs), 'player:den' or 'npc:<id>'
 export type PhoneOwner = string
-export type PhoneScreen = 'messages' | 'contacts' | 'add' | 'chat'
+export type PhoneScreen = 'messages' | 'contacts' | 'add' | 'compose' | 'chat'
+
+// «Новое сообщение» of the master's phone. from: 'anon' or an NPC id; to is empty until the master chooses
+export interface NewPhoneMessage {
+  from: string
+  to: ProfileId | 'all' | ''
+  text: string
+}
 
 export interface PendingPhoneMessage extends PhoneMessage {
   threadKey: string
@@ -72,6 +79,10 @@ let connectionLost = $state(false)
 let notice = $state('')
 let drafts = $state<Record<string, string>>({})
 let pending = $state<PendingPhoneMessage[]>([])
+let newMessage = $state<NewPhoneMessage>(emptyNewMessage())
+let sendingNewMessage = $state(false)
+// Ids of the last attempt: pressing «Отправить» again after a lost answer must not send the same text twice
+let newMessageAttempt: { key: string; recipients: { id: string; to: PhonePartyKey }[] } | null = null
 let opener: HTMLElement | null = null
 
 let markedMessageId = ''
@@ -86,6 +97,10 @@ let threadsReloader = noop
 let contactsReloader = noop
 let npcsReloader = noop
 let chatReloader = noop
+
+function emptyNewMessage(): NewPhoneMessage {
+  return { from: 'anon', to: '', text: '' }
+}
 
 const isViewing = () => profileId === 'master' && !!owner?.startsWith('player:')
 // The master's phone starts conversations as the anonym
@@ -196,6 +211,9 @@ export function initPhone(currentProfileId: ProfileId) {
     books = []
     drafts = {}
     pending = []
+    newMessage = emptyNewMessage()
+    sendingNewMessage = false
+    newMessageAttempt = null
     seenIncomingIds.clear()
     sendQueues.clear()
   }
@@ -266,11 +284,15 @@ function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
   screen = next
   npcsReloader.dispose()
   npcsReloader = noop
-  if (next === 'add') {
+  // An unfinished text keeps its sender and recipient; an empty form always starts from the anonym
+  if (next === 'compose' && !newMessage.text.trim() && !sendingNewMessage) newMessage = emptyNewMessage()
+  if (next === 'add' || next === 'compose') {
     npcsReloader = createReloader(
       () => listTableNpcs(supabase),
       (value) => {
         npcs = value
+        // The chosen NPC was deleted: the message waits for a new press, now from the anonym
+        if (newMessage.from !== 'anon' && !value.some((npc) => npc.id === newMessage.from)) newMessage.from = 'anon'
         connectionLost = false
       },
       reportReadError,
@@ -437,6 +459,42 @@ async function deliverMessage(id: string) {
   void threadsReloader.reload()
 }
 
+// self is the side chosen in the form: the anonym or an NPC
+async function sendNewMessage(self: PhoneParty) {
+  const { to } = newMessage
+  const body = newMessage.text.trim()
+  if (!body || !to || sendingNewMessage) return
+  const currentSession = session
+  const key = JSON.stringify([self.key, to, body])
+  if (newMessageAttempt?.key !== key) {
+    const ids = to === 'all' ? TABLE_PLAYER_ORDER : [to]
+    newMessageAttempt = { key, recipients: ids.map((id) => ({ id: crypto.randomUUID(), to: `player:${id}` })) }
+  }
+  sendingNewMessage = true
+  notice = ''
+  // The master may have left the form while the message was on its way
+  const isFormOpen = () => owner === 'master' && screen === 'compose'
+  try {
+    await sendPhoneMessage(supabase, self.key, newMessageAttempt.recipients, body)
+    if (currentSession !== session) return
+    newMessageAttempt = null
+    newMessage = emptyNewMessage()
+    if (isFormOpen()) {
+      const peer = contacts?.find((party) => party.key === `player:${to}`)
+      if (peer) openChat(peer, self)
+      else showScreen('messages')
+    }
+    void threadsReloader.reload()
+  } catch (error) {
+    console.error(error)
+    if (currentSession !== session) return
+    if (isFormOpen()) notice = 'Сообщение не отправлено. Попробуй ещё раз.'
+    void npcsReloader.reload()
+  } finally {
+    if (currentSession === session) sendingNewMessage = false
+  }
+}
+
 // Runs an action of the master and re-reads; false when it failed
 async function runAction(action: () => Promise<void>, failure: string): Promise<boolean> {
   const currentSession = session
@@ -529,6 +587,12 @@ export const phone = {
   set draft(value: string) {
     if (chat) drafts[threadKeyOf(chat.self, chat.peer)] = value
   },
+  get newMessage() {
+    return newMessage
+  },
+  get sendingNewMessage() {
+    return sendingNewMessage
+  },
   get pendingMessages(): PendingPhoneMessage[] {
     if (!chat) return []
     const key = threadKeyOf(chat.self, chat.peer)
@@ -547,6 +611,7 @@ export const phone = {
   openChat,
   loadOlder,
   sendDraft,
+  sendNewMessage,
   retryMessage,
 
   deleteMessage(id: string) {
@@ -557,10 +622,5 @@ export const phone = {
       () => setPhoneContact(supabase, playerId, npcId, inBook),
       'Не удалось изменить книжку. Попробуй ещё раз.',
     )
-  },
-  // The form in the master panel: throws, the form keeps its text and shows the error
-  async sendAs(self: PhonePartyKey, recipients: { id: string; to: PhonePartyKey }[], body: string): Promise<void> {
-    await sendPhoneMessage(supabase, self, recipients, body)
-    void threadsReloader.reload()
   },
 }

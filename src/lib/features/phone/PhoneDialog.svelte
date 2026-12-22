@@ -5,9 +5,11 @@
   import { phone } from '../../stores/phone.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneAddContact from './PhoneAddContact.svelte'
   import PhoneChat from './PhoneChat.svelte'
+  import PhoneCompose from './PhoneCompose.svelte'
   import PhoneContacts from './PhoneContacts.svelte'
   import PhoneMessageList from './PhoneMessageList.svelte'
   import { playerNick } from './phone-format.ts'
@@ -101,6 +103,8 @@
         {#key `${phone.chat?.self}|${phone.chat?.peer}`}<PhoneChat {assets} />{/key}
       {:else if phone.screen === 'add'}
         <PhoneAddContact {assets} />
+      {:else if phone.screen === 'compose'}
+        <PhoneCompose />
       {:else}
         <header class="phone-header">
           <div class="phone-header-text">
@@ -110,6 +114,13 @@
             <p class="phone-owner" data-testid="phone-owner">{ownerLabel}</p>
           </div>
         </header>
+        {#if phone.owner === 'master' && phone.screen === 'messages'}
+          <div class="phone-compose-open">
+            <SecondaryButton wide onclick={() => phone.showScreen('compose')} data-testid="phone-compose-open">
+              <Icon name="plus" />Новое сообщение
+            </SecondaryButton>
+          </div>
+        {/if}
         {#if phone.screen === 'contacts'}<PhoneContacts {assets} />{:else}<PhoneMessageList {assets} />{/if}
       {/if}
       {#if phone.screen !== 'chat' && phone.notice}
@@ -249,6 +260,12 @@
       width: 20px;
       height: 20px;
     }
+  }
+
+  .phone-compose-open {
+    flex: none;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--phone-line);
   }
 
   .phone-tabs {
