@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test'
+import { existsSync } from 'node:fs'
 
 // Test Supabase project and passwords. Also reaches the dev server below: env beats .env files in Vite.
-process.loadEnvFile('.env.test.local')
+// In CI there is no file: the workflow passes the same variables from repository secrets.
+const TEST_ENV = '.env.test.local'
+if (!process.env.CI || existsSync(TEST_ENV)) process.loadEnvFile(TEST_ENV)
 
 // Own port with strictPort: never reuse a `npm run dev` that talks to the real project.
 // --bypass-lock: Vite refuses a second dev server for the project otherwise
@@ -10,6 +13,9 @@ const URL = 'http://localhost:5174/questroom-table/'
 export default defineConfig({
   testDir: 'tests',
   expect: { timeout: 10_000 },
+  // One unstable test in `read` would skip the whole `write` project; a passed retry is still reported as flaky
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { baseURL: URL, viewport: { width: 1280, height: 800 } },
   globalSetup: './tests/global-setup.ts',
   // Table tests share one table_state row and one Presence channel with every open page, so they run one by one

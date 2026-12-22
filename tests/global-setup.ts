@@ -14,7 +14,7 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0].use.baseURL!
   const missingPassword = PROFILES.find((profile) => !process.env[profile.passwordKey])
   if (missingPassword) {
-    throw new Error(`Missing ${missingPassword.passwordKey} in .env.test.local`)
+    throw new Error(`Missing ${missingPassword.passwordKey} in .env.test.local or in the CI secrets`)
   }
 
   const authDirectory = join(process.cwd(), '.auth')
