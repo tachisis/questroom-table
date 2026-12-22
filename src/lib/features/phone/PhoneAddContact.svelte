@@ -1,5 +1,6 @@
 <script lang="ts">
   // The master puts an NPC into the phone book of the player whose phone is open
+  import { onMount } from 'svelte'
   import type { ProfileId } from '../../auth/profiles.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import Icon from '../../ui/Icon.svelte'
@@ -12,18 +13,22 @@
 
   let { assets }: { assets: TableAssetUrls } = $props()
 
+  let heading = $state<HTMLElement>()
   let query = $state('')
   let adding = $state(false)
 
   const normalize = (value: string) => value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
   const playerId = $derived((phone.owner ?? '').replace('player:', '') as ProfileId)
+  const loaded = $derived(phone.npcs !== null && phone.booksLoaded)
   const found = $derived(
-    (phone.npcs ?? []).filter(
+    (loaded ? (phone.npcs ?? []) : []).filter(
       (npc) =>
         !phone.isInBook(playerId, npc.id) &&
         [npc.name, npc.alias].some((value) => normalize(value).includes(normalize(query))),
     ),
   )
+
+  onMount(() => heading?.focus({ preventScroll: true }))
 
   async function addContact(npcId: string) {
     if (adding) return
@@ -50,7 +55,7 @@
     <Icon name="left" />
   </button>
   <div class="phone-header-text">
-    <h2 class="phone-title">Добавить NPC</h2>
+    <h2 class="phone-title" tabindex="-1" bind:this={heading}>Добавить NPC</h2>
     <p class="phone-owner">Телефонная книжка · {playerNick(phone.owner ?? '')}</p>
   </div>
 </header>
@@ -58,7 +63,7 @@
 <div class="phone-search" onkeydowncapture={keepOpenOnEscape}>
   <SearchField label="Поиск NPC" placeholder="ФИО или кличка" bind:value={query} data-testid="phone-npc-search" />
 </div>
-<div class="phone-list" data-testid="phone-npc-list" data-loaded={phone.npcs !== null}>
+<div class="phone-list" data-testid="phone-npc-list" data-loaded={loaded}>
   {#each found as npc (npc.id)}
     {@const name = characterDisplayName(npc)}
     <div class="phone-row" data-testid="phone-npc" data-npc-id={npc.id}>
@@ -86,7 +91,7 @@
       </SecondaryButton>
     </div>
   {:else}
-    {#if phone.npcs}<p class="phone-empty">Персонаж не найден</p>{/if}
+    {#if loaded}<p class="phone-empty">Персонаж не найден</p>{/if}
   {/each}
 </div>
 

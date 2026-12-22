@@ -1,6 +1,7 @@
 <script lang="ts">
   // The corner notification: one for all unread messages, with the newest sender. Stays until everything is read
-  // or the cross hides it; the next message brings it back.
+  // or the cross hides it; the next message brings it back. Always mounted: a screen reader announces only what
+  // changes inside a live region that is already on the page.
   import { phone } from '../../stores/phone.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -13,6 +14,8 @@
   let { assets }: { assets: TableAssetUrls } = $props()
 
   let now = $state(Date.now())
+  let announcement = $state('')
+  let announcedId = ''
 
   const last = $derived(phone.unread.at(-1))
   const isMaster = $derived(phone.profileId === 'master')
@@ -34,6 +37,16 @@
     return () => clearTimeout(timer)
   })
 
+  // Once per newest message: a counter that goes down after reading elsewhere is not news
+  $effect(() => {
+    if (!last || !phone.notificationVisible) {
+      announcement = ''
+    } else if (last.id !== announcedId) {
+      announcedId = last.id
+      announcement = `${formatNewMessages(phone.unread.length)}. ${sender}`
+    }
+  })
+
   function openLast() {
     if (!last || !phone.profileId) return
     phone.open({ owner: isMaster ? 'master' : `player:${phone.profileId}` })
@@ -41,14 +54,17 @@
   }
 </script>
 
-{#if last}
+<p class="phone-notification-announcement" role="status" data-testid="phone-notification-announcement">
+  {announcement}
+</p>
+{#if last && phone.notificationVisible}
   <div class="phone-notification" data-testid="phone-notification" data-count={phone.unread.length}>
     <button type="button" class="phone-notification-open" data-testid="phone-notification-open" onclick={openLast}>
       <span class="phone-notification-avatar">
         <PhoneAvatar party={last.peer} {assets} />
         <CountBadge count={phone.unread.length} />
       </span>
-      <span class="phone-notification-text" role="status">
+      <span class="phone-notification-text">
         <span class="phone-name">{formatNewMessages(phone.unread.length)}</span>
         <span class="phone-note" data-testid="phone-notification-sender">{sender}</span>
       </span>
@@ -70,6 +86,17 @@
 {/if}
 
 <style>
+  /* For screen readers only */
+  .phone-notification-announcement {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    margin: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* 16 px above the 52 px bottom bar of every inner section */
   .phone-notification {
     position: fixed;

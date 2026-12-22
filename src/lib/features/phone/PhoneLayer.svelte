@@ -26,9 +26,6 @@
 </script>
 
 {#if available}
-  {#if phone.isOpen}
-    <PhoneDialog {assets} />
-  {:else if phone.notificationVisible}
-    <PhoneNotification {assets} />
-  {/if}
+  <PhoneNotification {assets} />
+  {#if phone.isOpen}<PhoneDialog {assets} />{/if}
 {/if}

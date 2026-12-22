@@ -4,6 +4,7 @@ import { TABLE_PLAYER_ORDER, type ProfileId } from '../auth/profiles.ts'
 import { listTableNpcs, type TableNpc } from '../repositories/game-table.ts'
 import {
   deletePhoneMessage,
+  isLaterMessage,
   listPhoneBooks,
   listPhoneContacts,
   listPhoneMessages,
@@ -61,7 +62,8 @@ let session = 0
 let profileId = $state<ProfileId | null>(null)
 let unread = $state<UnreadPhoneMessage[]>([])
 let dismissedIds = $state<string[]>([])
-let books = $state<PhoneBookEntry[]>([])
+// null until read: «not in the book» must not be claimed before that
+let books = $state<PhoneBookEntry[] | null>(null)
 // Grows by one when something new arrives; PhoneLayer plays the sound
 let incomingCount = $state(0)
 let unreadLoaded = false
@@ -106,8 +108,6 @@ const isViewing = () => profileId === 'master' && !!owner?.startsWith('player:')
 // The master's phone starts conversations as the anonym
 const ownSide = (): PhonePartyKey => (owner === 'master' ? 'anon' : (owner ?? ''))
 const threadKeyOf = (self: PhonePartyKey, peer: PhonePartyKey) => `${self}|${peer}`
-const isAfter = (a: { created_at: string }, b: { created_at: string }) =>
-  Date.parse(a.created_at) > Date.parse(b.created_at)
 
 function reportReadError(error: unknown) {
   console.error(error)
@@ -208,7 +208,7 @@ export function initPhone(currentProfileId: ProfileId) {
     unread = []
     unreadLoaded = false
     dismissedIds = []
-    books = []
+    books = null
     drafts = {}
     pending = []
     newMessage = emptyNewMessage()
@@ -335,7 +335,7 @@ function applyConversation(value: PhoneConversation) {
   const last = previous.at(-1)
   const viewing = isViewing()
   if (!viewing) {
-    const incoming = value.messages.filter((message) => !message.outgoing && (!last || isAfter(message, last)))
+    const incoming = value.messages.filter((message) => !message.outgoing && (!last || isLaterMessage(message, last)))
     noteIncoming(
       incoming.map((message) => message.id),
       !chat.data,
@@ -344,7 +344,7 @@ function applyConversation(value: PhoneConversation) {
 
   let { messages, has_more } = value
   if (previous.length && !loadingOlder) {
-    const shown = messages.filter((message) => !isAfter(previous[0], message))
+    const shown = messages.filter((message) => !isLaterMessage(previous[0], message))
     // Empty when everything shown was deleted: older messages take its place
     if (shown.length) {
       has_more = has_more || shown.length < messages.length
@@ -380,7 +380,9 @@ function markChatRead() {
   const { self, peer } = chat
   const currentSession = session
   markedMessageId = last.id
-  unread = unread.filter((message) => message.self.key !== self || message.peer.key !== peer || isAfter(message, last))
+  unread = unread.filter(
+    (message) => message.self.key !== self || message.peer.key !== peer || isLaterMessage(message, last),
+  )
   markPhoneThreadRead(supabase, self, peer, last).then(
     () => {
       if (currentSession === session) void unreadReloader.reload()
@@ -600,9 +602,12 @@ export const phone = {
     return pending.filter((message) => message.threadKey === key && !savedIds.has(message.id))
   },
 
+  get booksLoaded() {
+    return books !== null
+  },
   // Does this player see the NPC's name? Master only
   isInBook(playerId: ProfileId, npcId: string): boolean {
-    return books.some((entry) => entry.profile_id === playerId && entry.npc_id === npcId)
+    return !!books?.some((entry) => entry.profile_id === playerId && entry.npc_id === npcId)
   },
 
   open: openPhone,

@@ -1,7 +1,7 @@
 <script lang="ts">
   // A conversation: header with the status, the feed and the input. The store reads, sends and marks as read.
   import { onDestroy, tick } from 'svelte'
-  import type { PhoneMessage } from '../../repositories/phone.ts'
+  import { isLaterMessage, type PhoneMessage } from '../../repositories/phone.ts'
   import { phone, type PendingPhoneMessage } from '../../stores/phone.svelte.ts'
   import { presence } from '../../stores/presence.svelte.ts'
   import CountBadge from '../../ui/CountBadge.svelte'
@@ -22,12 +22,15 @@
   let input = $state<HTMLInputElement>()
   let confirmingId = $state('')
   let confirmTimer: ReturnType<typeof setTimeout> | undefined
-  let hasNewBelow = $state(false)
-  // Messages after this moment slide in; those that were there on opening do not
-  let openedWithLast = $state<number | null>(null)
+  // Incoming messages that arrived below while the reader was higher up
+  let newBelowIds = $state<string[]>([])
+  // Messages after this one slide in; those that were there on opening do not.
+  // null: the conversation was empty; undefined: not read yet
+  let openedWithLast = $state<PhoneMessage | null>()
   let atBottom = true
   let shownFirstId = ''
   let shownLastId = ''
+  let shownSavedIds = new Set<string>()
 
   const chat = $derived(phone.chat)
   const peer = $derived(chat?.peerInfo ?? null)
@@ -38,6 +41,8 @@
     ...(chat?.data?.messages ?? []),
     ...phone.pendingMessages,
   ])
+  // The master may delete a new message before it is seen
+  const hasNewBelow = $derived(items.some((message) => newBelowIds.includes(message.id)))
   const title = $derived(
     peer ? (phone.owner === 'master' && self ? conversationTitle(self, peer) : partyName(peer)) : '',
   )
@@ -62,12 +67,15 @@
     const first = items[0]?.id ?? ''
     const last = items.at(-1)
     if (!chat?.data) return
-    const opening = openedWithLast === null
-    if (opening) {
-      const saved = chat.data.messages.at(-1)
-      openedWithLast = saved ? Date.parse(saved.created_at) : 0
-    }
-    if (first === shownFirstId && (last?.id ?? '') === shownLastId) return
+    const saved = chat.data.messages
+    const opening = openedWithLast === undefined
+    if (opening) openedWithLast = saved.at(-1) ?? null
+    // Only what follows the messages already shown: older pages come before them, and a deletion adds nothing
+    const lastKnown = saved.findLastIndex((message) => shownSavedIds.has(message.id))
+    const arrivedIds =
+      lastKnown < 0 ? [] : saved.slice(lastKnown + 1).flatMap((message) => (message.outgoing ? [] : [message.id]))
+    shownSavedIds = new Set(saved.map((message) => message.id))
+    if (first === shownFirstId && (last?.id ?? '') === shownLastId && !arrivedIds.length) return
     const olderAdded = !opening && first !== shownFirstId && last?.id === shownLastId
     const lastChanged = (last?.id ?? '') !== shownLastId
     const height = feed?.scrollHeight ?? 0
@@ -79,7 +87,7 @@
       if (!feed) return
       if (stick) scrollToEnd()
       else if (olderAdded) feed.scrollTop = top + feed.scrollHeight - height
-      else if (lastChanged && last && !last.outgoing) hasNewBelow = true
+      else if (arrivedIds.length) newBelowIds = [...newBelowIds, ...arrivedIds]
       // Too few messages left to scroll, for example after a deletion
       if (feed.scrollHeight <= feed.clientHeight) phone.loadOlder()
     })
@@ -103,13 +111,13 @@
     if (!feed) return
     feed.scrollTop = feed.scrollHeight
     atBottom = true
-    hasNewBelow = false
+    newBelowIds = []
   }
 
   function watchScroll() {
     if (!feed) return
     atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < NEAR_BOTTOM_PX
-    if (atBottom) hasNewBelow = false
+    if (atBottom) newBelowIds = []
     if (feed.scrollTop < NEAR_TOP_PX) phone.loadOlder()
   }
 
@@ -183,7 +191,7 @@
         <MessageBubble
           {message}
           status={sendStatus}
-          appearing={openedWithLast !== null && Date.parse(message.created_at) > openedWithLast}
+          appearing={openedWithLast === null || (!!openedWithLast && isLaterMessage(message, openedWithLast))}
           deletable={canDelete && message.outgoing && sendStatus === 'sent'}
           confirming={confirmingId === message.id}
           onretry={() => phone.retryMessage(message.id)}

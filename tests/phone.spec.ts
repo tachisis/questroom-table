@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { isLaterMessage } from '../src/lib/repositories/phone.ts'
 import { test, expect } from './fixtures.ts'
 import { ANON, DEN, KOLYA, NPC, PhoneMock, mockActiveScene, party } from './phone-mock.ts'
 
@@ -17,6 +18,19 @@ async function openMasterPhone(page: Page) {
   await expect(phone(page)).toHaveAttribute('data-owner', 'master')
 }
 
+test('Messages are ordered as on the server: microseconds, then id', () => {
+  const at = (time: string, id = 'a') => ({ id, created_at: `2026-12-22T14:00:00${time}+00:00` })
+  expect(isLaterMessage(at('.123457'), at('.123456'))).toBe(true)
+  expect(isLaterMessage(at('.123456'), at('.123457'))).toBe(false)
+  // Postgres trims trailing zeros
+  expect(isLaterMessage(at('.1235'), at('.123499'))).toBe(true)
+  expect(isLaterMessage(at('.000001'), at(''))).toBe(true)
+  expect(isLaterMessage(at('.5', 'b'), at('.5', 'a'))).toBe(true)
+  expect(isLaterMessage(at('.5'), at('.5'))).toBe(false)
+  // The time zone does not matter
+  expect(isLaterMessage(at('.5'), { id: 'a', created_at: '2026-12-22T15:00:00.4+01:00' })).toBe(true)
+})
+
 test('Den gets a message in another section, opens it from the notification and answers', async ({
   asPlayer: page,
 }) => {
@@ -31,6 +45,7 @@ test('Den gets a message in another section, opens it from the notification and 
   mock.signal()
   const notification = page.getByTestId('phone-notification')
   await expect(notification).toHaveAttribute('data-count', '1')
+  await expect(page.getByTestId('phone-notification-announcement')).not.toBeEmpty()
 
   await page.getByTestId('phone-notification-open').click()
   await expect(phone(page)).toHaveAttribute('data-screen', 'chat')
@@ -173,6 +188,27 @@ test('Older messages load on scroll and keep the place in the feed', async ({ as
   await expect(bubble(page, id)).not.toBeInViewport()
   await page.getByTestId('phone-new-messages').click()
   await expect(bubble(page, id)).toBeInViewport()
+
+  // A deleted last message is not a new one, and a new one deleted before it was seen leaves no button
+  const newButton = page.getByTestId('phone-new-messages')
+  await page.getByTestId('phone-feed').evaluate(
+    (feed) =>
+      new Promise((resolve) => {
+        feed.addEventListener('scroll', () => resolve(null), { once: true })
+        feed.scrollTop = feed.scrollHeight / 2
+      }),
+  )
+  anon.messages = anon.messages.filter((message) => message.id !== id)
+  mock.signal()
+  await expect(bubble(page, id)).toHaveCount(0)
+  await expect(newButton).toHaveCount(0)
+  const unseenId = mock.add(anon, 'Ошибка')
+  mock.signal()
+  await expect(newButton).toBeVisible()
+  anon.messages = anon.messages.filter((message) => message.id !== unseenId)
+  mock.signal()
+  await expect(bubble(page, unseenId)).toHaveCount(0)
+  await expect(newButton).toHaveCount(0)
 })
 
 test('The master writes a new message as an NPC, sees who does not know them, and the next form is empty', async ({
@@ -241,6 +277,31 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   expect(mock.sent[2]).toMatchObject({ self: 'anon', recipients: [{ to: 'player:den' }], body: 'Не оборачивайся' })
 })
 
+test('Until the phone books are read, the new message does not claim that the sender is unknown', async ({
+  asMaster: page,
+}) => {
+  const mock = new PhoneMock()
+  mock.contacts = [KOLYA, DEN]
+  mock.books = [{ profile_id: 'kolya', npc_id: NPC.id }]
+  await mock.install(page)
+  await mockActiveScene(page)
+  let releaseBooks = () => {}
+  const booksReady = new Promise<void>((resolve) => (releaseBooks = resolve))
+  await page.route('**/rest/v1/phone_contacts*', async (route) => {
+    await booksReady
+    await route.fallback()
+  })
+  await page.goto('./#/table')
+  await openMasterPhone(page)
+  await page.getByTestId('phone-compose-open').click()
+  await page.getByTestId('phone-compose-from').selectOption(NPC.id)
+  await page.getByTestId('phone-compose-to').selectOption('all')
+  const hint = page.getByTestId('phone-compose-hint')
+  await expect(hint).toHaveAttribute('data-unknown', '0')
+  releaseBooks()
+  await expect(hint).toHaveAttribute('data-unknown', '3')
+})
+
 test('The master deletes an own message by a second press; a player’s message has no delete', async ({
   asMaster: page,
 }) => {
@@ -282,6 +343,7 @@ test('The master only looks into a player’s phone and edits the book there', a
   await page.getByTestId('phone-back').click()
   await page.getByTestId('phone-tab-contacts').click()
   await page.getByTestId('phone-contact-add').click()
+  await expect(phone(page).locator(':focus')).toHaveCount(1)
   const search = page.getByTestId('phone-npc-search')
   await search.fill('нет такого')
   await expect(page.getByTestId('phone-npc')).toHaveCount(0)

@@ -59,6 +59,19 @@ export interface PhoneBookEntry {
   npc_id: string
 }
 
+type MessagePlace = Pick<PhoneMessage, 'id' | 'created_at'>
+
+// The server's order: time to the microsecond, then id. Date.parse alone drops the last three digits,
+// and Postgres trims trailing zeros, so the strings cannot be compared as they are.
+export function isLaterMessage(a: MessagePlace, b: MessagePlace): boolean {
+  const byTime = Date.parse(a.created_at) - Date.parse(b.created_at) || microseconds(a) - microseconds(b)
+  return byTime === 0 ? a.id > b.id : byTime > 0
+}
+
+function microseconds({ created_at }: MessagePlace): number {
+  return Number((/\.(\d+)/.exec(created_at)?.[1] ?? '').padEnd(6, '0').slice(3, 6))
+}
+
 async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
   const { data, error, status } = await result
   if (error) throw toAppError(error, status)
@@ -106,7 +119,7 @@ export async function markPhoneThreadRead(
   client: Client,
   self: PhonePartyKey,
   peer: PhonePartyKey,
-  last: Pick<PhoneMessage, 'id' | 'created_at'>,
+  last: MessagePlace,
 ): Promise<void> {
   await unwrap(
     client.rpc('mark_phone_thread_read', {

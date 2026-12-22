@@ -28,7 +28,7 @@
   })
   // Players whose phone book has no such NPC
   const unknownTo = $derived(
-    message.from === 'anon'
+    message.from === 'anon' || !phone.booksLoaded
       ? []
       : TABLE_PLAYER_ORDER.filter(
           (id) => (message.to === 'all' || message.to === id) && !phone.isInBook(id, message.from),
