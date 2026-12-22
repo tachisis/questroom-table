@@ -1,0 +1,97 @@
+/* Shared by the phone screens: lists and texts. Proportions come from questroom-game and the phone mockups. */
+.phone-dialog,
+.phone-notification {
+  box-sizing: border-box;
+
+  * {
+    box-sizing: border-box;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+}
+
+.phone-header-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phone-owner {
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-muted);
+  font: 500 11px/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  b {
+    color: var(--cyan-text);
+    font-weight: 500;
+  }
+}
+
+.phone-list {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.phone-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text);
+  font: 600 15px/1.25 var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two people in one name: the end matters as much as the start */
+.phone-name.is-pair {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.phone-note {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: 400 13px/1.3 var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-time {
+  flex: none;
+  color: var(--text-muted);
+  font: 400 11px/1 var(--font-mono);
+}
+
+.phone-empty {
+  margin: 0;
+  padding: 48px 24px;
+  color: var(--text-muted);
+  font: 400 14px/1.45 var(--font-text);
+  text-align: center;
+}
+
+.phone-notice {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 8px 14px;
+  background: var(--phone-chrome);
+}

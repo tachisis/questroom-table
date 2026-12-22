@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { auth, initAuth } from './lib/stores/auth.svelte.ts'
+  import { initPhone, phone } from './lib/stores/phone.svelte.ts'
+  import { initPresence } from './lib/stores/presence.svelte.ts'
   import { initRouter, router } from './lib/router/router.svelte.ts'
+  import { isWindowTooSmall } from './lib/viewport/viewport.svelte.ts'
   import { NAMES } from './lib/auth/profiles.ts'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
+  import PhoneLayer from './lib/features/phone/PhoneLayer.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
 
@@ -22,6 +26,30 @@
       unsubscribeAuth()
       unsubscribeRouter()
     }
+  })
+
+  // The participant whose section is on the screen; null on the login screen
+  const presentProfileId = $derived(auth.status === 'signed-in' && !auth.entryPending ? auth.profileId : null)
+
+  // Presence and the phone work in every inner section, not only on the table. Untracked: they read their own state
+  $effect(() => {
+    const id = presentProfileId
+    if (!id) return
+    return untrack(() => {
+      const stopPresence = initPresence(id)
+      const stopPhone = initPhone(id)
+      return () => {
+        stopPhone()
+        stopPresence()
+      }
+    })
+  })
+
+  const phoneAvailable = $derived(!isWindowTooSmall() && auth.connectionError === null)
+  $effect(() => {
+    void router.route
+    void phoneAvailable
+    untrack(() => phone.close())
   })
 
   // Players leave master-only addresses; wait for the profile so the master is not sent away before the check
@@ -78,6 +106,7 @@
       {/if}
     {/key}
   </InnerLayout>
+  <PhoneLayer available={phoneAvailable} />
 {/if}
 
 {#snippet tableFooter()}

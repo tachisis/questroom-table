@@ -1,17 +1,23 @@
 <script lang="ts">
-  // Square 32 px button with one icon: close, edit. label is required: it is the only name a screen reader gets.
+  // Button with one icon: close, edit, back, send. label is required: it is the only name a screen reader gets.
+  // size: medium is a 32 px square, large a 44 px circle.
+  // tone: default has a frame, plain and danger are the icon alone, primary is filled with red.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
 
   type Props = {
     icon: IconName
     label: string
+    size?: 'medium' | 'large'
+    tone?: 'default' | 'plain' | 'danger' | 'primary'
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
-  let { icon, label, type = 'button', ...rest }: Props = $props()
+  let { icon, label, size = 'medium', tone = 'default', type = 'button', ...rest }: Props = $props()
 </script>
 
-<button class="icon-button" {type} aria-label={label} title={label} {...rest}><Icon name={icon} /></button>
+<button class="icon-button" data-size={size} data-tone={tone} {type} aria-label={label} title={label} {...rest}>
+  <Icon name={icon} />
+</button>
 
 <style>
   .icon-button {
@@ -40,6 +46,37 @@
     content: '';
   }
 
+  .icon-button[data-size='large'] {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+
+    :global(.icon) {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .icon-button[data-size='large']::after {
+    inset: 0;
+  }
+
+  .icon-button[data-tone='plain'],
+  .icon-button[data-tone='danger'] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .icon-button[data-tone='danger'] {
+    color: var(--red-text);
+  }
+
+  .icon-button[data-tone='primary'] {
+    background: var(--red-deep);
+    box-shadow: none;
+    color: var(--text-strong);
+  }
+
   .icon-button:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 2px;
@@ -50,12 +87,24 @@
     cursor: default;
   }
 
+  .icon-button[data-tone='primary']:disabled {
+    background: var(--surface-disabled);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
   @media (hover: hover) {
     .icon-button:hover:not(:disabled) {
+      color: var(--text-strong);
+    }
+
+    .icon-button[data-tone='default']:hover:not(:disabled) {
       box-shadow:
         inset 0 0 0 1px var(--cyan),
         0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
+    }
+
+    .icon-button[data-tone='primary']:hover:not(:disabled) {
+      box-shadow: 0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
     }
   }
 </style>

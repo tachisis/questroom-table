@@ -8,10 +8,12 @@
   import { NAMES, TABLE_PLAYER_ORDER, type ProfileId } from '../../auth/profiles.ts'
   import { STAT_KEYS, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
+  import { phone } from '../../stores/phone.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CountBadge from '../../ui/CountBadge.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import SelectField from '../../ui/SelectField.svelte'
   import StatDots from '../../ui/StatDots.svelte'
   import TabButton from '../../ui/TabButton.svelte'
@@ -46,6 +48,10 @@
   )
   const occupation = $derived(npc?.occupation ?? character?.occupation ?? '')
   const portrait = $derived(assets.url('portraits', npc?.portrait_path ?? character?.portrait_path))
+  const phoneOwner = $derived(shown.kind === 'npc' ? `npc:${shown.npcId}` : `player:${shown.profileId}`)
+  // The master only looks into a player's phone: its unread messages are the player's
+  const phoneCount = $derived(isMaster && shown.kind === 'player' ? 0 : phone.unreadCount(phoneOwner))
+  const masterPhoneCount = $derived(phone.unreadCount('master'))
   const canEditStats = $derived(isMaster)
   // Players write their own notes, the master writes NPC notes; player notes are read-only for the master
   const notesEditable = $derived(shown.kind === 'npc' || !isMaster)
@@ -83,6 +89,10 @@
     selection = npcId ? { kind: 'npc', npcId } : { kind: 'player', profileId: TABLE_PLAYER_ORDER[0] }
   }
 
+  function phoneLabel(name: string, count: number) {
+    return count ? `${name}, непрочитанных: ${count}` : name
+  }
+
   // Clicking dot k sets k; clicking the last filled dot lowers the value by one, but not below 1
   function clickDot(stat: StatKey, dot: number, value: number) {
     void gameTable.setStat(statTarget, stat, dot === value ? Math.max(1, dot - 1) : dot)
@@ -109,20 +119,33 @@
           {/each}
         </div>
         <label class="table-visually-hidden" for="character-pane-npc">NPC мастера</label>
-        <SelectField
-          id="character-pane-npc"
-          size="small"
-          icon="person"
-          highlighted={shown.kind === 'npc'}
-          value={shown.kind === 'npc' ? shown.npcId : ''}
-          onchange={selectNpc}
-          data-testid="character-npc-select"
-        >
-          <option value="">NPC мастера…</option>
-          {#each gameTable.npcs as item (item.id)}
-            <option value={item.id}>{characterDisplayName(item)}</option>
-          {/each}
-        </SelectField>
+        <div class="character-pane-npc">
+          <SelectField
+            id="character-pane-npc"
+            size="small"
+            icon="person"
+            highlighted={shown.kind === 'npc'}
+            value={shown.kind === 'npc' ? shown.npcId : ''}
+            onchange={selectNpc}
+            data-testid="character-npc-select"
+          >
+            <option value="">NPC мастера…</option>
+            {#each gameTable.npcs as item (item.id)}
+              <option value={item.id}>{characterDisplayName(item)}</option>
+            {/each}
+          </SelectField>
+          <span class="character-pane-phone">
+            <IconButton
+              icon="message"
+              title="Телефон мастера"
+              label={phoneLabel('Телефон мастера', masterPhoneCount)}
+              data-testid="master-phone-open"
+              onclick={(event: MouseEvent) =>
+                phone.open({ owner: 'master', opener: event.currentTarget as HTMLElement })}
+            />
+            <CountBadge count={masterPhoneCount} data-testid="master-phone-count" />
+          </span>
+        </div>
       </div>
     {/if}
 
@@ -148,10 +171,16 @@
         </FieldLabel>
         {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
       </div>
-      <span class="character-card-phone" title="Скоро">
-        <SecondaryButton disabled aria-label="Телефон персонажа, скоро">
-          <Icon name="phone" />
-        </SecondaryButton>
+      <span class="character-pane-phone">
+        <IconButton
+          icon="phone"
+          title="Телефон персонажа"
+          label={phoneLabel('Телефон персонажа', phoneCount)}
+          data-testid="character-phone-open"
+          onclick={(event: MouseEvent) =>
+            phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
+        />
+        <CountBadge count={phoneCount} data-testid="character-phone-count" />
       </span>
     </div>
 
@@ -290,12 +319,21 @@
     font: 400 13px/1.45 var(--font-text);
   }
 
-  .character-card-phone {
+  .character-pane-npc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .character-pane-phone {
+    position: relative;
     display: inline-flex;
 
-    :global(.secondary-button) {
-      width: 32px;
-      padding: 0;
+    :global(.count-badge) {
+      position: absolute;
+      z-index: 1;
+      top: -4px;
+      right: -4px;
     }
   }
 

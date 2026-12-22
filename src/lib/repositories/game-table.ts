@@ -237,10 +237,6 @@ export async function adjustPlayerStat(client: Client, profileIds: string[], sta
   await run(client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta }))
 }
 
-export async function sendPhoneMessage(client: Client, recipientProfileId: string, body: string): Promise<void> {
-  await run(client.from('phone_messages').insert({ recipient_profile_id: recipientProfileId, body }))
-}
-
 export async function downloadTableAsset(client: Client, bucket: TableAssetBucket, path: string): Promise<Blob> {
   const { data, error } = await client.storage.from(bucket).download(path)
   if (error) throw toSceneEditorError(error)

@@ -8,7 +8,7 @@
     component: TextArea,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,
-    argTypes: { size: { control: 'inline-radio', options: ['medium', 'tall', 'fill'] } },
+    argTypes: { size: { control: 'inline-radio', options: ['medium', 'tall', 'fill', 'message'] } },
     args: { value: '', placeholder: 'Что должно случиться, кто что знает, чего не говорить', size: 'medium' },
   })
 </script>
@@ -24,3 +24,8 @@
 <Story name="Высокое" args={{ size: 'tall' }} />
 <Story name="На всю высоту" args={{ size: 'fill', value: 'Заметки игрока занимают всю свободную высоту панели.' }} />
 <Story name="Неактивно" args={{ disabled: true, value: 'Загружаю заметки…' }} />
+<Story name="Сообщение" args={{ size: 'message', placeholder: 'Сообщение' }} />
+<Story
+  name="Сообщение, несколько строк"
+  args={{ size: 'message', value: 'Встретимся у касс.\nЗахвати фонарь.\nИ никому не говори.' }}
+/>

@@ -1,17 +1,38 @@
 <script lang="ts">
   // Multi-line field for notes, biography and secrets. Sizes: medium (72 px and up), tall (132 px and up)
-  // and fill, which takes the free height of a flex column and scrolls inside.
+  // fill, which takes the free height of a flex column and scrolls inside,
+  // and message: a rounded line of a chat, 44 px, that grows with the text up to five lines.
   import type { HTMLTextareaAttributes } from 'svelte/elements'
 
   type Props = {
     value?: string | null
-    size?: 'medium' | 'tall' | 'fill'
+    size?: 'medium' | 'tall' | 'fill' | 'message'
+    // The field itself, for focus
+    element?: HTMLTextAreaElement
   } & Omit<HTMLTextareaAttributes, 'class' | 'value'>
 
-  let { value = $bindable(''), size = 'medium', ...rest }: Props = $props()
+  let { value = $bindable(''), size = 'medium', element = $bindable(), ...rest }: Props = $props()
+
+  $effect(() => {
+    void value
+    const parent = element?.parentElement
+    if (size !== 'message' || !element || !parent) return
+    // The parent keeps its height while the text is measured: otherwise what is scrolled above it would jump
+    const { minHeight } = parent.style
+    parent.style.minHeight = `${parent.offsetHeight}px`
+    element.style.height = 'auto'
+    element.style.height = `${element.scrollHeight}px`
+    parent.style.minHeight = minHeight
+  })
 </script>
 
-<textarea class="text-area" data-size={size} bind:value {...rest}></textarea>
+<textarea
+  class="text-area"
+  data-size={size}
+  rows={size === 'message' ? 1 : undefined}
+  bind:this={element}
+  bind:value
+  {...rest}></textarea>
 
 <style>
   .text-area {
@@ -55,5 +76,17 @@
     flex: 1;
     overflow-y: auto;
     resize: none;
+  }
+
+  .text-area[data-size='message'] {
+    height: 44px;
+    min-height: 44px;
+    max-height: 124px;
+    padding: 12px 16px;
+    border-radius: var(--radius-phone-input);
+    font: 400 14px/20px var(--font-text);
+    resize: none;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
   }
 </style>
