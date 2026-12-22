@@ -4,10 +4,10 @@
   // Behaviour: docs/game-table.md
   import './table.css'
   import { onDestroy, untrack } from 'svelte'
-  import { NAMES } from '../../auth/profiles.ts'
   import { auth } from '../../stores/auth.svelte.ts'
   import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -79,7 +79,7 @@
   const openPhoto = $derived(photos.find((photo) => photo.id === openPhotoId))
   const openPhotoIndex = $derived(openPhoto ? photos.indexOf(openPhoto) : -1)
   const openPhotoUrl = $derived(assets.url('scene-photos', openPhoto?.storage_path))
-  const rollerName = $derived(profileId ? NAMES[profileId] : '')
+  const rollerName = $derived(profileId ? profiles.nameOf(profileId) : '')
 
   const mapLabel = $derived.by(() => {
     if (!data) return '…'

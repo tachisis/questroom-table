@@ -3,11 +3,11 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const PROFILES = [
-  { id: 'master', name: 'Мастер', passwordKey: 'TEST_PASSWORD_MASTER' },
-  { id: 'den', name: 'Дэн', passwordKey: 'TEST_PASSWORD_DEN' },
-  { id: 'kolya', name: 'Коля', passwordKey: 'TEST_PASSWORD_KOLYA' },
-  { id: 'kostya', name: 'Костя', passwordKey: 'TEST_PASSWORD_KOSTYA' },
-  { id: 'vadim', name: 'Вадим', passwordKey: 'TEST_PASSWORD_VADIM' },
+  { id: 'master', passwordKey: 'TEST_PASSWORD_MASTER' },
+  { id: 'den', passwordKey: 'TEST_PASSWORD_DEN' },
+  { id: 'kolya', passwordKey: 'TEST_PASSWORD_KOLYA' },
+  { id: 'kostya', passwordKey: 'TEST_PASSWORD_KOSTYA' },
+  { id: 'vadim', passwordKey: 'TEST_PASSWORD_VADIM' },
 ]
 
 export default async function globalSetup(config: FullConfig) {
@@ -26,7 +26,7 @@ export default async function globalSetup(config: FullConfig) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
       const page = await context.newPage()
       await page.goto(baseURL)
-      await page.getByRole('button', { name: profile.name, exact: true }).click()
+      await page.locator(`[data-profile-id="${profile.id}"]`).click()
       await page.getByLabel('Пароль', { exact: true }).fill(process.env[profile.passwordKey]!)
       await page.getByRole('button', { name: 'Войти', exact: true }).click()
       await page.getByTestId('table-screen').waitFor({ state: 'visible' })

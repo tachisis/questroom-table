@@ -1,6 +1,6 @@
 // The character phone: unread messages for the whole site and the phone that is open now (docs/phone.md).
 // phone_refresh is a signal to re-read through the repository, as everywhere (docs/architecture.md).
-import { TABLE_PLAYER_ORDER, type ProfileId } from '../auth/profiles.ts'
+import type { ProfileId } from '../repositories/profiles.ts'
 import { listTableNpcs, type TableNpc } from '../repositories/game-table.ts'
 import {
   deletePhoneMessage,
@@ -24,6 +24,7 @@ import {
 } from '../repositories/phone.ts'
 import { supabase } from '../supabase/client.ts'
 import { toAppError } from '../supabase/errors.ts'
+import { profiles } from './profiles.svelte.ts'
 import { createReloader, type Reloader } from './reloader.ts'
 
 const PAGE_SIZE = 50
@@ -261,8 +262,8 @@ function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElem
 // Players in the order of the table, then the anonym (its name is empty) and everyone else by name
 function sortContacts(value: PhoneParty[]) {
   const place = (party: PhoneParty) => {
-    const index = TABLE_PLAYER_ORDER.findIndex((id) => party.key === `player:${id}`)
-    return index < 0 ? TABLE_PLAYER_ORDER.length : index
+    const index = profiles.playerIds.findIndex((id) => party.key === `player:${id}`)
+    return index < 0 ? profiles.playerIds.length : index
   }
   return [...value].sort(
     (a, b) =>
@@ -475,7 +476,7 @@ async function sendNewMessage(self: PhoneParty) {
   const currentSession = session
   const key = JSON.stringify([self.key, to, body])
   if (newMessageAttempt?.key !== key) {
-    const ids = to === 'all' ? TABLE_PLAYER_ORDER : [to]
+    const ids = to === 'all' ? profiles.playerIds : [to]
     newMessageAttempt = { key, recipients: ids.map((id) => ({ id: crypto.randomUUID(), to: `player:${id}` })) }
   }
   sendingNewMessage = true

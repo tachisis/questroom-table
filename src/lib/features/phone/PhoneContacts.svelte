@@ -10,7 +10,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneRow from './PhoneRow.svelte'
-  import { partyName, playerNick } from './phone-format.ts'
+  import { partyName, playerNick } from './phone-names.ts'
 
   let { assets }: { assets: TableAssetUrls } = $props()
 

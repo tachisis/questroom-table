@@ -10,13 +10,13 @@
 
 - ✅ RLS включён на всех таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
-- ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id` и `email` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
+- ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id`, `name`, `icon`, `position` и `email` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
 - ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
 - ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, JWT с ролью `service_role` и, если есть `.env.test.local`, тестовые пароли длиной от 8 символов (короткие случайно совпадают с кодом, скрипт о них предупреждает). CI запускает его после `npm run build`.
-- ✅ Регистрации нет: на обоих проектах выключена настройка «Allow new users to sign up» (Authentication → Providers). Миграции её не задают, поэтому в новом проекте её выключают вручную. Пользователей Auth заводит владелец проекта, `profiles.id` ограничен check-ом известными ключами.
+- ✅ Регистрации нет: на обоих проектах выключена настройка «Allow new users to sign up» (Authentication → Providers). Миграции её не задают, поэтому в новом проекте её выключают вручную. Пользователей Auth заводит владелец проекта, `profiles.id` ограничен check-ом по формату, прямой записи в `profiles` нет ни у кого.
 
 ## Таблицы
 
@@ -24,7 +24,7 @@
 
 | Таблица | select | insert | update | delete | Realtime |
 | --- | --- | --- | --- | --- | --- |
-| `profiles` | любой, и до входа, только `id`, `email` | — | — | — | нет |
+| `profiles` | любой, и до входа, только `id`, `name`, `icon`, `position`, `email` | — | — | — | нет |
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
 | `locations` | все | мастер | мастер | мастер | да |

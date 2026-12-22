@@ -517,19 +517,31 @@ export type Database = {
       profiles: {
         Row: {
           auth_user_id: string
+          created_at: string
           email: string
+          icon: string | null
           id: string
+          name: string
+          position: number
         }
         ComputedFields: never
         Insert: {
           auth_user_id: string
+          created_at?: string
           email: string
+          icon?: string | null
           id: string
+          name: string
+          position: number
         }
         Update: {
           auth_user_id?: string
+          created_at?: string
           email?: string
+          icon?: string | null
           id?: string
+          name?: string
+          position?: number
         }
         Relationships: []
       }
