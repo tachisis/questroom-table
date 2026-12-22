@@ -23,8 +23,8 @@
 {/snippet}
 
 <Story name="Пустое" />
-<Story name="Заполнено" args={{ value: 'Смотритель колеса обозрения' }} />
-<Story name="Название" args={{ variant: 'title', value: 'Испытание Вадима' }} />
+<Story name="Заполнено" args={{ value: 'Смотритель маяка' }} />
+<Story name="Название" args={{ variant: 'title', value: 'Сцена 1' }} />
 <Story name="Маленькое" args={{ size: 'small', value: 'Карта 1' }} />
 <Story name="Ошибка" args={{ variant: 'title', value: '', placeholder: 'ФИО NPC', error: true }} />
 <Story name="Неактивно" args={{ value: 'Карта 2', disabled: true }} />

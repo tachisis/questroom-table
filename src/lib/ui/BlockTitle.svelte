@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Title of a pane or a block (Oswald 16, caps); a <b> inside is highlighted in cyan: «Заметки · <b>Коля</b>»
+  // Title of a pane or a block (Oswald 16, caps); a <b> inside is highlighted in cyan: «Заметки · <b>Игрок 1</b>»
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 

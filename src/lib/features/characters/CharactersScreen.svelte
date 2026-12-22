@@ -66,7 +66,7 @@
   const portraits = $state<Record<string, string>>({})
   const current = $derived(catalog.find((c) => c.id === selected))
   const shown = $derived(draft ?? current)
-  // Case-insensitive and «ё» = «е», so «Василиса» or «федор» finds what the master typed
+  // Case-insensitive and «ё» = «е», so «федор» finds what the master typed
   function normalize(value: string) {
     return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
   }
@@ -454,7 +454,7 @@
                   </label>
                   <label class="character-field">
                     <FieldLabel>Описание роли в игре</FieldLabel>
-                    <TextInput placeholder="Например, отец Ярцевых" bind:value={draft.role_description} />
+                    <TextInput placeholder="Например, сосед главного героя" bind:value={draft.role_description} />
                   </label>
                 </div>
                 <ImageUpload

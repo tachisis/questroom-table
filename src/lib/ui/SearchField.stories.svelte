@@ -20,6 +20,6 @@
 {/snippet}
 
 <Story name="Пустой" />
-<Story name="С запросом" args={{ value: 'Василиса' }} />
-<Story name="Маленький" args={{ size: 'small', placeholder: 'Название сцены', value: 'парк' }} />
+<Story name="С запросом" args={{ value: 'Имя NPC' }} />
+<Story name="Маленький" args={{ size: 'small', placeholder: 'Название сцены', value: 'сцена' }} />
 <Story name="Неактивен" args={{ disabled: true }} />

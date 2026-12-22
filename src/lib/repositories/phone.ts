@@ -6,7 +6,7 @@ import { toAppError } from '../supabase/errors.ts'
 
 type Client = SupabaseClient<Database>
 
-// A side of a conversation: 'anon', 'player:den', 'npc:<id>' (master) or 'contact:<id>' (a player's NPC)
+// A side of a conversation: 'anon', 'player:<id>', 'npc:<id>' (master) or 'contact:<id>' (a player's NPC)
 export type PhonePartyKey = string
 
 export interface PhoneParty {

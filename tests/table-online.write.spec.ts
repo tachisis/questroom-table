@@ -48,7 +48,7 @@ test.afterEach(async () => {
   if (errors.length) throw new AggregateError(errors, 'e2e cleanup failed, remove e2e-* rows by hand')
 })
 
-test('запуск сцены мастером убирает у Дэна экран ожидания без перезагрузки', async ({ asMaster, asPlayer }) => {
+test('запуск сцены мастером убирает у игрока экран ожидания без перезагрузки', async ({ asMaster, asPlayer }) => {
   await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
   const url = process.env.VITE_SUPABASE_URL!
   const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY!

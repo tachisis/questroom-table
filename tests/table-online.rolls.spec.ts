@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures.ts'
+import { PLAYER_ID } from './test-profiles.ts'
 
 // Rolls are shared by everyone at the table, so the test runs in the `write` project, one at a time.
 // Needs migration 20261220000100_game_table.sql on the test project.
@@ -8,7 +9,7 @@ function topRoll(page: Page) {
   return page.getByTestId('roll-log').locator('li').first()
 }
 
-test('бросок Дэна появляется в журнале у мастера без перезагрузки', async ({ asMaster, asPlayer }) => {
+test('бросок игрока появляется в журнале у мастера без перезагрузки', async ({ asMaster, asPlayer }) => {
   await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
   await expect(asPlayer.getByTestId('roll-log')).toHaveAttribute('data-loaded', 'true')
   await expect(asMaster.getByTestId('roll-log')).toHaveAttribute('data-loaded', 'true')
@@ -18,7 +19,7 @@ test('бросок Дэна появляется в журнале у масте
   await asPlayer.getByTestId('roll-button').click()
   // The 3D die takes a few seconds to land before the roll is recorded
   await expect(topRoll(asPlayer)).not.toHaveAttribute('data-roll-id', previousId ?? '', { timeout: 30_000 })
-  await expect(topRoll(asPlayer)).toHaveAttribute('data-profile-id', 'den')
+  await expect(topRoll(asPlayer)).toHaveAttribute('data-profile-id', PLAYER_ID)
   const rollId = await topRoll(asPlayer).getAttribute('data-roll-id')
   const value = (await asPlayer.getByTestId('roll-result-value').textContent())?.trim()
   expect(Number(value)).toBeGreaterThanOrEqual(1)

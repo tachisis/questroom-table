@@ -1,12 +1,13 @@
 import { expect, test } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import type { Dossier } from '../src/lib/repositories/characters.ts'
+import { OTHER_PLAYER_ID, PLAYER_ID, THIRD_PLAYER_ID } from './test-profiles.ts'
 
 const player: Omit<Dossier, 'kind'> = {
   id: 'player',
-  profile_id: 'den',
+  profile_id: PLAYER_ID,
   npc_id: null,
-  name: 'Яков',
+  name: 'Имя персонажа',
   alias: '',
   role_description: '',
   age: '',
@@ -99,7 +100,7 @@ test('Several matches stay alone, open nothing and highlight only the clicked ca
   await expect(page.getByTestId('character-dossier')).toBeVisible()
 })
 test('Master deletes an NPC by a second press and confirms dropping unsaved edits', async ({ asMaster: page }) => {
-  const free = { ...npc, id: 'free', npc_id: 'free', alias: 'Борис', in_scene: false }
+  const free = { ...npc, id: 'free', npc_id: 'free', alias: 'Свободный', in_scene: false }
   let deletes = 0
   await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) =>
     route.fulfill({ json: deletes ? [player] : [player, free] }),
@@ -133,7 +134,7 @@ test('Master deletes an NPC by a second press and confirms dropping unsaved edit
 
 test('Master saves secret readers and relations picked with checkboxes', async ({ asMaster: page }) => {
   const secrets = [
-    { body: 'Видела Петра в ночь пожара.', visibility: 'selected', readers: ['kolya'] },
+    { body: 'Видела всё из окна.', visibility: 'selected', readers: [OTHER_PLAYER_ID] },
     { body: 'Боится высоты.', visibility: 'all', readers: [] },
   ]
   let saved: Record<string, unknown> | null = null
@@ -151,9 +152,9 @@ test('Master saves secret readers and relations picked with checkboxes', async (
   await expect(page.getByTestId('character-dead-mark')).toHaveCount(1)
 
   await page.getByTestId('character-edit').click()
-  await page.locator('[data-profile-id="den"]').click()
-  await page.locator('[data-profile-id="kolya"]').click()
-  await page.locator('[data-profile-id="vadim"]').click()
+  await page.locator(`[data-profile-id="${PLAYER_ID}"]`).click()
+  await page.locator(`[data-profile-id="${OTHER_PLAYER_ID}"]`).click()
+  await page.locator(`[data-profile-id="${THIRD_PLAYER_ID}"]`).click()
   await page.getByTestId('character-relations').click()
   await page.locator('[data-relation-id="player"]').click()
   await page.getByTestId('character-save').click()
@@ -162,7 +163,7 @@ test('Master saves secret readers and relations picked with checkboxes', async (
     id: 'npc',
     relations: ['player'],
     secrets: [
-      { body: 'Видела Петра в ночь пожара.', visibility: 'selected', readers: ['den', 'vadim'] },
+      { body: 'Видела всё из окна.', visibility: 'selected', readers: [PLAYER_ID, THIRD_PLAYER_ID].sort() },
       { body: 'Боится высоты.', visibility: 'all', readers: [] },
     ],
   })

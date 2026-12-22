@@ -11,7 +11,7 @@
     argTypes: {
       activeRoute: { control: 'inline-radio', options: ['table', 'characters', 'scene-editor'] },
     },
-    args: { profileName: 'Дэн', isMaster: false, activeRoute: 'table', onlogout: () => {} },
+    args: { profileName: 'Игрок 1', isMaster: false, activeRoute: 'table', onlogout: () => {} },
   })
 </script>
 

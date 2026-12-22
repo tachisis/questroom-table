@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GAME } from '../../game/game.ts'
   import CornerFrame from './CornerFrame.svelte'
 
   let { variant = 'default' }: { variant?: 'default' | 'header' } = $props()
@@ -8,10 +9,10 @@
   <span class="game-logo-frame">
     {#if variant === 'header'}
       <CornerFrame size={10} thickness={2} glow={3} />
-      <span class="game-logo-text">Квеструм</span>
+      <span class="game-logo-text">{GAME.name}</span>
     {:else}
       <CornerFrame size={22} thickness={4} glow={6} flicker />
-      <h1 class="game-logo-text">Квеструм</h1>
+      <h1 class="game-logo-text">{GAME.name}</h1>
     {/if}
   </span>
 </div>

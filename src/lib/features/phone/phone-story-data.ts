@@ -12,8 +12,8 @@ const party = (kind: PhoneParty['kind'], key: string, extra: Partial<PhoneParty>
 
 export const STORY_PARTIES = {
   anon: party('anon', 'anon'),
-  player: party('player', 'player:den', { name: 'Борис Ветров' }),
-  npc: party('npc', 'npc:1', { name: 'Василиса Ярцева', occupation: 'Билетёрша' }),
+  player: party('player', 'player:player_1', { name: 'Имя персонажа' }),
+  npc: party('npc', 'npc:1', { name: 'Имя NPC', occupation: 'Сторож' }),
   unknown: party('unknown', 'contact:1', { number: '4821' }),
 }
 

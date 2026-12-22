@@ -1,10 +1,7 @@
-<script lang="ts" module>
-  export const STAT_LABELS = ['Сон', 'Голод', 'Физика', 'Менталка']
-</script>
-
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
   import { onDestroy } from 'svelte'
+  import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
@@ -193,14 +190,14 @@
       </div>
 
       <div class="character-stats" role="list" aria-label="Показатели">
-        {#each STAT_KEYS as stat, index (stat)}
+        {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
           <div class="character-stat" role="listitem" data-testid="character-stat" data-stat={stat} data-value={value}>
-            <span class="character-stat-name">{STAT_LABELS[index]}</span>
+            <span class="character-stat-name">{GAME.statLabels[stat]}</span>
             {#if canEditStats}
               <StatDots
                 {value}
-                label={STAT_LABELS[index]}
+                label={GAME.statLabels[stat]}
                 size="small"
                 onselect={(dot) => clickDot(stat, dot, value)}
               />
@@ -208,7 +205,7 @@
                 <button
                   type="button"
                   class="character-stat-step"
-                  aria-label="Уменьшить: {STAT_LABELS[index]}"
+                  aria-label="Уменьшить: {GAME.statLabels[stat]}"
                   data-testid="character-stat-step"
                   data-delta="-1"
                   disabled={value <= 1}
@@ -219,7 +216,7 @@
                 <button
                   type="button"
                   class="character-stat-step"
-                  aria-label="Увеличить: {STAT_LABELS[index]}"
+                  aria-label="Увеличить: {GAME.statLabels[stat]}"
                   data-testid="character-stat-step"
                   data-delta="1"
                   disabled={value >= 10}
@@ -229,7 +226,7 @@
                 </button>
               </div>
             {:else}
-              <StatDots {value} label={STAT_LABELS[index]} size="small" />
+              <StatDots {value} label={GAME.statLabels[stat]} size="small" />
             {/if}
           </div>
         {/each}

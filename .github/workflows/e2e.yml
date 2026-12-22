@@ -23,20 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # TEST_PASSWORD_<ID> also tells the tests which player to sign in as (tests/test-profiles.ts)
       - name: Check test project settings
         env:
           TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
           TEST_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
           TEST_PASSWORD_MASTER: ${{ secrets.TEST_PASSWORD_MASTER }}
           TEST_PASSWORD_DEN: ${{ secrets.TEST_PASSWORD_DEN }}
-          TEST_PASSWORD_KOLYA: ${{ secrets.TEST_PASSWORD_KOLYA }}
-          TEST_PASSWORD_KOSTYA: ${{ secrets.TEST_PASSWORD_KOSTYA }}
-          TEST_PASSWORD_VADIM: ${{ secrets.TEST_PASSWORD_VADIM }}
           PROD_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
         run: |
           failed=0
-          for name in TEST_SUPABASE_URL TEST_SUPABASE_PUBLISHABLE_KEY TEST_PASSWORD_MASTER TEST_PASSWORD_DEN \
-            TEST_PASSWORD_KOLYA TEST_PASSWORD_KOSTYA TEST_PASSWORD_VADIM; do
+          for name in TEST_SUPABASE_URL TEST_SUPABASE_PUBLISHABLE_KEY TEST_PASSWORD_MASTER TEST_PASSWORD_DEN; do
             if [ -z "${!name}" ]; then
               echo "::error::Secret $name is missing: Settings → Secrets and variables → Actions"
               failed=1
@@ -61,6 +58,3 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
           TEST_PASSWORD_MASTER: ${{ secrets.TEST_PASSWORD_MASTER }}
           TEST_PASSWORD_DEN: ${{ secrets.TEST_PASSWORD_DEN }}
-          TEST_PASSWORD_KOLYA: ${{ secrets.TEST_PASSWORD_KOLYA }}
-          TEST_PASSWORD_KOSTYA: ${{ secrets.TEST_PASSWORD_KOSTYA }}
-          TEST_PASSWORD_VADIM: ${{ secrets.TEST_PASSWORD_VADIM }}
