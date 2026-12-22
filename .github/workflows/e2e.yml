@@ -1,0 +1,66 @@
+# Playwright tests against the questroom-test Supabase project. The repository is public: no traces, screenshots or
+# reports are uploaded, because they can contain passwords and sessions of the test profiles
+name: E2E
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# All runs share one database, so they go one by one. A running one is never cancelled: it would leave its e2e scene
+# on the table and break the next runs. Without `queue: max` a new run would throw out the one already waiting
+concurrency:
+  group: e2e-questroom-test
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  e2e:
+    # GitHub gives no secrets to pull requests from forks
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check test project settings
+        env:
+          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          TEST_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+          TEST_PASSWORD_MASTER: ${{ secrets.TEST_PASSWORD_MASTER }}
+          TEST_PASSWORD_DEN: ${{ secrets.TEST_PASSWORD_DEN }}
+          TEST_PASSWORD_KOLYA: ${{ secrets.TEST_PASSWORD_KOLYA }}
+          TEST_PASSWORD_KOSTYA: ${{ secrets.TEST_PASSWORD_KOSTYA }}
+          TEST_PASSWORD_VADIM: ${{ secrets.TEST_PASSWORD_VADIM }}
+          PROD_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+        run: |
+          failed=0
+          for name in TEST_SUPABASE_URL TEST_SUPABASE_PUBLISHABLE_KEY TEST_PASSWORD_MASTER TEST_PASSWORD_DEN \
+            TEST_PASSWORD_KOLYA TEST_PASSWORD_KOSTYA TEST_PASSWORD_VADIM; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is missing: Settings → Secrets and variables → Actions"
+              failed=1
+            fi
+          done
+          # The tests write to the database, so they must never reach the real table
+          if [ -n "$TEST_SUPABASE_URL" ] && [ "${TEST_SUPABASE_URL%/}" = "${PROD_SUPABASE_URL%/}" ]; then
+            echo "::error::TEST_SUPABASE_URL is the production project, it must be questroom-test"
+            failed=1
+          fi
+          exit $failed
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+          TEST_PASSWORD_MASTER: ${{ secrets.TEST_PASSWORD_MASTER }}
+          TEST_PASSWORD_DEN: ${{ secrets.TEST_PASSWORD_DEN }}
+          TEST_PASSWORD_KOLYA: ${{ secrets.TEST_PASSWORD_KOLYA }}
+          TEST_PASSWORD_KOSTYA: ${{ secrets.TEST_PASSWORD_KOSTYA }}
+          TEST_PASSWORD_VADIM: ${{ secrets.TEST_PASSWORD_VADIM }}

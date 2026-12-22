@@ -1,6 +1,6 @@
 # Questroom Table
 
-Общий онлайн-стол для авторской DND-игры Questroom: один мастер и четыре игрока заходят под своими профилями и видят одно состояние стола. Подробно — в [спецификации](docs/spec.md).
+Общий онлайн-стол для настольных ролевых игр, первая из них — Questroom: мастер и игроки заходят под своими профилями и видят одно состояние стола. Подробно — в [спецификации](docs/spec.md).
 
 Стек: Vite + Svelte 5 + TypeScript на фронте, Supabase (Auth, база, Realtime) на бэке, хостинг — GitHub Pages.
 
@@ -8,7 +8,7 @@
 
 Владелец: [tachisis](https://github.com/tachisis). Доступ к проектам, ключи и пароли выдаёт владелец.
 
-Два готовых проекта, оба уже настроены: таблица `profiles` и пять пользователей Auth.
+Два готовых проекта, оба уже настроены: таблица `profiles` и пользователи Auth, по одному на профиль.
 
 | Проект | Для чего | Ключи в файле |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ src/
   assets/bg.webp         фон сцены
   lib/
     auth/
-      profiles.ts        пять профилей: id, имя, иконка
+      profiles.ts        профили: id, имя, иконка
     stores/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
       presence.svelte.ts участники в сети через Presence
@@ -160,7 +160,7 @@ src/
       PrimaryButton.svelte основная кнопка
       SecondaryButton.svelte вторичная кнопка 32 px (обычная, удаление, подтверждение) или ссылка
       CheckboxField.svelte чекбокс с подписью и счётчиком
-      OnlinePlayers.svelte онлайн-список пяти профилей
+      OnlinePlayers.svelte онлайн-список участников
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       Icon.svelte        общий набор иконок 24 × 24 (контур или заливка)
@@ -226,13 +226,21 @@ docs/                    спецификации, дизайн-система, 
 
 **Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
 
-**Синхронизация стола.** Стор Presence показывает пять профилей по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Стор `game-table.svelte.ts` так же перечитывает сцену, персонажей, заметки и броски по событиям их таблиц. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
+**Синхронизация стола.** Стор Presence показывает участников по активности каналов. Стор `table-state.svelte.ts` перечитывает строку `table_state` при событиях и подключении к каналу; событие служит сигналом чтения, не локальным патчем. Стор `game-table.svelte.ts` так же перечитывает сцену, персонажей, заметки и броски по событиям их таблиц. Тесты стола (`tests/table-online.*.spec.ts`) идут в проекте Playwright `write`: по одному и после остальных, потому что делят строку `table_state` и Presence-канал. Если упал проект `read`, `write` не запускается. Элементы тесты ищут по data-атрибутам (`data-testid`).
 
 **Слои.** Компоненты не ходят в Supabase сами: запросы к таблицам, RPC и Storage — функции в `repositories/`, ошибки приводятся к `AppError`. Подробности — в [архитектуре](docs/architecture.md).
 
 **Стили.** Стили компонента лежат в его `.svelte`-файле. Цвета, шрифты и скругления берутся только из токенов `app.css` (`var(--…)`). Подробности — в [дизайн-системе](docs/design-system.md). Stylelint следит за устройством CSS: `@media` в конце файла и без повторов, `:hover` только внутри `@media (hover: hover)`, дочерние селекторы вложены в блок родителя.
 
 **Проверка PR.** Каждый PR запускает [.github/workflows/check.yml](.github/workflows/check.yml): Prettier → Stylelint → проверка типов.
+
+**Тесты на PR.** [.github/workflows/e2e.yml](.github/workflows/e2e.yml) запускает `npm test` на `questroom-test` для каждого PR, кроме тех, где меняются только документы. Вручную: Actions → E2E → Run workflow.
+
+- Нужны секреты репозитория (Settings → Secrets and variables → Actions → Secrets), значения те же, что в `.env.test.local`: `TEST_SUPABASE_URL`, `TEST_SUPABASE_PUBLISHABLE_KEY`, `TEST_PASSWORD_MASTER`, `TEST_PASSWORD_DEN`, `TEST_PASSWORD_KOLYA`, `TEST_PASSWORD_KOSTYA`, `TEST_PASSWORD_VADIM`. Сменили пароль тестового профиля в Supabase — обновите и секрет.
+- База одна на всех, поэтому прогоны идут по очереди. Локальный `npm test` в эту очередь не встаёт и может помешать прогону на GitHub.
+- Если на `questroom-test` идёт сцена, тесты стола падают с «Another scene is already active»: завершите её и перезапустите прогон.
+- Упавший тест повторяется один раз; прошедший со второй попытки отмечен в логе как `flaky`.
+- Отчёты и скриншоты не сохраняются: репозиторий публичный, а в них могут попасть пароли и сессии. Причину падения смотрите в логе прогона.
 
 **Деплой.** Каждый пуш в `main` запускает [.github/workflows/deploy.yml](.github/workflows/deploy.yml): проверка Prettier → Stylelint → проверка типов → сборка → проверка `dist/` на секреты → GitHub Pages. Ключи `questroom-prod` для сборки лежат в переменных репозитория (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Сайт собирается под путь `/questroom-table/` (`base` в [vite.config.ts](vite.config.ts)).
 
@@ -243,6 +251,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
 - [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
+- [docs/players.md](docs/players.md) — раздел «Игроки»: как мастер добавляет и убирает игроков, данные и права; код ещё не написан
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права, план миграций
 - [docs/documents-and-items.md](docs/documents-and-items.md) — документы и предметы в «Материалах»: черновик с вопросами заказчику, пока не делаем
