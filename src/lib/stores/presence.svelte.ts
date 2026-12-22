@@ -9,10 +9,14 @@ function syncOnlineProfiles(presence: Record<string, unknown>) {
 
 export function initPresence(profileId: ProfileId) {
   online = []
+  let stopped = false
+  // Private: the policies on realtime.messages let in only accounts with a profile
   const channel = supabase
-    .channel('questroom-table-presence', { config: { presence: { key: profileId } } })
+    .channel('questroom-table-presence', { config: { private: true, presence: { key: profileId } } })
     .on('presence', { event: 'sync' }, () => syncOnlineProfiles(channel.presenceState()))
-    .subscribe((status) => {
+  const subscribe = () => {
+    if (stopped) return
+    channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         syncOnlineProfiles(channel.presenceState())
         void channel.track({ profileId }).then((trackStatus) => {
@@ -23,8 +27,12 @@ export function initPresence(profileId: ProfileId) {
         online = []
       }
     })
+  }
+  // A saved session opens the section before the socket has its token, and a guest may not join a private channel
+  supabase.realtime.setAuth().then(subscribe, subscribe)
 
   return () => {
+    stopped = true
     void supabase.removeChannel(channel)
   }
 }
