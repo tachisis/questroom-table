@@ -736,6 +736,8 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
   await expect(phone(page)).toHaveAttribute('data-owner', npc.key)
   await expect(page.getByTestId('phone-thread')).toHaveCount(1)
   await thread(page, 'player:den').click()
+  // Enter sends nothing until the conversation is read
+  await expect(page.getByTestId('phone-feed')).toHaveAttribute('data-loaded', 'true')
   await page.getByTestId('phone-input').fill('Билетов нет')
   await page.getByTestId('phone-input').press('Enter')
   await expect(page.locator('[data-testid="message-bubble"][data-status="sent"][data-side="outgoing"]')).toHaveCount(1)
