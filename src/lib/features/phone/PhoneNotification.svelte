@@ -5,7 +5,8 @@
   import { phone } from '../../stores/phone.svelte.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneNotificationCard from './PhoneNotificationCard.svelte'
-  import { formatNewMessages, formatTime, incomingTitle, partyName } from './phone-format.ts'
+  import { formatNewMessages, formatTime } from './phone-format.ts'
+  import { incomingTitle, partyName } from './phone-names.ts'
 
   const JUST_NOW_MS = 60_000
   const COLLAPSE_AFTER_MS = 8000

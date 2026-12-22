@@ -1,8 +1,9 @@
 <script lang="ts">
   // Right pane: the d20 button, the latest result and the shared roll log
-  import { NAMES, type ProfileId } from '../../auth/profiles.ts'
+  import type { ProfileId } from '../../repositories/profiles.ts'
   import { ROLL_LOG_LIMIT } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import CornerFrame from '../../ui/CornerFrame.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -60,7 +61,7 @@
       <p class="rolls-result-value" data-testid="roll-result-value">{last.value}</p>
       {#if lastMark}<p class="rolls-result-mark">{ROLL_MARK_LABELS[lastMark]}</p>{/if}
       <p class="rolls-result-caption">
-        d20 · <b class:is-self={last.profile_id === profileId}>{NAMES[last.profile_id]}</b> · {formatRollTime(
+        d20 · <b class:is-self={last.profile_id === profileId}>{profiles.nameOf(last.profile_id)}</b> · {formatRollTime(
           last.created_at,
           now,
         )}
@@ -98,7 +99,7 @@
                 <span class="rolls-log-time">{formatClock(roll.created_at)}</span>
                 <span class="rolls-log-entry">
                   <b class:is-master={roll.profile_id === 'master'} class:is-self={roll.profile_id === profileId}>
-                    {NAMES[roll.profile_id]}
+                    {profiles.nameOf(roll.profile_id)}
                   </b>
                   <i>→</i>
                   <span

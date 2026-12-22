@@ -1,11 +1,9 @@
 <script lang="ts">
-  // «За столом · K из 5»: every participant as a pill with a Presence dot, in the fixed table order
-  import type { ProfileId } from '../auth/profiles.ts'
-
+  // «За столом · K из N»: every participant as a pill with a Presence dot, in the order of the list
   interface Props {
-    online: ProfileId[]
-    profileId?: ProfileId | null
-    participants: { id: ProfileId; name: string }[]
+    online: string[]
+    profileId?: string | null
+    participants: { id: string; name: string }[]
   }
 
   let { online, profileId = null, participants }: Props = $props()

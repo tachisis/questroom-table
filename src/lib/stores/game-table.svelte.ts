@@ -1,6 +1,6 @@
 // Everything the game table shows besides table_state (see table-state.svelte.ts) and Presence.
 // Realtime events are a signal to re-read through the repository (docs/architecture.md).
-import type { ProfileId } from '../auth/profiles.ts'
+import type { ProfileId } from '../repositories/profiles.ts'
 import {
   addSceneNpc,
   adjustPlayerStat,
