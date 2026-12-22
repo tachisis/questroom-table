@@ -38,18 +38,30 @@ export async function readCharacterSecrets(client: Client, id: string) {
   if (error) throw toAppError(error)
   return (data as CharacterSecret[]).map((s) => ({ ...s, readers: s.readers ?? [], visibility: s.visibility ?? 'all' }))
 }
+// A section opened again must not depend on how fast the library forgets the closed channel of the same name
+let channelCount = 0
 export function watchCharacters(client: Client, profile: string, refresh: () => void) {
+  let stopped = false
   const channel = client
-    .channel('character-catalog-' + profile)
+    .channel(`character-catalog-${profile}-${++channelCount}`)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'character_refresh', filter: 'recipient=eq.' + profile },
       refresh,
     )
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED') refresh()
+    // The server starts to listen to the table later than SUBSCRIBED: a change in between gives no signal,
+    // so read once more when it does. Comes again after every reconnect
+    .on('system', {}, (payload: { extension?: string; status?: string }) => {
+      if (payload.extension === 'postgres_changes' && payload.status === 'ok') refresh()
     })
+  const subscribe = () => {
+    if (!stopped) channel.subscribe()
+  }
+  // A section opened by its address mounts before the socket has the session token, and the server refuses
+  // a filtered subscription to a guest for good. setAuth waits for the session.
+  client.realtime.setAuth().then(subscribe, subscribe)
   return () => {
+    stopped = true
     void client.removeChannel(channel)
   }
 }
