@@ -325,6 +325,36 @@ test('последний клик по показателю сохраняетс
   await expect(sleep).toHaveAttribute('data-value', '3')
 })
 
+test('показатель, изменённый после возврата на стол, ждёт прежнего незаконченного запроса', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master } = await startScene(asMaster, asPlayer)
+  await run(master.from('characters').update({ sleep: 8 }).eq('profile_id', 'den'))
+  const denTab = asMaster.locator('[data-testid="character-tab"][data-profile-id="den"]')
+  const sleep = stat(asMaster, 'sleep')
+  await denTab.click()
+  await expect(sleep).toHaveAttribute('data-value', '8')
+
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/characters*')
+  await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
+  await expect.poll(methods).toEqual(['PATCH'])
+  await asMaster.getByTestId('header-characters-link').click()
+  await expect(asMaster.getByTestId('table-screen')).toHaveCount(0)
+  await asMaster.getByTestId('header-table-link').click()
+  await denTab.click()
+  await expect(sleep).toHaveAttribute('data-value', '8')
+
+  await sleep.locator('[data-testid="stat-dot"][data-dot="6"]').click()
+  await expect(sleep).toHaveAttribute('data-value', '6')
+  expect(methods()).toEqual(['PATCH'])
+  await held[0].route.continue()
+  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  await held[1].route.continue()
+  await expect(stat(asPlayer, 'sleep')).toHaveAttribute('data-value', '6')
+  await expect(sleep).toHaveAttribute('data-value', '6')
+})
+
 test('«+» сразу после клика по точке считает от нового значения, пока карточка перечитывается', async ({
   asMaster,
   asPlayer,

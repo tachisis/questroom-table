@@ -154,8 +154,8 @@ export function initGameTable(currentProfileId: ProfileId) {
   rollsLoaded = false
   readyScenes = []
   readyScenesLoaded = false
+  // statQueues stay: a write still on its way must finish before a new one to the same stat
   pendingStats = {}
-  statQueues.clear()
   pendingNpcs.clear()
   errorMessage = ''
 
@@ -357,7 +357,8 @@ export const gameTable = {
     const isLatest = () => statQueues.get(key) === queued
     const queued = (statQueues.get(key) ?? Promise.resolve()).then(async () => {
       // A newer click is already waiting: only the latest value needs to reach the server
-      if (!isLatest()) return
+      // No pending value: the table was reopened, and the waiting click is no longer shown
+      if (!isLatest() || pendingStats[key] === undefined) return
       await write(async () => {
         // The saved value goes into the row at once: a newer re-read can supersede the one below, and the old
         // value would show until it arrives
