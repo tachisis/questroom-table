@@ -56,7 +56,7 @@
         {@render children?.()}
       </div>
       {#if connectionLost}
-        <div class="connection-overlay" role="alert">
+        <div class="connection-overlay" role="alert" data-testid="connection-overlay">
           <DialogPanel err>
             <h2 class="dialog-title">Нет связи с сервером</h2>
             <p class="dialog-text">Проверь интернет и попробуй ещё раз.</p>

@@ -2,7 +2,7 @@
   // The 3D d20 over the centre of the table. It drops on mount, reports the face it landed on,
   // stays on the table for a moment and then asks to be removed.
   import { onMount } from 'svelte'
-  import { fairD20, prefersReducedMotion } from './dice.ts'
+  import { fairD20, prefersReducedMotion, ROLL_MARK_LABELS, rollMark } from './dice.ts'
 
   interface Props {
     rollerName: string
@@ -17,6 +17,11 @@
 
   let host: HTMLDivElement
   let value = $state<number | null>(null)
+  const note = $derived.by(() => {
+    if (value === null) return 'Куб падает на стол…'
+    const mark = rollMark(value)
+    return `Выпало ${value}${mark ? ` · ${ROLL_MARK_LABELS[mark]}` : ''}`
+  })
 
   onMount(() => {
     let removed = false
@@ -62,7 +67,7 @@
     <b aria-hidden="true"></b><em>Бросок d20 · <span>{rollerName}</span></em>
   </div>
   <p class="table-die-note" aria-live="polite">
-    {value === null ? 'Куб падает на стол…' : `Выпало ${value === 1 ? '1 · критический провал' : value}`}
+    {note}
   </p>
 </div>
 

@@ -15,32 +15,66 @@
     time: string
     onopen: () => void
     onhide: () => void
+    // Folded: only the phone icon with the counter
+    collapsed?: boolean
+    // The pointer or the focus is on the card: it must not fold under the hand
+    onhold?: (held: boolean) => void
   }
 
-  let { party, assets, sender, count, time, onopen, onhide }: Props = $props()
+  let { party, assets, sender, count, time, onopen, onhide, collapsed = false, onhold }: Props = $props()
 </script>
 
-<div class="phone-notification" data-testid="phone-notification" data-count={count}>
-  <button type="button" class="phone-notification-open" data-testid="phone-notification-open" onclick={onopen}>
-    <span class="phone-notification-avatar">
-      <PhoneAvatar {party} {assets} size="large" />
-      <CountBadge {count} />
-    </span>
-    <span class="phone-notification-text">
-      <span class="phone-name">{formatNewMessages(count)}</span>
-      <span class="phone-note" data-testid="phone-notification-sender">{sender}</span>
-    </span>
-    <span class="phone-time">{time}</span>
-  </button>
-  <IconButton
-    icon="close"
-    size="large"
-    tone="plain"
-    label="Скрыть уведомление"
-    data-testid="phone-notification-hide"
-    onclick={onhide}
-  />
-</div>
+{#if collapsed}
+  <div
+    class="phone-notification is-collapsed"
+    data-testid="phone-notification"
+    data-count={count}
+    data-state="collapsed"
+  >
+    <IconButton
+      icon="phone"
+      size="large"
+      tone="plain"
+      label="{formatNewMessages(count)}. {sender}"
+      data-testid="phone-notification-open"
+      onclick={onopen}
+    />
+    <CountBadge {count} />
+  </div>
+{:else}
+  <div
+    class="phone-notification"
+    role="group"
+    aria-label="Уведомление телефона"
+    data-testid="phone-notification"
+    data-count={count}
+    data-state="open"
+    onmouseenter={() => onhold?.(true)}
+    onmouseleave={() => onhold?.(false)}
+    onfocusin={() => onhold?.(true)}
+    onfocusout={() => onhold?.(false)}
+  >
+    <button type="button" class="phone-notification-open" data-testid="phone-notification-open" onclick={onopen}>
+      <span class="phone-notification-avatar">
+        <PhoneAvatar {party} {assets} size="large" />
+        <CountBadge {count} />
+      </span>
+      <span class="phone-notification-text">
+        <span class="phone-name">{formatNewMessages(count)}</span>
+        <span class="phone-note" data-testid="phone-notification-sender">{sender}</span>
+      </span>
+      <span class="phone-time">{time}</span>
+    </button>
+    <IconButton
+      icon="close"
+      size="large"
+      tone="plain"
+      label="Скрыть уведомление"
+      data-testid="phone-notification-hide"
+      onclick={onhide}
+    />
+  </div>
+{/if}
 
 <style>
   /* 16 px above the 52 px bottom bar of every inner section */
@@ -61,6 +95,18 @@
     -webkit-font-smoothing: antialiased;
     animation: phone-notification-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     backdrop-filter: blur(8px);
+  }
+
+  .phone-notification.is-collapsed {
+    width: auto;
+    border-radius: 50%;
+    animation-duration: 0.3s;
+
+    :global(.count-badge) {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+    }
   }
 
   .phone-notification-open {

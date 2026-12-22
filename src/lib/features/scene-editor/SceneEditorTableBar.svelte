@@ -24,7 +24,9 @@
   data-live={isLive}
   aria-label="Состояние стола"
 >
-  <span class="scene-editor-table-bar-tag"><b aria-hidden="true"></b>{isLive ? 'На столе' : 'Стол пуст'}</span>
+  <span class="scene-editor-table-bar-tag">
+    <b aria-hidden="true"></b>{isLive ? 'На столе' : status.loaded ? 'Стол пуст' : 'Стол'}
+  </span>
   <p class="scene-editor-table-bar-text" title={text}>{text}</p>
   {#if isLive && status.editingActive}
     <span class="scene-editor-table-bar-hint"><Icon name="sync" />правки сразу на столе</span>

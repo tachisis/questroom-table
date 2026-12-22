@@ -791,3 +791,28 @@ test('prepareImage укладывает вытянутое изображени�
   expect(result.height).toBeGreaterThanOrEqual(1)
   expect(result.width).toBeGreaterThan(result.height)
 })
+
+test('пока данные грузятся или не загрузились, редактор не пишет, что сцен нет', async ({ asMaster }) => {
+  await setupSceneEditorMocks(asMaster, createMockState())
+  let answer: (ok: boolean) => void = () => {}
+  await asMaster.route('**/rest/v1/scenes*', async (route) => {
+    const ok = await new Promise<boolean>((resolve) => (answer = resolve))
+    if (ok) await route.fallback()
+    else await route.fulfill({ status: 400, json: { code: 'XX000', message: 'Нет ответа' } })
+  })
+  const list = asMaster.getByTestId('scene-editor-list')
+
+  await asMaster.goto('./#/scene-editor')
+  await expect(list).toHaveAttribute('data-state', 'loading')
+  await expect(asMaster.getByTestId('scene-editor-list-empty')).toHaveCount(0)
+  await expect(asMaster.getByTestId('scene-editor-create-button')).toBeDisabled()
+
+  answer(false)
+  await expect(list).toHaveAttribute('data-state', 'error')
+  await expect(asMaster.getByTestId('scene-editor-list-empty')).toHaveCount(0)
+  await asMaster.getByTestId('scene-editor-retry-button').click()
+  await expect(list).toHaveAttribute('data-state', 'loading')
+  answer(true)
+  await expect(list).toHaveAttribute('data-state', 'ready')
+  await expect(asMaster.getByTestId('scene-editor-create-button')).toBeEnabled()
+})

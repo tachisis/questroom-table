@@ -8,6 +8,19 @@ export function fairD20(): number {
   return (values[0] % 20) + 1
 }
 
+export type RollMark = 'failure' | 'success'
+
+// The two rolls everyone at the table notices; the master decides what they mean
+export function rollMark(value: number): RollMark | undefined {
+  if (value === 1) return 'failure'
+  if (value === 20) return 'success'
+}
+
+export const ROLL_MARK_LABELS: Record<RollMark, string> = {
+  failure: 'критический провал',
+  success: 'критический успех',
+}
+
 export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
