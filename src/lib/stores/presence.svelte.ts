@@ -1,14 +1,17 @@
-import { TABLE_PARTICIPANTS, type ProfileId } from '../auth/profiles.ts'
+import type { ProfileId } from '../repositories/profiles.ts'
 import { supabase } from '../supabase/client.ts'
+import { profiles } from './profiles.svelte.ts'
 
-let online = $state<ProfileId[]>([])
+// Keys of the channel as they come; the list of participants may arrive later
+let present = $state.raw<ProfileId[]>([])
+const online = $derived(profiles.participants.map((profile) => profile.id).filter((id) => present.includes(id)))
 
 function syncOnlineProfiles(presence: Record<string, unknown>) {
-  online = TABLE_PARTICIPANTS.map((profile) => profile.id).filter((profileId) => Object.hasOwn(presence, profileId))
+  present = Object.keys(presence)
 }
 
 export function initPresence(profileId: ProfileId) {
-  online = []
+  present = []
   const channel = supabase
     .channel('questroom-table-presence', { config: { presence: { key: profileId } } })
     .on('presence', { event: 'sync' }, () => syncOnlineProfiles(channel.presenceState()))
@@ -17,10 +20,10 @@ export function initPresence(profileId: ProfileId) {
         syncOnlineProfiles(channel.presenceState())
         void channel.track({ profileId }).then((trackStatus) => {
           if (trackStatus === 'ok') syncOnlineProfiles(channel.presenceState())
-          else online = online.filter((id) => id !== profileId)
+          else present = present.filter((id) => id !== profileId)
         })
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        online = []
+        present = []
       }
     })
 

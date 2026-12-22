@@ -13,7 +13,7 @@
   import PhoneHeader from './PhoneHeader.svelte'
   import PhoneMessageList from './PhoneMessageList.svelte'
   import PhoneTabs from './PhoneTabs.svelte'
-  import { playerNick } from './phone-format.ts'
+  import { playerNick } from './phone-names.ts'
 
   const CLOSE_MS = 500
 

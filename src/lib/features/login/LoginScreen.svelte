@@ -3,13 +3,18 @@
   import { tick } from 'svelte'
   import { auth, completeSignInTransition } from '../../stores/auth.svelte.ts'
   import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
-  import { PLAYERS, MASTER, NAMES, type Profile, type ProfileId } from '../../auth/profiles.ts'
+  import type { Profile, ProfileId } from '../../repositories/profiles.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import ProfileIcon from '../../ui/ProfileIcon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
+
+  // Shown until the first list arrives: one row of players
+  const EMPTY_TILE_COUNT = 4
 
   // idle (1–3) | loading (4) | error (5) | server (7) | ok (success, then the section)
   let phase = $state('loading')
@@ -138,11 +143,13 @@
     onclick={() => selectProfile(p.id)}
   >
     <span class="iridescent-border" aria-hidden="true"></span>
-    <svg viewBox={p.viewBox} fill-rule={p.fillRule} aria-hidden="true">
-      {#each p.paths as d}<path {d}></path>{/each}
-    </svg>
+    <ProfileIcon icon={p.icon} />
     <span>{p.name}</span>
   </button>
+{/snippet}
+
+{#snippet emptyTile(cls = '')}
+  <span class="profile-tile is-empty {cls}" data-testid="profile-tile-empty" aria-hidden="true"></span>
 {/snippet}
 
 <OuterLayout {leaving}>
@@ -159,15 +166,22 @@
     <h2 id="title" class="dialog-title">Выбери свой профиль</h2>
 
     <div class="profile-tiles" role="group" aria-label="Игроки">
-      {#each PLAYERS as p (p.id)}{@render profileTile(p)}{/each}
+      {#each profiles.players as p (p.id)}{@render profileTile(p)}{/each}
+      {#if !profiles.participants.length}
+        {#each { length: EMPTY_TILE_COUNT }}{@render emptyTile()}{/each}
+      {/if}
     </div>
-    {@render profileTile(MASTER, 'is-master')}
+    {#if profiles.master}
+      {@render profileTile(profiles.master, 'is-master')}
+    {:else if !profiles.participants.length}
+      {@render emptyTile('is-master')}
+    {/if}
 
     {#if selected}
       <div class="password-field">
         <div class="password-label">
           <label for="pwd">Пароль</label>
-          <span>профиль: <b>{NAMES[selected]}</b></span>
+          <span>профиль: <b>{profiles.nameOf(selected)}</b></span>
         </div>
         <div class="password-input" class:is-error={phase === 'error'} class:is-disabled={locked}>
           <input
@@ -250,8 +264,11 @@
 
   /* profile tiles */
   .profile-tiles {
-    display: grid;
-    grid-template-columns: repeat(4, 92px);
+    /* four tiles in a row; an incomplete row is centered */
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 404px;
     gap: 12px;
   }
 
@@ -280,10 +297,9 @@
       color 0.25s,
       background 0.25s;
 
-    svg {
+    :global(svg) {
       width: 34px;
       height: 34px;
-      fill: currentColor;
       transition: filter 0.25s;
     }
 
@@ -323,7 +339,7 @@
       animation-duration: 4s;
     }
 
-    svg {
+    :global(svg) {
       filter: drop-shadow(0 0 6px var(--red));
     }
   }
@@ -346,6 +362,7 @@
   }
 
   /* disabled */
+  .profile-tile.is-empty,
   .profile-tile:disabled:not(.is-selected) {
     opacity: 0.45;
     cursor: default;
@@ -492,7 +509,7 @@
 
   /* hover comes last: each rule below keeps the disabled, master and selected states as they were */
   @media (hover: hover) {
-    .profile-tile:hover {
+    .profile-tile:hover:not(.is-empty) {
       transform: translateY(-2px);
       box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
     }

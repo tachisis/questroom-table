@@ -15,7 +15,7 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Имена, иконки (`icon` — ключ из [profile-icons.ts](src/lib/ui/profile-icons.ts)) и места игроков (`position`) — данные в таблице `profiles`: после миграций игрок назван своим `id`, пока их не заполнили. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
 
 ### Миграции
 
@@ -127,10 +127,9 @@ src/
   app.css                токены дизайн-системы, фон и общие слои
   assets/bg.webp         фон сцены
   lib/
-    auth/
-      profiles.ts        профили: id, имя, иконка
     stores/
       auth.svelte.ts     сессия, вход, выход и фоновая проверка профиля
+      profiles.svelte.ts список участников: имена, иконки и порядок для всех экранов
       presence.svelte.ts участники в сети через Presence
       phone.svelte.ts    телефон персонажа: непрочитанные, переписка, отправка
       reloader.ts        перечитка по сигналу без устаревших ответов
@@ -143,7 +142,7 @@ src/
       errors.ts          AppError и toAppError: ошибки Supabase → понятный экрану kind
       database.types.ts  типы базы, генерирует `npm run gen:types`, руками не правим
     repositories/
-      profiles.ts        запросы к таблице profiles
+      profiles.ts        чтение списка участников из таблицы profiles
       table-state.ts     чтение единственной строки table_state
       characters.ts      досье, доступ к тайнам и обновления каталога
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
@@ -222,7 +221,7 @@ tests/                   Playwright: вход, Presence, запуск сцены
 docs/                    спецификации, дизайн-система, журнал решений
 ```
 
-**Вход.** Пароли в коде не хранятся. Стор `auth.svelte.ts` читает email выбранного профиля из `profiles` и выполняет вход. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
+**Вход.** Пароли в коде не хранятся. Имена, иконки, порядок и логины участников экран берёт из таблицы `profiles`, стор `auth.svelte.ts` выполняет вход с логином выбранного профиля. Сохранённая сессия сразу открывает адресованный раздел; серверная проверка идёт в фоне. «Выйти» выполняет локальный `signOut`, сбрасывает адрес к `#/table` и возвращает на экран входа.
 
 **Адреса разделов.** Разделы используют hash-маршруты, например `#/table`; неизвестный адрес заменяется столом. GitHub Pages не требует настройки для маршрутов после `#`.
 

@@ -1,6 +1,5 @@
 <script lang="ts">
   // The master puts an NPC into the phone book of the player whose phone is open
-  import type { ProfileId } from '../../auth/profiles.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import SearchField from '../../ui/SearchField.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -8,7 +7,7 @@
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import PhoneHeader from './PhoneHeader.svelte'
   import PhoneRow from './PhoneRow.svelte'
-  import { playerNick } from './phone-format.ts'
+  import { playerNick } from './phone-names.ts'
 
   let { assets }: { assets: TableAssetUrls } = $props()
 
@@ -16,7 +15,7 @@
   let adding = $state(false)
 
   const normalize = (value: string) => value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
-  const playerId = $derived((phone.owner ?? '').replace('player:', '') as ProfileId)
+  const playerId = $derived((phone.owner ?? '').replace('player:', ''))
   const loaded = $derived(phone.npcs !== null && phone.booksLoaded)
   const found = $derived(
     (loaded ? (phone.npcs ?? []) : []).filter(

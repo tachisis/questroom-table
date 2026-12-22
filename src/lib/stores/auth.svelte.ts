@@ -1,18 +1,16 @@
-import { MASTER, PLAYERS, type ProfileId } from '../auth/profiles.ts'
-import { listProfileEmails } from '../repositories/profiles.ts'
+import { listProfiles, type ProfileId } from '../repositories/profiles.ts'
 import { AUTH_STORAGE_KEY, supabase } from '../supabase/client.ts'
 import { AppError, toAppError } from '../supabase/errors.ts'
+import { profiles, setProfiles } from './profiles.svelte.ts'
 
 export type AuthStatus = 'checking' | 'signed-out' | 'signed-in'
 
 const PROFILE_STORAGE_KEY = 'questroom.profileId'
-const PROFILE_IDS = [MASTER, ...PLAYERS].map((profile) => profile.id)
 
 let status = $state<AuthStatus>('checking')
 let profileId = $state<ProfileId | null>(null)
 let connectionError = $state<AppError | null>(null)
 let entryPending = $state(false)
-let profileEmails: Record<string, string> = {}
 let verificationVersion = 0
 
 function clearProfile() {
@@ -28,18 +26,12 @@ function handleSignedOut() {
   connectionError = null
 }
 
-function getStoredProfileId() {
-  const storedProfileId = localStorage.getItem(PROFILE_STORAGE_KEY)
-  return PROFILE_IDS.find((candidate) => candidate === storedProfileId) ?? null
-}
-
 function isConnectionError(error: AppError) {
   return error.kind === 'network' || error.kind === 'server'
 }
 
-export async function loadProfiles(): Promise<Record<string, string>> {
-  profileEmails = await listProfileEmails(supabase)
-  return profileEmails
+export async function loadProfiles(): Promise<void> {
+  setProfiles(await listProfiles(supabase))
 }
 
 export function initAuth() {
@@ -51,7 +43,7 @@ export function initAuth() {
   // A saved session opens the section at once; getSession may wait for a token refresh over the network
   const hasStoredSession = localStorage.getItem(AUTH_STORAGE_KEY) !== null
   status = hasStoredSession ? 'signed-in' : 'checking'
-  profileId = hasStoredSession ? getStoredProfileId() : null
+  profileId = hasStoredSession ? localStorage.getItem(PROFILE_STORAGE_KEY) : null
 
   void (async () => {
     try {
@@ -81,8 +73,9 @@ export function initAuth() {
 export async function verifySession(): Promise<void> {
   const version = ++verificationVersion
   try {
-    const [userResult, emails] = await Promise.all([supabase.auth.getUser(), listProfileEmails(supabase)])
+    const [userResult, list] = await Promise.all([supabase.auth.getUser(), listProfiles(supabase)])
     if (version !== verificationVersion) return
+    setProfiles(list)
 
     if (userResult.error || !userResult.data.user?.email) {
       if (userResult.error) {
@@ -98,14 +91,13 @@ export async function verifySession(): Promise<void> {
     }
 
     const email = userResult.data.user.email.toLowerCase()
-    const matchedProfileId = PROFILE_IDS.find((candidate) => emails[candidate] === email)
+    const matchedProfileId = list.find((profile) => profile.email === email)?.id
     if (!matchedProfileId) {
       await supabase.auth.signOut({ scope: 'local' })
       handleSignedOut()
       return
     }
 
-    profileEmails = emails
     profileId = matchedProfileId
     localStorage.setItem(PROFILE_STORAGE_KEY, matchedProfileId)
     connectionError = null
@@ -123,8 +115,8 @@ export async function verifySession(): Promise<void> {
 }
 
 export async function signIn(selectedProfileId: ProfileId, password: string): Promise<void> {
-  if (!profileEmails[selectedProfileId]) await loadProfiles()
-  const email = profileEmails[selectedProfileId]
+  if (!profiles.find(selectedProfileId)) await loadProfiles()
+  const email = profiles.find(selectedProfileId)?.email
   if (!email) throw new AppError('server', 'The selected profile has no email')
 
   const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -163,7 +155,7 @@ export const auth = {
     return profileId
   },
   emailFor(id: ProfileId) {
-    return profileEmails[id] ?? ''
+    return profiles.find(id)?.email ?? ''
   },
   get connectionError() {
     return connectionError
