@@ -324,6 +324,53 @@ test('панель мастера, закрытая нажатием вовне,
     .toBe('Заметка 1')
 })
 
+test('незаписанная заметка завершённой сцены не мешает заметкам и завершению следующей', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
+  const { location_id } = await must(master.from('scenes').select('location_id').eq('id', sceneId).single())
+  const next = await must(
+    master
+      .from('scenes')
+      .insert({ location_id, selected_map_id: maps[0], title: `e2e-${Date.now()}-next` })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(async () => {
+    const { data } = await master.from('scenes').select('status').eq('id', next.id).maybeSingle()
+    if (data?.status === 'active') await master.rpc('complete_active_scene')
+    return master.rpc('delete_scene', { p_scene_id: next.id })
+  })
+  const notes = asMaster.getByTestId('master-panel-scene-notes')
+  const openNotes = async () => {
+    await asMaster.getByTestId('master-panel-toggle').click()
+    await asMaster.locator('[data-testid="master-panel-tab"][data-tab="notes"]').click()
+    await expect(notes).not.toHaveAttribute('readonly')
+  }
+
+  await openNotes()
+  await asMaster.route('**/scene_master_notes*', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await notes.fill('Заметка 1')
+  await expect(asMaster.getByTestId('table-error')).toBeVisible()
+  // From another device, while the note still waits
+  await run(master.rpc('complete_active_scene'))
+  await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')
+  await asMaster.unroute('**/scene_master_notes*')
+  await run(master.rpc('start_scene', { p_scene_id: next.id }))
+  await expect(asMaster.getByTestId('map-zoom-value')).toBeVisible()
+
+  await openNotes()
+  await expect(notes).toHaveValue('')
+  await notes.fill('Заметка 2')
+  await expect(asMaster.getByTestId('master-panel').getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
+  await asMaster.getByTestId('end-scene-button').click()
+  await asMaster.getByTestId('end-scene-button').click()
+  await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')
+})
+
 test('после скрытой карты мастер выбирает другую, и игрок её видит', async ({ asMaster, asPlayer }) => {
   const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
   await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))

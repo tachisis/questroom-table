@@ -70,3 +70,28 @@ test('отметка «Сохранено» только у записи на э
   await draft.flush()
   expect(draft.saved.visible).toBe(false)
 })
+
+test('забытый текст завершённой записи не мешает сохранить следующую', async () => {
+  const saved: string[] = []
+  const errors: unknown[] = []
+  let refuse = () => {}
+  const draft = new NoteDraft(
+    async (key, value) => {
+      if (key === 'scene:1') await new Promise<void>((_, reject) => (refuse = () => reject(new Error('forbidden'))))
+      saved.push(`${key}=${value}`)
+    },
+    (error) => errors.push(error),
+  )
+  draft.sync('scene:1', '')
+  draft.input('старая')
+  const running = draft.flush()
+  await new Promise((resolve) => setTimeout(resolve))
+  draft.keepOnly('scene:2')
+  draft.sync('scene:2', '')
+  draft.input('новая')
+  refuse()
+  expect(await running).toBe(true)
+  expect(await draft.flush()).toBe(true)
+  expect(saved).toEqual(['scene:2=новая'])
+  expect(errors).toEqual([])
+})

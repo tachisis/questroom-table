@@ -61,6 +61,11 @@ export class NoteDraft {
     this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS)
   }
 
+  // Drops unsaved texts of all the other records: they accept no writes any more, and one failed save holds back the rest
+  keepOnly(key: string | null) {
+    for (const other of [...this.#pending.keys()]) if (other !== key) this.#pending.delete(other)
+  }
+
   flush(): Promise<boolean> {
     clearTimeout(this.#timer)
     this.#queue = this.#queue.then(() => this.#savePending())
@@ -72,6 +77,8 @@ export class NoteDraft {
       try {
         await this.#save(key, value)
       } catch (error) {
+        // Dropped by keepOnly while the save was running: nobody waits for it
+        if (!this.#pending.has(key)) continue
         // Keep this and the remaining texts for the next keystroke or blur
         this.#onError(error)
         return false

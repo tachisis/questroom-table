@@ -136,8 +136,8 @@
   })
 
   $effect(() => {
-    void tableState.activeSceneId
-    untrack(() => masterPanel.reset())
+    const sceneId = tableState.activeSceneId
+    untrack(() => masterPanel.startScene(sceneId))
   })
 
   // Also while the panel is closed: a note that was not saved waits in the draft

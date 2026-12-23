@@ -16,8 +16,9 @@ export class MasterPanelState {
     (error) => gameTable.reportError(error),
   )
 
-  // Another scene starts with a fresh panel. The notes stay: the draft itself keeps them per scene.
-  reset() {
+  // Another scene starts with a fresh panel. The server refuses notes of a completed scene, so an unsaved one is dropped.
+  startScene(sceneId: string | null) {
+    this.notes.keepOnly(sceneId)
     this.tab = 'scene'
     this.excluded = []
     this.reason.clear()
