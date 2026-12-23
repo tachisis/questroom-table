@@ -136,6 +136,7 @@
               aria-pressed={selected}
               data-testid="character-tab"
               data-profile-id={id}
+              title={profiles.nameOf(id)}
               onclick={() => (selection = { kind: 'player', profileId: id })}
             >
               {profiles.nameOf(id)}

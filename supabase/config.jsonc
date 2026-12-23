@@ -465,6 +465,13 @@
     // },
   },
 
+  "functions": {
+    "manage-players": {
+      // The gateway cannot check the new API keys and tokens; the function itself asks the database who is calling
+      "verify_jwt": false,
+    },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

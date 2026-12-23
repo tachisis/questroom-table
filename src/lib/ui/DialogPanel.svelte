@@ -6,13 +6,15 @@
   interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class'> {
     as?: 'section' | 'form'
     err?: boolean
+    // Tighter spacing, when the content barely fits into the window
+    compact?: boolean
     class?: string
   }
 
-  let { as = 'section', err = false, class: cls = '', children, ...rest }: Props = $props()
+  let { as = 'section', err = false, compact = false, class: cls = '', children, ...rest }: Props = $props()
 </script>
 
-<svelte:element this={as} class="dialog-panel {cls}" class:is-error={err} {...rest}>
+<svelte:element this={as} class="dialog-panel {cls}" class:is-error={err} class:is-compact={compact} {...rest}>
   <span class="iridescent-border" class:is-red={err} aria-hidden="true"></span>
   {@render children?.()}
 </svelte:element>
@@ -73,6 +75,11 @@
         0 0 36px color-mix(in srgb, var(--cyan) 35%, transparent),
         0 30px 80px var(--shadow-depth);
     }
+  }
+
+  .dialog-panel.is-compact {
+    gap: 14px;
+    padding: 20px 28px;
   }
 
   .dialog-panel.is-error {

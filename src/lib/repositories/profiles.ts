@@ -10,6 +10,8 @@ export interface Profile {
   name: string
   // A key of PROFILE_ICONS
   icon: string | null
+  // The player's own icon instead of one from the set: the text of an SVG, shown only by ProfileIcon
+  iconSvg?: string | null
   // Supabase login, lowercased
   email: string
   // Removed from the game: only a participant gets such profiles, for the names in the log and in old conversations
@@ -20,11 +22,12 @@ export interface Profile {
 export async function listProfiles(client: SupabaseClient<Database>): Promise<Profile[]> {
   const { data, error, status } = await client
     .from('profiles')
-    .select('id, name, icon, email, archived_at')
+    .select('id, name, icon, icon_svg, email, archived_at')
     .order('position')
   if (error) throw toAppError(error, status)
-  return data.map(({ archived_at, email, ...profile }) => ({
+  return data.map(({ archived_at, email, icon_svg, ...profile }) => ({
     ...profile,
+    iconSvg: icon_svg,
     email: email.toLowerCase(),
     isArchived: Boolean(archived_at),
   }))

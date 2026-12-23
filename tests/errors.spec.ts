@@ -18,6 +18,7 @@ const cases: [string, unknown, number | undefined, AppError['kind']][] = [
     undefined,
     'invalid-credentials',
   ],
+  ['auth: the player is removed', new AuthApiError('User is banned', 400, 'user_banned'), undefined, 'not-found'],
   ['auth: 429', new AuthApiError('Too many', 429, 'over_request_rate_limit'), undefined, 'rate-limit'],
   ['postgrest: 42501', postgrest('42501'), 403, 'forbidden'],
   ['postgrest: 401, expired JWT', postgrest('PGRST301'), 401, 'forbidden'],

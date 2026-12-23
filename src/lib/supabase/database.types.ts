@@ -757,6 +757,7 @@ export type Database = {
           created_at: string
           email: string
           icon: string | null
+          icon_svg: string | null
           id: string
           name: string
           position: number
@@ -768,6 +769,7 @@ export type Database = {
           created_at?: string
           email: string
           icon?: string | null
+          icon_svg?: string | null
           id: string
           name: string
           position: number
@@ -778,6 +780,7 @@ export type Database = {
           created_at?: string
           email?: string
           icon?: string | null
+          icon_svg?: string | null
           id?: string
           name?: string
           position?: number
@@ -1242,6 +1245,16 @@ export type Database = {
       complete_active_scene: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      update_player: {
+        Args: {
+          p_after: string
+          p_icon: string | null
+          p_icon_svg: string | null
+          p_id: string
+          p_name: string
+        }
+        Returns: undefined
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       delete_phone_message: { Args: { p_id: string }; Returns: undefined }

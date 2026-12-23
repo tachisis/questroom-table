@@ -14,6 +14,7 @@
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
   import CompactPlayerScreen from './lib/features/compact/CompactPlayerScreen.svelte'
   import MaterialsScreen from './lib/features/materials/MaterialsScreen.svelte'
+  import PlayersScreen from './lib/features/players/PlayersScreen.svelte'
   import PhoneLayer from './lib/features/phone/PhoneLayer.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
@@ -123,6 +124,8 @@
         {/key}
       {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
         <SceneEditorScreen />
+      {:else if router.route === 'players' && auth.profileId === 'master'}
+        <PlayersScreen />
       {/if}
     {/key}
   </InnerLayout>

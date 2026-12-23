@@ -78,5 +78,6 @@ export class LeaveGuard {
 
   stay() {
     this.pending = null
+    this.#waiting = null
   }
 }

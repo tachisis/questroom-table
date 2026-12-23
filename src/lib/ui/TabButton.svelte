@@ -14,7 +14,7 @@
 </script>
 
 <button class="tab-button" class:is-selected={selected} {type} {...rest}>
-  {@render children?.()}{#if count !== undefined}<i>{count}</i>{/if}
+  <span class="tab-button-label">{@render children?.()}</span>{#if count !== undefined}<i>{count}</i>{/if}
 </button>
 
 <style>
@@ -44,6 +44,12 @@
       color: var(--text-muted);
       font-style: normal;
     }
+  }
+
+  /* A name too long for a narrow tab: the parent gives the full one in title */
+  .tab-button-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .tab-button:focus-visible {
