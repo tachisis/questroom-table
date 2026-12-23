@@ -470,7 +470,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
 - [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
-- [docs/documents-and-items.md](docs/documents-and-items.md) — документы и предметы в «Материалах»: будущие фичи, сейчас не делаем
+- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; код ещё не написан
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
