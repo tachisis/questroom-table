@@ -778,7 +778,13 @@ test('The notification folds into an icon by itself, waits under the pointer and
   const anon = mock.thread(DEN, ANON)
   mock.add(anon, 'Раз')
   await mock.install(page)
+  // The clock moves the time limit of real requests too: a session check still on its way would fail and hide the phone
+  const sessionChecked = Promise.all([
+    page.waitForResponse('**/auth/v1/user'),
+    page.waitForResponse('**/rest/v1/profiles?*'),
+  ])
   await page.goto('./#/characters')
+  await sessionChecked
   const notification = page.getByTestId('phone-notification')
   await expect(notification).toHaveAttribute('data-state', 'open')
   await notification.hover()
