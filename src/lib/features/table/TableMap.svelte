@@ -37,6 +37,7 @@
   const DRAG_THRESHOLD_PX = 5
   const HOLD_TO_POINT_MS = 500
   const TOKEN_GAP_PX = 64
+  const TOKEN_RADIUS_PX = 22
   const POINT_EDGE_PX = 36
   const ARROWS: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
@@ -363,7 +364,9 @@
     if (arrow && canMove(person)) {
       const step = event.shiftKey ? FINE_NUDGE_PX : NUDGE_PX
       const { left, top } = view.toScreen(at)
-      void tableMap.place(person.owner, clampPoint(view.toMap(left + arrow[0] * step, top + arrow[1] * step)))
+      const point = clampPoint(view.toMap(left + arrow[0] * step, top + arrow[1] * step))
+      void tableMap.place(person.owner, point)
+      view.reveal(point, TOKEN_RADIUS_PX)
     } else if (event.key === 'Delete' && isMaster) void tableMap.remove(person.owner)
     else return
     event.preventDefault()
@@ -445,6 +448,9 @@
             onpointerup={releaseToken}
             onlostpointercapture={() => (drag = null)}
             onclick={(event) => clickToken(event, person, false)}
+            onfocus={(event) => {
+              if (event.currentTarget.matches(':focus-visible')) view.reveal({ x, y }, TOKEN_RADIUS_PX)
+            }}
             onkeydown={(event) => controlToken(event, person, { x, y })}
           />
         </div>
@@ -580,13 +586,15 @@
   .table-map {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .table-map-surface {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+
+    /* clip, not hidden: the browser would scroll a hidden one to a focused token, past the view */
+    overflow: clip;
     touch-action: none;
     user-select: none;
   }

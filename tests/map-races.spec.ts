@@ -254,6 +254,51 @@ for (const fails of [false, true])
     await expect.poll(() => state.places.length).toBe(1)
   })
 
+test('A move waits for the last of many quick ambush changes', async ({ asMaster: page }) => {
+  const { state } = await mockMap(page)
+  state.tokens = [npcToken()]
+  state.ambushes = [NPC_ID]
+  await openMap(page)
+  const gate = createGate()
+  state.gates.ambush = gate.opened
+  await token(page, NPC).click()
+  const toggle = page.getByTestId('map-token-ambush')
+  // Out (on its way), in, a move, out, in
+  await toggle.click()
+  await toggle.click()
+  await token(page, NPC).getByRole('button').focus()
+  await page.keyboard.press('ArrowRight')
+  await toggle.click()
+  await toggle.click()
+  expect(state.calls).toEqual(['ambush'])
+  gate.open()
+  await expect.poll(() => state.calls).toEqual(['ambush', 'ambush', 'place'])
+  expect(state.ambushes).toEqual([NPC_ID])
+})
+
+test('Tab to a token behind the edge moves the view, and clicks still land where they should', async ({
+  asPlayer: page,
+}) => {
+  const { state } = await mockMap(page)
+  state.tokens = [{ ...npcToken(0.95, 0.95), id: 'own', npc_id: null, profile_id: PLAYER_ID }]
+  await openMap(page)
+  for (let index = 0; index < 5; index += 1) await page.getByTestId('map-zoom-in').click()
+  await page.getByTestId('table-map-surface').focus()
+  await page.keyboard.press('Tab')
+  await expect(token(page, PLAYER).locator(':focus')).toHaveCount(1)
+  const surface = page.getByTestId('table-map-surface')
+  expect(await surface.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 0])
+  const map = (await surface.boundingBox())!
+  const box = (await token(page, PLAYER).boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(map.x)
+  expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width)
+  expect(box.y + box.height).toBeLessThanOrEqual(map.y + map.height)
+
+  await page.getByTestId('map-zoom-reset').click()
+  const picture = (await page.getByTestId('table-map-image').boundingBox())!
+  expect(picture.y + picture.height / 2).toBeCloseTo(map.y + map.height / 2, 0)
+})
+
 test('A token placed right after a map switch lands on the new map, the last of quick switches wins', async ({
   asMaster: page,
 }) => {

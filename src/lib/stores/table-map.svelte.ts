@@ -45,6 +45,9 @@ let pendingMoves = $state.raw<Record<string, { map: OpenMap; owner: TokenOwner; 
 const moveQueues = new Map<string, Promise<void>>()
 let points = $state<PointedPlace[]>([])
 const pointTimers = new Set<ReturnType<typeof setTimeout>>()
+// The last point of each author on a map this participant has not opened yet: right after a map switch the point
+// comes sooner than the new map
+const earlyPoints = new Map<ProfileId, { point: PointedPlace; receivedAt: number }>()
 // Own points come back from the server: by then a newer one may be shown, or the time of this one is over
 const sentPointIds = new Set<string>()
 // One at a time, so that everybody sees the last one last
@@ -86,9 +89,11 @@ function hidePoint(id: string) {
 function receivePoint(payload: Record<string, unknown>) {
   const { point_id: id, map_id: mapId, profile_id: author, x, y } = payload
   if (typeof id !== 'string' || typeof mapId !== 'string' || typeof author !== 'string') return
-  if (typeof x !== 'number' || typeof y !== 'number' || mapId !== current?.mapId) return
-  if (sentPointIds.has(id)) return
-  showPoint({ id, mapId, profileId: author, x, y })
+  if (typeof x !== 'number' || typeof y !== 'number' || sentPointIds.has(id)) return
+  const point = { id, mapId, profileId: author, x, y }
+  earlyPoints.delete(author)
+  if (mapId === current?.mapId) showPoint(point)
+  else earlyPoints.set(author, { point, receivedAt: Date.now() })
 }
 
 export function initTableMap(currentProfileId: ProfileId) {
@@ -97,6 +102,7 @@ export function initTableMap(currentProfileId: ProfileId) {
   current = null
   rows = []
   points = []
+  earlyPoints.clear()
 
   const tokenReloader = createReloader(
     async () => {
@@ -111,9 +117,10 @@ export function initTableMap(currentProfileId: ProfileId) {
   reloader = tokenReloader
   const reload = () => void tokenReloader.reload()
 
-  // An ambush, a hidden map and an NPC taken off the table change what is visible without an event of the token
+  // An ambush, a hidden map and an NPC taken off the table change what is visible without an event of the token.
+  // All of them update the scene.
   let channel = supabase.channel(`questroom-map-tokens-${++channelCount}`)
-  for (const table of ['map_tokens', 'scenes', 'scene_npcs'] as const) {
+  for (const table of ['map_tokens', 'scenes'] as const) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, reload)
   }
   let pointChannel: ReturnType<typeof supabase.channel> | undefined
@@ -157,6 +164,11 @@ export function syncTableMap(sceneId: string | null, mapId: string | null) {
   current = next
   rows = []
   points = []
+  for (const [author, { point, receivedAt }] of earlyPoints) {
+    if (point.mapId !== next?.mapId) continue
+    earlyPoints.delete(author)
+    if (Date.now() - receivedAt < POINT_VISIBLE_MS) showPoint(point)
+  }
   void reloader.reload()
 }
 
