@@ -1,6 +1,7 @@
 <script lang="ts">
   // Texts wait for «Сохранить»; the background and the maps are saved at once (docs/materials.md, section 6)
   import { untrack } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
   import {
     addLocationMap,
     deleteLocationMap,
@@ -60,26 +61,38 @@
   let draft = $state({ ...start })
   let titleMissing = $state(false)
   let saving = $state(false)
-  let imageBusy = $state(false)
+  let backgroundBusy = $state(false)
+  let backgroundError = $state('')
+  // Changes of maps that wait or run. A label saved on blur must not disable the button that is being pressed:
+  // the press goes into the queue.
+  let mapChanges = $state(0)
+  let mapsLocked = $state(false)
   let error = $state('')
   let justSaved = $state(false)
   let mapError = $state('')
+  // Map labels that are being typed or were not saved, by map: a reread of the maps must not wipe them
+  const editedLabels = new SvelteMap<string, string>()
   // The map whose disabled bin was pressed
   let explainedMapId = $state<string | null>(null)
   let titleField = $state<HTMLElement>()
 
-  const isDirty = $derived(
+  const areTextsDirty = $derived(
     draft.title !== saved.title || draft.description !== saved.description || draft.notes !== saved.notes,
   )
   const maps = $derived(location?.maps ?? [])
+  const mapsWithEditedLabel = $derived(maps.filter((map) => editedLabels.has(map.id)))
   const activeScene = $derived(scenes.find((scene) => scene.status === 'active' && scene.location_id === id))
 
   $effect(() =>
     guard.watch({
-      isBusy: () => saving || imageBusy,
-      isDirty: () => isDirty,
-      save: saveTexts,
-      discard: () => (draft = { ...saved }),
+      isBusy: () => saving || backgroundBusy || mapChanges > 0,
+      isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0,
+      hasFailed: () => !!error || !!mapError || !!backgroundError,
+      save: async () => {
+        for (const map of mapsWithEditedLabel) if (!(await saveMapLabel(map))) return false
+        return !areTextsDirty || saveTexts()
+      },
+      discard: discardEdits,
     }),
   )
 
@@ -91,6 +104,13 @@
       : ''
   }
 
+  function discardEdits() {
+    draft = { ...saved }
+    editedLabels.clear()
+  }
+
+  const storedLabel = (map: LocationMap) => location?.maps.find((item) => item.id === map.id)?.label ?? map.label
+
   async function saveTexts(): Promise<boolean> {
     if (saving) return false
     justSaved = false
@@ -101,11 +121,13 @@
       return false
     }
     saving = true
-    const texts = { ...draft, title: draft.title.trim() }
+    const sentTitle = draft.title
+    const texts = { ...draft, title: sentTitle.trim() }
     try {
       const savedId = await saveLocation(supabase, id, texts)
       saved = texts
-      draft = { ...texts }
+      // Whatever has been typed since then stays and is still unsaved
+      if (draft.title === sentTitle) draft.title = texts.title
       if (!id) {
         id = savedId
         oncreated(savedId)
@@ -131,24 +153,33 @@
 
   // Changes of maps go one at a time; the list is read again after each, also after a failed one
   let mapQueue = Promise.resolve()
-  function changeMaps(change: () => Promise<unknown>) {
-    mapError = ''
+  // `settle` runs after the reread, while the form still counts as busy: leaving that waits must see its result
+  async function changeMaps(
+    change: () => Promise<unknown>,
+    { lock = true, settle = () => {} }: { lock?: boolean; settle?: () => void } = {},
+  ): Promise<boolean> {
     explainedMapId = null
+    mapChanges += 1
+    if (lock) mapsLocked = true
+    let done = false
     mapQueue = mapQueue.then(async () => {
-      imageBusy = true
       try {
         await change()
+        done = true
       } catch (cause) {
         mapError = describeError(cause)
-      } finally {
-        await reload()
-        imageBusy = false
       }
+      await reload()
     })
-    return mapQueue
+    await mapQueue
+    if (done) settle()
+    mapChanges -= 1
+    if (!mapChanges) mapsLocked = false
+    return done
   }
 
   function uploadMaps(files: File[]) {
+    mapError = ''
     void changeMaps(async () => {
       for (const file of files) {
         const known = location?.maps ?? []
@@ -159,18 +190,31 @@
   }
 
   function moveMap(map: LocationMap, direction: -1 | 1) {
+    mapError = ''
     void changeMaps(async () => {
       for (const changed of reorderMaps(location?.maps ?? [], map.id, direction))
         await updateLocationMap(supabase, changed.id, { sort_order: changed.sort_order })
     })
   }
 
-  async function saveMapLabel(map: LocationMap, input: HTMLInputElement) {
-    const label = input.value.trim()
-    if (label && label !== map.label) await changeMaps(() => updateLocationMap(supabase, map.id, { label }))
-    else if (!label) mapError = 'Подпись карты не может быть пустой.'
-    // A refused or trimmed label leaves the stored value as it was, so Svelte would not reset the field
-    if (document.activeElement !== input) input.value = location?.maps.find((item) => item.id === map.id)?.label ?? ''
+  // Resolves to false when the label is still not saved: the text stays in the field
+  async function saveMapLabel(map: LocationMap): Promise<boolean> {
+    const typed = editedLabels.get(map.id)
+    if (typed === undefined) return true
+    mapError = ''
+    const label = typed.trim()
+    if (label && label !== storedLabel(map)) {
+      return changeMaps(() => updateLocationMap(supabase, map.id, { label }), {
+        lock: false,
+        settle: () => {
+          // Not when the field was typed in again while the first text was being saved
+          if (editedLabels.get(map.id) === typed) editedLabels.delete(map.id)
+        },
+      })
+    }
+    if (!label) mapError = 'Подпись карты не может быть пустой.'
+    editedLabels.delete(map.id)
+    return true
   }
 
   function deleteMap(map: LocationMap) {
@@ -178,6 +222,7 @@
       explainedMapId = map.id
       return
     }
+    mapError = ''
     void changeMaps(async () => {
       await deleteLocationMap(supabase, map.id)
       if (!(await removeOldAsset(supabase, 'location-maps', map.storage_path))) mapError = OLD_FILE_WARNING
@@ -234,7 +279,8 @@
         hasImage={location.backgroundPath !== null}
         url={assets.url('location-backgrounds', location.backgroundPath)}
         disabled={saving}
-        bind:busy={imageBusy}
+        bind:busy={backgroundBusy}
+        bind:error={backgroundError}
         onreplace={async (file) => {
           const isClean = await replaceLocationBackground(supabase, location.id, location.backgroundPath, file)
           await reload()
@@ -268,7 +314,7 @@
               size="small"
               aria-label="Подпись карты {index + 1}"
               data-testid="materials-map-label"
-              value={map.label}
+              bind:value={() => editedLabels.get(map.id) ?? map.label, (text) => editedLabels.set(map.id, text)}
               disabled={!!activeScene}
               onkeydown={(event) => {
                 // Enter saves this label, not the whole form
@@ -276,29 +322,32 @@
                 event.preventDefault()
                 event.currentTarget.blur()
               }}
-              onblur={(event) => void saveMapLabel(map, event.currentTarget)}
+              onblur={() => void saveMapLabel(map)}
             />
             <div class="materials-form-map-actions">
               <IconButton
                 icon="up"
                 label="Выше: {map.label}"
                 data-testid="materials-map-up"
-                disabled={!!activeScene || imageBusy || index === 0}
+                disabled={!!activeScene || mapsLocked || index === 0}
                 onclick={() => moveMap(map, -1)}
               />
               <IconButton
                 icon="down"
                 label="Ниже: {map.label}"
                 data-testid="materials-map-down"
-                disabled={!!activeScene || imageBusy || index === maps.length - 1}
+                disabled={!!activeScene || mapsLocked || index === maps.length - 1}
                 onclick={() => moveMap(map, 1)}
               />
               <IconButton
                 icon={map.is_open_to_players ? 'eye' : 'eye-off'}
                 label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
                 data-testid="materials-map-access"
-                disabled={imageBusy}
-                onclick={() => void changeMaps(() => setLocationMapOpen(supabase, map.id, !map.is_open_to_players))}
+                disabled={mapsLocked}
+                onclick={() => {
+                  mapError = ''
+                  void changeMaps(() => setLocationMapOpen(supabase, map.id, !map.is_open_to_players))
+                }}
               />
               <IconButton
                 icon="trash"
@@ -307,7 +356,7 @@
                 title={blockedReason || 'Удалить карту'}
                 data-testid="materials-map-delete"
                 aria-disabled={!!blockedReason}
-                disabled={imageBusy}
+                disabled={mapsLocked}
                 onclick={() => deleteMap(map)}
               />
             </div>
@@ -324,7 +373,7 @@
           label="Загрузить карту"
           hint="новая карта скрыта от игроков"
           testId="materials-map-upload"
-          busy={imageBusy}
+          busy={mapsLocked}
           onFiles={uploadMaps}
           onRejected={(message) => (mapError = message)}
         />
@@ -349,7 +398,7 @@
   <footer class="materials-foot">
     {#if error}
       <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">{error}</StatusMessage>
-    {:else if justSaved && !isDirty}
+    {:else if justSaved && !areTextsDirty}
       <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
         Сохранено. Теперь можно добавить фон и карты.
       </StatusMessage>
@@ -359,7 +408,7 @@
         data-testid="materials-cancel"
         disabled={saving}
         onclick={() => {
-          draft = { ...saved }
+          discardEdits()
           onclose()
         }}
       >

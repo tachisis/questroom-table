@@ -148,15 +148,18 @@
     />
   {/key}
 {:else if viewed}
-  <MaterialsLocationView
-    location={viewed}
-    {isMaster}
-    {assets}
-    reload={feed.reload}
-    onzoom={(key) => (zoomed = key)}
-    onedit={() => openPanel({ mode: 'form', id: viewed.id })}
-    onclose={() => openPanel(null)}
-  />
+  <!-- Errors and the armed «Точно убрать?» belong to one location -->
+  {#key viewed.id}
+    <MaterialsLocationView
+      location={viewed}
+      {isMaster}
+      {assets}
+      reload={feed.reload}
+      onzoom={(key) => (zoomed = key)}
+      onedit={() => openPanel({ mode: 'form', id: viewed.id })}
+      onclose={() => openPanel(null)}
+    />
+  {/key}
 {/if}
 
 {#if viewerOpen && zoomed !== null && current}

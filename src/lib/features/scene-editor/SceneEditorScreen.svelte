@@ -163,6 +163,8 @@
   let copyNotice = $state<{ sceneId: string; text: string } | null>(null)
   let copyError = $state('')
   let copyLocationId = $state('')
+  // The request that creates a copy: leaving waits for it, or its photos would never be copied
+  let copyRequest: Promise<void> | null = null
   // Leaving a copy whose photos are not all there waits for an answer
   let copyLeave = $state.raw<(() => void) | null>(null)
   // Caption, visibility, map label and order saves run one after another without locking the editor
@@ -573,7 +575,13 @@
   onMount(() => {
     const stopTableState = initTableState()
     void reloadData()
-    router.setBeforeLeaveGuard((proceed) => {
+    const guardLeave = (proceed: () => void): boolean => {
+      if (copyRequest) {
+        void copyRequest.then(() => {
+          if (!isDestroyed && guardLeave(proceed)) proceed()
+        })
+        return false
+      }
       if (photoCopy.isUnfinished) {
         copyLeave = () => {
           if (hasUnsavedWork) pendingAction = { type: 'leave', proceed }
@@ -589,7 +597,8 @@
       clearAutosaveTimer()
       pendingAction = { type: 'leave', proceed }
       return false
-    })
+    }
+    router.setBeforeLeaveGuard(guardLeave)
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!hasUnsavedWork && !metadataSavesPending && !photoCopy.isUnfinished) return
       event.preventDefault()
@@ -1190,6 +1199,7 @@
   async function requestSwitch(action: PendingAction) {
     // A caption saved on blur goes first, so the switch does not ask about it
     await metadataQueue
+    await copyRequest
     if (imageUploadBusy) {
       imageUploadError = 'Дождись завершения загрузки изображения.'
       return
@@ -1544,13 +1554,17 @@
     upsertPhotoInData(photo)
   }
 
-  async function copySelectedScene() {
+  function copySelectedScene() {
     const source = selectedScene
-    if (!source || source.status === 'active' || saving || imageUploadBusy || photoCopy.running) return
+    if (!source || source.status === 'active' || saving || imageUploadBusy || photoCopy.running || copyRequest) return
     if (photoCopy.isUnfinished) {
-      copyLeave = () => void copySelectedScene()
+      copyLeave = copySelectedScene
       return
     }
+    copyRequest = createCopy(source).finally(() => (copyRequest = null))
+  }
+
+  async function createCopy(source: SceneEditorScene) {
     copyError = ''
     if (isDirty && !(await saveChanges())) {
       copyError = 'Копия не создана: сначала нужно сохранить правки.'
@@ -1562,7 +1576,13 @@
     try {
       const copy = await copySceneEditorScene(supabase, source.id, source.location_id ? undefined : copyLocationId)
       await reloadData({ preserveForm: true })
-      photoCopy.abandon()
+      void photoCopy.start(copy.sceneId, photos, photoCopied)
+      saving = false
+      // Typed while the copy was being created: it belongs to the source
+      if (isDirty && !(await saveChanges())) {
+        copyError = 'Копия создана, она в списке готовых сцен. Правки этой сцены не сохранились.'
+        return
+      }
       applySelectTab('scenes')
       applySelectEntry(copy.sceneId)
       saveStatus = 'Копия создана'
@@ -1572,7 +1592,6 @@
       ]
       if (missing.length)
         copyNotice = { sceneId: copy.sceneId, text: `Удалены и не попали в копию: ${missing.join(', ')}.` }
-      void photoCopy.start(copy.sceneId, photos, photoCopied)
     } catch (error) {
       console.error(error)
       copyError = getErrorMessage(error)

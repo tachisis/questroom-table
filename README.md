@@ -40,7 +40,9 @@ npx supabase db push --remote              # применить их по пор
 
 `20261223000100_roll_labels.sql` (подписи, запросы и скрытые броски) применяется до деплоя. Проверка прав — [supabase/tests/rolls.sql](supabase/tests/rolls.sql), тоже в откатываемой транзакции.
 
-`20261223000200_map_tokens.sql` (фишки, засада и указатель на карте) применяется до деплоя, прежняя версия сайта с ней работает. Проверка прав — [supabase/tests/map.sql](supabase/tests/map.sql), тоже в откатываемой транзакции.
+`20261223000200_map_tokens.sql` (фишки, засада и указатель на карте) применяется до деплоя, прежняя версия сайта с ней работает. Проверка прав — [supabase/tests/map.sql](supabase/tests/map.sql), тоже в откатываемой транзакции. `20261223000210_scene_npcs_signal.sql` — тоже до деплоя, а `20261223000220_scene_npcs_unpublish.sql` — **после** него; открытые вкладки потом нужно перезагрузить.
+
+Если часть новых миграций идёт только после деплоя, `db push` не подходит: он применит все сразу. Выполни нужный файл целиком в SQL Editor, отметь его `npx supabase migration repair --remote --status applied 20261223000210`, а `db push` запусти уже после деплоя.
 
 `20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql).
 
@@ -79,7 +81,8 @@ npx supabase db push --remote              # применить их по пор
 | --- | --- |
 | `npm run dev` | дев-сервер с рабочим Supabase из `.env` |
 | `npm run dev:test` | дев-сервер с тестовым Supabase из `.env.test.local` |
-| `npm test` | Playwright-тесты (сами поднимают `dev:test` на порту 5174) |
+| `npm run test:local` | Playwright-тесты на временной локальной базе в Docker, см. «Тесты» |
+| `npm test` | Playwright-тесты на `questroom-test` (сами поднимают `dev:test` на порту 5174) |
 | `npm run build` | сборка в `dist/` |
 | `npm run preview` | посмотреть собранный `dist/` |
 | `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
@@ -105,7 +108,26 @@ npm run gen:types
 
 ## Тесты
 
-Тесты ходят в **тестовый** Supabase-проект, а прод не трогают.
+Рабочую базу тесты не трогают. Обычный способ — временная локальная база.
+
+### На локальной базе
+
+Нужен запущенный Docker (на Mac — Docker Desktop). Ключи, пароли и файлы `.env` не нужны.
+
+```sh
+npx playwright install chromium                       # один раз поставить браузер
+npm run test:local                                    # все тесты
+npm run test:local -- tests/phone.spec.ts             # только выбранные файлы, можно несколько
+npm run test:local -- tests/phone.spec.ts -g "часть названия теста"
+```
+
+Команда запускает в Docker пустой Supabase, применяет все миграции из текущей ветки, заводит по пользователю на каждый профиль и запускает тесты, а после них удаляет базу. Ctrl+C тоже удаляет её. Первый запуск дольше: скачиваются образы Supabase. На `questroom-test` и на прод она не ходит, даже если их адреса заданы в `.env.test.local` или в переменных окружения.
+
+- Всё после `--` передаётся Playwright. С любыми параметрами тесты идут по одному, а тесты стола не тянут за собой остальные.
+- Миграцию проверяйте здесь до `questroom-test`. Проверку на `questroom-test` это не заменяет: у настоящего проекта могут отличаться права и настройки.
+- Одновременно на компьютере идёт один такой прогон. База занимает порты 54421 и 54422, сайт — 5174.
+
+### На questroom-test
 
 1. Создать `.env.test.local` с ключами `questroom-test` и паролями его пользователей. Файл игнорируется через `*.local`:
 
@@ -246,6 +268,7 @@ supabase/
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 scripts/backup.ts        копия рабочей базы и файлов вне репозитория
+scripts/test-local.ts    тесты на временной локальной базе
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
 tests/                   Playwright: вход, Presence, запуск сцены, телефон и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)

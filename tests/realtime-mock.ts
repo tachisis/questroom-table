@@ -3,7 +3,7 @@ import type { Page, WebSocketRoute } from '@playwright/test'
 // Realtime for one page: every channel joins at once, and the test sends table events itself.
 // Call it before the page opens. Requests to the tables are mocked separately.
 export async function mockRealtime(page: Page) {
-  const emitters: ((table: string, record: Record<string, unknown>) => void)[] = []
+  const emitters: ((table: string, record: Record<string, unknown>, type: string) => void)[] = []
 
   function serve(socket: WebSocketRoute) {
     socket.onMessage((raw) => {
@@ -28,7 +28,7 @@ export async function mockRealtime(page: Page) {
         (item: object, index: number) => ({ ...item, id: index + 1 }),
       )
       push('phx_reply', { status: 'ok', response: { postgres_changes: bindings } }, ref)
-      emitters.push((table, record) => {
+      emitters.push((table, record, type) => {
         const ids = bindings.filter((binding) => binding.table === table).map(({ id }) => id)
         if (!ids.length) return
         push('postgres_changes', {
@@ -36,7 +36,7 @@ export async function mockRealtime(page: Page) {
           data: {
             schema: 'public',
             table,
-            type: 'INSERT',
+            type,
             commit_timestamp: new Date().toISOString(),
             columns: [],
             record,
@@ -50,7 +50,10 @@ export async function mockRealtime(page: Page) {
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, serve)
   return {
     insert(table: string, record: Record<string, unknown>) {
-      for (const emit of emitters) emit(table, record)
+      for (const emit of emitters) emit(table, record, 'INSERT')
+    },
+    update(table: string, record: Record<string, unknown>) {
+      for (const emit of emitters) emit(table, record, 'UPDATE')
     },
   }
 }

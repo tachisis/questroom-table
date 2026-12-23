@@ -1,0 +1,243 @@
+import type { Page } from '@playwright/test'
+import { test, expect } from './fixtures.ts'
+import { mockRealtime } from './realtime-mock.ts'
+
+// «Материалы» when the network is slow, the clicks are quick or the cards are many (docs/materials.md, docs/world-and-rules.md)
+
+const at = '2026-12-23T12:00:00.000Z'
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"/>'
+
+// Answers wait until the test lets them go
+function createGate() {
+  let open = () => {}
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  return { open, opened }
+}
+
+// Two locations with three maps each and two articles, in memory. A write waits for its gate before it changes anything.
+async function mockMaterials(page: Page) {
+  const createMap = (location: number, map: number) => ({
+    id: `map-${location}-${map}`,
+    location_id: `location-${location}`,
+    label: `Карта ${map}`,
+    storage_path: `map-${location}-${map}.svg`,
+    sort_order: map - 1,
+    is_open_to_players: false,
+    created_at: at,
+  })
+  const state = {
+    locations: [1, 2].map((number) => ({
+      location_id: `location-${number}`,
+      description: '',
+      background_path: null,
+      is_in_materials: true,
+      is_open_to_players: false,
+      updated_at: at,
+      locations: {
+        title: `Локация ${number}`,
+        location_maps: [1, 2, 3].map((map) => createMap(number, map)),
+        location_master_notes: null,
+      },
+    })),
+    articles: [1, 2].map((number) => ({
+      id: `article-${number}`,
+      title: `Статья ${number}`,
+      body: 'Текст',
+      image_path: null,
+      is_open_to_players: false,
+      created_at: at,
+      updated_at: at,
+    })),
+    calls: [] as string[],
+    // How long a read takes, in turn; then at once
+    readDelays: [] as number[],
+    failLabels: false,
+    gates: {} as Record<string, Promise<void> | undefined>,
+  }
+  const realtime = await mockRealtime(page)
+  const pass = async (name: string) => {
+    state.calls.push(name)
+    await state.gates[name]
+  }
+  await page.route(/\/rest\/v1\/scenes\?/, (route) => route.fulfill({ json: [] }))
+  await page.route(/\/storage\/v1\/object\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: PICTURE }))
+  await page.route(/\/rest\/v1\/location_materials\?/, async (route) => {
+    const json = structuredClone(state.locations)
+    await new Promise((resolve) => setTimeout(resolve, state.readDelays.shift() ?? 0))
+    await route.fulfill({ json })
+  })
+  await page.route(/\/rest\/v1\/location_maps\?/, async (route) => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace('eq.', '')
+    const changes = route.request().postDataJSON()
+    await pass('label' in changes ? 'label' : 'order')
+    if ('label' in changes && state.failLabels) return route.fulfill({ status: 400, json: { message: 'Refused' } })
+    const map = state.locations.flatMap((row) => row.locations.location_maps).find((item) => item.id === id)!
+    Object.assign(map, changes)
+    await route.fulfill({ json: map })
+  })
+  await page.route('**/rest/v1/rpc/set_location_map_access', async (route) => {
+    const { p_map_id: id, p_is_open: isOpen } = route.request().postDataJSON()
+    await pass('access')
+    const map = state.locations.flatMap((row) => row.locations.location_maps).find((item) => item.id === id)!
+    map.is_open_to_players = isOpen
+    await route.fulfill({ status: 204 })
+  })
+  await page.route('**/rest/v1/rpc/save_location', async (route) => {
+    const { p_id: id, p_title: title, p_description: description } = route.request().postDataJSON()
+    await pass('texts')
+    const row = state.locations.find((item) => item.location_id === id)!
+    row.description = description
+    row.locations.title = title
+    await route.fulfill({ json: id })
+  })
+  await page.route(/\/rest\/v1\/world_articles\?/, async (route) => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace('eq.', '')
+    if (route.request().method() === 'GET') return route.fulfill({ json: state.articles })
+    if (route.request().method() === 'DELETE') {
+      await pass('delete')
+      state.articles = state.articles.filter((article) => article.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    await pass('texts')
+    const article = state.articles.find((item) => item.id === id)!
+    Object.assign(article, route.request().postDataJSON())
+    await route.fulfill({ json: { id } })
+  })
+  return { state, realtime }
+}
+
+const card = (page: Page, index: number) => page.getByTestId('materials-card').nth(index)
+
+async function editLocation(page: Page) {
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  await page.getByTestId('materials-edit').click()
+  await expect(page.getByTestId('materials-map-label')).toHaveCount(3)
+}
+
+test('Many cards scroll and keep their shape', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.locations = Array.from({ length: 30 }, (_, index) => ({
+    ...structuredClone(state.locations[0]),
+    location_id: `location-${index + 1}`,
+  }))
+  await page.goto('./#/materials')
+  await expect(card(page, 29)).toBeAttached()
+  const { width, height } = (await card(page, 0).boundingBox())!
+  expect(width / height).toBeCloseTo(1.5, 1)
+})
+
+test('Text typed while a location is being saved stays in the form', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await editLocation(page)
+  const gate = createGate()
+  state.gates.texts = gate.opened
+  await page.getByTestId('materials-description-input').fill('Начало')
+  await page.getByTestId('materials-save').click()
+  await expect.poll(() => state.calls).toEqual(['texts'])
+  await page.getByTestId('materials-description-input').fill('Начало и конец')
+  gate.open()
+  await page.getByTestId('materials-leave-save').click()
+  await expect(page.getByTestId('materials-form')).toHaveCount(0)
+  expect(state.locations[0].description).toBe('Начало и конец')
+})
+
+test('Text typed while an article is being saved stays in the form', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await page.goto('./#/materials')
+  await page.getByTestId('materials-tab-world').click()
+  await card(page, 0).click()
+  await page.getByTestId('materials-edit').click()
+  const gate = createGate()
+  state.gates.texts = gate.opened
+  await page.getByTestId('materials-body-input').fill('Начало')
+  await page.getByTestId('materials-save').click()
+  await expect.poll(() => state.calls).toEqual(['texts'])
+  await page.getByTestId('materials-body-input').fill('Начало и конец')
+  gate.open()
+  await page.getByTestId('materials-leave-stay').click()
+  await expect(page.getByTestId('materials-body-input')).toHaveValue('Начало и конец')
+})
+
+test('The question of one article does not delete another one', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await page.goto('./#/materials')
+  await page.getByTestId('materials-tab-world').click()
+  await card(page, 0).click()
+  await page.getByTestId('materials-article-delete').click()
+  await expect(page.getByTestId('materials-article-delete')).toHaveAttribute('data-confirm', 'true')
+  await card(page, 1).click()
+  await expect(page.getByTestId('materials-article-delete')).toHaveAttribute('data-confirm', 'false')
+  expect(state.calls).toEqual([])
+})
+
+test('A press right after a map label is typed is not lost', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await editLocation(page)
+  const gate = createGate()
+  state.gates.label = gate.opened
+  await page.getByTestId('materials-map-label').first().fill('Вход')
+  await page.getByTestId('materials-map-access').first().click()
+  expect(state.calls).toEqual(['label'])
+  gate.open()
+  await expect(page.getByTestId('materials-form-map').first()).toHaveAttribute('data-open', 'true')
+  expect(state.locations[0].locations.location_maps[0]).toMatchObject({ label: 'Вход', is_open_to_players: true })
+})
+
+test('A map label that is being typed survives a reread', async ({ asMaster: page }) => {
+  const { state, realtime } = await mockMaterials(page)
+  await editLocation(page)
+  const label = page.getByTestId('materials-map-label')
+  await label.first().fill('Вхо')
+  state.locations[0].locations.location_maps[1].label = 'Подвал'
+  realtime.update('materials_refresh', { id: 1, revision: crypto.randomUUID() })
+  await expect(label.nth(1)).toHaveValue('Подвал')
+  await expect(label.first()).toHaveValue('Вхо')
+})
+
+test('Leaving waits for a map label and stays if it was not saved', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.failLabels = true
+  await editLocation(page)
+  let gate = createGate()
+  state.gates.label = gate.opened
+  const label = page.getByTestId('materials-map-label').first()
+  await label.fill('Вход')
+  await page.getByTestId('header-table-link').click()
+  await expect(page.getByTestId('materials-form')).toBeVisible()
+  gate.open()
+  await expect(page.getByTestId('materials-map-error')).toBeVisible()
+  await expect(label).toHaveValue('Вход')
+
+  state.failLabels = false
+  gate = createGate()
+  state.gates.label = gate.opened
+  await label.focus()
+  await page.getByTestId('header-characters-link').click()
+  await expect(page.getByTestId('materials-form')).toBeVisible()
+  gate.open()
+  await expect(page.getByTestId('materials-screen')).toHaveCount(0)
+  expect(state.locations[0].locations.location_maps[0].label).toBe('Вход')
+})
+
+test('Quick moves of a map count from the new order even when a signal replaces the read', async ({
+  asMaster: page,
+}) => {
+  const { state, realtime } = await mockMaterials(page)
+  await editLocation(page)
+  state.readDelays = [600, 1200]
+  const down = page.getByTestId('materials-map-down')
+  await down.first().click()
+  await expect.poll(() => state.readDelays.length).toBe(1)
+  realtime.update('materials_refresh', { id: 1, revision: crypto.randomUUID() })
+  await expect(down.first()).toBeEnabled()
+  // The moved map is the second one now
+  await down.nth(1).click()
+  await expect
+    .poll(() =>
+      state.locations[0].locations.location_maps
+        .toSorted((a, b) => a.sort_order - b.sort_order)
+        .map((map) => map.label),
+    )
+    .toEqual(['Карта 2', 'Карта 3', 'Карта 1'])
+})

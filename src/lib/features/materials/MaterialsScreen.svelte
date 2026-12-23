@@ -22,6 +22,8 @@
   const guard = new LeaveGuard()
   const assets = new TableAssetUrls()
 
+  $effect(() => guard.resume())
+
   onMount(() => {
     router.setBeforeLeaveGuard(guard.allows)
     return () => {

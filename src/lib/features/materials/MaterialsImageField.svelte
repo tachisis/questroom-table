@@ -18,6 +18,7 @@
     // Another save of the form is running
     disabled: boolean
     busy: boolean
+    error?: string
     // file is null to remove the picture. Resolves to false when the old file was not removed from Storage.
     onreplace: (file: File | null) => Promise<boolean>
     onzoom: () => void
@@ -31,12 +32,12 @@
     url,
     disabled,
     busy = $bindable(),
+    error = $bindable(''),
     onreplace,
     onzoom,
   }: Props = $props()
 
   const LIMITS = { maxBytes: 71_680, maxDimension: 1700 }
-  let error = $state('')
   let input = $state<HTMLInputElement>()
 
   async function replaceImage(file: File | null) {
