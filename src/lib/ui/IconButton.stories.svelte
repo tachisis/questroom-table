@@ -23,6 +23,8 @@
 <Story name="Круглая, 44 px" args={{ size: 'large' }} />
 <Story name="Без рамки" args={{ icon: 'left', label: 'Назад', size: 'large', tone: 'plain' }} />
 <Story name="Удаление" args={{ icon: 'trash', label: 'Удалить', tone: 'danger' }} />
+<Story name="Переключатель включён" args={{ icon: 'eye', label: 'Скрыть от игроков', lit: true }} />
+<Story name="Переключатель выключен" args={{ icon: 'eye-off', label: 'Открыть игрокам', lit: false }} />
 <Story name="Главная" args={{ icon: 'send', label: 'Отправить', size: 'large', tone: 'primary' }} />
 <Story
   name="Главная, неактивна"

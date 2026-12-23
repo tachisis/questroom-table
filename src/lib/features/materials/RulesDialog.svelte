@@ -61,7 +61,6 @@
       errorTitle="Правила не загрузились"
       emptyTitle={isMaster ? 'Правил пока нет' : 'Мастер ещё не записал правила'}
       emptyText={isMaster ? 'Написать их можно в «Материалах», на вкладке «Правила».' : undefined}
-      placeholders={false}
       loaded={feed.data !== null}
       failed={feed.failed}
       empty={sections.length === 0}

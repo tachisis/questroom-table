@@ -1,12 +1,13 @@
 <script lang="ts">
-  // Multi-line field for notes, biography and secrets. Sizes: medium (72 px and up), tall (132 px and up)
+  // Multi-line field for notes, biography and secrets. Sizes: medium (72 px and up), tall (132 px and up),
+  // article (320 px and up, larger text for long reading),
   // fill, which takes the free height of a flex column and scrolls inside,
   // and message: a rounded line of a chat, 44 px, that grows with the text up to five lines.
   import type { HTMLTextareaAttributes } from 'svelte/elements'
 
   type Props = {
     value?: string | null
-    size?: 'medium' | 'tall' | 'fill' | 'message'
+    size?: 'medium' | 'tall' | 'article' | 'fill' | 'message'
     // The field itself, for focus
     element?: HTMLTextAreaElement
   } & Omit<HTMLTextareaAttributes, 'class' | 'value'>
@@ -71,6 +72,12 @@
     min-height: 132px;
   }
 
+  .text-area[data-size='article'] {
+    min-height: 320px;
+    padding: 16px;
+    font: 400 15px/1.6 var(--font-text);
+  }
+
   .text-area[data-size='fill'] {
     min-height: 0;
     flex: 1;
@@ -93,6 +100,7 @@
   /* Safari zooms the page in on a field with smaller text */
   @media (pointer: coarse) {
     .text-area,
+    .text-area[data-size='article'],
     .text-area[data-size='message'] {
       font-size: 16px;
     }

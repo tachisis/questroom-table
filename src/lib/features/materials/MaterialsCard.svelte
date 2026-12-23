@@ -1,27 +1,27 @@
 <script lang="ts">
   // Card of a location or an article: a picture, or the beginning of the text, with the title at the bottom
   import type { HTMLButtonAttributes } from 'svelte/elements'
-  import Icon from '../../ui/Icon.svelte'
+  import Icon, { type IconName } from '../../ui/Icon.svelte'
 
   type Props = {
     title: string
     url?: string | null
     // Shown when there is no picture
     excerpt?: string
-    selected?: boolean
+    // Shown when there is no text either
+    emptyIcon?: IconName
     // The master sees that players do not have it
     concealed?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'title'>
 
-  let { title, url = null, excerpt = '', selected = false, concealed = false, ...rest }: Props = $props()
+  let { title, url = null, excerpt = '', emptyIcon = 'place', concealed = false, ...rest }: Props = $props()
 </script>
 
 <button
   class="materials-card"
-  class:is-selected={selected}
+  class:has-excerpt={!url && !!excerpt}
   class:is-concealed={concealed}
   type="button"
-  aria-pressed={selected}
   {...rest}
 >
   {#if url}
@@ -29,7 +29,7 @@
   {:else if excerpt}
     <span class="materials-card-excerpt"><span>{excerpt}</span></span>
   {:else}
-    <span class="materials-card-empty"><Icon name="place" /></span>
+    <span class="materials-card-empty"><Icon name={emptyIcon} /></span>
   {/if}
   <span class="materials-card-title">{title}</span>
   {#if concealed}
@@ -75,14 +75,6 @@
     outline-offset: 3px;
   }
 
-  .materials-card.is-selected {
-    box-shadow: 0 0 18px color-mix(in srgb, var(--red-glow) 40%, transparent);
-  }
-
-  .materials-card.is-selected::after {
-    box-shadow: inset 0 0 0 2px var(--red);
-  }
-
   .materials-card-empty {
     position: absolute;
     inset: 0;
@@ -115,6 +107,28 @@
       -webkit-line-clamp: 5;
       line-clamp: 5;
       white-space: pre-line;
+    }
+  }
+
+  /* The text ends above the title instead of going under it */
+  .materials-card.has-excerpt {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface-tile);
+
+    .materials-card-excerpt {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: none;
+      mask-image: linear-gradient(var(--bg) calc(100% - 8px), transparent);
+    }
+
+    .materials-card-title {
+      position: relative;
+      padding-top: 12px;
+      background: none;
+      box-shadow: inset 0 1px 0 var(--line);
     }
   }
 
@@ -164,11 +178,11 @@
   }
 
   @media (hover: hover) {
-    .materials-card:hover:not(.is-selected) {
+    .materials-card:hover {
       box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
     }
 
-    .materials-card:hover:not(.is-selected)::after {
+    .materials-card:hover::after {
       box-shadow: inset 0 0 0 1px var(--cyan);
     }
   }
