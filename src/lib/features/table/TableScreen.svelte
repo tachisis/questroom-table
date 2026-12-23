@@ -17,6 +17,7 @@
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
   import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
+  import TableNpcStrip from './TableNpcStrip.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
   import TableRollsPane, { type Throw } from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
@@ -43,6 +44,7 @@
   let endConfirm = $state(false)
   let ending = $state(false)
   let uploading = $state(false)
+  let showingPhoto = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
 
   // The init functions read store state on their first reload: untracked, so a store change does not re-run
@@ -103,6 +105,27 @@
     }
     if (openPhotoId && data && !openPhoto) openPhotoId = null
   })
+
+  // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
+  // or look at another one. A table opened later joins the showing.
+  let seenShowing: { key: string; photoId: string | null } | null = null
+  $effect(() => {
+    const scene = data?.scene
+    if (!scene) return
+    const photoId = scene.shown_photo_id
+    const key = photoId ? `${photoId}:${scene.shown_photo_at}` : ''
+    if (key === (seenShowing?.key ?? '')) return
+    const previousId = seenShowing?.photoId ?? null
+    seenShowing = { key, photoId }
+    if (photoId) openPhotoId = photoId
+    else if (untrack(() => openPhotoId) === previousId) openPhotoId = null
+  })
+
+  async function showPhotoToEveryone(photoId: string | null) {
+    showingPhoto = true
+    await gameTable.showPhoto(photoId)
+    showingPhoto = false
+  }
 
   function togglePhoto(photoId: string) {
     openPhotoId = openPhotoId === photoId ? null : photoId
@@ -235,6 +258,7 @@
       {:else if openPhoto}
         <div
           class="table-view is-photo"
+          class:is-master={isMaster}
           role="dialog"
           aria-label="Фото сцены: {openPhoto.caption}"
           data-testid="photo-viewer"
@@ -248,6 +272,19 @@
             </em>
           </div>
           <div class="table-view-close">
+            {#if isMaster}
+              {@const shown = data?.scene.shown_photo_id === openPhoto.id}
+              <SecondaryButton
+                aria-pressed={shown}
+                disabled={showingPhoto}
+                data-testid="photo-show-everyone"
+                data-shown={shown}
+                onclick={() => void showPhotoToEveryone(shown ? null : openPhoto.id)}
+              >
+                <Icon name="screen" />
+                {shown ? 'Убрать у всех' : 'Показать всем'}
+              </SecondaryButton>
+            {/if}
             <IconButton icon="close" label="Закрыть фото" onclick={() => (openPhotoId = null)} />
           </div>
         </div>
@@ -290,15 +327,26 @@
     </div>
 
     {#if sceneActive && data}
-      <TablePhotoStrip
-        {photos}
-        {isMaster}
-        {openPhotoId}
-        {uploading}
-        {assets}
-        onopen={togglePhoto}
-        onaddphoto={(file) => void addPhoto(file)}
-      />
+      <div class="table-strips">
+        {#if gameTable.sceneNpcs.length}
+          <TableNpcStrip
+            npcs={gameTable.sceneNpcs}
+            {isMaster}
+            {assets}
+            onreveal={(npcId, revealed) => void gameTable.setNpcRevealed(npcId, revealed)}
+          />
+        {/if}
+        <TablePhotoStrip
+          {photos}
+          {isMaster}
+          {openPhotoId}
+          shownPhotoId={data.scene.shown_photo_id}
+          {uploading}
+          {assets}
+          onopen={togglePhoto}
+          onaddphoto={(file) => void addPhoto(file)}
+        />
+      </div>
     {/if}
 
     {#if isMaster && sceneActive && data && panelTab}
@@ -389,6 +437,12 @@
     transform: translateX(-50%);
   }
 
+  .table-strips {
+    flex: none;
+    display: flex;
+    gap: 16px;
+  }
+
   .table-stage {
     position: relative;
     min-height: 0;
@@ -475,9 +529,18 @@
     }
   }
 
+  /* room for «Показать всем» */
+  .table-view.is-photo.is-master {
+    .table-view-tag {
+      max-width: calc(100% - 240px);
+    }
+  }
+
   .table-view-close {
     position: absolute;
     top: 12px;
     right: 12px;
+    display: flex;
+    gap: 8px;
   }
 </style>

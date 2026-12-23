@@ -95,6 +95,7 @@
 - ФИО (`Oswald 18`), кличка и род занятий. Нужно ФИО или кличка; без ФИО NPC везде показывается по кличке.
 - Начальные значения четырёх показателей: Сон, Голод, Физика, Менталка (шкала `1–10`, по умолчанию `10`).
 - Приватные заметки мастера об NPC.
+- Новый NPC скрыт от игроков, в строке использования стоит «скрыт от игроков». Открывают его в досье или на столе ([characters.md](characters.md), «Скрытые и открытые NPC»).
 - NPC из завершённой сцены правится как любой другой: история показывает его снимок на момент завершения. Удалить NPC можно, только когда он не стоит ни в одной готовой или активной сцене; из завершённых сцен его связь снимается при удалении, а при восстановлении такой сцены он не возвращается.
 
 ### 4. Вкладка «История»
@@ -213,12 +214,12 @@
 | --- | --- | --- |
 | `locations` | `id`, `title`, `created_at` | читают все; пишет мастер |
 | `location_maps` | `id`, `location_id`, `label`, `storage_path`, `sort_order` | мастер — все; игрок — только карту активной сцены |
-| `scenes` | `id`, `location_id`, `title`, `selected_map_id`, `map_hidden`, `scene_line_text`, `status`, `created_at`, `updated_at`, `completed_at` | мастер — все; игрок — только активную сцену |
+| `scenes` | `id`, `location_id`, `title`, `selected_map_id`, `map_hidden`, `scene_line_text`, `status`, `shown_photo_id`, `shown_photo_at`, `created_at`, `updated_at`, `completed_at` | мастер — все; игрок — только активную сцену |
 | `scene_master_notes` | `scene_id`, `content`, `updated_at` | только мастер |
 | `scene_history_snapshots` | `scene_id`, финальное состояние сцены и материалов, дата снимка | читает только мастер; снимок создаётся при завершении |
 | `scene_photos` | `id`, `scene_id`, `storage_path`, `caption`, `hidden`, `sort_order` | мастер — все; игрок — видимые фото активной сцены |
 | `scene_npcs` | `scene_id`, `npc_id` | мастер — все; игрок — NPC активной сцены |
-| `npcs` | `id`, `name`, `occupation`, `portrait_path`, `sleep`, `hunger`, `physical`, `mental` | мастер — все; игрок — NPC активной сцены |
+| `npcs` | `id`, `name`, `occupation`, `portrait_path`, `sleep`, `hunger`, `physical`, `mental`, `revealed` | только мастер; игрок получает NPC активной сцены функцией `list_scene_npcs`, имя — только открытых |
 | `npc_notes` | `npc_id`, `content`, `updated_at` | только мастер |
 | `table_state` | `id` (всегда 1), `active_scene_id`, `active_map_id`, `scene_line_text`, `updated_at` | читают все; клиент напрямую не пишет, состояние меняют функции БД и триггер синхронизации с активной сценой |
 

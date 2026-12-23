@@ -16,6 +16,7 @@ import {
   listRecentRolls,
   listRollRequests,
   listTableCharacters,
+  listRecentStatChanges,
   listTableNpcs,
   loadActiveScene,
   recordRoll,
@@ -28,14 +29,18 @@ import {
   saveSceneNotes,
   selectSceneMap,
   setCharacterStat,
+  setNpcRevealed,
   setNpcStat,
   setScenePhotoHidden,
+  showScenePhoto,
   startTableScene,
   type ActiveSceneData,
   type HiddenRoll,
   type ReadyScene,
   type RollLabel,
   type RollRequest,
+  type SceneNpc,
+  type StatChange,
   type StatKey,
   type TableCharacter,
   type TableNpc,
@@ -47,6 +52,7 @@ import { supabase } from '../supabase/client.ts'
 import { createReloader as createStoreReloader, type Reloader } from './reloader.ts'
 
 const ERROR_VISIBLE_MS = 6000
+const STAT_HIGHLIGHT_MS = 5000
 // supabase.removeChannel is async: a remount in the same tick would get the old, already subscribed channel back
 let channelCount = 0
 
@@ -69,6 +75,10 @@ let characterNotesLoaded = $state(false)
 let npcNotesLoaded = $state(false)
 let sceneNotes = $state<{ sceneId: string; content: string } | null>(null)
 let sceneNotesLoadFailed = $state(false)
+// Player only: the fresh changes of the own stats, and the ones that came while the table was open
+let statChanges = $state<StatChange[]>([])
+let highlightedStats = $state<StatKey[]>([])
+let statHighlightTimer: ReturnType<typeof setTimeout> | undefined
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
 let hiddenRolls = $state<HiddenRoll[]>([])
@@ -118,6 +128,7 @@ let reloaders = {
   characterNotes: noop,
   npcNotes: noop,
   sceneNotes: noop,
+  statChanges: noop,
   rolls: noop,
   hiddenRolls: noop,
   rollRequests: noop,
@@ -203,6 +214,9 @@ export function initGameTable(currentProfileId: ProfileId) {
   npcNotesLoaded = false
   sceneNotes = null
   sceneNotesLoadFailed = false
+  statChanges = []
+  highlightedStats = []
+  let statChangesLoaded = false
   rolls = []
   rollsLoaded = false
   hiddenRolls = []
@@ -221,7 +235,7 @@ export function initGameTable(currentProfileId: ProfileId) {
     scene: createReloader(
       async () => {
         const sceneId = activeSceneId
-        return { sceneId, data: sceneId ? await loadActiveScene(supabase, sceneId) : null }
+        return { sceneId, data: sceneId ? await loadActiveScene(supabase, sceneId, isMaster) : null }
       },
       ({ sceneId, data }) => {
         if (sceneId !== activeSceneId) return
@@ -229,10 +243,12 @@ export function initGameTable(currentProfileId: ProfileId) {
         sceneLoaded = true
       },
     ),
-    npcs: createReloader(
-      () => listTableNpcs(supabase),
-      (value) => (npcs = value),
-    ),
+    npcs: isMaster
+      ? createReloader(
+          () => listTableNpcs(supabase),
+          (value) => (npcs = value),
+        )
+      : noop,
     characters: createReloader(
       () => listTableCharacters(supabase),
       (value) => (characters = value),
@@ -266,6 +282,23 @@ export function initGameTable(currentProfileId: ProfileId) {
           () => (sceneNotesLoadFailed = true),
         )
       : noop,
+    statChanges: isMaster
+      ? noop
+      : createReloader(
+          () => listRecentStatChanges(supabase),
+          (value) => {
+            const known = new Set(statChanges.map((change) => change.id))
+            const fresh = value.filter((change) => !known.has(change.id)).map((change) => change.stat)
+            statChanges = value
+            // What happened before the table was opened is written under the stats, but not highlighted
+            if (statChangesLoaded && fresh.length) {
+              highlightedStats = [...new Set([...highlightedStats, ...fresh])]
+              clearTimeout(statHighlightTimer)
+              statHighlightTimer = setTimeout(() => (highlightedStats = []), STAT_HIGHLIGHT_MS)
+            }
+            statChangesLoaded = true
+          },
+        ),
     rolls: createReloader(() => listRecentRolls(supabase), applyRolls),
     hiddenRolls: isMaster
       ? createReloader(
@@ -327,6 +360,11 @@ export function initGameTable(currentProfileId: ProfileId) {
         void current.sceneNotes.reload()
       })
   }
+  if (!isMaster) {
+    channel = channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stat_changes' }, () => {
+      void current.statChanges.reload()
+    })
+  }
   // A channel joined before the socket has the session token is a guest's: it stays silent for good
   let stopped = false
   const subscribe = () => {
@@ -344,6 +382,7 @@ export function initGameTable(currentProfileId: ProfileId) {
     stopped = true
     for (const reloader of Object.values(current)) reloader.dispose()
     clearTimeout(errorTimer)
+    clearTimeout(statHighlightTimer)
     void supabase.removeChannel(channel)
   }
 }
@@ -360,8 +399,6 @@ export function syncActiveScene(sceneId: string | null) {
   }
   void reloaders.scene.reload()
   void reloaders.sceneNotes.reload()
-  // NPCs visible to a player depend on the active scene
-  void reloaders.npcs.reload()
 }
 
 export const gameTable = {
@@ -374,8 +411,31 @@ export const gameTable = {
   get npcs() {
     return npcs
   },
+  // Everyone's row of NPCs on the table: opened ones by name, then the unknown.
+  // The unknown go by id, so that the master and the players see the same order and it gives no name away
+  get sceneNpcs(): SceneNpc[] {
+    if (!sceneData) return []
+    const { npcIdsOnTable, playerNpcs } = sceneData
+    const rows = isMaster
+      ? npcs
+          .filter((npc) => npcIdsOnTable.includes(npc.id))
+          .map((npc) => ({ ...npc, name: npc.name.trim() || npc.alias.trim() }))
+      : [...playerNpcs]
+    return rows.sort(
+      (a, b) =>
+        Number(b.revealed) - Number(a.revealed) ||
+        (a.revealed ? a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' }) : 0) ||
+        a.id.localeCompare(b.id),
+    )
+  },
   get characters() {
     return characters
+  },
+  get statChanges() {
+    return statChanges
+  },
+  get highlightedStats() {
+    return highlightedStats
   },
   // Newest first; for the master together with their hidden rolls
   get rollLog() {
@@ -430,7 +490,8 @@ export const gameTable = {
     return row ? row[stat] : 10
   },
 
-  async setStat(target: StatTarget, stat: StatKey, value: number) {
+  // reason: the master's words for the player, only for a player's card
+  async setStat(target: StatTarget, stat: StatKey, value: number, reason = '') {
     const clamped = Math.min(10, Math.max(1, value))
     const key = statKey(target, stat)
     pendingStats[key] = clamped
@@ -445,7 +506,7 @@ export const gameTable = {
         // The saved value goes into the row at once: a newer re-read can supersede the one below, and the old
         // value would show until it arrives
         if (target.kind === 'character') {
-          await setCharacterStat(supabase, target.profileId, stat, clamped)
+          await setCharacterStat(supabase, target.profileId, stat, clamped, reason)
           characters = characters.map((row) =>
             row.profile_id === target.profileId ? { ...row, [stat]: clamped } : row,
           )
@@ -462,13 +523,13 @@ export const gameTable = {
     if (isLatest()) statQueues.delete(key)
   },
 
-  async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1): Promise<boolean> {
+  async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1, reason: string): Promise<boolean> {
     characters = characters.map((character) =>
       profileIds.includes(character.profile_id)
         ? { ...character, [stat]: Math.min(10, Math.max(1, character[stat] + delta)) }
         : character,
     )
-    return write(() => adjustPlayerStat(supabase, profileIds, stat, delta), reloaders.characters)
+    return write(() => adjustPlayerStat(supabase, profileIds, stat, delta, reason), reloaders.characters)
   },
 
   async saveCharacterNotes(id: string, content: string) {
@@ -549,6 +610,15 @@ export const gameTable = {
       photos: data.photos.map((photo) => (photo.id === photoId ? { ...photo, hidden } : photo)),
     }
     await write(() => setScenePhotoHidden(supabase, photoId, hidden), reloaders.scene)
+  },
+
+  async setNpcRevealed(npcId: string, revealed: boolean) {
+    npcs = npcs.map((npc) => (npc.id === npcId ? { ...npc, revealed } : npc))
+    await write(() => setNpcRevealed(supabase, npcId, revealed), reloaders.npcs)
+  },
+
+  async showPhoto(photoId: string | null): Promise<boolean> {
+    return write(() => showScenePhoto(supabase, photoId), reloaders.scene)
   },
 
   async addPhoto(file: File) {
