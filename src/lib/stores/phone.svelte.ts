@@ -23,7 +23,7 @@ import {
   type UnreadPhoneMessage,
 } from '../repositories/phone.ts'
 import { supabase } from '../supabase/client.ts'
-import { toAppError } from '../supabase/errors.ts'
+import { isWriteRefused, toAppError } from '../supabase/errors.ts'
 import { profiles } from './profiles.svelte.ts'
 import { createReloader, type Reloader } from './reloader.ts'
 
@@ -501,6 +501,8 @@ async function sendNewMessage(self: PhoneParty) {
   } catch (error) {
     console.error(error)
     if (currentSession !== session) return
+    // Nothing was saved: the next try goes to those who are in the game by then
+    if (isWriteRefused(toAppError(error))) newMessageAttempt = null
     if (isFormOpen()) notice = 'Сообщение не отправлено. Попробуй ещё раз.'
     void npcsReloader.reload()
   } finally {

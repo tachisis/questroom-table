@@ -577,6 +577,20 @@ test('The right to answer is lost while the player writes: the text comes back a
   await expect(page.getByTestId('phone-input')).toHaveValue('Кто это?')
 })
 
+test('A conversation with a player removed from the game stays readable, without the input', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(PLAYER, OTHER_PLAYER, 'archived'), 'До встречи', { unread: false })
+  await mock.install(page)
+  await page.goto('./#/table')
+  await openOwnPhone(page)
+  await thread(page, OTHER_PLAYER.key).click()
+  await expect(page.getByTestId('message-bubble')).toHaveCount(1)
+  await expect(page.getByTestId('phone-chat-lock')).toHaveAttribute('data-reason', 'archived')
+  await expect(page.getByTestId('phone-input')).toHaveCount(0)
+})
+
 test('«Выйти» erases the unsent text: the next participant on the device does not find it', async ({
   asPlayer: page,
 }) => {

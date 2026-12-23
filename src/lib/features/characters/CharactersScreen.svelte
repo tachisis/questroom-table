@@ -324,7 +324,12 @@
     if (secret.visibility === 'all') return 'Видят все'
     if (secret.visibility === 'master') return 'Только мастер'
     const names = profiles.players.filter((p) => secret.readers.includes(p.id)).map((p) => p.name)
-    return `Видят: ${names.join(', ')}`
+    return [names.length ? `Видят: ${names.join(', ')}` : '', archivedReaders(secret)].filter(Boolean).join('. ')
+  }
+  // They keep the access for the day they return, but cannot be chosen
+  function archivedReaders(secret: CharacterSecret) {
+    const names = secret.readers.flatMap((id) => (profiles.find(id)?.isArchived ? [profiles.nameOf(id)] : []))
+    return names.length ? `Доступ сохранён у убранных из игры: ${names.join(', ')}` : ''
   }
   const relatedCharacters = $derived(current ? catalog.filter((c) => current?.relations.includes(c.id)) : [])
 </script>
@@ -580,6 +585,9 @@
                           </CheckboxField>
                         {/each}
                       </div>
+                      {#if archivedReaders(entry)}
+                        <StatusMessage data-testid="character-archived-readers">{archivedReaders(entry)}</StatusMessage>
+                      {/if}
                     {/if}
                   </div>
                 {/each}

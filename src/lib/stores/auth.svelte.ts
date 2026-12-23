@@ -2,6 +2,7 @@ import { listProfiles, type ProfileId } from '../repositories/profiles.ts'
 import { AUTH_STORAGE_KEY, supabase } from '../supabase/client.ts'
 import { AppError, toAppError } from '../supabase/errors.ts'
 import { profiles, setProfiles } from './profiles.svelte.ts'
+import { createReloader } from './reloader.ts'
 
 export type AuthStatus = 'checking' | 'signed-out' | 'signed-in'
 
@@ -12,6 +13,8 @@ let profileId = $state<ProfileId | null>(null)
 let connectionError = $state<AppError | null>(null)
 let entryPending = $state(false)
 let verificationVersion = 0
+// supabase.removeChannel is async: see game-table.svelte.ts
+let channelCount = 0
 
 function clearProfile() {
   profileId = null
@@ -91,7 +94,7 @@ export async function verifySession(): Promise<void> {
     }
 
     const email = userResult.data.user.email.toLowerCase()
-    const matchedProfileId = list.find((profile) => profile.email === email)?.id
+    const matchedProfileId = list.find((profile) => profile.email === email && !profile.isArchived)?.id
     if (!matchedProfileId) {
       await supabase.auth.signOut({ scope: 'local' })
       handleSignedOut()
@@ -122,12 +125,57 @@ export async function signIn(selectedProfileId: ProfileId, password: string): Pr
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw toAppError(error)
 
+  // A guest gets no removed players, and their names are needed inside. The same list tells about a player removed
+  // while the password was being typed. Without an answer the old list stays: the database lets nobody removed read.
+  try {
+    await loadProfiles()
+  } catch (listError) {
+    console.error(listError)
+  }
+  if (!profiles.isActive(selectedProfileId)) {
+    await supabase.auth.signOut({ scope: 'local' })
+    throw new AppError('not-found', 'The player is removed from the game')
+  }
+
   verificationVersion += 1
   profileId = selectedProfileId
   localStorage.setItem(PROFILE_STORAGE_KEY, selectedProfileId)
   connectionError = null
   entryPending = true
   status = 'signed-in'
+}
+
+// The list changes for everyone at once; a player who is no longer in it goes to the login screen
+export function initProfileList(currentProfileId: ProfileId): () => void {
+  const reloader = createReloader(
+    () => listProfiles(supabase),
+    (list) => {
+      setProfiles(list)
+      if (!profiles.isActive(currentProfileId)) signOut().catch(console.error)
+    },
+    console.error,
+  )
+  const reload = () => void reloader.reload()
+  const channel = supabase
+    .channel(`questroom-profile-list-${++channelCount}`)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profile_list_refresh' }, reload)
+    // The server starts to listen to the table later than SUBSCRIBED: read once more when it does,
+    // and after every reconnect
+    .on('system', {}, (payload: { extension?: string; status?: string }) => {
+      if (payload.extension === 'postgres_changes' && payload.status === 'ok') reload()
+    })
+  let stopped = false
+  const subscribe = () => {
+    if (!stopped) channel.subscribe()
+  }
+  // A channel opened without a token is a guest's and stays silent (docs/architecture.md)
+  supabase.realtime.setAuth().then(subscribe, subscribe)
+
+  return () => {
+    stopped = true
+    reloader.dispose()
+    void supabase.removeChannel(channel)
+  }
 }
 
 export function completeSignInTransition() {

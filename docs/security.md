@@ -2,7 +2,7 @@
 
 23 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
 
-Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-prod` применены миграции по `20261223000500` включительно, документ описывает это состояние. На `questroom-test` нет `20261223000210`, `20261223000220` и `20261223000500`. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
+Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-prod` применены миграции по `20261223000500` включительно, документ описывает это состояние. На `questroom-test` нет `20261223000210`, `20261223000220` и `20261223000500`. `20261223000600_archived_players.sql` описана ниже, но пока не применена ни там, ни там. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
 
 Обозначения: ✅ — выполнено по SQL; ⚠️ — известный недочёт; — — нет политики, операция запрещена.
 
@@ -10,7 +10,7 @@
 
 - ✅ RLS включён на всех таблицах.
 - ✅ У каждой таблицы есть политика на каждую разрешённую операцию; где политики нет, RLS запрещает операцию.
-- ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id`, `name`, `icon`, `position` и `email` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
+- ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id`, `name`, `icon`, `position`, `email` и `archived_at` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
 - ✅ Storage: пять приватных бакетов, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
@@ -20,11 +20,12 @@
 
 ## Таблицы
 
-Кто может выполнить операцию. «Мастер» — `is_master()`, «все» — любой вошедший с профилем (`current_profile_id()` не пустой, миграция `20261222000300_require_profile.sql`), «активная сцена» — сцена со `status = 'active'`.
+Кто может выполнить операцию. «Мастер» — `is_master()`, «все» — любой вошедший с профилем, кроме убранных из игры (`current_profile_id()` не пустой, миграции `20261222000300_require_profile.sql` и `20261223000600_archived_players.sql`), «активная сцена» — сцена со `status = 'active'`.
 
 | Таблица | select | insert | update | delete | Realtime |
 | --- | --- | --- | --- | --- | --- |
-| `profiles` | любой, и до входа, только `id`, `name`, `icon`, `position`, `email` | — | — | — | нет |
+| `profiles` | любой, и до входа, — активные; все — и убранных из игры; только `id`, `name`, `icon`, `position`, `email`, `archived_at` | — | — | — | нет |
+| `profile_list_refresh` | любой вошедший, намеренно: данных в ней нет, а убранный игрок должен получить сигнал | — | — (триггер) | — | да |
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
 | `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | нет |
@@ -56,6 +57,10 @@
 | `phone_messages` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — (RPC) | нет |
 | `phone_contacts` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — | нет |
 | `phone_refresh` | своя строка | — (триггеры) | — (триггеры) | — | да |
+
+## Убранный игрок
+
+Игрок убран из игры, когда заполнен `profiles.archived_at` ([players.md](players.md)). Токен, выданный раньше, живёт до часа, поэтому доступ закрывает база: `current_profile_id()` возвращает `null`, и на неё опираются политики, RPC и чтение файлов. Из таблиц, функций и файлов убранный получает только то же, что гость до входа, и строку `profile_list_refresh`. Права на уже открытый канал Realtime проверяет при входе в него и при обновлении токена, поэтому сайт, узнав об убирании, сразу выходит и закрывает каналы. Участники видят имена убранных: они нужны журналу и старым перепискам. Всё это проверяет `supabase/tests/archived-players.sql`: он перебирает все таблицы `public` на чтение и запись, поэтому новую таблицу нужно добавить в его проверочные данные, а новую функцию `security definer`, открытую вошедшим, — в его список.
 
 ## Storage
 
@@ -105,7 +110,7 @@
 
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `materials_refresh`, `characters`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `npcs`, `npc_notes`, `scene_photos`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `scene_npcs` (о её изменении сообщает `scenes.updated_at`), `locations`, `location_maps`, `location_materials`, `location_master_notes`, `world_articles`, `rule_sections` (о них сообщает `materials_refresh`), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `materials_refresh`, `profile_list_refresh`, `characters`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `npcs`, `npc_notes`, `scene_photos`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `scene_npcs` (о её изменении сообщает `scenes.updated_at`), `locations`, `location_maps`, `location_materials`, `location_master_notes`, `world_articles`, `rule_sections` (о них сообщает `materials_refresh`), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots`, `npcs`, чужих `character_notes` и `stat_changes` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id`, `npc_id`, `profile_id` или `id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.

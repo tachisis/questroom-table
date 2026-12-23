@@ -169,6 +169,40 @@ test('Master saves secret readers and relations picked with checkboxes', async (
     ],
   })
 })
+test('A reader removed from the game cannot be chosen but keeps the access after a save', async ({
+  asMaster: page,
+}) => {
+  let saved: { secrets?: unknown } = {}
+  await page.route('**/rest/v1/profiles?*', async (route) => {
+    const response = await route.fetch()
+    const list = (await response.json()) as { id: string }[]
+    await route.fulfill({
+      json: list.map((profile) =>
+        profile.id === OTHER_PLAYER_ID ? { ...profile, archived_at: '2026-01-01' } : profile,
+      ),
+    })
+  })
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) =>
+    route.fulfill({ json: [{ body: 'Видела всё из окна.', visibility: 'selected', readers: [OTHER_PLAYER_ID] }] }),
+  )
+  await page.route('**/rest/v1/rpc/save_character_dossier*', (route) => {
+    saved = route.request().postDataJSON().payload
+    return route.fulfill({ json: npc.id })
+  })
+  await page.goto('./#/characters')
+  await page.locator('[data-character-id="npc"]').click()
+  await page.getByTestId('character-edit').click()
+  await expect(page.getByTestId('character-archived-readers')).toBeVisible()
+  await expect(page.locator(`[data-profile-id="${OTHER_PLAYER_ID}"]`)).toHaveCount(0)
+  await page.locator(`[data-profile-id="${PLAYER_ID}"]`).click()
+  await page.getByTestId('character-save').click()
+  await expect(page.getByTestId('character-save')).toHaveCount(0)
+  expect(saved.secrets).toEqual([
+    { body: 'Видела всё из окна.', visibility: 'selected', readers: [PLAYER_ID, OTHER_PLAYER_ID].sort() },
+  ])
+})
+
 test('A player sees open secrets without their audience', async ({ asPlayer: page }) => {
   await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: [npc, player] }))
   await page.route('**/rest/v1/rpc/read_character_secrets*', (route) =>
