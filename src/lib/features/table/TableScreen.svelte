@@ -19,9 +19,11 @@
   import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
-  import TableRollsPane from './TableRollsPane.svelte'
+  import TableRollsPane, { type Throw } from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
+  import { prefersReducedMotion } from './dice.ts'
+  import { formatRollLabel } from './format.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -35,8 +37,10 @@
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
-  let rolling = $state(false)
+  // The own die while it is on the table
+  let thrown = $state<Throw | null>(null)
   let dieSettled = $state(false)
+  let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
   let uploading = $state(false)
@@ -154,16 +158,30 @@
     }
   }
 
-  // The die layer mounts while rolling; the log gets the value as soon as the die settles
-  function rollDie() {
-    if (rolling) return
+  // Somebody else's roll: its die falls here too, unless motion is reduced
+  const arrivedRoll = $derived(prefersReducedMotion() ? null : gameTable.arrivedRoll)
+  // Until that die lies still, the pane must not give the result away
+  const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
+
+  // The die layer mounts while the die is thrown; the log gets the value as soon as the die settles
+  function throwDie(value: Throw) {
+    if (thrown) return
+    gameTable.startThrow()
     dieSettled = false
-    rolling = true
+    thrown = value
   }
 
   async function recordDieValue(value: number) {
-    await gameTable.recordRoll(value)
+    if (!thrown) return
+    const { label, requestId, hidden } = thrown
+    if (hidden) await gameTable.recordHiddenRoll(value, label)
+    else await gameTable.recordRoll(value, label, requestId)
     dieSettled = true
+  }
+
+  function removeDie() {
+    thrown = null
+    gameTable.endThrow()
   }
 
   async function addPhoto(file: File) {
@@ -283,8 +301,26 @@
         </div>
       {/if}
 
-      {#if rolling}
-        <TableDie {rollerName} onsettle={recordDieValue} ondone={() => (rolling = false)} />
+      {#if thrown}
+        <TableDie
+          {rollerName}
+          label={thrown.label?.text}
+          hidden={thrown.hidden}
+          onsettle={recordDieValue}
+          ondone={removeDie}
+        />
+      {:else if arrivedRoll}
+        {#key arrivedRoll.id}
+          <TableDie
+            rollerName={profiles.nameOf(arrivedRoll.profile_id)}
+            label={formatRollLabel(arrivedRoll)}
+            knownValue={arrivedRoll.value}
+            onsettle={() => {
+              settledRollId = arrivedRoll.id
+            }}
+            ondone={gameTable.dismissArrivedRoll}
+          />
+        {/key}
       {/if}
     </div>
 
@@ -323,7 +359,13 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane {profileId} rolling={rolling && !dieSettled} busy={rolling} onroll={rollDie} />
+    <TableRollsPane
+      {profileId}
+      rolling={thrown !== null && !dieSettled}
+      busy={thrown !== null}
+      {fallingRollId}
+      onroll={throwDie}
+    />
   {/if}
 </section>
 

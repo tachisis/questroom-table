@@ -13,6 +13,8 @@ export type TablePhoto = Tables<'scene_photos'>
 export type TableNpc = Tables<'npcs'> & { alias: string }
 export type TableCharacter = Tables<'characters'> & { alias: string }
 export type TableRoll = Tables<'rolls'>
+export type HiddenRoll = Tables<'hidden_rolls'>
+export type RollRequest = Tables<'roll_requests'>
 export interface StatChange extends Tables<'stat_changes'> {
   stat: StatKey
 }
@@ -30,6 +32,13 @@ export const STAT_KEYS = ['sleep', 'hunger', 'physical', 'mental'] as const
 export type StatKey = (typeof STAT_KEYS)[number]
 
 export const ROLL_LOG_LIMIT = 30
+export const ROLL_LABEL_MAX_LENGTH = 40
+
+// What a roll is for. With a stat the database also writes down the roller's value of it.
+export interface RollLabel {
+  text: string
+  stat: StatKey | null
+}
 // A player who comes back to the table still sees what has just changed
 const STAT_CHANGES_LIMIT = 50
 export const STAT_REASON_MAX_LENGTH = 120
@@ -146,8 +155,53 @@ export async function listRecentRolls(client: Client): Promise<TableRoll[]> {
   )
 }
 
-export async function createRoll(client: Client, profileId: string, value: number): Promise<TableRoll> {
-  return unwrap<TableRoll>(client.from('rolls').insert({ profile_id: profileId, value }).select('*').single())
+// Closes the request in the same transaction; its own label wins over the given one
+export async function recordRoll(
+  client: Client,
+  value: number,
+  label: RollLabel | null,
+  requestId: string | null,
+): Promise<TableRoll> {
+  return unwrap<TableRoll>(
+    client.rpc('record_roll', {
+      p_value: value,
+      p_label: label?.text,
+      p_stat: label?.stat ?? undefined,
+      p_request_id: requestId ?? undefined,
+    }),
+  )
+}
+
+// Master: every open request. Player: RLS leaves only their own.
+export async function listRollRequests(client: Client): Promise<RollRequest[]> {
+  return unwrap<RollRequest[]>(client.from('roll_requests').select('*').order('created_at'))
+}
+
+export async function requestRolls(client: Client, profileIds: string[], label: RollLabel) {
+  await run(
+    client.rpc('request_rolls', {
+      p_profile_ids: profileIds,
+      p_label: label.text,
+      p_stat: label.stat ?? undefined,
+    }),
+  )
+}
+
+export async function cancelRollRequests(client: Client, requestIds: string[]) {
+  await run(client.from('roll_requests').delete().in('id', requestIds))
+}
+
+// The master's rolls nobody else knows about
+export async function listHiddenRolls(client: Client): Promise<HiddenRoll[]> {
+  return unwrap<HiddenRoll[]>(client.from('hidden_rolls').select('*').order('created_at', { ascending: false }))
+}
+
+export async function createHiddenRoll(client: Client, value: number, label: RollLabel | null): Promise<HiddenRoll> {
+  return unwrap<HiddenRoll>(client.from('hidden_rolls').insert({ value, label: label?.text }).select('*').single())
+}
+
+export async function revealHiddenRoll(client: Client, id: string): Promise<TableRoll> {
+  return unwrap<TableRoll>(client.rpc('reveal_hidden_roll', { p_id: id }))
 }
 
 // Scenes the master can start from the waiting screen, newest first

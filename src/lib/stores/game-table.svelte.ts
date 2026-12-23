@@ -4,19 +4,25 @@ import type { ProfileId } from '../repositories/profiles.ts'
 import {
   addSceneNpc,
   adjustPlayerStat,
+  cancelRollRequests,
   completeTableScene,
-  createRoll,
+  createHiddenRoll,
   createScenePhoto,
   getSceneNotes,
   listCharacterNotes,
+  listHiddenRolls,
   listNpcNotes,
   listReadyScenes,
   listRecentRolls,
+  listRollRequests,
   listTableCharacters,
   listRecentStatChanges,
   listTableNpcs,
   loadActiveScene,
+  recordRoll,
   removeSceneNpc,
+  requestRolls,
+  revealHiddenRoll,
   saveCharacterNotes,
   saveNpcNotes,
   saveSceneLine,
@@ -29,7 +35,10 @@ import {
   showScenePhoto,
   startTableScene,
   type ActiveSceneData,
+  type HiddenRoll,
   type ReadyScene,
+  type RollLabel,
+  type RollRequest,
   type SceneNpc,
   type StatChange,
   type StatKey,
@@ -48,6 +57,9 @@ const STAT_HIGHLIGHT_MS = 5000
 const OLD_STAT_CHANGE_MS = 10 * 60_000
 // supabase.removeChannel is async: a remount in the same tick would get the old, already subscribed channel back
 let channelCount = 0
+
+// A row of the roll log. Only the master ever gets hidden ones.
+export type LogRoll = TableRoll & { hidden: boolean }
 
 export type StatTarget = { kind: 'character'; profileId: string } | { kind: 'npc'; npcId: string }
 
@@ -73,6 +85,30 @@ let statHighlightCount = 0
 const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
+let hiddenRolls = $state<HiddenRoll[]>([])
+let rollRequests = $state<RollRequest[]>([])
+// Somebody else's roll whose die has yet to fall here (docs/rolls.md, «Падение куба»)
+let arrivedRoll = $state<TableRoll | null>(null)
+// This participant's own die is on the table: other rolls go straight to the log
+let throwing = false
+// Rolls that Realtime has announced and the re-read has not brought yet. Without an announcement a roll is old:
+// it came with the first read or after a lost connection, and its die does not fall.
+const announcedRollIds = new Set<string>()
+// Rolls whose die this page has already dropped: the own ones and the hidden ones it reveals. They outlive the table,
+// because an event may come after the participant has left it and come back.
+const droppedRollIds = new Set<string>()
+// Own rolls on their way to the database: their ids are not known yet
+let recordingRolls = 0
+const rollLog = $derived.by<LogRoll[]>(() => {
+  const shared = rolls.map((roll) => ({ ...roll, hidden: false }))
+  if (!hiddenRolls.length) return shared
+  // A roll that has just been revealed may be in both lists until the re-read
+  const sharedIds = new Set(rolls.map((roll) => roll.id))
+  const hidden = hiddenRolls
+    .filter((roll) => !sharedIds.has(roll.id))
+    .map((roll) => ({ ...roll, profile_id: 'master', stat_value: null, hidden: true }))
+  return [...shared, ...hidden].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+})
 let readyScenes = $state<ReadyScene[]>([])
 let readyScenesLoaded = $state(false)
 let pendingStats = $state<Record<string, number>>({})
@@ -110,6 +146,8 @@ let reloaders = {
   sceneNotes: noop,
   statChanges: noop,
   rolls: noop,
+  hiddenRolls: noop,
+  rollRequests: noop,
   readyScenes: noop,
 }
 
@@ -126,6 +164,30 @@ function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
     else ids.delete(npcId)
   }
   return { ...data, npcIdsOnTable: [...ids] }
+}
+
+function applyRolls(value: TableRoll[]) {
+  const arrived = value.find((roll) => announcedRollIds.has(roll.id) && !hasDropped(roll))
+  for (const roll of value) announcedRollIds.delete(roll.id)
+  rolls = value
+  rollsLoaded = true
+  // One die at a time: a roll that comes while another die is on the table is only written down
+  if (arrived && !throwing && !arrivedRoll) arrivedRoll = arrived
+}
+
+function hasDropped(roll: TableRoll): boolean {
+  return droppedRollIds.has(roll.id) || (recordingRolls > 0 && roll.profile_id === profileId)
+}
+
+function announceRoll(id: unknown) {
+  // In a background tab the animation stands still and the result would wait for it
+  if (typeof id !== 'string' || document.hidden || rolls.some((roll) => roll.id === id)) return
+  announcedRollIds.add(id)
+}
+
+function addRoll(roll: TableRoll) {
+  announcedRollIds.delete(roll.id)
+  rolls = [roll, ...rolls.filter((item) => item.id !== roll.id)].slice(0, ROLL_LOG_LIMIT)
 }
 
 function withPendingReveals(rows: TableNpc[]): TableNpc[] {
@@ -198,6 +260,11 @@ export function initGameTable(currentProfileId: ProfileId) {
   const oldStatChanges = new Set<string>()
   rolls = []
   rollsLoaded = false
+  hiddenRolls = []
+  rollRequests = []
+  arrivedRoll = null
+  throwing = false
+  announcedRollIds.clear()
   readyScenes = []
   readyScenesLoaded = false
   // statQueues stay: a write still on its way must finish before a new one to the same stat
@@ -275,12 +342,16 @@ export function initGameTable(currentProfileId: ProfileId) {
             statChangesLoaded = true
           },
         ),
-    rolls: createReloader(
-      () => listRecentRolls(supabase),
-      (value) => {
-        rolls = value
-        rollsLoaded = true
-      },
+    rolls: createReloader(() => listRecentRolls(supabase), applyRolls),
+    hiddenRolls: isMaster
+      ? createReloader(
+          () => listHiddenRolls(supabase),
+          (value) => (hiddenRolls = value),
+        )
+      : noop,
+    rollRequests: createReloader(
+      () => listRollRequests(supabase),
+      (value) => (rollRequests = value),
     ),
     readyScenes: isMaster
       ? createReloader(
@@ -316,7 +387,13 @@ export function initGameTable(currentProfileId: ProfileId) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'character_notes' }, () => {
       void current.characterNotes.reload()
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'rolls' }, () => void current.rolls.reload())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rolls' }, (event) => {
+      if (event.eventType === 'INSERT') announceRoll(event.new.id)
+      void current.rolls.reload()
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'roll_requests' }, () => {
+      void current.rollRequests.reload()
+    })
   if (isMaster) {
     channel = channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'npc_notes' }, () => {
@@ -397,15 +474,22 @@ export const gameTable = {
   get characters() {
     return characters
   },
+  // Newest first; for the master together with their hidden rolls
+  get rollLog() {
+    return rollLog
+  },
+  get arrivedRoll() {
+    return arrivedRoll
+  },
+  get rollRequests() {
+    return rollRequests
+  },
   get statChanges() {
     return statChanges
   },
   // Set while the stat is highlighted; another number means another change
   statHighlight(stat: StatKey): number | undefined {
     return statHighlights[stat]
-  },
-  get rolls() {
-    return rolls
   },
   get rollsLoaded() {
     return rollsLoaded
@@ -618,17 +702,60 @@ export const gameTable = {
     }, reloaders.scene)
   },
 
-  async recordRoll(value: number): Promise<TableRoll | null> {
-    if (!profileId) return null
-    try {
-      const roll = await createRoll(supabase, profileId, value)
-      rolls = [roll, ...rolls.filter((item) => item.id !== roll.id)].slice(0, ROLL_LOG_LIMIT)
-      return roll
-    } catch (error) {
-      showError(error)
-      return null
-    } finally {
-      void reloaders.rolls.reload()
-    }
+  // The own die takes the table from somebody else's
+  startThrow() {
+    throwing = true
+    arrivedRoll = null
+  },
+
+  endThrow() {
+    throwing = false
+  },
+
+  dismissArrivedRoll() {
+    arrivedRoll = null
+  },
+
+  async recordRoll(value: number, label: RollLabel | null, requestId: string | null) {
+    recordingRolls += 1
+    const ok = await write(async () => {
+      try {
+        const roll = await recordRoll(supabase, value, label, requestId)
+        droppedRollIds.add(roll.id)
+        addRoll(roll)
+      } finally {
+        recordingRolls -= 1
+      }
+      rollRequests = rollRequests.filter((request) => request.id !== requestId)
+    })
+    // Not awaited: the die waits only for the write itself
+    void reloaders.rolls.reload()
+    void reloaders.rollRequests.reload()
+    return ok
+  },
+
+  async recordHiddenRoll(value: number, label: RollLabel | null) {
+    const ok = await write(async () => {
+      const roll = await createHiddenRoll(supabase, value, label)
+      // A re-read may have brought it before this answer
+      hiddenRolls = [roll, ...hiddenRolls.filter((item) => item.id !== roll.id)]
+    })
+    void reloaders.hiddenRolls.reload()
+    return ok
+  },
+
+  async revealRoll(id: string) {
+    // The master has already seen this die fall
+    droppedRollIds.add(id)
+    await write(async () => addRoll(await revealHiddenRoll(supabase, id)), reloaders.hiddenRolls, reloaders.rolls)
+  },
+
+  async requestRolls(profileIds: string[], label: RollLabel): Promise<boolean> {
+    return write(() => requestRolls(supabase, profileIds, label), reloaders.rollRequests)
+  },
+
+  async cancelRollRequests(ids: string[]) {
+    rollRequests = rollRequests.filter((request) => !ids.includes(request.id))
+    await write(() => cancelRollRequests(supabase, ids), reloaders.rollRequests)
   },
 }
