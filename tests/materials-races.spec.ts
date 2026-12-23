@@ -52,6 +52,7 @@ async function mockMaterials(page: Page) {
     // How long a read takes, in turn; then at once
     readDelays: [] as number[],
     failLabels: false,
+    failOpening: false,
     gates: {} as Record<string, Promise<void> | undefined>,
   }
   const realtime = await mockRealtime(page)
@@ -82,6 +83,14 @@ async function mockMaterials(page: Page) {
     map.is_open_to_players = isOpen
     await route.fulfill({ status: 204 })
   })
+  await page.route(/\/rest\/v1\/location_materials\?.*location_id=eq/, async (route) => {
+    const id = new URL(route.request().url()).searchParams.get('location_id')?.replace('eq.', '')
+    await pass('open')
+    if (state.failOpening) return route.fulfill({ status: 400, json: { message: 'Refused' } })
+    const row = state.locations.find((item) => item.location_id === id)!
+    Object.assign(row, route.request().postDataJSON())
+    await route.fulfill({ json: { location_id: id } })
+  })
   await page.route('**/rest/v1/rpc/save_location', async (route) => {
     const { p_id: id, p_title: title, p_description: description } = route.request().postDataJSON()
     await pass('texts')
@@ -107,6 +116,8 @@ async function mockMaterials(page: Page) {
 }
 
 const card = (page: Page, index: number) => page.getByTestId('materials-card').nth(index)
+// The list next to what is open
+const listItem = (page: Page, index: number) => page.getByTestId('materials-list-item').nth(index)
 
 async function editLocation(page: Page) {
   await page.goto('./#/materials')
@@ -166,7 +177,7 @@ test('The question of one article does not delete another one', async ({ asMaste
   await card(page, 0).click()
   await page.getByTestId('materials-article-delete').click()
   await expect(page.getByTestId('materials-article-delete')).toHaveAttribute('data-confirm', 'true')
-  await card(page, 1).click()
+  await listItem(page, 1).click()
   await expect(page.getByTestId('materials-article-delete')).toHaveAttribute('data-confirm', 'false')
   expect(state.calls).toEqual([])
 })
@@ -252,7 +263,7 @@ test('A small window hides the form and does not lose its text', async ({ asMast
   await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
 
   // A modal dialog is above the page, but not above the notice
-  await card(page, 1).click()
+  await listItem(page, 1).click()
   await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
   await expect(page.getByTestId('materials-leave-dialog')).toBeHidden()
@@ -295,4 +306,106 @@ test('An old error does not cancel leaving that waits for another save', async (
   await expect(page.getByTestId('materials-form')).toBeVisible()
   gate.open()
   await expect(page.getByTestId('materials-screen')).toHaveCount(0)
+})
+
+test('What is open takes the main block, the list moves aside and the focus follows', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  const view = page.getByTestId('materials-view')
+  await expect(page.getByTestId('materials-view-title')).toBeFocused()
+  await expect(page.getByTestId('materials-card')).toHaveCount(0)
+  await expect(listItem(page, 0)).toHaveClass(/is-selected/)
+  const main = (await view.boundingBox())!
+  const list = (await page.getByTestId('materials-list').boundingBox())!
+  expect(main.width).toBeGreaterThan(list.width * 2)
+  expect(main.x).toBeLessThan(list.x)
+  // Empty sections keep their headings
+  await expect(page.getByTestId('materials-description-empty')).toBeVisible()
+  await expect(page.getByTestId('materials-notes-empty')).toBeVisible()
+  await expect(page.getByTestId('materials-map')).toHaveCount(3)
+
+  // The pressed row stays, and so does the focus
+  await listItem(page, 1).getByTestId('materials-list-open').click()
+  await expect(view).toHaveAttribute('data-location-id', 'location-2')
+  await expect(listItem(page, 1).getByTestId('materials-list-open')).toBeFocused()
+
+  await page.getByTestId('materials-edit').click()
+  await expect(page.getByTestId('materials-title-input')).toBeFocused()
+  await page.getByTestId('materials-cancel').click()
+  await expect(view).toHaveAttribute('data-location-id', 'location-2')
+  await page.getByTestId('materials-close').click()
+  await expect(page.getByTestId('materials-list')).toHaveCount(0)
+  await expect(card(page, 1)).toBeFocused()
+})
+
+test('The eye opens a location from the header and from the list', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  const tooltip = page.getByTestId('materials-access-tooltip')
+  await expect(tooltip).toBeHidden()
+  await page.getByTestId('materials-access-toggle').hover()
+  await expect(tooltip).toBeVisible()
+  await page.getByTestId('materials-access-toggle').click()
+  await expect(page.getByTestId('materials-access')).toHaveAttribute('data-open', 'true')
+  await expect(listItem(page, 0)).toHaveAttribute('data-open', 'true')
+  await page.getByTestId('materials-view-title').hover()
+  await expect(tooltip).toBeHidden()
+  // From the keyboard too
+  await page.getByTestId('materials-edit').focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByTestId('materials-access-toggle')).toBeFocused()
+  await expect(tooltip).toBeVisible()
+
+  // Another location, without leaving this one
+  await listItem(page, 1).getByTestId('materials-list-access').click()
+  await expect(listItem(page, 1)).toHaveAttribute('data-open', 'true')
+  await expect(page.getByTestId('materials-view')).toHaveAttribute('data-location-id', 'location-1')
+  expect(state.locations.map((row) => row.is_open_to_players)).toEqual([true, true])
+
+  state.failOpening = true
+  await listItem(page, 1).getByTestId('materials-list-access').click()
+  await expect(page.getByTestId('materials-view-message')).toBeVisible()
+  await expect(listItem(page, 1)).toHaveAttribute('data-open', 'true')
+})
+
+test('The list next to a form does not touch its unsaved text', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await editLocation(page)
+  await page.getByTestId('materials-description-input').fill('Недописанное')
+  await listItem(page, 1).getByTestId('materials-list-access').click()
+  await expect(listItem(page, 1)).toHaveAttribute('data-open', 'true')
+  await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
+})
+
+test('Quick presses on the eyes of different locations are all saved', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.locations = [1, 2, 3].map((number) => ({
+    ...structuredClone(state.locations[0]),
+    location_id: `location-${number}`,
+  }))
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  const gate = createGate()
+  state.gates.open = gate.opened
+  // The mouse does not wait for a button to be enabled, unlike click()
+  for (const index of [0, 1, 2, 1]) {
+    const box = (await listItem(page, index).getByTestId('materials-list-access').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  expect(state.calls).toEqual(['open'])
+  gate.open()
+  for (const index of [0, 1, 2]) await expect(listItem(page, index)).toHaveAttribute('data-open', 'true')
+  expect(state.calls).toEqual(['open', 'open', 'open'])
+})
+
+test('A new location takes the focus from the list and gives it back', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  await page.getByTestId('materials-list-add').click()
+  await expect(page.getByTestId('materials-title-input')).toBeFocused()
+  await page.getByTestId('materials-cancel').click()
+  await expect(page.getByTestId('materials-add')).toBeFocused()
 })

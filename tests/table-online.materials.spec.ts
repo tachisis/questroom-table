@@ -125,7 +125,6 @@ test('локацию и карту игрок видит только после
   await expect(asMaster.getByTestId('materials-map-label')).toHaveCount(1)
   await asMaster.getByTestId('materials-cancel').click()
 
-  await card(asMaster, title).click()
   await expect(asMaster.getByTestId('materials-view-title')).toHaveText(title)
   await expect(asMaster.getByTestId('materials-map')).toHaveCount(1)
   await expect(card(asPlayer, title)).toHaveCount(0)
@@ -180,7 +179,7 @@ test('статью мира мастер пишет скрытой и откры
   await asMaster.getByTestId('materials-save').click()
   await expect(asMaster.getByTestId('materials-form-saved')).toBeVisible()
   await asMaster.getByTestId('materials-cancel').click()
-  await card(asMaster, title).click()
+  await expect(asMaster.getByTestId('materials-view-title')).toHaveText(title)
   await expect(card(asPlayer, title)).toHaveCount(0)
 
   await asMaster.getByTestId('materials-access-toggle').click()

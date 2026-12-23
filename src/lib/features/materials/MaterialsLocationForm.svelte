@@ -230,170 +230,170 @@
   }
 </script>
 
-<aside
-  class="materials-pane materials-panel"
+<div
+  class="materials-reading"
+  role="group"
   aria-labelledby="materials-form-title"
   data-testid="materials-form"
   data-location-id={id}
 >
-  <span class="iridescent-border" aria-hidden="true"></span>
-  <header class="materials-head">
-    <BlockTitle id="materials-form-title">{isNew ? 'Новая локация' : 'Редактирование'}</BlockTitle>
-    <IconButton icon="close" label="Закрыть" data-testid="materials-close" onclick={onclose} />
-  </header>
   <form class="materials-scroll" id="materials-location-form" onsubmit={submitForm}>
-    <label class="materials-field" bind:this={titleField}>
-      <FieldLabel><span>Название</span><span>обязательно</span></FieldLabel>
-      <TextInput
-        variant="title"
-        placeholder="Например, «Локация 1»"
-        data-testid="materials-title-input"
-        error={titleMissing}
-        aria-invalid={titleMissing}
-        bind:value={draft.title}
-        oninput={() => (titleMissing = false)}
-      />
-      {#if titleMissing}
-        <StatusMessage tone="error" role="alert">Без названия локацию не сохранить.</StatusMessage>
-      {/if}
-    </label>
-    <label class="materials-field">
-      <FieldLabel><span>Описание</span><span>увидят игроки, если открыть локацию</span></FieldLabel>
-      <TextArea
-        rows={4}
-        placeholder="Что игроки знают об этом месте"
-        data-testid="materials-description-input"
-        bind:value={draft.description}
-      />
-    </label>
-    {#if !id}
-      <div class="materials-field">
-        <FieldLabel as="p">Фон и карты</FieldLabel>
-        <StatusMessage icon="info">Появятся после первого сохранения. Форма останется открытой.</StatusMessage>
-      </div>
-    {:else if location}
-      <MaterialsImageField
-        label="Фон"
-        uploadLabel="Загрузить фон"
-        removeLabel="Убрать фон"
-        hasImage={location.backgroundPath !== null}
-        url={assets.url('location-backgrounds', location.backgroundPath)}
-        disabled={saving}
-        bind:busy={backgroundBusy}
-        bind:error={backgroundError}
-        onreplace={async (file) => {
-          const isClean = await replaceLocationBackground(supabase, location.id, location.backgroundPath, file)
-          await reload()
-          return isClean
-        }}
-        onzoom={() => onzoom('background')}
-      />
-      <div class="materials-field">
-        <FieldLabel as="p"><span>Карты</span><span>порядок как в редакторе сцен</span></FieldLabel>
-        {#if activeScene}
-          <NoticeBox icon="lock" data-testid="materials-live-lock">
-            В локации идёт сцена «{activeScene.title}». Подписи, порядок и удаление карт закрыты, пока она не
-            завершится. Остальное менять можно.
-          </NoticeBox>
-        {/if}
-        {#each maps as map, index (map.id)}
-          {@const blockedReason = deleteBlockedReason(map)}
-          <div
-            class="materials-form-map"
-            data-testid="materials-form-map"
-            data-map-id={map.id}
-            data-open={map.is_open_to_players}
-          >
-            <MaterialsShot
-              url={assets.url('location-maps', map.storage_path)}
-              label="Открыть карту крупно: {map.label}"
-              concealed={!map.is_open_to_players}
-              onclick={() => onzoom(map.id)}
-            />
-            <TextInput
-              size="small"
-              aria-label="Подпись карты {index + 1}"
-              data-testid="materials-map-label"
-              bind:value={() => editedLabels.get(map.id) ?? map.label, (text) => editedLabels.set(map.id, text)}
-              disabled={!!activeScene}
-              onkeydown={(event) => {
-                // Enter saves this label, not the whole form
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                event.currentTarget.blur()
-              }}
-              onblur={() => void saveMapLabel(map)}
-            />
-            <div class="materials-form-map-actions">
-              <IconButton
-                icon="up"
-                label="Выше: {map.label}"
-                data-testid="materials-map-up"
-                disabled={!!activeScene || mapsLocked || index === 0}
-                onclick={() => moveMap(map, -1)}
-              />
-              <IconButton
-                icon="down"
-                label="Ниже: {map.label}"
-                data-testid="materials-map-down"
-                disabled={!!activeScene || mapsLocked || index === maps.length - 1}
-                onclick={() => moveMap(map, 1)}
-              />
-              <IconButton
-                icon={map.is_open_to_players ? 'eye' : 'eye-off'}
-                label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
-                data-testid="materials-map-access"
-                disabled={mapsLocked}
-                onclick={() => {
-                  mapError = ''
-                  void changeMaps(() => setLocationMapOpen(supabase, map.id, !map.is_open_to_players))
-                }}
-              />
-              <IconButton
-                icon="trash"
-                tone="danger"
-                label="Удалить карту: {map.label}"
-                title={blockedReason || 'Удалить карту'}
-                data-testid="materials-map-delete"
-                aria-disabled={!!blockedReason}
-                disabled={mapsLocked}
-                onclick={() => deleteMap(map)}
-              />
-            </div>
-            {#if explainedMapId === map.id && blockedReason}
-              <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-reason">
-                {blockedReason}
-              </StatusMessage>
-            {/if}
-          </div>
-        {/each}
-        <ImageDropTile
-          shape="row"
-          multiple
-          label="Загрузить карту"
-          hint="новая карта скрыта от игроков"
-          testId="materials-map-upload"
-          busy={mapsLocked}
-          onFiles={uploadMaps}
-          onRejected={(message) => (mapError = message)}
+    <div class="materials-column is-text">
+      <BlockTitle id="materials-form-title">{isNew ? 'Новая локация' : 'Редактирование'}</BlockTitle>
+      <label class="materials-field" bind:this={titleField}>
+        <FieldLabel><span>Название</span><span>обязательно</span></FieldLabel>
+        <TextInput
+          variant="title"
+          placeholder="Например, «Локация 1»"
+          data-testid="materials-title-input"
+          error={titleMissing}
+          aria-invalid={titleMissing}
+          bind:value={draft.title}
+          oninput={() => (titleMissing = false)}
         />
-        {#if mapError}
-          <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-error">
-            {mapError}
-          </StatusMessage>
+        {#if titleMissing}
+          <StatusMessage tone="error" role="alert">Без названия локацию не сохранить.</StatusMessage>
         {/if}
-      </div>
-    {/if}
-    <label class="materials-field">
-      <FieldLabel>
-        <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
-      </FieldLabel>
-      <TextArea
-        placeholder="Что здесь на самом деле происходит"
-        data-testid="materials-notes-input"
-        bind:value={draft.notes}
-      />
-    </label>
+      </label>
+      <label class="materials-field">
+        <FieldLabel><span>Описание</span><span>не обязательно, увидят игроки</span></FieldLabel>
+        <TextArea
+          rows={4}
+          placeholder="Что игроки знают об этом месте"
+          data-testid="materials-description-input"
+          bind:value={draft.description}
+        />
+      </label>
+      {#if !id}
+        <div class="materials-field">
+          <FieldLabel as="p">Фон и карты</FieldLabel>
+          <StatusMessage icon="info">Появятся после первого сохранения. Форма останется открытой.</StatusMessage>
+        </div>
+      {:else if location}
+        <MaterialsImageField
+          label="Фон"
+          uploadLabel="Загрузить фон"
+          removeLabel="Убрать фон"
+          hasImage={location.backgroundPath !== null}
+          url={assets.url('location-backgrounds', location.backgroundPath)}
+          disabled={saving}
+          bind:busy={backgroundBusy}
+          bind:error={backgroundError}
+          onreplace={async (file) => {
+            const isClean = await replaceLocationBackground(supabase, location.id, location.backgroundPath, file)
+            await reload()
+            return isClean
+          }}
+          onzoom={() => onzoom('background')}
+        />
+        <div class="materials-field">
+          <FieldLabel as="p"><span>Карты</span><span>порядок как в редакторе сцен</span></FieldLabel>
+          {#if activeScene}
+            <NoticeBox icon="lock" data-testid="materials-live-lock">
+              В локации идёт сцена «{activeScene.title}». Подписи, порядок и удаление карт закрыты, пока она не
+              завершится. Остальное менять можно.
+            </NoticeBox>
+          {/if}
+          {#each maps as map, index (map.id)}
+            {@const blockedReason = deleteBlockedReason(map)}
+            <div
+              class="materials-form-map"
+              data-testid="materials-form-map"
+              data-map-id={map.id}
+              data-open={map.is_open_to_players}
+            >
+              <MaterialsShot
+                url={assets.url('location-maps', map.storage_path)}
+                label="Открыть карту крупно: {map.label}"
+                concealed={!map.is_open_to_players}
+                onclick={() => onzoom(map.id)}
+              />
+              <TextInput
+                size="small"
+                aria-label="Подпись карты {index + 1}"
+                data-testid="materials-map-label"
+                bind:value={() => editedLabels.get(map.id) ?? map.label, (text) => editedLabels.set(map.id, text)}
+                disabled={!!activeScene}
+                onkeydown={(event) => {
+                  // Enter saves this label, not the whole form
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }}
+                onblur={() => void saveMapLabel(map)}
+              />
+              <div class="materials-form-map-actions">
+                <IconButton
+                  icon="up"
+                  label="Выше: {map.label}"
+                  data-testid="materials-map-up"
+                  disabled={!!activeScene || mapsLocked || index === 0}
+                  onclick={() => moveMap(map, -1)}
+                />
+                <IconButton
+                  icon="down"
+                  label="Ниже: {map.label}"
+                  data-testid="materials-map-down"
+                  disabled={!!activeScene || mapsLocked || index === maps.length - 1}
+                  onclick={() => moveMap(map, 1)}
+                />
+                <IconButton
+                  icon={map.is_open_to_players ? 'eye' : 'eye-off'}
+                  lit={map.is_open_to_players}
+                  label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
+                  data-testid="materials-map-access"
+                  disabled={mapsLocked}
+                  onclick={() => {
+                    mapError = ''
+                    void changeMaps(() => setLocationMapOpen(supabase, map.id, !map.is_open_to_players))
+                  }}
+                />
+                <IconButton
+                  icon="trash"
+                  tone="danger"
+                  label="Удалить карту: {map.label}"
+                  title={blockedReason || 'Удалить карту'}
+                  data-testid="materials-map-delete"
+                  aria-disabled={!!blockedReason}
+                  disabled={mapsLocked}
+                  onclick={() => deleteMap(map)}
+                />
+              </div>
+              {#if explainedMapId === map.id && blockedReason}
+                <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-reason">
+                  {blockedReason}
+                </StatusMessage>
+              {/if}
+            </div>
+          {/each}
+          <ImageDropTile
+            shape="row"
+            multiple
+            label="Загрузить карту"
+            hint="новая карта скрыта от игроков"
+            testId="materials-map-upload"
+            busy={mapsLocked}
+            onFiles={uploadMaps}
+            onRejected={(message) => (mapError = message)}
+          />
+          {#if mapError}
+            <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-error">
+              {mapError}
+            </StatusMessage>
+          {/if}
+        </div>
+      {/if}
+      <label class="materials-field">
+        <FieldLabel>
+          <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
+        </FieldLabel>
+        <TextArea
+          placeholder="Что здесь на самом деле происходит"
+          data-testid="materials-notes-input"
+          bind:value={draft.notes}
+        />
+      </label>
+    </div>
   </form>
   <footer class="materials-foot">
     {#if error}
@@ -425,7 +425,7 @@
       </PrimaryButton>
     </div>
   </footer>
-</aside>
+</div>
 
 <style>
   .materials-form-map {
