@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables } from '../supabase/database.types.ts'
 import { AppError } from '../supabase/errors.ts'
-import { toSceneEditorError } from './scene-editor.ts'
+import { setNpcAmbush, toSceneEditorError } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 
@@ -24,6 +24,8 @@ export interface SceneNpc {
   name: string
   portrait_path: string | null
   revealed: boolean
+  // Players do not get NPCs in ambush at all, so this is only for the master
+  ambush?: boolean
 }
 export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
 
@@ -51,6 +53,8 @@ export interface ActiveSceneData {
   // Master: hidden photos too. Player: RLS leaves visible ones.
   photos: TablePhoto[]
   npcIdsOnTable: string[]
+  // Master only: the ones among them that players do not see
+  ambushNpcIds: string[]
   // Player only: the master has the full rows of npcs
   playerNpcs: SceneNpc[]
 }
@@ -85,13 +89,16 @@ export async function loadActiveScene(
   if (error) throw toSceneEditorError(error, status)
   if (!scene) return null
 
-  const [locations, maps, photos, sceneNpcs, playerNpcs] = await Promise.all([
+  const [locations, maps, photos, sceneNpcs, ambushes, playerNpcs] = await Promise.all([
     unwrap<TableLocation[]>(client.from('locations').select('*').eq('id', scene.location_id)),
     unwrap<TableMap[]>(
       client.from('location_maps').select('*').eq('location_id', scene.location_id).order('sort_order'),
     ),
     unwrap<TablePhoto[]>(client.from('scene_photos').select('*').eq('scene_id', scene.id).order('sort_order')),
     unwrap<{ npc_id: string }[]>(client.from('scene_npcs').select('npc_id').eq('scene_id', scene.id)),
+    isMaster
+      ? unwrap<{ npc_id: string }[]>(client.from('scene_npc_ambush').select('npc_id').eq('scene_id', scene.id))
+      : [],
     isMaster ? [] : unwrap<SceneNpc[]>(client.rpc('list_scene_npcs')),
   ])
 
@@ -101,6 +108,7 @@ export async function loadActiveScene(
     maps,
     photos,
     npcIdsOnTable: sceneNpcs.map((row) => row.npc_id),
+    ambushNpcIds: ambushes.map((row) => row.npc_id),
     playerNpcs,
   }
 }
@@ -251,6 +259,15 @@ export async function addSceneNpc(client: Client, sceneId: string, npcId: string
       .from('scene_npcs')
       .upsert({ scene_id: sceneId, npc_id: npcId }, { onConflict: 'scene_id,npc_id', ignoreDuplicates: true }),
   )
+}
+
+export async function setSceneNpcAmbush(
+  client: Client,
+  sceneId: string,
+  npcId: string,
+  ambush: boolean,
+): Promise<void> {
+  await setNpcAmbush(client, sceneId, npcId, ambush)
 }
 
 export async function removeSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {

@@ -48,6 +48,7 @@ interface MockState {
     created_at: string
   }[]
   sceneNpcs: { scene_id: string; npc_id: string }[]
+  ambushes: { scene_id: string; npc_id: string }[]
   snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
   photoPatches: number
   photoPatchDelayMs: number
@@ -123,6 +124,7 @@ function createMockState(): MockState {
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
     photos: [],
     sceneNpcs: [],
+    ambushes: [],
     snapshots: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
@@ -171,6 +173,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'scene_history_snapshots') return json(state.snapshots)
       if (path === 'scene_photos') return json(state.photos)
       if (path === 'scene_npcs') return json(state.sceneNpcs)
+      if (path === 'scene_npc_ambush') return json(state.ambushes)
     }
 
     if (path === 'scenes' && method === 'POST') {
@@ -268,6 +271,19 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       const body = request.postDataJSON() as { scene_id: string; npc_id: string }
       state.sceneNpcs.push(body)
       return json(body, 201)
+    }
+
+    if (path === 'rpc/set_npc_ambush' && method === 'POST') {
+      const body = request.postDataJSON() as { p_scene_id: string; p_npc_id: string; p_ambush: boolean }
+      const isOther = (row: { scene_id: string; npc_id: string }) =>
+        row.scene_id !== body.p_scene_id || row.npc_id !== body.p_npc_id
+      const pair = { scene_id: body.p_scene_id, npc_id: body.p_npc_id }
+      state.ambushes = state.ambushes.filter(isOther)
+      if (body.p_ambush) {
+        state.ambushes.push(pair)
+        state.sceneNpcs = [...state.sceneNpcs.filter(isOther), pair]
+      }
+      return route.fulfill({ status: 204 })
     }
 
     if (path === 'scene_npcs' && method === 'DELETE') {
@@ -820,4 +836,27 @@ test('пока данные грузятся или не загрузились,
   await answer(true)
   await expect(list).toHaveAttribute('data-state', 'ready')
   await expect(asMaster.getByTestId('scene-editor-create-button')).toBeEnabled()
+})
+
+test('NPC ставят в сцену сразу в засаду и выводят из неё', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+
+  await asMaster.getByTestId('scene-editor-npc-menu-button').click()
+  await asMaster.getByTestId('scene-editor-npc-ambush').click()
+  await asMaster.locator('[data-testid="scene-editor-npc-option"][data-npc-id="npc-1"]').click()
+  const pair = { scene_id: 'scene-1', npc_id: 'npc-1' }
+  await expect.poll(() => state.ambushes).toEqual([pair])
+  expect(state.sceneNpcs).toEqual([pair])
+
+  const toggle = asMaster
+    .locator('[data-testid="scene-editor-npc-pill"][data-npc-id="npc-1"]')
+    .getByTestId('scene-editor-npc-ambush-toggle')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => state.ambushes).toEqual([])
+  expect(state.sceneNpcs).toEqual([pair])
 })

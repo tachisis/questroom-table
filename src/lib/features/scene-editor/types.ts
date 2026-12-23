@@ -54,6 +54,8 @@ export interface NpcOption {
   occupation: string
   portraitUrl: string | null
   selected: boolean
+  // In the scene, but players do not see it (docs/map.md)
+  ambush?: boolean
 }
 
 export interface UsageItem {

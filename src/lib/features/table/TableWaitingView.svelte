@@ -72,6 +72,7 @@
                 class:is-selected={selected}
                 aria-checked={selected}
                 data-testid="ready-scene"
+                data-npc-count={item.npcCount}
                 data-scene-id={item.scene.id}
                 onclick={() => (pickedSceneId = item.scene.id)}
               >

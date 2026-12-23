@@ -24,6 +24,8 @@ export interface SceneEditorData {
   scenes: SceneEditorScene[]
   photos: SceneEditorPhoto[]
   sceneNpcs: SceneEditorSceneNpc[]
+  // NPCs in ambush: the same pairs as in sceneNpcs
+  ambushes: SceneEditorSceneNpc[]
   sceneNotes: Map<string, string>
   snapshots: SceneEditorSnapshot[]
 }
@@ -35,6 +37,9 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['Only a completed scene can be restored', 'Восстановить можно только завершённую сцену.'],
   ['Scene history snapshot is missing', 'Снимок истории сцены не найден.'],
   ['Scene not found', 'Сцена не найдена.'],
+  ['This map is not on the table', 'Карта на столе уже другая. Фишка осталась на прежнем месте.'],
+  ['Players do not see this map', 'Игроки не видят эту карту, указать на ней нельзя.'],
+  ['The NPC is not in the scene', 'Этого NPC уже нет в сцене.'],
   ['ACTIVE_SCENE_DEPENDENCY', 'Элемент используется в активной сцене. Сначала заверши сцену или убери его со стола.'],
 ]
 
@@ -95,21 +100,23 @@ async function run(result: PromiseLike<{ error: unknown; status: number }>): Pro
 }
 
 export async function loadSceneEditorData(client: SupabaseClient<Database>): Promise<SceneEditorData> {
-  const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs] = await Promise.all([
-    unwrap<SceneEditorLocation[]>(client.from('locations').select('*').order('title')),
-    unwrap<SceneEditorMap[]>(client.from('location_maps').select('*').order('sort_order')),
-    unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
-    unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
-    unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
-    unwrap<Pick<Tables<'scene_master_notes'>, 'scene_id' | 'content'>[]>(
-      client.from('scene_master_notes').select('scene_id, content'),
-    ),
-    unwrap<SceneEditorSnapshot[]>(
-      client.from('scene_history_snapshots').select('*').order('created_at', { ascending: false }),
-    ),
-    unwrap<SceneEditorPhoto[]>(client.from('scene_photos').select('*').order('sort_order')),
-    unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
-  ])
+  const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs, ambushes] =
+    await Promise.all([
+      unwrap<SceneEditorLocation[]>(client.from('locations').select('*').order('title')),
+      unwrap<SceneEditorMap[]>(client.from('location_maps').select('*').order('sort_order')),
+      unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
+      unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
+      unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
+      unwrap<Pick<Tables<'scene_master_notes'>, 'scene_id' | 'content'>[]>(
+        client.from('scene_master_notes').select('scene_id, content'),
+      ),
+      unwrap<SceneEditorSnapshot[]>(
+        client.from('scene_history_snapshots').select('*').order('created_at', { ascending: false }),
+      ),
+      unwrap<SceneEditorPhoto[]>(client.from('scene_photos').select('*').order('sort_order')),
+      unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
+      unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
+    ])
 
   return {
     locations,
@@ -119,6 +126,7 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     scenes,
     photos,
     sceneNpcs,
+    ambushes,
     sceneNotes: new Map(sceneNotes.map((note) => [note.scene_id, note.content])),
     snapshots,
   }
@@ -236,6 +244,16 @@ export async function addSceneEditorSceneNpc(
   return unwrap<SceneEditorSceneNpc>(
     client.from('scene_npcs').insert({ scene_id: sceneId, npc_id: npcId }).select('*').single(),
   )
+}
+
+// Players do not see an NPC in ambush. Hiding also puts the NPC into the scene (docs/map.md, «Засада»).
+export async function setNpcAmbush(
+  client: SupabaseClient<Database>,
+  sceneId: string,
+  npcId: string,
+  ambush: boolean,
+): Promise<void> {
+  await run(client.rpc('set_npc_ambush', { p_scene_id: sceneId, p_npc_id: npcId, p_ambush: ambush }))
 }
 
 export async function removeSceneEditorSceneNpc(

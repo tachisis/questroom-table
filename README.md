@@ -40,6 +40,10 @@ npx supabase db push --remote              # применить их по пор
 
 `20261223000100_roll_labels.sql` (подписи, запросы и скрытые броски) применяется до деплоя. Проверка прав — [supabase/tests/rolls.sql](supabase/tests/rolls.sql), тоже в откатываемой транзакции.
 
+`20261223000200_map_tokens.sql` (фишки, засада и указатель на карте) применяется до деплоя, прежняя версия сайта с ней работает. Проверка прав — [supabase/tests/map.sql](supabase/tests/map.sql), тоже в откатываемой транзакции. `20261223000210_scene_npcs_signal.sql` — тоже до деплоя, а `20261223000220_scene_npcs_unpublish.sql` — **после** него; открытые вкладки потом нужно перезагрузить.
+
+Если часть новых миграций идёт только после деплоя, `db push` не подходит: он применит все сразу. Выполни нужный файл целиком в SQL Editor, отметь его `npx supabase migration repair --remote --status applied 20261223000210`, а `db push` запусти уже после деплоя.
+
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
@@ -164,6 +168,7 @@ src/
       phone.svelte.ts    телефон персонажа: непрочитанные, переписка, отправка
       reloader.ts        перечитка по сигналу без устаревших ответов
       table-state.svelte.ts состояние сцены и строка стола через Realtime
+      table-map.svelte.ts   фишки на карте и указатель «смотрите сюда»
       game-table.svelte.ts  данные стола: сцена, карты, фото, NPC, персонажи, заметки, броски
     router/
       router.svelte.ts   адрес раздела после #
@@ -176,6 +181,7 @@ src/
       table-state.ts     чтение единственной строки table_state
       characters.ts      досье, доступ к тайнам и обновления каталога
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
+      table-map.ts       фишки и указатель на карте
       game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
     viewport/
       viewport.svelte.ts проверка минимального размера окна
@@ -214,6 +220,9 @@ src/
         TablePhotoStrip.svelte    лента фото сцены
         TableNpcStrip.svelte      портреты NPC сцены
         stat-changes.ts, stat-reason.svelte.ts  что изменилось в показателях и причина от мастера
+        TableMap.svelte           карта: приближение, указатель, фишки и лента «Не на карте»
+        TableMapToken.svelte      фишка персонажа или NPC
+        map-view.svelte.ts        масштаб и положение карты у этого участника
         TableMasterPanel.svelte   панель мастера
         TableRollsPane.svelte     бросок d20 и журнал
         TableSceneLine.svelte     строка сцены внизу стола
@@ -287,6 +296,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/login.md](docs/login.md) — экран входа: состояния и ошибки
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
+- [docs/map.md](docs/map.md) — карта на столе: приближение, указатель, фишки, засада, данные и права
 - [docs/rolls.md](docs/rolls.md) — броски: подписи, запрос от мастера, скрытый бросок, падение куба, данные и права
 - [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
 - [docs/players.md](docs/players.md) — раздел «Игроки»: как мастер добавляет и убирает игроков, данные и права; код ещё не написан

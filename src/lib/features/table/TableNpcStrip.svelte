@@ -25,13 +25,16 @@
       <li
         class="npc-strip-item"
         class:is-unknown={!npc.revealed}
-        title={name}
+        class:is-ambush={npc.ambush}
+        title={npc.ambush ? `${name} · в засаде, игроки не видят` : name}
         data-testid="npc-strip-item"
         data-npc-id={npc.id}
         data-revealed={npc.revealed}
+        data-ambush={npc.ambush ?? false}
       >
         {#if url}<img src={url} alt="" />{:else}<Icon name="person" />{/if}
         <span class="npc-strip-name" data-testid="npc-strip-name">{name}</span>
+        {#if npc.ambush}<span class="npc-strip-mask"><Icon name="mask" /></span>{/if}
         {#if isMaster}
           <button
             type="button"
@@ -118,6 +121,31 @@
   .npc-strip-item.is-unknown {
     .npc-strip-name {
       color: var(--text-2);
+    }
+  }
+
+  .npc-strip-item.is-ambush {
+    img,
+    > :global(.icon) {
+      opacity: 0.45;
+    }
+  }
+
+  .npc-strip-mask {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--red-deep);
+    color: var(--text-strong);
+
+    :global(.icon) {
+      width: 14px;
+      height: 14px;
     }
   }
 

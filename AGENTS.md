@@ -9,6 +9,7 @@
 - [Стартовая страница](docs/login.md)
 - [Общий лэйаут](docs/layout.md)
 - [Игровой стол](docs/game-table.md)
+- [Карта: приближение, фишки, засада](docs/map.md)
 - [Броски](docs/rolls.md)
 - [Телефон персонажа](docs/phone.md)
 - [Раздел «Игроки»](docs/players.md)

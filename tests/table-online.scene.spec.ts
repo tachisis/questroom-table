@@ -576,3 +576,23 @@ test('права в базе: игрок не пишет чужой бросок
   expect(await must(player.from('npc_notes').select('content'))).toEqual([])
   expect(await must(player.from('scene_master_notes').select('content'))).toEqual([])
 })
+
+test('число NPC готовой сцены обновляется у мастера на экране ожидания', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}`
+  const location = await must(master.from('locations').insert({ title }).select('id').single())
+  cleanup.push(async () => run(master.from('locations').delete().eq('id', location.id)))
+  const npc = await must(master.from('npcs').insert({ name: title, occupation: 'e2e' }).select('id').single())
+  cleanup.push(async () => run(master.from('npcs').delete().eq('id', npc.id)))
+  const scene = await must(master.from('scenes').insert({ location_id: location.id, title }).select('id').single())
+  cleanup.push(async () => run(master.rpc('delete_scene', { p_scene_id: scene.id })))
+
+  const item = asMaster.locator(`[data-testid="ready-scene"][data-scene-id="${scene.id}"]`)
+  await expect(item).toHaveAttribute('data-npc-count', '0')
+  // The re-reads after the insert of the scene are over: only a new signal can bring the number
+  await asMaster.waitForTimeout(1000)
+  await run(master.from('scene_npcs').insert({ scene_id: scene.id, npc_id: npc.id }))
+  await expect(item).toHaveAttribute('data-npc-count', '1')
+})

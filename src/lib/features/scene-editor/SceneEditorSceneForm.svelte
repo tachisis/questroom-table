@@ -1,5 +1,6 @@
 <script lang="ts">
   import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import Pill from '../../ui/Pill.svelte'
@@ -40,7 +41,7 @@
     onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
     onTogglePhoto: (photoId: string, hidden: boolean) => void
     onDeletePhoto: (photoId: string) => void
-    onToggleNpc: (npcId: string, selected: boolean) => void
+    onToggleNpc: (npcId: string, selected: boolean, ambush: boolean) => void
   }
   let {
     title = $bindable(''),
@@ -74,6 +75,8 @@
   }: Props = $props()
 
   let npcMenuOpen = $state(false)
+  // Off every time the list opens: a forgotten checkbox would hide the next NPC
+  let addToAmbush = $state(false)
   let npcMenu = $state<HTMLElement | null>(null)
   const selectedNpcs = $derived(npcs.filter((npc) => npc.selected))
   const hiddenPhotos = $derived(photos.filter((photo) => photo.hidden).length)
@@ -209,11 +212,19 @@
               data-testid="scene-editor-npc-pill"
               data-npc-id={npc.id}
               avatar={{ url: npc.portraitUrl, letter: npc.name.slice(0, 1) }}
+              toggle={{
+                icon: 'mask',
+                label: npc.ambush ? `Вывести из засады: ${npc.name}` : `Спрятать в засаду: ${npc.name}`,
+                pressed: npc.ambush ?? false,
+                testId: 'scene-editor-npc-ambush-toggle',
+                disabled: npcBusy,
+                onclick: () => onToggleNpc(npc.id, true, !npc.ambush),
+              }}
               remove={{
                 label: `Убрать со стола: ${npc.name}`,
                 testId: 'scene-editor-npc-remove',
                 disabled: npcBusy,
-                onclick: () => onToggleNpc(npc.id, false),
+                onclick: () => onToggleNpc(npc.id, false, false),
               }}
             >
               {npc.name}
@@ -234,7 +245,10 @@
           aria-expanded={npcMenuOpen}
           aria-controls="scene-editor-npc-list"
           disabled={!isPersisted || !npcs.length}
-          onclick={() => (npcMenuOpen = !npcMenuOpen)}
+          onclick={() => {
+            npcMenuOpen = !npcMenuOpen
+            addToAmbush = false
+          }}
         >
           <Icon name="person" />
           <span>{npcs.length ? 'Добавить NPC из базы' : 'В базе пока нет NPC'}</span>
@@ -247,6 +261,9 @@
             role="group"
             aria-label="NPC из базы"
           >
+            <CheckboxField bind:checked={addToAmbush} data-testid="scene-editor-npc-ambush">
+              Ставить в засаду: игроки не увидят
+            </CheckboxField>
             {#each npcs as npc (npc.id)}
               <button
                 class="scene-editor-scene-form-npc-option"
@@ -257,7 +274,7 @@
                 role="checkbox"
                 aria-checked={npc.selected}
                 disabled={npcBusy}
-                onclick={() => onToggleNpc(npc.id, !npc.selected)}
+                onclick={() => onToggleNpc(npc.id, !npc.selected, addToAmbush)}
               >
                 <span class="scene-editor-scene-form-checkbox" aria-hidden="true">
                   <Icon name="check" />
