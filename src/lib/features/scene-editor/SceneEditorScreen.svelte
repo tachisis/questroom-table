@@ -1465,15 +1465,20 @@
 
   function handleLocationChange() {
     selectedMapId = getFirstMapId(data, locationId)
+    showNewMapOnTable()
     handleDiscreteChange()
   }
 
   function selectSceneMap(mapId: string) {
     if (selectedMapId === mapId) return
     selectedMapId = mapId
-    // On the table the hidden map is behind: the new one is chosen to be seen. A scene in preparation keeps the choice.
-    if (selectedScene?.status === 'active') mapHidden = false
+    showNewMapOnTable()
     handleDiscreteChange()
+  }
+
+  // On the table the hidden map is behind: the new one is chosen to be seen. A scene in preparation keeps the choice.
+  function showNewMapOnTable() {
+    if (selectedScene?.status === 'active') mapHidden = false
   }
 
   function handleDiscreteChange() {

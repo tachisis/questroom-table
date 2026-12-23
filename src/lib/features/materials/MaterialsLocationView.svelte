@@ -11,6 +11,7 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import MaterialsShot from './MaterialsShot.svelte'
@@ -21,8 +22,9 @@
     isMaster: boolean
     assets: TableAssetUrls
     panel: MaterialsPanel
+    notesSaved: boolean
   }
-  let { location, isMaster, assets, panel }: Props = $props()
+  let { location, isMaster, assets, panel, notesSaved }: Props = $props()
 
   function toggleMap({ id, is_open_to_players: isOpen }: LocationMap) {
     void panel.apply(id, () => setLocationMapOpen(supabase, id, !isOpen))
@@ -100,7 +102,10 @@
       {#if isMaster}
         <section class="materials-field">
           <FieldLabel as="h3">
-            <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
+            <span>Заметки мастера</span><span class="materials-view-notes-state">
+              <SavedMark visible={notesSaved} />
+              <span class="materials-private"><Icon name="lock" />видишь только ты</span>
+            </span>
           </FieldLabel>
           {#if location.notes}
             <p class="materials-text materials-view-notes" data-testid="materials-notes">{location.notes}</p>
@@ -157,6 +162,11 @@
       min-width: 0;
       overflow-wrap: anywhere;
     }
+  }
+
+  .materials-view-notes-state {
+    display: flex;
+    gap: 12px;
   }
 
   .materials-view-notes {

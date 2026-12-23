@@ -727,7 +727,7 @@ test('Text of a message stays text', async ({ asPlayer: page }) => {
   await expect(bubble(page, id).locator('img, a')).toHaveCount(0)
 })
 
-test('An NPC’s phone holds only that NPC, the master answers as them, and Esc leaves the master panel open', async ({
+test('An NPC’s phone holds only that NPC, the master answers as them, and Esc closes the phone', async ({
   asMaster: page,
 }) => {
   const mock = new PhoneMock()

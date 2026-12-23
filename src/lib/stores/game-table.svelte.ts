@@ -722,9 +722,10 @@ export const gameTable = {
   },
 
   // With ambush the players do not see the NPC (docs/map.md). For an NPC already on the table it changes only that.
-  async setNpcOnTable(npcId: string, onTable: boolean, ambush = false) {
+  // Resolves to false if the change was not saved
+  async setNpcOnTable(npcId: string, onTable: boolean, ambush = false): Promise<boolean> {
     const data = sceneData
-    if (!data) return
+    if (!data) return false
     const sceneId = data.scene.id
     const key = `${sceneId}:${npcId}`
     // Compared by identity: a later click with the same value is still a different change
@@ -749,8 +750,9 @@ export const gameTable = {
       }, reloaders.scene)
     })
     npcQueues.set(key, queued)
-    await queued
+    const saved = await queued
     if (npcQueues.get(key) === queued) npcQueues.delete(key)
+    return saved
   },
 
   async setPhotoHidden(photoId: string, hidden: boolean) {

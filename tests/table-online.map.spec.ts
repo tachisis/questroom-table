@@ -256,6 +256,74 @@ test('NPC, поставленный с отметкой «В засаду», у 
   expect(received.join()).not.toContain(npcId)
 })
 
+test('не удалось спрятать NPC: отметка «В засаду» остаётся, и следующее нажатие его не показывает', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { player, npcId } = await startScene(asMaster, asPlayer)
+  const owner = `npc:${npcId}`
+  await asMaster.route('**/rpc/set_npc_ambush', (route) => route.abort())
+  await asMaster.getByTestId('map-tray-ambush').click()
+  await trayToken(asMaster, owner).click()
+  await expect(asMaster.getByTestId('table-error')).toBeVisible()
+  await expect(trayToken(asMaster, owner)).toBeVisible()
+  await expect(asMaster.getByTestId('map-tray-ambush')).toBeChecked()
+
+  await asMaster.unroute('**/rpc/set_npc_ambush')
+  await trayToken(asMaster, owner).click()
+  const strip = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
+  await expect(strip(asPlayer)).toHaveCount(0)
+  await expect(token(asMaster, owner)).toBeVisible()
+  await expect(asMaster.getByTestId('map-tray-ambush')).toHaveCount(0)
+  expect(await placeOf(player, 'npc_id', npcId)).toBeNull()
+})
+
+test('панель мастера, закрытая нажатием вовне, открывается такой же, с незаписанной заметкой', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId } = await startScene(asMaster, asPlayer)
+  const panel = asMaster.getByTestId('master-panel')
+  const tab = (name: string) => asMaster.locator(`[data-testid="master-panel-tab"][data-tab="${name}"]`)
+  const recipient = asMaster.locator(`[data-testid="master-panel-recipient"][data-profile-id="${PLAYER_ID}"]`)
+  const pressOutside = async () => {
+    const surface = (await asMaster.getByTestId('table-map-surface').boundingBox())!
+    await asMaster.mouse.click(surface.x + 20, surface.y + surface.height / 2)
+    await expect(panel).toHaveCount(0)
+  }
+
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await tab('stats').click()
+  await recipient.click()
+  await expect(recipient).toHaveAttribute('data-selected', 'false')
+  await asMaster.getByTestId('master-panel-stat-reason').fill('Причина 1')
+  await pressOutside()
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await expect(panel).toHaveAttribute('data-tab', 'stats')
+  await expect(recipient).toHaveAttribute('data-selected', 'false')
+  await expect(asMaster.getByTestId('master-panel-stat-reason')).toHaveValue('Причина 1')
+
+  await tab('notes').click()
+  const notes = asMaster.getByTestId('master-panel-scene-notes')
+  await expect(notes).not.toHaveAttribute('readonly')
+  await asMaster.route('**/scene_master_notes*', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await notes.fill('Заметка 1')
+  await expect(asMaster.getByTestId('table-error')).toBeVisible()
+  await pressOutside()
+  await asMaster.unroute('**/scene_master_notes*')
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await expect(notes).toHaveValue('Заметка 1')
+  // Opening the panel tries again
+  await expect
+    .poll(
+      async () =>
+        (await master.from('scene_master_notes').select('content').eq('scene_id', sceneId).maybeSingle()).data?.content,
+    )
+    .toBe('Заметка 1')
+})
+
 test('после скрытой карты мастер выбирает другую, и игрок её видит', async ({ asMaster, asPlayer }) => {
   const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
   await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))

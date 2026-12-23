@@ -1,6 +1,7 @@
 <script lang="ts">
   // The map in the centre of the table: zoom, «look here», tokens. Behaviour: docs/map.md
   import { untrack } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import type { TableMap } from '../../repositories/game-table.ts'
   import type { MapPoint, TokenOwner } from '../../repositories/table-map.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
@@ -144,9 +145,12 @@
   // The master puts NPCs on the map hidden from the players. Off when there is nobody left to hide:
   // a forgotten choice would hide an NPC added later.
   let placeInAmbush = $state(false)
+  // Placed as hidden, but the server has not confirmed it. Until then the NPC only looks hidden: a failed save brings
+  // it back to the tray, and the next press must not show it to the players.
+  const unconfirmedAmbushes = new SvelteSet<string>()
   const canPlaceInAmbush = $derived(isMaster && missing.some((person) => person.kind === 'npc' && !person.ambush))
   $effect(() => {
-    if (!canPlaceInAmbush) placeInAmbush = false
+    if (!canPlaceInAmbush && !people.some((person) => unconfirmedAmbushes.has(person.key))) placeInAmbush = false
   })
   const canMove = (person: Person) => isMaster || person.own
 
@@ -359,8 +363,13 @@
 
   function placeToken(person: Person, point: MapPoint, fromTray: boolean) {
     // Hidden first: the token waits for it, and the players never see the place
-    if (fromTray && placeInAmbush && person.kind === 'npc' && !person.ambush) toggleAmbush(person)
+    if (fromTray && placeInAmbush && person.kind === 'npc' && !person.ambush) void hideFromTray(person)
     void tableMap.place(person.owner, point)
+  }
+
+  async function hideFromTray(person: Person) {
+    unconfirmedAmbushes.add(person.key)
+    if (await gameTable.setNpcOnTable(person.owner.id, true, true)) unconfirmedAmbushes.delete(person.key)
   }
 
   function pickToken(person: Person, fromTray: boolean) {

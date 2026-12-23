@@ -626,6 +626,22 @@ test('карта скрывается от игроков в настройка�
   await expect(asMaster.getByTestId('scene-editor-map-visibility')).toBeChecked()
 })
 
+test('у сцены на столе другая локация показывает игрокам свою карту, даже если прежняя скрыта', async ({
+  asMaster,
+}) => {
+  const state = createMockState()
+  const scene = state.scenes.find((item) => item.id === 'scene-1')!
+  Object.assign(scene, { status: 'active', map_hidden: true })
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toBeChecked()
+  await asMaster.getByTestId('scene-editor-location-select').selectOption('loc-2')
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).not.toBeChecked()
+  await expect.poll(() => state.scenes.find((item) => item.id === 'scene-1')?.map_hidden).toBe(false)
+})
+
 test('удаление сцены срабатывает только со второго нажатия', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)

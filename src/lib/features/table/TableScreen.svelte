@@ -22,7 +22,7 @@
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
   import TableMap from './TableMap.svelte'
-  import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
+  import TableMasterPanel from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
@@ -34,6 +34,7 @@
   import { loadD20Die, prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
   import { tableMapView } from './map-view.svelte.ts'
+  import { MasterPanelState } from './master-panel-state.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
   import { ownRoll } from './own-roll.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
@@ -49,7 +50,8 @@
   const assets = new TableAssetUrls()
 
   let openPhotoId = $state<string | null>(null)
-  let panelTab = $state<MasterPanelTab | null>(null)
+  let panelOpen = $state(false)
+  const masterPanel = new MasterPanelState()
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
@@ -94,6 +96,7 @@
   onDestroy(() => {
     clearTimeout(endConfirmTimer)
     assets.dispose()
+    masterPanel.dispose()
   })
 
   const sceneActive = $derived(tableState.activeSceneId !== null)
@@ -123,13 +126,25 @@
   $effect(() => {
     if (!sceneActive) {
       openPhotoId = null
-      panelTab = null
+      panelOpen = false
       endConfirm = false
       return
     }
     // The scene that has just ended may stay here a little longer than its question comes
     if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
+  })
+
+  $effect(() => {
+    void tableState.activeSceneId
+    untrack(() => masterPanel.reset())
+  })
+
+  // Also while the panel is closed: a note that was not saved waits in the draft
+  $effect(() => {
+    const sceneId = data?.scene.id ?? null
+    const server = gameTable.sceneNotes
+    masterPanel.notes.sync(sceneId, server && server.sceneId === sceneId ? server.content : '')
   })
 
   // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
@@ -167,20 +182,20 @@
   }
 
   function togglePanel() {
-    panelTab = panelTab ? null : 'scene'
+    panelOpen = !panelOpen
   }
 
   // The button that opens the panel closes it by itself
   function closePanelOutside(event: PointerEvent) {
-    if (!panelTab || !(event.target instanceof Element)) return
-    if (!event.target.closest('.master-panel, [data-toggles-panel]')) panelTab = null
+    if (!panelOpen || !(event.target instanceof Element)) return
+    if (!event.target.closest('.master-panel, [data-toggles-panel]')) panelOpen = false
   }
 
   function closeOnEscape(event: KeyboardEvent) {
     // Esc under the open phone belongs to the phone
     if (event.key !== 'Escape' || phone.isOpen) return
     if (openPhotoId) openPhotoId = null
-    else if (panelTab) panelTab = null
+    else if (panelOpen) panelOpen = false
   }
 
   async function endScene() {
@@ -279,8 +294,8 @@
       <div class="table-scene-actions">
         {#if isMaster && sceneActive}
           <SecondaryButton
-            aria-pressed={panelTab !== null}
-            data-pressed={panelTab !== null}
+            aria-pressed={panelOpen}
+            data-pressed={panelOpen}
             data-toggles-panel
             onclick={togglePanel}
             data-testid="master-panel-toggle"
@@ -417,14 +432,8 @@
       </div>
     {/if}
 
-    {#if isMaster && sceneActive && data && panelTab}
-      <TableMasterPanel
-        tab={panelTab}
-        {data}
-        {assets}
-        ontab={(tab) => (panelTab = tab)}
-        onclose={() => (panelTab = null)}
-      />
+    {#if isMaster && sceneActive && data && panelOpen}
+      <TableMasterPanel panel={masterPanel} {data} {assets} onclose={() => (panelOpen = false)} />
     {/if}
   </section>
 

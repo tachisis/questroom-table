@@ -1,12 +1,7 @@
-<script lang="ts" module>
-  export type MasterPanelTab = 'scene' | 'stats' | 'notes'
-</script>
-
 <script lang="ts">
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
-  import { onDestroy } from 'svelte'
+  import { onMount } from 'svelte'
   import { GAME } from '../../../game/game.ts'
-  import type { ProfileId } from '../../repositories/profiles.ts'
   import {
     STAT_KEYS,
     STAT_REASON_MAX_LENGTH,
@@ -27,20 +22,21 @@
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { formatClock } from './format.ts'
-  import { NoteDraft } from './note-draft.svelte.ts'
-  import { StatReason } from './stat-reason.svelte.ts'
+  import type { MasterPanelState, MasterPanelTab } from './master-panel-state.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
   interface Props {
-    tab: MasterPanelTab
+    panel: MasterPanelState
     data: ActiveSceneData
     assets: TableAssetUrls
-    ontab: (tab: MasterPanelTab) => void
     onclose: () => void
   }
 
-  let { tab, data, assets, ontab, onclose }: Props = $props()
+  let { panel, data, assets, onclose }: Props = $props()
+
+  const tab = $derived(panel.tab)
+  const { notes, reason } = $derived(panel)
 
   const TABS: { id: MasterPanelTab; label: string }[] = [
     { id: 'scene', label: 'Сцена' },
@@ -59,10 +55,8 @@
   }
 
   // Stats tab
-  let excluded = $state<ProfileId[]>([])
-  const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
+  const recipients = $derived(profiles.playerIds.filter((id) => !panel.excluded.includes(id)))
   let lastChange = $state('')
-  const reason = new StatReason()
 
   async function adjustSelected(stat: StatKey, label: string, delta: 1 | -1) {
     const ids = [...recipients]
@@ -75,20 +69,10 @@
 
   // Notes tab
   const sceneNotesLoaded = $derived(gameTable.sceneNotes?.sceneId === data.scene.id)
-  const notes = new NoteDraft(
-    (sceneId, value) => gameTable.saveSceneNotes(sceneId, value),
-    (error) => gameTable.reportError(error),
-  )
-
-  $effect(() => {
-    const sceneId = data.scene.id
-    const server = gameTable.sceneNotes
-    notes.sync(sceneId, server?.sceneId === sceneId ? server.content : '')
-  })
-
-  onDestroy(() => {
-    reason.clear()
-    void notes.dispose()
+  // Closing saves what is still being typed, opening tries again what was not saved
+  onMount(() => {
+    void notes.flush()
+    return () => void notes.flush()
   })
 </script>
 
@@ -107,7 +91,7 @@
         aria-selected={item.id === tab}
         data-testid="master-panel-tab"
         data-tab={item.id}
-        onclick={() => ontab(item.id)}
+        onclick={() => (panel.tab = item.id)}
       >
         {item.label}
       </TabButton>
@@ -249,7 +233,11 @@
       </section>
     {:else if tab === 'stats'}
       <section class="master-panel-section">
-        <PlayerPicker players={profiles.players} bind:excluded itemTestId="master-panel-recipient" />
+        <PlayerPicker
+          players={profiles.players}
+          bind:excluded={() => panel.excluded, (ids) => (panel.excluded = ids)}
+          itemTestId="master-panel-recipient"
+        />
       </section>
 
       <section class="master-panel-section">
