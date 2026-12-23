@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["src", ".storybook", "tests", "scripts", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", ".storybook", "tests", "scripts", "supabase/functions", "vite.config.ts", "playwright.config.ts"]
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Dashed tile that takes images by click or drag-and-drop and hands them to the form one by one.
   // shape: photo (156 : 100), map (16 : 10) or row, a line of 44 px in a narrow form.
+  // format: photo takes JPEG, PNG and WebP; svg takes only SVG.
   import Icon from './Icon.svelte'
 
   interface Props {
@@ -11,6 +12,7 @@
     busy?: boolean
     multiple?: boolean
     shape?: 'photo' | 'map' | 'row'
+    format?: 'photo' | 'svg'
     onFiles: (files: File[]) => void
     onRejected: (message: string) => void
   }
@@ -22,19 +24,26 @@
     busy = false,
     multiple = false,
     shape = 'photo',
+    format = 'photo',
     onFiles,
     onRejected,
   }: Props = $props()
 
-  const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+  const FORMATS = {
+    photo: {
+      types: ['image/jpeg', 'image/png', 'image/webp'],
+      rejection: 'Выбери изображение JPEG, PNG или WebP.',
+    },
+    svg: { types: ['image/svg+xml'], rejection: 'Это не SVG. Выбери файл в формате SVG.' },
+  }
   let isDragging = $state(false)
   const isOff = $derived(disabled || busy)
 
   function takeFiles(list: FileList | null | undefined) {
     if (!list || isOff) return
     const files = Array.from(list).slice(0, multiple ? undefined : 1)
-    const accepted = files.filter((file) => ACCEPTED_TYPES.includes(file.type))
-    if (accepted.length < files.length) onRejected('Выбери изображение JPEG, PNG или WebP.')
+    const accepted = files.filter((file) => FORMATS[format].types.includes(file.type))
+    if (accepted.length < files.length) onRejected(FORMATS[format].rejection)
     if (accepted.length) onFiles(accepted)
   }
 </script>
@@ -60,7 +69,7 @@
   <input
     data-testid="{testId}-input"
     type="file"
-    accept={ACCEPTED_TYPES.join(',')}
+    accept={FORMATS[format].types.join(',')}
     {multiple}
     disabled={isOff}
     aria-label={label}

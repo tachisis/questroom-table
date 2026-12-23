@@ -15,6 +15,8 @@
 
   // Shown until the first list arrives: one row of players
   const EMPTY_TILE_COUNT = 4
+  // More players than one row holds make the tiles lower: the panel must fit into 1280 × 720
+  const ROW_LENGTH = 4
 
   // idle (1–3) | loading (4) | error (5) | server (7) | ok (success, then the section)
   let phase = $state('loading')
@@ -28,6 +30,7 @@
   let leaving = $state(false)
   let input: HTMLInputElement | undefined = $state()
 
+  const crowded = $derived(profiles.players.length > ROW_LENGTH)
   const locked = $derived(['loading', 'ok', 'server'].includes(phase))
   // A small screen has only the player's view (docs/smartphone.md)
   const masterBlocked = $derived(isWindowTooSmall() && selected === 'master')
@@ -154,6 +157,8 @@
   <button
     class="profile-tile {cls}"
     class:is-selected={selected === p.id}
+    class:is-crowded={crowded}
+    class:is-long={crowded && p.name.length > 8}
     type="button"
     data-testid="profile-tile"
     data-profile-id={p.id}
@@ -162,7 +167,7 @@
     onclick={() => selectProfile(p.id)}
   >
     <span class="iridescent-border" aria-hidden="true"></span>
-    <ProfileIcon icon={p.icon} />
+    <ProfileIcon icon={p.icon} svg={p.iconSvg} />
     <span>{p.name}</span>
   </button>
 {/snippet}
@@ -172,7 +177,7 @@
 {/snippet}
 
 <OuterLayout {leaving}>
-  <DialogPanel as="form" err={bad} aria-labelledby="title" onsubmit={submitPassword}>
+  <DialogPanel as="form" err={bad} compact={crowded} aria-labelledby="title" onsubmit={submitPassword}>
     <input
       class="login-username"
       type="text"
@@ -318,7 +323,8 @@
       color 0.25s,
       background 0.25s;
 
-    :global(svg) {
+    :global(.icon),
+    :global(.profile-icon) {
       width: 34px;
       height: 34px;
       transition: filter 0.25s;
@@ -347,6 +353,29 @@
     }
   }
 
+  /* five to eight players */
+  .profile-tile.is-crowded {
+    height: 76px;
+    gap: 8px;
+
+    :global(.icon),
+    :global(.profile-icon) {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  .profile-tile.is-crowded.is-master {
+    height: 52px;
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .profile-tile.is-long {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
   /* selected */
   .profile-tile.is-selected {
     color: var(--text-strong);
@@ -360,7 +389,8 @@
       animation-duration: 4s;
     }
 
-    :global(svg) {
+    :global(.icon),
+    :global(.profile-icon) {
       filter: drop-shadow(0 0 6px var(--red));
     }
   }

@@ -16,7 +16,7 @@ const DB_PORT = 54422
 const SHADOW_PORT = 54420
 const API_URL = `http://127.0.0.1:${API_PORT}`
 // The site does not use these services
-const EXCLUDED = 'studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor'
+const EXCLUDED = 'studio,imgproxy,logflare,vector,mailpit,postgres-meta,supavisor'
 
 // One folder per computer, not per checkout: the ports are shared too
 const workdir = join(tmpdir(), PROJECT)
@@ -100,6 +100,7 @@ function writeProject() {
   const target = join(workdir, 'supabase')
   mkdirSync(target, { recursive: true })
   cpSync('supabase/migrations', join(target, 'migrations'), { recursive: true })
+  cpSync('supabase/functions', join(target, 'functions'), { recursive: true })
   writeFileSync(join(target, 'migrations', USERS_MIGRATION), USERS_SQL)
   writeFileSync(join(target, 'seed.sql'), SEED_SQL)
 

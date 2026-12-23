@@ -5,11 +5,12 @@ const STORAGE_KEY = 'questroom.profiles'
 
 function isProfile(value: unknown): value is Profile {
   if (typeof value !== 'object' || value === null) return false
-  const { id, name, icon, email } = value as Record<string, unknown>
+  const { id, name, icon, iconSvg, email } = value as Record<string, unknown>
   return (
     typeof id === 'string' &&
     typeof name === 'string' &&
     (icon === null || typeof icon === 'string') &&
+    (iconSvg === undefined || iconSvg === null || typeof iconSvg === 'string') &&
     typeof email === 'string'
   )
 }

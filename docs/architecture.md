@@ -7,13 +7,15 @@
 | Папка | Что лежит | Что можно импортировать |
 | --- | --- | --- |
 | `supabase/` | `client.ts` — единственный `createClient<Database>` с таймаутом запросов 10 с; `errors.ts` — `AppError` и `toAppError`; `database.types.ts` — сгенерированные типы базы | `@supabase/supabase-js` |
-| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfiles`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `characters.ts`, `locations.ts` (локации и карты для «Материалов», редактора и стола), `world.ts` (статьи и правила), `game-table.ts` (стол), `table-map.ts` (фишки и указатель) | типы и ошибки из `supabase/` |
+| `repositories/` | чистые функции над таблицами, RPC и Storage: `profiles.ts` (`listProfiles`), `table-state.ts` (`getTableState`), `scene-editor.ts`, `characters.ts`, `locations.ts` (локации и карты для «Материалов», редактора и стола), `world.ts` (статьи и правила), `game-table.ts` (стол), `table-map.ts` (фишки и указатель), `players.ts` (игроки для мастера и вызов Edge Function `manage-players`) | типы и ошибки из `supabase/` |
 | `ui/` | презентационные компоненты: `DialogPanel`, `PrimaryButton`, `NewsTicker`, `GameLogo`, `OnlinePlayers`, `ImageUpload`, `ImageDropTile`, `SecondaryButton`, `ConfirmButton`, `CheckboxField`, `Icon`, `ProfileIcon`, `IconButton`, `FieldLabel`, `BlockTitle`, `TextInput`, `TextArea`, `SelectField`, `SearchField`, `StatusMessage`, `NoticeBox`, `TabButton`, `Pill`, `CornerFrame`, `StatDots`, `BottomTabs`, `CharacterCard`, `CharacterPortrait`; у каждого история Storybook | только другие `ui/`; данные — через props и колбэки |
 | `layout/` | раскладки страниц: `OuterLayout`, `InnerLayout`, `InnerHeader`, `CompactLayout` (смартфон игрока), `ConnectionLostOverlay`, `SmallWindowNotice` | `ui/`, `viewport/` |
-| `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`, `characters/CharactersScreen`, `materials/MaterialsScreen`, `scene-editor/SceneEditorScreen`, `compact/CompactPlayerScreen` (собран из частей стола и телефона). Связывают клиент, репозитории и компоненты | всё выше |
+| `features/` | контейнеры экранов: `login/LoginScreen`, `table/TableScreen`, `characters/CharactersScreen`, `materials/MaterialsScreen`, `scene-editor/SceneEditorScreen`, `players/PlayersScreen`, `compact/CompactPlayerScreen` (собран из частей стола и телефона). Связывают клиент, репозитории и компоненты | всё выше |
 | `stores/` | реактивное состояние сессии, списка участников, Presence, стола и телефона: `auth.svelte.ts`, `profiles.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts`, `game-table.svelte.ts`, `table-map.svelte.ts`, `phone.svelte.ts`; данные вкладки «Материалов» — класс `MaterialsFeed` (`materials-feed.svelte.ts`); общая перечитка — `reloader.ts` | `supabase/`, `repositories/` |
 | `router/` | реактивный адрес раздела в `router.svelte.ts` | — |
 | `viewport/` | размер окна | — |
+
+Edge Function — `supabase/functions/<имя>/index.ts`. Она нужна только там, где без секретного ключа не обойтись; всё остальное делают функции базы с проверкой роли. Секретный ключ за пределы функции не выходит.
 
 Вне `src/lib` лежит `src/game/` — данные одной игры: название, новости, названия показателей (`game.ts`), фон и иконка вкладки. Из `game.ts` может читать любой слой, сам он импортирует только типы: его читает и `vite.config.ts` для заголовка вкладки.
 
@@ -21,13 +23,13 @@
 
 ## Правила
 
-- **Компоненты не вызывают `.from()`, `.rpc()` и `.storage` напрямую.** Запрос к таблице, функции или бакету — функция в `repositories/`, экран вызывает её.
+- **Компоненты не вызывают `.from()`, `.rpc()`, `.functions` и `.storage` напрямую.** Запрос к таблице, функции или бакету — функция в `repositories/`, экран вызывает её.
 - **Репозиторий** принимает клиент первым аргументом (`SupabaseClient<Database>`), возвращает `Promise<T>` с готовыми данными и при ошибке бросает `AppError`. Пишем только те функции, которые нужны экрану сейчас.
 - **`ui/` без Supabase и сторов.** Поэтому компоненты из `ui/` можно показать в Storybook без сервера.
 - `ui/ImageUpload.svelte` и `ui/ImageDropTile.svelte` только принимают файл; обработку, ограничения, загрузку в Storage и обновление записей выполняет feature через `repositories/`.
 - **Таблиц, колонок и функций, которых нет в `supabase/migrations/`, не придумываем.** Типы берём из `database.types.ts`; узкие типы (например, `scenes.status` как `'ready' | 'active' | 'completed'`) задаёт репозиторий, сверив значения с SQL.
 - `stores/auth.svelte.ts` владеет сессией, входом, выходом и единственной подпиской `onAuthStateChange`; экран входа вызывает методы стора, а раскладка читает его состояние.
-- **Список участников** — `stores/profiles.svelte.ts`: имена, иконки и порядок из таблицы `profiles`. Его загружает `auth.svelte.ts` на экране входа, сразу после входа, при проверке сессии и по сигналу `profile_list_refresh` (`initProfileList`), прошлый список лежит в `localStorage`. `players`, `playerIds` и `participants` — только те, кто в игре; `find` и `nameOf` находят и убранных: их имена нужны журналу и перепискам. Список может прийти позже экрана и быть любой длины, поэтому экраны читают его через `$derived`, а не копируют при создании. Имён и ключей игроков в коде нет.
+- **Список участников** — `stores/profiles.svelte.ts`: имена, иконки и порядок из таблицы `profiles`. Его загружает `auth.svelte.ts` на экране входа, сразу после входа, при проверке сессии и по сигналу `profile_list_refresh` (`initProfileList`), прошлый список лежит в `localStorage`. `players`, `playerIds` и `participants` — только те, кто в игре; `find` и `nameOf` находят и убранных: их имена нужны журналу и перепискам. Список может прийти позже экрана и быть любой длины, поэтому экраны читают его через `$derived`, а не копируют при создании. Имён и ключей игроков в коде нет. По тому же сигналу проверяется, жива ли сессия: мастер мог сменить пароль.
 - Подписки Realtime — функции `initX()` в `stores/`, без побочных эффектов при импорте. Контейнер экрана вызывает их в `$effect` и возвращает cleanup-функцию стора из эффекта; компоненты `ui/` каналы не открывают.
 - Канал с `postgres_changes` подключаем только после `realtime.setAuth()`: сохранённая сессия открывает раздел раньше, чем сокет получает токен. Канал, открытый без токена, сервер считает гостевым: с `filter` отказывает, без него молча не присылает события закрытых RLS таблиц, и так до перезагрузки. Так подключаются список участников (`initProfileList`), стол (`initTableState`, `initGameTable`, `initTableMap`), телефон (`initPhone`), «Материалы» (`MaterialsFeed`) и каталог персонажей (`watchCharacters` в `repositories/characters.ts`, его вызывает сам экран).
 - Событие Realtime — сигнал перечитать данные через репозиторий, а не патчить локальный объект. По RLS событие может не прийти, если строка после изменения стала невидимой подписчику; повторное чтение вернёт разрешённый сервером снимок.
@@ -52,7 +54,7 @@
 | `invalid-credentials` | код `invalid_credentials` | неверный пароль |
 | `rate-limit` | статус 429 | слишком много попыток |
 | `forbidden` | код Postgres `42501` или статус 401/403: нет гранта, RLS не пустила, токена нет или он истёк | доступа нет |
-| `not-found` | код PostgREST `PGRST116`: `.single()` не нашёл строку | записи нет |
+| `not-found` | код PostgREST `PGRST116`: `.single()` не нашёл строку; код Auth `user_banned`: игрока убрали из игры | записи нет; при входе — игрока больше нет в игре |
 | `network` | статус 5xx | сервер лежит — для участника то же, что нет связи |
 | `server` | прочие 4xx | сервер ответил ошибкой, повтор не поможет: «Сообщи мастеру» |
 | `unknown` | всё остальное, в том числе исключения в нашем коде | — |

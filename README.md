@@ -15,7 +15,7 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароли профилей меняются там же, в Authentication → Users. Имена, иконки (`icon` — ключ из [profile-icons.ts](src/lib/ui/profile-icons.ts)) и места игроков (`position`) — данные в таблице `profiles`: после миграций игрок назван своим `id`, пока их не заполнили. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароль мастера меняется там же, в Authentication → Users. Игроков, их имена, иконки, порядок и пароли ведёт мастер на сайте, в разделе «Игроки» ([docs/players.md](docs/players.md)); после миграций игрок назван своим `id`, пока имя не заполнили. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
 
 ### Миграции
 
@@ -48,9 +48,21 @@ npx supabase db push --remote              # применить их по пор
 
 `20261223000600_archived_players.sql` (права игроков, убранных из игры) применяется до деплоя: новый сайт читает новую колонку и без неё не покажет список игроков. Прежняя версия сайта с ней работает. Права проверяет [supabase/tests/archived-players.sql](supabase/tests/archived-players.sql), тоже в откатываемой транзакции.
 
+`20261223000700_manage_players.sql` (раздел «Игроки») применяется до деплоя: новый сайт читает новую колонку. Прежняя версия сайта с ней работает. После миграции и до деплоя выложи функцию, см. ниже. Права проверяет [supabase/tests/players.sql](supabase/tests/players.sql), тоже в откатываемой транзакции.
+
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
+
+### Edge Function
+
+Игроков создаёт и блокирует функция [supabase/functions/manage-players](supabase/functions/manage-players/index.ts): для этого нужен секретный ключ, которому в браузере не место. Ключи она получает от Supabase сама, задавать их не нужно.
+
+```sh
+npx supabase functions deploy manage-players --project-ref <ref>
+```
+
+Порядок: миграция, функция, деплой сайта. `npm run test:local` запускает функцию вместе с локальной базой.
 
 ## Запуск локально
 
@@ -188,6 +200,7 @@ src/
       locations.ts       локации, их карты и доступ игроков
       world.ts           статьи о мире и правила
       table-map.ts       фишки и указатель на карте
+      players.ts         игроки для мастера: список, правка, вызов функции manage-players
       game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
     viewport/
       viewport.svelte.ts проверка минимального размера окна
@@ -256,6 +269,12 @@ src/
         RulesText.svelte          правила с оглавлением
         RulesDialog.svelte        они же поверх стола, кнопка «?»
         leave-guard.svelte.ts     вопрос о несохранённых правках
+      players/
+        PlayersScreen.svelte      раздел «Игроки»: карточки, убранные из игры
+        PlayersCard.svelte        карточка игрока
+        PlayersForm.svelte        новый игрок и правка профиля
+        PlayersCreated.svelte, PlayersRemoved.svelte  панели после добавления и убранного игрока
+        player-form.ts            проверка имени, пароль, чтение SVG и тексты ошибок
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
@@ -276,6 +295,8 @@ src/
 supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
+  functions/manage-players/  Edge Function: пользователи Auth и пароли игроков
+  tests/                 SQL-проверки прав в откатываемых транзакциях
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 scripts/backup.ts        копия рабочей базы и файлов вне репозитория
 scripts/test-local.ts    тесты на временной локальной базе

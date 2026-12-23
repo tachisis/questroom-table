@@ -301,6 +301,7 @@
               aria-pressed={recipients.includes(id)}
               data-testid="master-panel-recipient"
               data-profile-id={id}
+              title={profiles.nameOf(id)}
               data-selected={recipients.includes(id)}
               onclick={() => toggleRecipient(id)}
             >

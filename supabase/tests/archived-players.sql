@@ -152,15 +152,15 @@ begin
   select string_agg(oid::regprocedure::text, ', ') into v_unknown from pg_proc
   where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('authenticated', oid, 'execute')
     and proname not in (
-      'alias', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
+      'alias', 'archive_player', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
       'can_read_questroom_asset', 'can_see_location_map', 'can_see_scene_npc', 'complete_active_scene',
-      'copy_scene', 'current_profile_id', 'delete_phone_message', 'delete_scene', 'is_character_secret_reader',
+      'copy_scene', 'create_player', 'current_profile_id', 'delete_phone_message', 'delete_scene', 'end_player_sessions', 'is_character_secret_reader',
       'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
       'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_phone_thread_read',
-      'move_rule_section', 'place_map_token', 'point_at_map', 'read_character_secrets', 'record_roll',
-      'request_rolls', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_location',
+      'move_rule_section', 'place_map_token', 'player_auth_user', 'point_at_map', 'read_character_secrets', 'record_roll',
+      'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_location',
       'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_location_map_access',
-      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_scene_photo', 'start_scene'
+      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_scene_photo', 'start_scene', 'update_player'
     );
   assert v_unknown is null, 'functions not checked for a removed player: ' || v_unknown;
 end;
