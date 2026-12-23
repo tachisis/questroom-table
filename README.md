@@ -73,7 +73,7 @@ npx supabase db push --remote              # применить их по пор
    npm run dev
    ```
 
-   Сайт откроется на http://localhost:5173/questroom-table/. Окно должно быть не меньше 1280 × 720, иначе вместо входа будет заглушка.
+   Сайт откроется на http://localhost:5173/questroom-table/. На окне меньше 1280 × 720 игрок увидит вид для смартфона, а мастер войти не сможет.
 
 ## Команды
 
@@ -193,7 +193,9 @@ src/
       OuterLayout.svelte раскладка входа: анимированная сцена и бегущая строка
       InnerLayout.svelte раскладка внутренних страниц: статичный фон, шапка и бегущая строка (или своя нижняя плашка раздела)
       InnerHeader.svelte общая шапка внутренних страниц
-      SmallWindowNotice.svelte заглушка для окна меньше минимального размера
+      CompactLayout.svelte раскладка смартфона игрока
+      ConnectionLostOverlay.svelte панель «Нет связи с сервером»
+      SmallWindowNotice.svelte заглушка мастера для окна меньше минимального размера
     ui/
       DialogPanel.svelte панель-диалог поверх сцены
       PrimaryButton.svelte основная кнопка
@@ -209,6 +211,7 @@ src/
       FieldLabel.svelte, BlockTitle.svelte  метка поля и заголовок блока
       TextInput.svelte, TextArea.svelte, SelectField.svelte, SearchField.svelte  поля ввода
       StatusMessage.svelte, NoticeBox.svelte  строка сообщения и плашка-предупреждение
+      BottomTabs.svelte  нижняя панель вкладок телефона и смартфона
       TabButton.svelte   вкладка-переключатель со счётчиком
       Pill.svelte, PillList.svelte  пилюли NPC и связей
       CornerFrame.svelte неоновые уголки рамки
@@ -216,6 +219,9 @@ src/
       CharacterCard.svelte, CharacterPortrait.svelte  карточка и портрет персонажа
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
+      compact/
+        chat-history-entry.ts     запись в истории браузера: «Назад» закрывает переписку, а не сайт
+        CompactPlayerScreen.svelte вид игрока для смартфона: переписка, показатели, бросок
       login/
         LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
@@ -232,6 +238,8 @@ src/
         TableMasterPanel.svelte   панель мастера
         TableRollsPane.svelte     бросок d20 и журнал
         TableSceneLine.svelte     строка сцены внизу стола
+        own-roll.svelte.ts        свой бросок: подпись, куб, запись; общий со смартфоном
+        TableOwnDie.svelte        свой куб поверх стола или смартфона
         TableDie.svelte           слой 3D-кубика поверх центра стола
         d20-die.ts                3D-кубик d20: Three.js и физика cannon-es
         dice.ts                   честный d20 без анимации (запасной вариант)
@@ -311,6 +319,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/map.md](docs/map.md) — карта на столе: приближение, указатель, фишки, засада, данные и права
 - [docs/rolls.md](docs/rolls.md) — броски: подписи, запрос от мастера, скрытый бросок, падение куба, данные и права
 - [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
+- [docs/smartphone.md](docs/smartphone.md) — вид игрока для смартфона: переписка, показатели, бросок
 - [docs/players.md](docs/players.md) — раздел «Игроки»: как мастер добавляет и убирает игроков, данные и права; код ещё не написан
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права

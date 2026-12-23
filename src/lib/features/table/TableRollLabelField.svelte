@@ -1,32 +1,19 @@
 <script lang="ts">
   // «На что бросаешь?»: the stats, the labels of the game (src/game/game.ts) and an own text.
-  // Reports the label and keeps its own choice: the parent starts it over with {#key}.
   import { GAME } from '../../../game/game.ts'
-  import { ROLL_LABEL_MAX_LENGTH, STAT_KEYS, type RollLabel, type StatKey } from '../../repositories/game-table.ts'
+  import { ROLL_LABEL_MAX_LENGTH, STAT_KEYS } from '../../repositories/game-table.ts'
   import SelectField from '../../ui/SelectField.svelte'
   import TextInput from '../../ui/TextInput.svelte'
+  import { CUSTOM_LABEL, type RollLabelDraft } from './own-roll.svelte.ts'
 
   interface Props {
     // The first option: no label yet
     emptyLabel: string
+    draft: RollLabelDraft
     disabled?: boolean
-    onchange: (label: RollLabel | null) => void
   }
 
-  let { emptyLabel, disabled = false, onchange }: Props = $props()
-
-  const CUSTOM = 'custom'
-  let choice = $state('')
-  let customText = $state('')
-  const customLabel = $derived(customText.trim())
-
-  function report() {
-    if (choice === CUSTOM) onchange(customLabel ? { text: customLabel, stat: null } : null)
-    else if (choice.startsWith('stat:')) {
-      const stat = choice.slice('stat:'.length) as StatKey
-      onchange({ text: GAME.statLabels[stat], stat })
-    } else onchange(choice ? { text: choice.slice('text:'.length), stat: null } : null)
-  }
+  let { emptyLabel, draft, disabled = false }: Props = $props()
 
   // The field appears after «Своя подпись…»: typing goes on without another click
   function focusOnMount(node: HTMLElement) {
@@ -36,12 +23,11 @@
 
 <div class="roll-label-field">
   <SelectField
-    bind:value={choice}
+    bind:value={draft.choice}
     {disabled}
     aria-label="На что бросаешь?"
     title="На что бросаешь?"
     data-testid="roll-label-select"
-    onchange={report}
   >
     <option value="">{emptyLabel}</option>
     <optgroup label="Показатели">
@@ -55,18 +41,17 @@
         {/each}
       </optgroup>
     {/each}
-    <option value={CUSTOM}>Своя подпись…</option>
+    <option value={CUSTOM_LABEL}>Своя подпись…</option>
   </SelectField>
-  {#if choice === CUSTOM}
+  {#if draft.choice === CUSTOM_LABEL}
     <div use:focusOnMount>
       <TextInput
-        bind:value={customText}
+        bind:value={draft.customText}
         {disabled}
         maxlength={ROLL_LABEL_MAX_LENGTH}
         placeholder="до {ROLL_LABEL_MAX_LENGTH} знаков"
         aria-label="Своя подпись к броску"
         data-testid="roll-label-text"
-        oninput={report}
       />
     </div>
   {/if}

@@ -3,7 +3,6 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import GameLogo from '../ui/GameLogo.svelte'
-  import SmallWindowNotice from './SmallWindowNotice.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
 
   let { leaving = false, children }: { leaving?: boolean; children?: Snippet } = $props()
@@ -23,20 +22,17 @@
   <GameLogo />
 
   <div class="stage">
-    {#if isWindowTooSmall()}
-      <SmallWindowNotice />
-    {:else}
-      {@render children?.()}
-    {/if}
+    {@render children?.()}
   </div>
 
   <NewsTicker />
 </main>
 
 <style>
-  /* "window too small" stub */
+  /* a smartphone: everything shrinks to the width, and a tall panel scrolls between the logo and the ticker */
   .app.is-window-too-small {
     min-width: 0;
+    height: 100dvh;
     min-height: 0;
 
     :global(.game-logo) {
@@ -50,7 +46,37 @@
 
     .stage {
       top: clamp(96px, 18vh, 140px);
+      overflow: hidden auto;
+
+      /* the panel may not stretch the column wider than the screen */
+      grid-template-columns: minmax(0, 1fr);
+      place-items: safe center;
       padding: 12px 16px;
+    }
+
+    :global(.dialog-panel) {
+      padding: 22px 18px 20px;
+    }
+  }
+
+  /* a smartphone on its side */
+  @media (height <= 480px) {
+    .app.is-window-too-small {
+      :global(.game-logo) {
+        top: 10px;
+      }
+
+      :global(.game-logo-frame) {
+        padding: 4px 16px;
+      }
+
+      :global(.game-logo-text) {
+        font-size: 28px;
+      }
+
+      .stage {
+        top: 56px;
+      }
     }
   }
 </style>

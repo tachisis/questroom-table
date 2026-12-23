@@ -1,17 +1,7 @@
-<script lang="ts" module>
-  import type { RollLabel } from '../../repositories/game-table.ts'
-
-  // What the die is thrown for; fixed at the moment of the throw
-  export interface Throw {
-    label: RollLabel | null
-    requestId: string | null
-    hidden: boolean
-  }
-</script>
-
 <script lang="ts">
   // Right pane: what the roll is for, the d20 button, the master's requests and hidden rolls, the latest result and
   // the log. Behaviour: docs/rolls.md
+  import type { RollLabel } from '../../repositories/game-table.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
@@ -28,19 +18,18 @@
   import TableRollRequestForm from './TableRollRequestForm.svelte'
   import { ROLL_MARK_LABELS, rollMark } from './dice.ts'
   import { formatRollLabel, formatRollTime } from './format.ts'
+  import { ownRoll } from './own-roll.svelte.ts'
 
   interface Props {
     profileId: ProfileId
-    // The own die is in the air: the result shows a dash
-    rolling: boolean
-    // The own die is on the table: the button waits until it disappears
-    busy: boolean
     // Somebody else's die is in the air: its result is not shown yet
     fallingRollId?: string
-    onroll: (thrown: Throw) => void
   }
 
-  let { profileId, rolling, busy, fallingRollId, onroll }: Props = $props()
+  let { profileId, fallingRollId }: Props = $props()
+  // The own result is not known yet: a dash stands for it
+  const rolling = $derived(ownRoll.rolling)
+  const busy = $derived(ownRoll.busy)
   const isMaster = $derived(profileId === 'master')
   const rolls = $derived(gameTable.rollLog.filter((roll) => roll.id !== fallingRollId))
   const last = $derived(rolls[0])
@@ -49,24 +38,19 @@
   // A player has one open request at most
   const request = $derived(isMaster ? undefined : gameTable.rollRequests[0])
 
-  let label = $state<RollLabel | null>(null)
-  // A new number clears the label field, so that the label does not stick to the next roll
-  let throwCount = $state(0)
   let requestFormOpen = $state(false)
 
   // A request takes the place of the label field, and the field comes back empty
   $effect(() => {
-    if (request) label = null
+    if (request) ownRoll.labelDraft.clear()
   })
 
   function throwDie(hidden: boolean) {
-    onroll({
-      label: request ? { text: request.label, stat: request.stat as RollLabel['stat'] } : label,
+    ownRoll.start({
+      label: request ? { text: request.label, stat: request.stat as RollLabel['stat'] } : ownRoll.labelDraft.label,
       requestId: request?.id ?? null,
       hidden,
     })
-    label = null
-    throwCount += 1
   }
 
   // A table left open overnight must not call yesterday's rolls «Сегодня»
@@ -90,9 +74,7 @@
       <p>{request.label}</p>
     </div>
   {:else}
-    {#key throwCount}
-      <TableRollLabelField emptyLabel="На что бросаешь?" disabled={busy} onchange={(value) => (label = value)} />
-    {/key}
+    <TableRollLabelField emptyLabel="На что бросаешь?" draft={ownRoll.labelDraft} disabled={busy} />
   {/if}
   <PrimaryButton disabled={busy} onclick={() => throwDie(false)} data-testid="roll-button">
     {#if !request}<Icon name="d20" />{/if}

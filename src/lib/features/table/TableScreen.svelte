@@ -17,6 +17,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { isLocationHiddenInMaterials } from '../../repositories/locations.ts'
   import { supabase } from '../../supabase/client.ts'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import RulesDialog from '../materials/RulesDialog.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
@@ -25,13 +26,15 @@
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
-  import TableRollsPane, { type Throw } from './TableRollsPane.svelte'
+  import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
+  import TableOwnDie from './TableOwnDie.svelte'
   import { prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
   import { tableMapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
+  import { ownRoll } from './own-roll.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
   // Same limits as in the scene editor (docs/decisions.md, 2026-12-15)
@@ -40,13 +43,12 @@
 
   const profileId = $derived(auth.profileId)
   const isMaster = $derived(profileId === 'master')
+  // A player's small window shows the smartphone view: the dice fall there
+  const onScreen = $derived(isMaster || !isWindowTooSmall())
   const assets = new TableAssetUrls()
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
-  // The own die while it is on the table
-  let thrown = $state<Throw | null>(null)
-  let dieSettled = $state(false)
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
@@ -79,6 +81,13 @@
     void tableState.activeMapId
     void profileId
     untrack(() => syncActiveScene(sceneId))
+  })
+
+  $effect(ownRoll.open)
+
+  // The smartphone view does not count what the player has seen here
+  $effect(() => {
+    if (!isMaster && onScreen) gameTable.markStatChangesSeen()
   })
 
   onDestroy(() => {
@@ -219,30 +228,9 @@
   }
 
   // Somebody else's roll: its die falls here too, unless motion is reduced
-  const arrivedRoll = $derived(prefersReducedMotion() ? null : gameTable.arrivedRoll)
+  const arrivedRoll = $derived(prefersReducedMotion() || !onScreen ? null : gameTable.arrivedRoll)
   // Until that die lies still, the pane must not give the result away
   const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
-
-  // The die layer mounts while the die is thrown; the log gets the value as soon as the die settles
-  function throwDie(value: Throw) {
-    if (thrown) return
-    gameTable.startThrow()
-    dieSettled = false
-    thrown = value
-  }
-
-  async function recordDieValue(value: number) {
-    if (!thrown) return
-    const { label, requestId, hidden } = thrown
-    if (hidden) await gameTable.recordHiddenRoll(value, label)
-    else await gameTable.recordRoll(value, label, requestId)
-    dieSettled = true
-  }
-
-  function removeDie() {
-    thrown = null
-    gameTable.endThrow()
-  }
 
   async function addPhoto(file: File) {
     uploading = true
@@ -373,14 +361,8 @@
         </div>
       {/if}
 
-      {#if thrown}
-        <TableDie
-          {rollerName}
-          label={thrown.label?.text}
-          hidden={thrown.hidden}
-          onsettle={recordDieValue}
-          ondone={removeDie}
-        />
+      {#if ownRoll.current && onScreen}
+        <TableOwnDie {rollerName} />
       {:else if arrivedRoll}
         {#key arrivedRoll.id}
           <TableDie
@@ -431,13 +413,7 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane
-      {profileId}
-      rolling={thrown !== null && !dieSettled}
-      busy={thrown !== null}
-      {fallingRollId}
-      onroll={throwDie}
-    />
+    <TableRollsPane {profileId} {fallingRollId} />
   {/if}
 </section>
 

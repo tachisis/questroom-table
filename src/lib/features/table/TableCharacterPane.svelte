@@ -27,9 +27,11 @@
     isMaster: boolean
     profileId: ProfileId
     assets: TableAssetUrls
+    // The player's small screen: no notes and no phone button, it has its own tabs
+    compact?: boolean
   }
 
-  let { isMaster, profileId, assets }: Props = $props()
+  let { isMaster, profileId, assets, compact = false }: Props = $props()
 
   type Selection = { kind: 'player'; profileId: ProfileId } | { kind: 'npc'; npcId: string }
   // null is the first player: the list may arrive later than the table opens
@@ -61,7 +63,7 @@
   const masterPhoneCount = $derived(phone.unreadCount('master'))
   const canEditStats = $derived(isMaster)
   // Players write their own notes, the master writes NPC notes; player notes are read-only for the master
-  const notesEditable = $derived(shown.kind === 'npc' || !isMaster)
+  const notesEditable = $derived(!compact && (shown.kind === 'npc' || !isMaster))
   const notesKey = $derived(shown.kind === 'npc' ? `npc:${shown.npcId}` : `character:${shown.profileId}`)
   const serverNotes = $derived(
     shown.kind === 'npc' ? gameTable.npcNotes(shown.npcId) : gameTable.characterNotes(shown.profileId),
@@ -196,17 +198,19 @@
           </FieldLabel>
           {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
         </div>
-        <span class="character-pane-phone">
-          <IconButton
-            icon="phone"
-            title="Телефон персонажа"
-            label={phoneLabel('Телефон персонажа', phoneCount)}
-            data-testid="character-phone-open"
-            onclick={(event: MouseEvent) =>
-              phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
-          />
-          <CountBadge count={phoneCount} data-testid="character-phone-count" />
-        </span>
+        {#if !compact}
+          <span class="character-pane-phone">
+            <IconButton
+              icon="phone"
+              title="Телефон персонажа"
+              label={phoneLabel('Телефон персонажа', phoneCount)}
+              data-testid="character-phone-open"
+              onclick={(event: MouseEvent) =>
+                phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
+            />
+            <CountBadge count={phoneCount} data-testid="character-phone-count" />
+          </span>
+        {/if}
       </div>
 
       <div class="character-stats" role="list" aria-label="Показатели">
@@ -259,7 +263,7 @@
                   </button>
                 </div>
               {:else}
-                <StatDots {value} label={GAME.statLabels[stat]} size="small" />
+                <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
                 {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
               {/if}
             </div>
@@ -292,30 +296,32 @@
         {/if}
       </div>
 
-      <div class="character-notes">
-        <BlockTitle>
-          {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
-        </BlockTitle>
-        {#if notesEditable}
-          <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
-          <TextArea
-            id="character-notes-field"
-            size="fill"
-            data-testid="character-notes"
-            data-editable="true"
-            readonly={!notesLoaded}
-            aria-busy={!notesLoaded}
-            placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
-            value={notes.value}
-            oninput={(event) => notes.input(event.currentTarget.value)}
-            onblur={() => void notes.flush()}
-          />
-        {:else}
-          <p class="table-notes-box" data-testid="character-notes" data-editable="false">
-            {serverNotes || 'Игрок пока ничего не записал.'}
-          </p>
-        {/if}
-      </div>
+      {#if !compact}
+        <div class="character-notes">
+          <BlockTitle>
+            {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
+          </BlockTitle>
+          {#if notesEditable}
+            <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
+            <TextArea
+              id="character-notes-field"
+              size="fill"
+              data-testid="character-notes"
+              data-editable="true"
+              readonly={!notesLoaded}
+              aria-busy={!notesLoaded}
+              placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
+              value={notes.value}
+              oninput={(event) => notes.input(event.currentTarget.value)}
+              onblur={() => void notes.flush()}
+            />
+          {:else}
+            <p class="table-notes-box" data-testid="character-notes" data-editable="false">
+              {serverNotes || 'Игрок пока ничего не записал.'}
+            </p>
+          {/if}
+        </div>
+      {/if}
     {/if}
   </div>
 </aside>

@@ -83,6 +83,8 @@ let statChanges = $state<StatChange[]>([])
 // The number grows with every change, so that the fade starts over even when the direction is the same
 let statHighlights = $state<Partial<Record<StatKey, number>>>({})
 let statHighlightCount = 0
+// Changes the player has seen on the stats. Outlives the views, which replace each other when the window changes
+let seenStatChangeIds = $state<string[]>([])
 const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
@@ -137,7 +139,7 @@ let errorTimer: ReturnType<typeof setTimeout> | undefined
 function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void, onError?: () => void): Reloader {
   return createStoreReloader(read, apply, (error) => {
     onError?.()
-    showError(error)
+    showError(error, describeReadError(error))
   })
 }
 
@@ -238,9 +240,16 @@ function describeError(error: unknown): string {
   return 'Что-то пошло не так. Изменение не сохранилось.'
 }
 
-function showError(error: unknown) {
+// Nothing the participant did has failed: after a pause the reloader reads again
+function describeReadError(error: unknown): string {
+  return toAppError(error).kind === 'network'
+    ? 'Нет связи с сервером. Пробую ещё раз…'
+    : 'Не удалось обновить данные стола. Пробую ещё раз…'
+}
+
+function showError(error: unknown, message = describeError(error)) {
   console.error(error)
-  errorMessage = describeError(error)
+  errorMessage = message
   clearTimeout(errorTimer)
   errorTimer = setTimeout(() => (errorMessage = ''), ERROR_VISIBLE_MS)
 }
@@ -259,7 +268,28 @@ async function write(action: () => Promise<void>, ...affected: Reloader[]): Prom
   return ok
 }
 
+// The table and the smartphone view over it share one connection: the second to come joins, the last one to leave
+// closes it. A joined view must not reset what the other one shows.
+let connection: { profileId: ProfileId; views: number; close: () => void } | null = null
+
 export function initGameTable(currentProfileId: ProfileId) {
+  if (connection && connection.profileId !== currentProfileId) {
+    connection.close()
+    connection = null
+  }
+  if (connection) gameTable.refresh()
+  else connection = { profileId: currentProfileId, views: 0, close: openGameTable(currentProfileId) }
+  const current = connection
+  current.views += 1
+  return () => {
+    current.views -= 1
+    if (current.views || connection !== current) return
+    connection = null
+    current.close()
+  }
+}
+
+function openGameTable(currentProfileId: ProfileId) {
   profileId = currentProfileId
   isMaster = currentProfileId === 'master'
   // The previous session in this tab may have been the master's: drop everything it read
@@ -384,10 +414,7 @@ export function initGameTable(currentProfileId: ProfileId) {
       : noop,
   }
   const current = reloaders
-
-  function reloadAll() {
-    for (const reloader of Object.values(current)) void reloader.reload()
-  }
+  const reloadAll = () => gameTable.refresh()
 
   // Scene contents change in many tables; one re-read of the active scene covers them all.
   // The set of NPCs has no events of its own: it updates the scene. Titles of locations and maps come
@@ -509,6 +536,12 @@ export const gameTable = {
   get statChanges() {
     return statChanges
   },
+  get unseenStatChanges() {
+    return statChanges.filter((change) => !seenStatChangeIds.includes(change.id))
+  },
+  markStatChangesSeen() {
+    if (gameTable.unseenStatChanges.length) seenStatChangeIds = statChanges.map((change) => change.id)
+  },
   // Set while the stat is highlighted; another number means another change
   statHighlight(stat: StatKey): number | undefined {
     return statHighlights[stat]
@@ -536,6 +569,11 @@ export const gameTable = {
   },
   get errorMessage() {
     return errorMessage
+  },
+
+  // Events do not reach a locked smartphone: read again when it wakes up
+  refresh() {
+    for (const reloader of Object.values(reloaders)) void reloader.reload()
   },
 
   characterNotes(id: string) {

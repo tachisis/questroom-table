@@ -2,11 +2,9 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
+  import ConnectionLostOverlay from './ConnectionLostOverlay.svelte'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
-  import DialogPanel from '../ui/DialogPanel.svelte'
-  import Icon from '../ui/Icon.svelte'
-  import PrimaryButton from '../ui/PrimaryButton.svelte'
 
   let {
     onlogout,
@@ -15,6 +13,7 @@
     isMaster,
     activeRoute,
     connectionLost,
+    isReplaced = false,
     footer,
     children,
   }: {
@@ -24,11 +23,12 @@
     isMaster: boolean
     activeRoute: string
     connectionLost: boolean
+    // Another layout is on the screen: only the opened section stays, hidden
+    isReplaced?: boolean
     // replaces the news ticker at the bottom, as the scene editor's table bar does
     footer?: Snippet
     children?: Snippet
   } = $props()
-  let retrying = $state(false)
   // A section opens in a window of enough size and then stays under the notice: what is typed in it is not lost
   let hasFitted = $state(false)
 
@@ -36,23 +36,29 @@
     if (!isWindowTooSmall()) hasFitted = true
   })
 
-  async function retryConnection() {
-    retrying = true
-    try {
-      await onretry()
-    } finally {
-      retrying = false
-    }
-  }
+  let section = $state<HTMLElement>()
+
+  // An open modal dialog makes the rest of the page inert, also while it is hidden itself
+  $effect(() => {
+    if (!isReplaced) return
+    for (const dialog of section?.querySelectorAll<HTMLDialogElement>('dialog[open]') ?? []) dialog.close()
+  })
 </script>
 
-<main class="app inner-layout" class:is-window-too-small={isWindowTooSmall()}>
+<main
+  class="app inner-layout"
+  class:is-window-too-small={isWindowTooSmall()}
+  class:is-replaced={isReplaced}
+  inert={isReplaced}
+>
   <div class="scene-image" aria-hidden="true"></div>
   <div class="scene-layer vignette" aria-hidden="true"></div>
 
-  {#if isWindowTooSmall()}
+  {#if isReplaced}
+    <!-- Nothing of its own -->
+  {:else if isWindowTooSmall()}
     <div class="inner-layout-small-window">
-      <SmallWindowNotice message="Стол недоступен" />
+      <SmallWindowNotice />
     </div>
   {:else}
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
@@ -61,24 +67,18 @@
   {#if hasFitted}
     <!-- Takes focus back when the phone closes and what opened it is gone -->
     <div class="inner-layout-content" class:is-covered={isWindowTooSmall()} inert={isWindowTooSmall()} tabindex="-1">
-      <div class="inner-layout-section" inert={connectionLost}>
+      <div class="inner-layout-section" bind:this={section} inert={connectionLost}>
         {@render children?.()}
       </div>
-      {#if connectionLost}
-        <div class="connection-overlay" role="alert" data-testid="connection-overlay">
-          <DialogPanel err>
-            <h2 class="dialog-title">Нет связи с сервером</h2>
-            <p class="dialog-text">Проверь интернет и попробуй ещё раз.</p>
-            <PrimaryButton size="medium" loading={retrying} disabled={retrying} onclick={retryConnection}>
-              <span>Повторить</span><Icon name="retry" />
-            </PrimaryButton>
-          </DialogPanel>
-        </div>
+      {#if connectionLost && !isReplaced}
+        <ConnectionLostOverlay {onretry} />
       {/if}
     </div>
   {/if}
 
-  {#if footer && !isWindowTooSmall()}
+  {#if isReplaced}
+    <!-- Nothing of its own -->
+  {:else if footer && !isWindowTooSmall()}
     {@render footer()}
   {:else}
     <NewsTicker />
@@ -113,21 +113,12 @@
     height: 100%;
   }
 
-  .connection-overlay {
-    position: absolute;
-    z-index: 5;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    background: color-mix(in srgb, var(--bg) 72%, transparent);
-  }
-
   .inner-layout-small-window {
     position: absolute;
     z-index: 3;
     inset: clamp(96px, 18vh, 140px) 0 52px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 12px 16px;
   }
@@ -135,5 +126,12 @@
   .inner-layout.is-window-too-small {
     min-width: 0;
     min-height: 0;
+  }
+
+  .inner-layout.is-replaced {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    visibility: hidden;
   }
 </style>

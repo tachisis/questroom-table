@@ -140,25 +140,41 @@ test('нет связи без сессии, «Повторить» возвра
   await expect(page.getByText(HINT)).toBeVisible()
 })
 
-test('маленькое окно: заглушка на входе и на столе, ввод и сессия сохраняются', async ({ page }) => {
-  const stub = page.getByRole('heading', { name: 'Нужен экран побольше' })
-
+test('маленькое окно: игрок входит, ввод и сессия сохраняются при смене размера', async ({ page }) => {
   await fillLogin(page)
-  await page.setViewportSize({ width: 1200, height: 700 })
-  await expect(stub).toBeVisible()
-  await expect(page.getByText('Сейчас: 1200 × 700')).toBeVisible()
-  await expect(field(page)).toBeHidden()
-
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 390, height: 844 })
   await expect(field(page)).toHaveValue(PLAYER_PASSWORD)
-  await page.getByRole('button', { name: 'Войти' }).click()
-  await expect(table(page)).toBeVisible()
+  await expect(page.getByTestId('login-submit')).toBeInViewport({ ratio: 1 })
+  for (const item of await page.getByTestId('profile-tile').all()) await expect(item).toBeInViewport({ ratio: 1 })
+  await page.getByTestId('login-submit').click()
+  await expect(page.getByTestId('compact-player')).toBeVisible()
+  await expect(table(page)).toHaveCount(0)
 
-  await page.setViewportSize({ width: 1279, height: 800 })
-  await expect(stub).toBeVisible()
-  await expect(table(page)).toBeHidden()
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(table(page)).toBeVisible()
+  await expect(page.getByTestId('compact-player')).toHaveCount(0)
+  await page.setViewportSize({ width: 1279, height: 800 })
+  await expect(page.getByTestId('compact-player')).toBeVisible()
+  await expect(table(page)).toBeHidden()
+})
+
+test('маленькое окно: мастер не входит, а на столе видит заглушку', async ({ page, asMaster }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await tile(page, 'master').click()
+  await expect(page.getByTestId('password-input')).toHaveCount(0)
+  await expect(page.getByTestId('login-submit')).toBeDisabled()
+  await tile(page, PLAYER_ID).click()
+  await expect(page.getByTestId('password-input')).toBeFocused()
+
+  await asMaster.goto('./#/table')
+  await expect(table(asMaster)).toBeVisible()
+  await asMaster.setViewportSize({ width: 1279, height: 800 })
+  await expect(asMaster.getByTestId('small-window-notice')).toBeVisible()
+  await expect(table(asMaster)).toBeHidden()
+  await expect(asMaster.getByTestId('compact-player')).toHaveCount(0)
+  await asMaster.setViewportSize({ width: 1280, height: 800 })
+  await expect(table(asMaster)).toBeVisible()
 })
 
 const LIST_URL = '**/rest/v1/profiles?*'

@@ -1,7 +1,6 @@
 <script lang="ts">
   // The master asks players to roll: whom and for what. Replaces the result and the log while it is open.
   import { gameTable } from '../../stores/game-table.svelte.ts'
-  import type { RollLabel } from '../../repositories/game-table.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
@@ -10,12 +9,14 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TableRollLabelField from './TableRollLabelField.svelte'
+  import { RollLabelDraft } from './own-roll.svelte.ts'
 
   let { onclose }: { onclose: () => void } = $props()
 
   // Everyone is asked at first, also when the list of players arrives later than the form opens
   let excluded = $state<ProfileId[]>([])
-  let label = $state<RollLabel | null>(null)
+  const labelDraft = new RollLabelDraft()
+  const label = $derived(labelDraft.label)
   let sending = $state(false)
   const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
   const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
@@ -91,7 +92,7 @@
       {/each}
     </div>
     <FieldLabel as="p"><span>На что</span></FieldLabel>
-    <TableRollLabelField emptyLabel="Выбери подпись…" disabled={sending} onchange={(value) => (label = value)} />
+    <TableRollLabelField emptyLabel="Выбери подпись…" draft={labelDraft} disabled={sending} />
   </div>
   <PrimaryButton
     size="small"

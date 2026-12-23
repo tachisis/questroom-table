@@ -83,4 +83,11 @@
       box-shadow: inset 0 0 0 1px var(--cyan);
     }
   }
+
+  /* Safari zooms the page in on a field with smaller text */
+  @media (pointer: coarse) {
+    .text-input:not(.is-title) {
+      font-size: 16px;
+    }
+  }
 </style>
