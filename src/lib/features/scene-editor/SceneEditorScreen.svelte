@@ -160,19 +160,20 @@
   let loadVersion = 0
 
   // ---------- derived data ----------
+  // No counts until the data is read: a zero would look like lost scenes
   const tabs = $derived<EditorTabItem[]>([
     {
       id: 'scenes',
       label: 'Сцены',
-      count: data?.scenes.filter((scene) => scene.status !== 'completed').length ?? 0,
+      count: data?.scenes.filter((scene) => scene.status !== 'completed').length,
       createLabel: CREATE_LABELS.scenes,
     },
-    { id: 'locations', label: 'Локации', count: data?.locations.length ?? 0, createLabel: CREATE_LABELS.locations },
-    { id: 'npcs', label: 'NPC', count: data?.npcs.length ?? 0, createLabel: CREATE_LABELS.npcs },
+    { id: 'locations', label: 'Локации', count: data?.locations.length, createLabel: CREATE_LABELS.locations },
+    { id: 'npcs', label: 'NPC', count: data?.npcs.length, createLabel: CREATE_LABELS.npcs },
     {
       id: 'history',
       label: 'История',
-      count: data?.scenes.filter((scene) => scene.status === 'completed').length ?? 0,
+      count: data?.scenes.filter((scene) => scene.status === 'completed').length,
     },
   ])
   const activeTab = $derived(tabs.find((tab) => tab.id === selectedTab) ?? tabs[0])
@@ -1535,6 +1536,7 @@
     {activeTab}
     {isNewDraft}
     draftTitle={title}
+    loadState={data ? 'ready' : loading ? 'loading' : 'error'}
     bind:searchQuery
     bind:locationFilter
     locations={locationOptions}
@@ -1645,11 +1647,13 @@
         <StatusMessage>
           {#if selectedTab === 'history'}
             Выбери сцену слева, чтобы посмотреть, как она закончилась, и вернуть её на стол.
+          {:else if !data}
+            Записи появятся слева, когда загрузятся.
           {:else}
             Выбери запись слева или начни новую.
           {/if}
         </StatusMessage>
-        {#if activeTab.createLabel}
+        {#if data && activeTab.createLabel}
           <SecondaryButton data-testid="scene-editor-empty-create-button" onclick={createDraft}>
             <Icon name="plus" />{activeTab.createLabel}
           </SecondaryButton>

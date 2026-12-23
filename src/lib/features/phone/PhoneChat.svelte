@@ -14,7 +14,7 @@
   import PhoneAvatar from './PhoneAvatar.svelte'
   import PhoneContactForm from './PhoneContactForm.svelte'
   import PhoneHeader from './PhoneHeader.svelte'
-  import { formatDay } from './phone-format.ts'
+  import { formatDay } from '../table/format.ts'
   import { conversationTitle, partyName } from './phone-names.ts'
 
   const NEAR_BOTTOM_PX = 40
