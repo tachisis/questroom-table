@@ -424,6 +424,32 @@ test('повторное сохранение после ошибки запис
   expect(state.sceneInserts).toBe(1)
 })
 
+test('ошибка сохранения не пропадает, когда на столе сменилась сцена и список перечитался', async ({ asMaster }) => {
+  const state = createMockState()
+  state.failNextSceneNotes = true
+  await setupSceneEditorMocks(asMaster, state)
+  let sendTableState = () => {}
+  const errorShown = new Promise<void>((resolve) => (sendTableState = resolve))
+  await asMaster.route('**/rest/v1/table_state**', async (route) => {
+    await errorShown
+    const row = { id: 1, active_scene_id: 'scene-1', active_map_id: null, scene_line_text: '' }
+    await route.fulfill({ json: { ...row, updated_at: new Date().toISOString() } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сцена 3')
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
+
+  const reread = asMaster.waitForResponse('**/rest/v1/scenes?**')
+  sendTableState()
+  await reread
+  await asMaster.waitForLoadState('networkidle')
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
+})
+
 test('ошибка reloadData после сохранения не скрывается и не пишет «Все изменения сохранены»', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
