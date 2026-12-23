@@ -23,16 +23,17 @@ test('The time under the latest roll names the day unless it is today', () => {
 })
 
 test('Everyone sees the marks of 1 and 20 and the days in the log', async ({ asPlayer: page }) => {
-  const day = 86_400_000
-  const roll = (id: string, profile_id: string, value: number, age: number) => ({
+  const today = new Date()
+  // Calendar days, not 24 hours: a day is 25 hours long when the clocks go back
+  const roll = (id: string, profile_id: string, value: number, daysAgo: number) => ({
     id,
     profile_id,
     value,
     label: null,
     stat_value: null,
-    created_at: new Date(Date.now() - age).toISOString(),
+    created_at: new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo, 12).toISOString(),
   })
-  const rolls = [roll('r1', 'master', 20, 0), roll('r2', PLAYER_ID, 7, day), roll('r3', PLAYER_ID, 1, 3 * day)]
+  const rolls = [roll('r1', 'master', 20, 0), roll('r2', PLAYER_ID, 7, 1), roll('r3', PLAYER_ID, 1, 3)]
   await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: rolls }))
   await page.goto('./#/table')
 

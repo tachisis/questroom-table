@@ -22,6 +22,13 @@
   }
 
   let { party, assets, sender, count, time, onopen, onhide, collapsed = false, onhold }: Props = $props()
+
+  type CardEvent = Event & { currentTarget: HTMLElement }
+
+  // The pointer leaves while the focus stays inside, or the other way round: the card is still in use
+  function releaseUnlessUsed({ currentTarget: card }: CardEvent, focused: EventTarget | null) {
+    onhold?.(card.matches(':hover') || (focused instanceof Node && card.contains(focused)))
+  }
 </script>
 
 {#if collapsed}
@@ -50,9 +57,9 @@
     data-count={count}
     data-state="open"
     onmouseenter={() => onhold?.(true)}
-    onmouseleave={() => onhold?.(false)}
+    onmouseleave={(event) => releaseUnlessUsed(event, document.activeElement)}
     onfocusin={() => onhold?.(true)}
-    onfocusout={() => onhold?.(false)}
+    onfocusout={(event) => releaseUnlessUsed(event, event.relatedTarget)}
   >
     <button type="button" class="phone-notification-open" data-testid="phone-notification-open" onclick={onopen}>
       <span class="phone-notification-avatar">
