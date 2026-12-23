@@ -9,7 +9,7 @@
     decorators: [() => ({ Component: WideStoryFrame })],
     parameters: { layout: 'fullscreen' },
     argTypes: {
-      activeRoute: { control: 'inline-radio', options: ['table', 'materials', 'characters', 'scene-editor'] },
+      activeRoute: { control: 'inline-radio', options: ['table', 'characters', 'scene-editor'] },
     },
     args: { profileName: 'Дэн', isMaster: false, activeRoute: 'table', onlogout: () => {} },
   })

@@ -38,6 +38,8 @@ npx supabase db push --remote              # применить их по пор
 
 `20261222000600_npc_reveal.sql`, `20261222000700_photo_for_everyone.sql` и `20261222000800_stat_changes.sql` тоже применяются до деплоя; прежняя версия сайта с ними работает. После первой все NPC скрыты от игроков, пока мастер их не откроет. Права проверяет [supabase/tests/scene-for-players.sql](supabase/tests/scene-for-players.sql).
 
+Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
+
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
 
 ## Запуск локально
@@ -80,6 +82,7 @@ npx supabase db push --remote              # применить их по пор
 | `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
+| `npm run backup` | копия рабочей базы и файлов в `~/Backups/questroom-table`, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
 
 ### Типы базы
@@ -220,6 +223,7 @@ supabase/
   config.jsonc           настройки Supabase CLI
   migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
 scripts/check-secrets.ts проверка собранного dist/ на секреты
+scripts/backup.ts        копия рабочей базы и файлов вне репозитория
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
 tests/                   Playwright: вход, Presence, запуск сцены, телефон и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)
@@ -263,5 +267,6 @@ docs/                    спецификации, дизайн-система, 
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
+- [docs/backup.md](docs/backup.md) — копия рабочей базы и файлов: как сделать, проверить и восстановить
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование

@@ -1,4 +1,5 @@
 const clockFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' })
 const dayMonthFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
 
 // 21:42:08
@@ -14,6 +15,35 @@ export function formatSceneDate(value: string, now = new Date()): string {
   if (days === 0) return 'сегодня'
   if (days === 1) return 'вчера'
   return dayMonthFormat.format(date).replace('.', '')
+}
+
+// Between messages and rolls: «Сегодня», «Вчера», «11 декабря»
+export function formatDay(value: string, now = new Date()): string {
+  const day = formatSceneDate(value, now)
+  if (day === 'сегодня') return 'Сегодня'
+  if (day === 'вчера') return 'Вчера'
+  return dayFormat.format(new Date(value))
+}
+
+// Under the latest roll: «21:42:08» today, then only the day, «вчера» or «11 дек»: both do not fit, the log has the time
+export function formatRollTime(value: string, now = new Date()): string {
+  const day = formatSceneDate(value, now)
+  return day === 'сегодня' ? formatClock(value) : day
+}
+
+// Newest first, as the log shows them: one group per calendar day
+export function groupByDay<T extends { created_at: string }>(
+  items: T[],
+  now = new Date(),
+): { day: string; items: T[] }[] {
+  const groups: { day: string; items: T[] }[] = []
+  for (const item of items) {
+    const day = formatDay(item.created_at, now)
+    const last = groups.at(-1)
+    if (last?.day === day) last.items.push(item)
+    else groups.push({ day, items: [item] })
+  }
+  return groups
 }
 
 // pluralize(3, ['карта', 'карты', 'карт']) → «3 карты»

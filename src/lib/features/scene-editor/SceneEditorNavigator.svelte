@@ -14,6 +14,8 @@
     activeTab: EditorTabItem
     isNewDraft: boolean
     draftTitle: string
+    // Until the first read succeeds the list must not say that it is empty
+    loadState: 'loading' | 'error' | 'ready'
     searchQuery: string
     locationFilter: string
     locations: LocationOption[]
@@ -30,6 +32,7 @@
     activeTab,
     isNewDraft,
     draftTitle,
+    loadState,
     searchQuery = $bindable(''),
     locationFilter = $bindable(''),
     locations,
@@ -62,6 +65,7 @@
       empty: 'Завершённых сцен пока нет. Они появятся здесь, когда ты завершишь сцену на столе.',
     },
   }
+  const PLACEHOLDER_ROWS = 5
   const listText = $derived(LIST_LABELS[selectedTab])
   const showFilter = $derived(selectedTab === 'scenes' || selectedTab === 'history')
   const isFiltered = $derived(!!searchQuery.trim() || (showFilter && !!locationFilter))
@@ -115,16 +119,29 @@
   </div>
 
   {#if activeTab.createLabel}
-    <SecondaryButton wide data-testid="scene-editor-create-button" onclick={onCreateDraft}>
+    <SecondaryButton
+      wide
+      disabled={loadState !== 'ready'}
+      data-testid="scene-editor-create-button"
+      onclick={onCreateDraft}
+    >
       <Icon name="plus" />{activeTab.createLabel}
     </SecondaryButton>
   {/if}
 
   <FieldLabel as="p">
-    <span>{listText.label} · <b>{totalCount}</b></span><span>{listText.sort}</span>
+    <span>
+      {listText.label}{#if loadState === 'ready'}{' · '}<b>{totalCount}</b>{/if}
+    </span><span>{listText.sort}</span>
   </FieldLabel>
 
-  <div class="scene-editor-navigator-list scene-editor-scroll" data-testid="scene-editor-list" aria-live="polite">
+  <div
+    class="scene-editor-navigator-list scene-editor-scroll"
+    data-testid="scene-editor-list"
+    data-state={loadState}
+    aria-live="polite"
+    aria-busy={loadState === 'loading'}
+  >
     {#if isNewDraft}
       <button
         class="scene-editor-navigator-item is-selected"
@@ -169,7 +186,15 @@
         </span>
       </button>
     {:else}
-      {#if !isNewDraft}
+      {#if loadState === 'loading'}
+        {#each { length: PLACEHOLDER_ROWS }, index (index)}
+          <div class="scene-editor-navigator-placeholder" aria-hidden="true"><i></i><i></i></div>
+        {/each}
+      {:else if loadState === 'error'}
+        <div class="scene-editor-navigator-empty">
+          <StatusMessage tone="error" data-testid="scene-editor-list-error">Список не загрузился.</StatusMessage>
+        </div>
+      {:else if !isNewDraft}
         <div class="scene-editor-navigator-empty">
           <StatusMessage data-testid="scene-editor-list-empty">
             {isFiltered ? 'Ничего не нашлось. Попробуй другое название или сбрось фильтр.' : listText.empty}
@@ -332,6 +357,44 @@
     :global(.status-message) {
       justify-content: center;
       text-align: center;
+    }
+  }
+
+  .scene-editor-navigator-placeholder {
+    flex: none;
+    height: 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px;
+    background: var(--surface-input);
+    box-shadow: inset 0 0 0 1px var(--line);
+
+    i {
+      width: 60%;
+      height: 12px;
+      background: var(--line);
+      animation: scene-editor-placeholder-pulse 1.6s ease-in-out infinite alternate;
+    }
+
+    i:last-child {
+      width: 40%;
+      height: 8px;
+    }
+  }
+
+  @keyframes scene-editor-placeholder-pulse {
+    from {
+      opacity: 0.4;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene-editor-navigator-placeholder {
+      i {
+        animation: none;
+      }
     }
   }
 
