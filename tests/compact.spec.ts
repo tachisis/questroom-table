@@ -202,7 +202,7 @@ test('A die in the air survives a change of the window and is recorded once', as
   await page.setViewportSize(TABLET)
   await expect(page.getByTestId('die-layer')).toHaveCount(0)
   // And its request, still open, does not take a second roll
-  await expect(table(page).getByTestId('roll-request')).toBeVisible()
+  await expect(table(page).getByTestId('roll-request')).toHaveCount(0)
   await expect(table(page).getByTestId('roll-button')).toBeDisabled()
   await page.setViewportSize(PHONE)
   await tab(page, 'roll').click()

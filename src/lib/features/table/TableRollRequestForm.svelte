@@ -5,25 +5,19 @@
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import PlayerPicker from '../../ui/PlayerPicker.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
-  import TabButton from '../../ui/TabButton.svelte'
   import TableRollLabelField from './TableRollLabelField.svelte'
   import { RollLabelDraft } from './own-roll.svelte.ts'
 
   let { onclose }: { onclose: () => void } = $props()
 
-  // Everyone is asked at first, also when the list of players arrives later than the form opens
   let excluded = $state<ProfileId[]>([])
   const labelDraft = new RollLabelDraft()
   const label = $derived(labelDraft.label)
   let sending = $state(false)
   const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
-  const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
-
-  function toggleRecipient(id: ProfileId) {
-    excluded = excluded.includes(id) ? excluded.filter((item) => item !== id) : [...excluded, id]
-  }
 
   async function sendRequest(event: SubmitEvent) {
     event.preventDefault()
@@ -68,30 +62,7 @@
 >
   <BlockTitle>Запрос броска</BlockTitle>
   <div class="roll-request-fields table-scroll" data-testid="roll-request-fields">
-    <FieldLabel as="p"><span>Кому</span></FieldLabel>
-    <div class="roll-request-players" role="group" aria-label="Кому">
-      <TabButton
-        selected={everyoneSelected}
-        aria-pressed={everyoneSelected}
-        data-testid="roll-request-recipient"
-        data-profile-id="all"
-        onclick={() => (excluded = everyoneSelected ? [...profiles.playerIds] : [])}
-      >
-        Все
-      </TabButton>
-      {#each profiles.playerIds as id (id)}
-        <TabButton
-          selected={recipients.includes(id)}
-          aria-pressed={recipients.includes(id)}
-          data-testid="roll-request-recipient"
-          data-profile-id={id}
-          title={profiles.nameOf(id)}
-          onclick={() => toggleRecipient(id)}
-        >
-          {profiles.nameOf(id)}
-        </TabButton>
-      {/each}
-    </div>
+    <PlayerPicker players={profiles.players} bind:excluded itemTestId="roll-request-recipient" />
     <FieldLabel as="p"><span>На что</span></FieldLabel>
     <TableRollLabelField emptyLabel="Выбери подпись…" draft={labelDraft} disabled={sending} />
   </div>
@@ -133,11 +104,5 @@
     > :global(*) {
       flex: none;
     }
-  }
-
-  .roll-request-players {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
   }
 </style>

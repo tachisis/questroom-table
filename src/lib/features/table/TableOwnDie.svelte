@@ -10,10 +10,14 @@
   onDestroy(ownRoll.leaveLayer)
 </script>
 
-<TableDie
-  {rollerName}
-  label={ownRoll.current?.label?.text}
-  hidden={ownRoll.current?.hidden}
-  onsettle={ownRoll.record}
-  ondone={ownRoll.remove}
-/>
+{#if ownRoll.current}
+  <TableDie
+    own
+    {rollerName}
+    label={ownRoll.current.label?.text}
+    hidden={ownRoll.current.hidden}
+    value={ownRoll.current.value}
+    onsettle={ownRoll.land}
+    ondone={ownRoll.remove}
+  />
+{/if}

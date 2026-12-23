@@ -49,6 +49,7 @@
             {@const label = formatRollLabel(roll)}
             <li
               class="rolls-log-item"
+              class:is-labelled={label}
               class:is-last={roll === rolls[0]}
               class:is-hidden={roll.hidden}
               data-profile-id={roll.profile_id}
@@ -161,6 +162,20 @@
     border-radius: var(--radius-xs);
     font: 400 13px/1 var(--font-mono);
     white-space: nowrap;
+  }
+
+  /* time, name, label and value of one roll read as one block */
+  .rolls-log-item.is-labelled {
+    padding-block: 4px;
+
+    .rolls-log-row {
+      min-height: 20px;
+    }
+
+    .rolls-log-entry,
+    .rolls-log-label {
+      padding: 2px 0;
+    }
   }
 
   .rolls-log-item.is-hidden {

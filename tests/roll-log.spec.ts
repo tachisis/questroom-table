@@ -120,12 +120,74 @@ test("Somebody else's die falls on the known number, and the log waits for it", 
   // The own button does not wait for somebody else's die
   await expect(page.getByTestId('roll-button')).toBeEnabled()
 
-  // A second roll while the die is falling goes straight to the log
+  // A second roll while the die is falling gets no die here. Its roller still sees theirs in the air: the log waits
   rolls = [roll('r3', 9), ...rolls]
+  const reread = page.waitForResponse('**/rest/v1/rolls*')
   realtime.insert('rolls', { id: 'r3' })
-  await expect(page.locator('[data-roll-id="r3"]')).toBeVisible()
+  await reread
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-roll-id="r3"]')).toHaveCount(0)
 
   await expect(die).toHaveAttribute('data-die-value', '17', { timeout: 20_000 })
   await expect(page.locator('[data-roll-id="r2"]')).toBeVisible()
   await expect(die).toHaveCount(0)
+  await expect(page.locator('[data-roll-id="r3"]')).toBeVisible()
+})
+
+test("The master's request does not cover somebody else's die", async ({ asPlayer: page }) => {
+  const created_at = new Date().toISOString()
+  const realtime = await mockRealtime(page)
+  let rolls: object[] = []
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: rolls }))
+  await page.route('**/rest/v1/roll_requests*', (route) =>
+    route.fulfill({ json: [{ id: 'q1', profile_id: PLAYER_ID, label: 'Прыжок', stat: null, created_at }] }),
+  )
+  await page.goto('./#/table')
+  const card = page.getByTestId('roll-request')
+  await expect(card).toHaveAttribute('data-folded', 'false')
+  await expect(page.getByTestId('roll-log')).toHaveAttribute('data-loaded', 'true')
+
+  rolls = [{ id: 'r1', profile_id: 'master', value: 17, label: null, stat_value: null, created_at }]
+  realtime.insert('rolls', { id: 'r1' })
+  const die = page.getByTestId('die-layer')
+  await expect(die).toBeVisible()
+  await expect(card).toHaveAttribute('data-folded', 'true')
+  await expect(page.getByTestId('roll-request-roll')).toBeInViewport({ ratio: 1 })
+  // A die lies in the lower two thirds of the scene
+  const scene = (await die.boundingBox())!
+  const row = (await card.boundingBox())!
+  expect(row.y + row.height - scene.y).toBeLessThan(scene.height / 3)
+
+  await expect(die).toHaveCount(0, { timeout: 20_000 })
+  await expect(card).toHaveAttribute('data-folded', 'false')
+})
+
+test('With reduced motion the result of somebody else waits for their die, old rolls do not', async ({
+  asPlayer: page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const roll = (id: string, daysAgo: number) => ({
+    id,
+    profile_id: 'master',
+    value: 9,
+    label: null,
+    stat_value: null,
+    created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+  })
+  const realtime = await mockRealtime(page)
+  let rolls = [roll('old', 1)]
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: rolls }))
+  await page.goto('./#/table')
+  await expect(page.locator('[data-roll-id="old"]')).toBeVisible()
+
+  // The re-read for the first one brings the second one too, ahead of its own event
+  rolls = [roll('r2', 0), roll('r1', 0), ...rolls]
+  const reread = page.waitForResponse('**/rest/v1/rolls*')
+  realtime.insert('rolls', { id: 'r1' })
+  await reread
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-roll-id="r1"]')).toHaveCount(0)
+  await expect(page.locator('[data-roll-id="r2"]')).toHaveCount(0)
+  await expect(page.locator('[data-roll-id="r1"]')).toBeVisible()
+  await expect(page.locator('[data-roll-id="r2"]')).toBeVisible()
 })

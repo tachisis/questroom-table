@@ -1,7 +1,6 @@
 <script lang="ts">
   // Right pane: what the roll is for, the d20 button, the master's requests and hidden rolls, the latest result and
   // the log. Behaviour: docs/rolls.md
-  import type { RollLabel } from '../../repositories/game-table.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
@@ -15,6 +14,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import TableRollLabelField from './TableRollLabelField.svelte'
   import TableRollLog from './TableRollLog.svelte'
+  import TableRollRequest from './TableRollRequest.svelte'
   import TableRollRequestForm from './TableRollRequestForm.svelte'
   import { ROLL_MARK_LABELS, rollMark } from './dice.ts'
   import { formatRollLabel, formatRollTime } from './format.ts'
@@ -24,14 +24,20 @@
     profileId: ProfileId
     // Somebody else's die is in the air: its result is not shown yet
     fallingRollId?: string
+    // The table shows the request over the scene instead
+    requestElsewhere?: boolean
   }
 
-  let { profileId, fallingRollId }: Props = $props()
+  let { profileId, fallingRollId, requestElsewhere = false }: Props = $props()
   // The own result is not known yet: a dash stands for it
   const rolling = $derived(ownRoll.rolling)
   const busy = $derived(ownRoll.busy)
   const isMaster = $derived(profileId === 'master')
-  const rolls = $derived(gameTable.rollLog.filter((roll) => roll.id !== fallingRollId))
+  const rolls = $derived(
+    gameTable.rollLog.filter(
+      (roll) => roll.id !== fallingRollId && !gameTable.isRollHeld(roll.id) && !ownRoll.isFalling(roll, profileId),
+    ),
+  )
   const last = $derived(rolls[0])
   const lastMark = $derived(last && !rolling ? rollMark(last.value) : undefined)
   const lastLabel = $derived(last && !rolling ? formatRollLabel(last) : '')
@@ -44,14 +50,6 @@
   $effect(() => {
     if (request) ownRoll.labelDraft.clear()
   })
-
-  function throwDie(hidden: boolean) {
-    ownRoll.start({
-      label: request ? { text: request.label, stat: request.stat as RollLabel['stat'] } : ownRoll.labelDraft.label,
-      requestId: request?.id ?? null,
-      hidden,
-    })
-  }
 
   // A table left open overnight must not call yesterday's rolls «Сегодня»
   let now = $state(new Date())
@@ -69,14 +67,11 @@
 <aside class="table-pane rolls-pane" class:has-request={!!request} aria-label="Броски" data-testid="rolls-pane">
   <span class="iridescent-border" aria-hidden="true"></span>
   {#if request}
-    <div class="rolls-request" role="status" data-testid="roll-request">
-      <FieldLabel as="p" tone="alert"><span>Мастер просит бросок</span></FieldLabel>
-      <p>{request.label}</p>
-    </div>
+    {#if !requestElsewhere}<TableRollRequest {request} />{/if}
   {:else}
     <TableRollLabelField emptyLabel="На что бросаешь?" draft={ownRoll.labelDraft} disabled={busy} />
   {/if}
-  <PrimaryButton disabled={busy} onclick={() => throwDie(false)} data-testid="roll-button">
+  <PrimaryButton disabled={busy} onclick={() => ownRoll.start(request)} data-testid="roll-button">
     {#if !request}<Icon name="d20" />{/if}
     <span class="rolls-button-text">
       {busy ? 'Бросок…' : request ? `Бросить: ${request.label}` : 'Бросить d20'}
@@ -88,7 +83,7 @@
       <SecondaryButton
         disabled={busy}
         title="Скрытый бросок: результат увидишь только ты"
-        onclick={() => throwDie(true)}
+        onclick={() => ownRoll.start(undefined, true)}
         data-testid="hidden-roll-button"
       >
         <Icon name="eye-off" />
@@ -201,26 +196,6 @@
     line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .rolls-request {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px;
-    background: var(--surface-selected);
-    box-shadow:
-      inset 0 0 0 1px var(--red),
-      0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
-
-    p {
-      margin: 0;
-      color: var(--text-strong);
-      font: 500 16px/1.2 var(--font-display);
-      letter-spacing: 0.06em;
-      overflow-wrap: anywhere;
-    }
   }
 
   .rolls-master-actions {

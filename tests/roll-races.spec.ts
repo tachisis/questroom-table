@@ -137,6 +137,52 @@ test('The own die does not fall again after leaving the table before the answer'
   await expect(logRow(page, 'own')).toHaveCount(1)
 })
 
+test('The own roll is sent before its die lands, and the log keeps the result until then', async ({
+  asPlayer: page,
+}) => {
+  const realtime = await mockRealtime(page)
+  let rolls = [roll('r0', PLAYER_ID, 3)]
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: rolls }))
+  await page.route('**/rest/v1/rpc/record_roll', (route) => {
+    rolls = [roll('own', PLAYER_ID, route.request().postDataJSON().p_value), ...rolls]
+    return route.fulfill({ json: rolls[0] })
+  })
+  await openTable(page)
+  await expect(logRow(page, 'r0')).toBeVisible()
+  const reread = page.waitForResponse((item) => rolls.length > 1 && item.url().includes('/rest/v1/rolls'))
+  await page.getByTestId('roll-button').click()
+  await reread
+  // The event and the re-read bring the roll while its die is in the air
+  realtime.insert('rolls', { id: 'own' })
+  const die = page.getByTestId('die-layer')
+  await expect(die).toHaveAttribute('data-own', 'true')
+  await expect(die).not.toHaveAttribute('data-die-value')
+  await expect(logRow(page, 'own')).toHaveCount(0)
+  await expect(page.getByTestId('roll-result-value')).toHaveCount(0)
+
+  await expect(die).toHaveAttribute('data-die-value', String(rolls[0].value), { timeout: 20_000 })
+  await expect(logRow(page, 'own')).toBeVisible()
+  await expect(page.getByTestId('roll-result-value')).toHaveText(String(rolls[0].value))
+  await expect(die).toHaveCount(0)
+})
+
+test('A roll that was not saved takes its die away, and the request waits for another one', async ({
+  asPlayer: page,
+}) => {
+  await mockRealtime(page)
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/rest/v1/roll_requests*', (route) => route.fulfill({ json: [request('q1', PLAYER_ID)] }))
+  await page.route('**/rest/v1/rpc/record_roll', (route) => route.abort())
+  await openTable(page)
+  const sent = page.waitForRequest('**/rest/v1/rpc/record_roll')
+  await page.getByTestId('roll-request').getByTestId('roll-request-roll').click()
+  await sent
+  await expect(page.getByTestId('table-error')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('die-layer')).toHaveCount(0)
+  await expect(page.getByTestId('roll-request')).toBeVisible()
+  await expect(page.getByTestId('roll-button')).toBeEnabled()
+})
+
 test('A hidden roll that a re-read brings before its own answer stands in the log once', async ({ asMaster: page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []
@@ -190,7 +236,16 @@ test('The request form closes by Esc at once and fits a low window with eight pl
   await expect(opener).toBeFocused()
 
   await opener.click()
-  await expect(form.getByTestId('roll-request-recipient')).toHaveCount(ids.length + 1)
+  const recipients = form.getByTestId('roll-request-recipient')
+  await expect(recipients).toHaveCount(ids.length + 1)
+  const everyone = recipients.and(page.locator('[data-profile-id="all"]'))
+  const selected = recipients.and(page.locator('[data-selected="true"]'))
+  await expect(selected).toHaveCount(ids.length + 1)
+  // Without one player it is not everyone any more; a press brings the player back
+  await recipients.last().click()
+  await expect(selected).toHaveCount(ids.length - 1)
+  await everyone.click()
+  await expect(selected).toHaveCount(ids.length + 1)
   await form.getByTestId('roll-label-select').selectOption('custom')
   await form.getByTestId('roll-label-text').fill('Своя подпись')
   // Playwright scrolls to what it touches: neither the pane nor the page may have moved

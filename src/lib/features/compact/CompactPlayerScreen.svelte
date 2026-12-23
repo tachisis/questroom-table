@@ -17,6 +17,7 @@
   import TableCharacterPane from '../table/TableCharacterPane.svelte'
   import TableOwnDie from '../table/TableOwnDie.svelte'
   import TableRollsPane from '../table/TableRollsPane.svelte'
+  import { loadD20Die, prefersReducedMotion } from '../table/dice.ts'
   import { ownRoll } from '../table/own-roll.svelte.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { openChatHistory, syncChatHistory } from './chat-history-entry.ts'
@@ -58,6 +59,11 @@
   })
 
   $effect(ownRoll.open)
+
+  // Ahead of the press of the button, but not before the player looks at it
+  $effect(() => {
+    if (section === 'roll' && !prefersReducedMotion()) loadD20Die().catch(() => {})
+  })
 
   // Dice of others do not fall here, and must not fall later on the table either
   $effect(() => {

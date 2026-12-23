@@ -383,7 +383,7 @@ src/
         TableOwnDie.svelte        свой куб поверх стола или смартфона
         TableDie.svelte           слой 3D-кубика поверх центра стола
         d20-die.ts                3D-кубик d20: Three.js и физика cannon-es
-        dice.ts                   честный d20 без анимации (запасной вариант)
+        dice.ts                   выбор значения d20, отметки 1 и 20
         note-draft.svelte.ts      автосохранение текстовых полей
         table-assets.svelte.ts    картинки из приватного Storage
         table.css                 общие стили стола
