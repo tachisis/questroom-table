@@ -31,7 +31,7 @@ export type StatKey = (typeof STAT_KEYS)[number]
 
 export const ROLL_LOG_LIMIT = 30
 // A player who comes back to the table still sees what has just changed
-const STAT_CHANGES_WINDOW_MS = 10 * 60_000
+const STAT_CHANGES_LIMIT = 50
 export const STAT_REASON_MAX_LENGTH = 120
 
 export interface ActiveSceneData {
@@ -262,10 +262,13 @@ export async function setCharacterStat(
   await run(client.rpc('set_player_stat', { p_profile_id: profileId, p_stat: stat, p_value: value, p_reason: reason }))
 }
 
-// RLS: a player reads only their own changes. Oldest first.
+// RLS: a player reads only their own changes. The latest ones, oldest first. No time limit in the query:
+// the clock of the device may be wrong, and a fresh change must arrive anyway.
 export async function listRecentStatChanges(client: Client): Promise<StatChange[]> {
-  const since = new Date(Date.now() - STAT_CHANGES_WINDOW_MS).toISOString()
-  return unwrap<StatChange[]>(client.from('stat_changes').select('*').gte('created_at', since).order('created_at'))
+  const latest = await unwrap<StatChange[]>(
+    client.from('stat_changes').select('*').order('created_at', { ascending: false }).limit(STAT_CHANGES_LIMIT),
+  )
+  return latest.reverse()
 }
 
 export async function setNpcStat(client: Client, npcId: string, stat: StatKey, value: number): Promise<void> {
