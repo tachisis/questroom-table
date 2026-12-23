@@ -26,7 +26,7 @@ function readStoredList(): Profile[] {
 let list = $state.raw<Profile[]>(readStoredList())
 
 const master = $derived(list.find((profile) => profile.id === 'master') ?? null)
-const players = $derived(list.filter((profile) => profile.id !== 'master'))
+const players = $derived(list.filter((profile) => profile.id !== 'master' && !profile.isArchived))
 const playerIds = $derived(players.map((player) => player.id))
 const participants = $derived(master ? [master, ...players] : players)
 
@@ -39,7 +39,7 @@ export const profiles = {
   get master() {
     return master
   },
-  // Everyone but the master, in the order that is the same on every screen
+  // Everyone in the game but the master, in the order that is the same on every screen
   get players() {
     return players
   },
@@ -50,6 +50,10 @@ export const profiles = {
   get participants() {
     return participants
   },
+  isActive(id: ProfileId) {
+    return participants.some((profile) => profile.id === id)
+  },
+  // Also a player removed from the game
   find(id: ProfileId) {
     return list.find((profile) => profile.id === id)
   },

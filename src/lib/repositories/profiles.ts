@@ -12,11 +12,20 @@ export interface Profile {
   icon: string | null
   // Supabase login, lowercased
   email: string
+  // Removed from the game: only a participant gets such profiles, for the names in the log and in old conversations
+  isArchived?: boolean
 }
 
 // Everyone in the order of the lists. The grant covers only these columns: never select `auth_user_id`.
 export async function listProfiles(client: SupabaseClient<Database>): Promise<Profile[]> {
-  const { data, error, status } = await client.from('profiles').select('id, name, icon, email').order('position')
+  const { data, error, status } = await client
+    .from('profiles')
+    .select('id, name, icon, email, archived_at')
+    .order('position')
   if (error) throw toAppError(error, status)
-  return data.map((profile) => ({ ...profile, email: profile.email.toLowerCase() }))
+  return data.map(({ archived_at, email, ...profile }) => ({
+    ...profile,
+    email: email.toLowerCase(),
+    isArchived: Boolean(archived_at),
+  }))
 }

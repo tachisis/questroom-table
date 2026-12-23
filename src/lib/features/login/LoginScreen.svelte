@@ -22,6 +22,7 @@
   let password = $state('')
   let checking = $state(true) // loading is the profile list, not the password check
   let rateLimited = $state(false)
+  let removedFromGame = $state(false) // the chosen player, while the password was being typed
   let broken = $state(false) // server answered with an error: retrying won't help, unlike no connection
   let show = $state(false)
   let leaving = $state(false)
@@ -54,6 +55,8 @@
         icon: 'screen' as const,
         text: `Мастеру нужно окно от ${MIN_W} × ${MIN_H} px: компьютер или большой планшет.`,
       }
+    if (!selected && removedFromGame)
+      return { tone: 'error' as const, text: 'Этого игрока больше нет в игре. Если это ошибка, напиши мастеру.' }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
     return { text: '' }
   })
@@ -100,6 +103,13 @@
       return
     } catch (error) {
       const { kind } = toAppError(error)
+      if (kind === 'not-found') {
+        removedFromGame = true
+        selected = null
+        password = ''
+        phase = 'idle'
+        return
+      }
       if (kind !== 'invalid-credentials' && kind !== 'rate-limit') {
         console.error(error)
         return showServerError(isServerBroken(kind))
@@ -115,6 +125,7 @@
 
   async function selectProfile(id: ProfileId) {
     if (locked) return
+    removedFromGame = false
     selected = id
     password = ''
     phase = 'idle'
