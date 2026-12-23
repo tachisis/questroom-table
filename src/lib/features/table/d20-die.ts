@@ -9,8 +9,9 @@ const SLOW_DOWN_AFTER_MS = 7_000
 const PHYSICS_STEP = 1 / 60
 const MAX_PHYSICS_STEPS_PER_FRAME = 2
 const DIE_SCALE = 1.08
-// A known result is shown with a short fall: longer ones are thrown again, unseen
-const REPLAY_MAX_STEPS = 4 / PHYSICS_STEP
+// A known result is shown with a short fall: longer ones are thrown again, unseen. Four falls of five fit into 5 s,
+// so eight attempts practically never fail; only a third fits into 4 s
+const REPLAY_MAX_STEPS = 5 / PHYSICS_STEP
 const REPLAY_ATTEMPTS = 8
 
 const BASE_EMISSIVE = 0x260306

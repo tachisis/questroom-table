@@ -54,6 +54,11 @@
   let throwCount = $state(0)
   let requestFormOpen = $state(false)
 
+  // A request takes the place of the label field, and the field comes back empty
+  $effect(() => {
+    if (request) label = null
+  })
+
   function throwDie(hidden: boolean) {
     onroll({
       label: request ? { text: request.label, stat: request.stat as RollLabel['stat'] } : label,

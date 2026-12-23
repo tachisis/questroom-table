@@ -94,6 +94,11 @@ let throwing = false
 // Rolls that Realtime has announced and the re-read has not brought yet. Without an announcement a roll is old:
 // it came with the first read or after a lost connection, and its die does not fall.
 const announcedRollIds = new Set<string>()
+// Rolls whose die this page has already dropped: the own ones and the hidden ones it reveals. They outlive the table,
+// because an event may come after the participant has left it and come back.
+const droppedRollIds = new Set<string>()
+// Own rolls on their way to the database: their ids are not known yet
+let recordingRolls = 0
 const rollLog = $derived.by<LogRoll[]>(() => {
   const shared = rolls.map((roll) => ({ ...roll, hidden: false }))
   if (!hiddenRolls.length) return shared
@@ -162,12 +167,16 @@ function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
 }
 
 function applyRolls(value: TableRoll[]) {
-  const arrived = value.find((roll) => announcedRollIds.has(roll.id))
+  const arrived = value.find((roll) => announcedRollIds.has(roll.id) && !hasDropped(roll))
   for (const roll of value) announcedRollIds.delete(roll.id)
   rolls = value
   rollsLoaded = true
   // One die at a time: a roll that comes while another die is on the table is only written down
   if (arrived && !throwing && !arrivedRoll) arrivedRoll = arrived
+}
+
+function hasDropped(roll: TableRoll): boolean {
+  return droppedRollIds.has(roll.id) || (recordingRolls > 0 && roll.profile_id === profileId)
 }
 
 function announceRoll(id: unknown) {
@@ -708,8 +717,15 @@ export const gameTable = {
   },
 
   async recordRoll(value: number, label: RollLabel | null, requestId: string | null) {
+    recordingRolls += 1
     const ok = await write(async () => {
-      addRoll(await recordRoll(supabase, value, label, requestId))
+      try {
+        const roll = await recordRoll(supabase, value, label, requestId)
+        droppedRollIds.add(roll.id)
+        addRoll(roll)
+      } finally {
+        recordingRolls -= 1
+      }
       rollRequests = rollRequests.filter((request) => request.id !== requestId)
     })
     // Not awaited: the die waits only for the write itself
@@ -720,21 +736,18 @@ export const gameTable = {
 
   async recordHiddenRoll(value: number, label: RollLabel | null) {
     const ok = await write(async () => {
-      hiddenRolls = [await createHiddenRoll(supabase, value, label), ...hiddenRolls]
+      const roll = await createHiddenRoll(supabase, value, label)
+      // A re-read may have brought it before this answer
+      hiddenRolls = [roll, ...hiddenRolls.filter((item) => item.id !== roll.id)]
     })
     void reloaders.hiddenRolls.reload()
     return ok
   },
 
   async revealRoll(id: string) {
-    const wasThrowing = throwing
     // The master has already seen this die fall
-    throwing = true
-    try {
-      await write(async () => addRoll(await revealHiddenRoll(supabase, id)), reloaders.hiddenRolls, reloaders.rolls)
-    } finally {
-      throwing = wasThrowing
-    }
+    droppedRollIds.add(id)
+    await write(async () => addRoll(await revealHiddenRoll(supabase, id)), reloaders.hiddenRolls, reloaders.rolls)
   },
 
   async requestRolls(profileIds: string[], label: RollLabel): Promise<boolean> {
