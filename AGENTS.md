@@ -13,6 +13,8 @@
 - [Броски](docs/rolls.md)
 - [Телефон персонажа](docs/phone.md)
 - [Раздел «Игроки»](docs/players.md)
+- [Материалы: локации](docs/materials.md)
+- [Материалы: мир и правила](docs/world-and-rules.md)
 - [Архитектура фронтенда](docs/architecture.md)
 - [Безопасность данных](docs/security.md)
 - [Выгрузка базы и файлов](docs/backup.md)

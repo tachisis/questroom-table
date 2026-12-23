@@ -1,6 +1,7 @@
 <script lang="ts">
   // Button with one icon: close, edit, back, send. label is required: it is the only name a screen reader gets.
   // size: medium is a 32 px square, large a 44 px circle.
+  // aria-disabled instead of disabled keeps the button pressable, so that it can explain why it does not work.
   // tone: default has a frame, plain and danger are the icon alone, primary is filled with red.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
@@ -82,7 +83,8 @@
     outline-offset: 2px;
   }
 
-  .icon-button:disabled {
+  .icon-button:disabled,
+  .icon-button[aria-disabled='true'] {
     color: var(--text-faint);
     cursor: default;
   }
@@ -93,17 +95,17 @@
   }
 
   @media (hover: hover) {
-    .icon-button:hover:not(:disabled) {
+    .icon-button:hover:not(:disabled, [aria-disabled='true']) {
       color: var(--text-strong);
     }
 
-    .icon-button[data-tone='default']:hover:not(:disabled) {
+    .icon-button[data-tone='default']:hover:not(:disabled, [aria-disabled='true']) {
       box-shadow:
         inset 0 0 0 1px var(--cyan),
         0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
     }
 
-    .icon-button[data-tone='primary']:hover:not(:disabled) {
+    .icon-button[data-tone='primary']:hover:not(:disabled, [aria-disabled='true']) {
       box-shadow: 0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
     }
   }

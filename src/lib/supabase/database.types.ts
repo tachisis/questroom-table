@@ -14,6 +14,139 @@ export type Database = {
   }
   public: {
     Tables: {
+      location_master_notes: {
+        Row: {
+          content: string
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          content?: string
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_master_notes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      location_materials: {
+        Row: {
+          background_path: string | null
+          description: string
+          is_in_materials: boolean
+          is_open_to_players: boolean
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          background_path?: string | null
+          description?: string
+          is_in_materials?: boolean
+          is_open_to_players?: boolean
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          background_path?: string | null
+          description?: string
+          is_in_materials?: boolean
+          is_open_to_players?: boolean
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_materials_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      materials_refresh: {
+        Row: {
+          id: number
+          revision: string
+        }
+        Insert: {
+          id?: number
+          revision?: string
+        }
+        Update: {
+          id?: number
+          revision?: string
+        }
+        Relationships: []
+      }
+      rule_sections: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      world_articles: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          image_path: string | null
+          is_open_to_players: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          is_open_to_players?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          is_open_to_players?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       character_dossiers: {
         Row: {
           id: string
@@ -285,6 +418,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_open_to_players: boolean
           label: string
           location_id: string
           sort_order: number
@@ -292,6 +426,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          is_open_to_players?: boolean
           created_at?: string
           id?: string
           label: string
@@ -300,6 +435,7 @@ export type Database = {
           storage_path: string
         }
         Update: {
+          is_open_to_players?: boolean
           created_at?: string
           id?: string
           label?: string
@@ -859,7 +995,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           id: string
-          location_id: string
+          location_id: string | null
           map_hidden: boolean
           scene_line_text: string
           selected_map_id: string | null
@@ -874,7 +1010,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
-          location_id: string
+          location_id: string | null
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
@@ -888,7 +1024,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
-          location_id?: string
+          location_id?: string | null
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
@@ -1003,6 +1139,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_see_location_map: { Args: { p_map_id: string }; Returns: boolean }
+      copy_scene: {
+        Args: { p_location_id?: string; p_scene_id: string }
+        Returns: Json
+      }
+      is_location_open: { Args: { p_location_id: string }; Returns: boolean }
+      is_questroom_bucket: { Args: { p_bucket_id: string }; Returns: boolean }
+      move_rule_section: {
+        Args: { p_direction: number; p_section_id: string }
+        Returns: undefined
+      }
+      save_location: {
+        Args: {
+          p_description: string
+          p_id: string | null
+          p_notes: string
+          p_title: string
+        }
+        Returns: string
+      }
+      set_location_map_access: {
+        Args: { p_is_open: boolean; p_map_id: string }
+        Returns: undefined
+      }
       can_see_scene_npc: {
         Args: { p_npc_id: string; p_scene_id: string }
         Returns: boolean

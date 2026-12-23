@@ -1,13 +1,12 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte'
   import { defineMeta } from '@storybook/svelte'
-  import StoryFrame from '../../../../.storybook/StoryFrame.svelte'
-  import SceneEditorDropTile from './SceneEditorDropTile.svelte'
-  import './scene-editor.css'
+  import StoryFrame from '../../../.storybook/StoryFrame.svelte'
+  import ImageDropTile from './ImageDropTile.svelte'
 
   const { Story } = defineMeta({
-    title: 'Редактор сцен/SceneEditorDropTile',
-    component: SceneEditorDropTile,
+    title: 'Компоненты/ImageDropTile',
+    component: ImageDropTile,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,
     args: {
@@ -17,19 +16,20 @@
       multiple: true,
       disabled: false,
       busy: false,
-      wide: false,
+      shape: 'photo',
       onFiles: () => {},
       onRejected: () => {},
     },
   })
 </script>
 
-{#snippet template(args: ComponentProps<typeof SceneEditorDropTile>)}
-  <div style="width: 156px; height: 100px; display: grid">
-    <SceneEditorDropTile {...args} />
+{#snippet template(args: ComponentProps<typeof ImageDropTile>)}
+  <div style="width: {args.shape === 'row' ? 420 : 156}px; display: grid">
+    <ImageDropTile {...args} />
   </div>
 {/snippet}
 
 <Story name="Фото" />
 <Story name="Загрузка" args={{ busy: true }} />
 <Story name="Недоступна" args={{ disabled: true, hint: 'после сохранения сцены' }} />
+<Story name="Строка" args={{ shape: 'row', label: 'Загрузить карту', hint: 'новая карта скрыта от игроков' }} />

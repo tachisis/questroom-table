@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 
 interface MockState {
   locations: { id: string; title: string; created_at: string }[]
+  materials: { location_id: string; is_in_materials: boolean; is_open_to_players: boolean }[]
   maps: {
     id: string
     location_id: string
@@ -69,6 +70,7 @@ function createMockState(): MockState {
       { id: 'loc-1', title: 'Локация 1', created_at: now },
       { id: 'loc-2', title: 'Заброшенный причал', created_at: now },
     ],
+    materials: [],
     maps: [
       {
         id: 'map-2',
@@ -165,6 +167,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
 
     if (method === 'GET') {
       if (path === 'locations') return json(state.locations)
+      if (path === 'location_materials') return json(state.materials)
       if (path === 'location_maps') return json(state.maps)
       if (path === 'npcs') return json(state.npcs)
       if (path === 'npc_notes') return json(state.npcNotes)

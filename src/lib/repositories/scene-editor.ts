@@ -1,9 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
 import { AppError, toAppError } from '../supabase/errors.ts'
+import type { LocationMap, LocationRow } from './locations.ts'
 
-export type SceneEditorLocation = Tables<'locations'>
-export type SceneEditorMap = Tables<'location_maps'>
 // alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
 export type SceneEditorNpc = Tables<'npcs'> & { alias: string }
 export type SceneEditorNpcValues = Pick<
@@ -14,11 +13,14 @@ export type SceneEditorScene = Tables<'scenes'>
 export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
 export type SceneEditorSceneNpc = Tables<'scene_npcs'>
-export type SceneEditorAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
+export type SceneEditorAssetBucket =
+  'scene-photos' | 'location-maps' | 'portraits' | 'location-backgrounds' | 'world-images'
 
 export interface SceneEditorData {
-  locations: SceneEditorLocation[]
-  maps: SceneEditorMap[]
+  locations: LocationRow[]
+  maps: LocationMap[]
+  // By location id: whether «Материалы» list it, and the background to remove with it
+  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials' | 'background_path'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>
   scenes: SceneEditorScene[]
@@ -37,6 +39,13 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['Only a completed scene can be restored', 'Восстановить можно только завершённую сцену.'],
   ['Scene history snapshot is missing', 'Снимок истории сцены не найден.'],
   ['Scene not found', 'Сцена не найдена.'],
+  ['The location of this scene is deleted', 'Локация этой сцены удалена, восстановить её нельзя.'],
+  ['An active scene cannot be copied', 'Активную сцену нельзя скопировать. Сначала заверши её на игровом столе.'],
+  ['Choose a location for the copy', 'Выбери локацию для копии. Выбранной раньше уже нет.'],
+  ['Location not found', 'Локация не найдена: её уже удалили.'],
+  ['Missing location title', 'У локации должно быть название.'],
+  ['Map not found', 'Карта не найдена: её уже удалили.'],
+  ['Section not found', 'Раздел не найден: его уже удалили.'],
   ['This map is not on the table', 'Карта на столе уже другая. Фишка осталась на прежнем месте.'],
   ['Players do not see this map', 'Игроки не видят эту карту, указать на ней нельзя.'],
   ['The NPC is not in the scene', 'Этого NPC уже нет в сцене.'],
@@ -87,23 +96,23 @@ export function toSceneEditorError(error: unknown, status?: number): AppError {
   return new AppError('server', 'Сервер отклонил запрос. Проверь корректность введённых данных.', { cause: error })
 }
 
-async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
+export async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
   const { data, error, status } = await result
   if (error) throw toSceneEditorError(error, status)
   if (data === null) throw new AppError('server', 'Сервер вернул пустой ответ.')
   return data as T
 }
 
-async function run(result: PromiseLike<{ error: unknown; status: number }>): Promise<void> {
+export async function run(result: PromiseLike<{ error: unknown; status: number }>): Promise<void> {
   const { error, status } = await result
   if (error) throw toSceneEditorError(error, status)
 }
 
 export async function loadSceneEditorData(client: SupabaseClient<Database>): Promise<SceneEditorData> {
-  const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs, ambushes] =
+  const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs, ambushes, materials] =
     await Promise.all([
-      unwrap<SceneEditorLocation[]>(client.from('locations').select('*').order('title')),
-      unwrap<SceneEditorMap[]>(client.from('location_maps').select('*').order('sort_order')),
+      unwrap<LocationRow[]>(client.from('locations').select('*').order('title')),
+      unwrap<LocationMap[]>(client.from('location_maps').select('*').order('sort_order')),
       unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
       unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
       unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
@@ -116,11 +125,13 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
       unwrap<SceneEditorPhoto[]>(client.from('scene_photos').select('*').order('sort_order')),
       unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
       unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
+      unwrap<Tables<'location_materials'>[]>(client.from('location_materials').select('*')),
     ])
 
   return {
     locations,
     maps,
+    materials: new Map(materials.map((row) => [row.location_id, row])),
     npcs,
     npcNotes: new Map(npcNotes.map((note) => [note.npc_id, note.content])),
     scenes,
@@ -130,21 +141,6 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     sceneNotes: new Map(sceneNotes.map((note) => [note.scene_id, note.content])),
     snapshots,
   }
-}
-
-export async function createSceneEditorLocation(
-  client: SupabaseClient<Database>,
-  title: string,
-): Promise<SceneEditorLocation> {
-  return unwrap<SceneEditorLocation>(client.from('locations').insert({ title }).select('*').single())
-}
-
-export async function updateSceneEditorLocation(
-  client: SupabaseClient<Database>,
-  id: string,
-  changes: TablesUpdate<'locations'>,
-): Promise<SceneEditorLocation> {
-  return unwrap<SceneEditorLocation>(client.from('locations').update(changes).eq('id', id).select('*').single())
 }
 
 export async function uploadSceneEditorAsset(
@@ -177,30 +173,6 @@ export async function removeSceneEditorAsset(
 ): Promise<void> {
   const { error } = await client.storage.from(bucket).remove([path])
   if (error) throw toSceneEditorError(error)
-}
-
-export async function createSceneEditorMap(
-  client: SupabaseClient<Database>,
-  values: TablesInsert<'location_maps'>,
-): Promise<SceneEditorMap> {
-  return unwrap<SceneEditorMap>(client.from('location_maps').insert(values).select('*').single())
-}
-
-export async function updateSceneEditorMap(
-  client: SupabaseClient<Database>,
-  id: string,
-  changes: TablesUpdate<'location_maps'>,
-): Promise<SceneEditorMap> {
-  return unwrap<SceneEditorMap>(client.from('location_maps').update(changes).eq('id', id).select('*').single())
-}
-
-export async function deleteSceneEditorMap(client: SupabaseClient<Database>, id: string): Promise<void> {
-  await run(client.from('location_maps').delete().eq('id', id))
-}
-
-// The location's maps go with it (on delete cascade); a scene that still uses the location blocks the delete
-export async function deleteSceneEditorLocation(client: SupabaseClient<Database>, id: string): Promise<void> {
-  await run(client.from('locations').delete().eq('id', id))
 }
 
 // Name and alias are saved in one transaction: the server requires one of them
@@ -316,4 +288,54 @@ export async function restoreSceneEditorScene(client: SupabaseClient<Database>, 
 
 export async function deleteSceneEditorScene(client: SupabaseClient<Database>, sceneId: string): Promise<string> {
   return unwrap<string>(client.rpc('delete_scene', { p_scene_id: sceneId }))
+}
+
+export interface SceneCopy {
+  sceneId: string
+  // Deleted since the completed scene ended
+  missingMap: string | null
+  missingNpcs: string[]
+}
+
+// Everything but the photos. locationId is only for a completed scene whose location is deleted.
+export async function copySceneEditorScene(
+  client: SupabaseClient<Database>,
+  sceneId: string,
+  locationId?: string,
+): Promise<SceneCopy> {
+  const copy = await unwrap<{ scene_id: string; missing_map: string | null; missing_npcs: string[] }>(
+    client.rpc('copy_scene', { p_scene_id: sceneId, p_location_id: locationId }),
+  )
+  return { sceneId: copy.scene_id, missingMap: copy.missing_map, missingNpcs: copy.missing_npcs }
+}
+
+// Each copy has its own file: who may read or delete a photo is decided by the scene in its path
+export async function copySceneEditorPhoto(
+  client: SupabaseClient<Database>,
+  photo: SceneEditorPhoto,
+  sceneId: string,
+): Promise<SceneEditorPhoto> {
+  const blob = await downloadSceneEditorAsset(client, 'scene-photos', photo.storage_path)
+  const id = crypto.randomUUID()
+  const extension = photo.storage_path.split('.').at(-1)
+  const path = `scenes/${sceneId}/${id}.${extension}`
+  await uploadSceneEditorAsset(
+    client,
+    'scene-photos',
+    path,
+    new File([blob], `photo.${extension}`, { type: blob.type }),
+  )
+  try {
+    return await createSceneEditorPhoto(client, {
+      id,
+      scene_id: sceneId,
+      storage_path: path,
+      caption: photo.caption,
+      hidden: photo.hidden,
+      sort_order: photo.sort_order,
+    })
+  } catch (error) {
+    await removeSceneEditorAsset(client, 'scene-photos', path).catch(console.error)
+    throw error
+  }
 }

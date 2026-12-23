@@ -9,7 +9,7 @@
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import SceneEditorDropTile from './SceneEditorDropTile.svelte'
+  import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import Icon from '../../ui/Icon.svelte'
   import type { LocationOption, MapItem, NpcOption, PhotoItem } from './types.ts'
 
@@ -360,7 +360,7 @@
           />
         </div>
       {/each}
-      <SceneEditorDropTile
+      <ImageDropTile
         label="Добавить фото"
         hint={isPersisted ? 'перетащи сюда · до 50 КБ' : 'после сохранения сцены'}
         testId="scene-editor-photo-upload"

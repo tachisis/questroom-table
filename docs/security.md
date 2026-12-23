@@ -2,7 +2,7 @@
 
 22 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
 
-Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-test` и `questroom-prod` применены миграции по `20261222000400` включительно, политики, гранты и функции обеих баз совпадают. Документ описывает состояние после миграций `20261222000600`–`20261222000800`: они применяются до деплоя. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
+Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-test` и `questroom-prod` применены миграции по `20261222000400` включительно, политики, гранты и функции обеих баз совпадают. Документ описывает состояние после миграций `20261222000600`–`20261223000400`: они применяются до деплоя. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
 
 Обозначения: ✅ — выполнено по SQL; ⚠️ — известный недочёт; — — нет политики, операция запрещена.
 
@@ -13,7 +13,7 @@
 - ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id`, `name`, `icon`, `position` и `email` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей миграцией `20261217000100_revoke_default_grants.sql`, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
-- ✅ Storage: три приватных бакета, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
+- ✅ Storage: пять приватных бакетов, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
 - ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
 - ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, JWT с ролью `service_role` и, если есть `.env.test.local`, тестовые пароли длиной от 8 символов (короткие случайно совпадают с кодом, скрипт о них предупреждает). CI запускает его после `npm run build`.
 - ✅ Регистрации нет: на обоих проектах выключена настройка «Allow new users to sign up» (Authentication → Providers). Миграции её не задают, поэтому в новом проекте её выключают вручную. Пользователей Auth заводит владелец проекта, `profiles.id` ограничен check-ом по формату, прямой записи в `profiles` нет ни у кого.
@@ -27,12 +27,17 @@
 | `profiles` | любой, и до входа, только `id`, `name`, `icon`, `position`, `email` | — | — | — | нет |
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
-| `locations` | все | мастер | мастер | мастер | да |
+| `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | да |
+| `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `background_path`, `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
+| `location_master_notes` | мастер | — (RPC `save_location`) | — (та же RPC) | — (каскад) | нет |
+| `materials_refresh` | все | — | — (триггеры) | — | да |
+| `world_articles` | мастер; игрок — открытые | мастер | мастер | мастер | нет |
+| `rule_sections` | все | мастер | мастер; порядок — RPC `move_rule_section` | мастер | нет |
 | `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонок `status`, `shown_photo_id`, `shown_photo_at` | мастер, кроме активной | да |
 | `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
 | `table_state` | все | — (RPC) | — (RPC) | — | да |
 | `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
-| `location_maps` | мастер; игрок — выбранную карту активной сцены, только если мастер её не скрыл | мастер | мастер, если локация не в активной сцене | мастер; карту активной сцены не даёт удалить триггер | да |
+| `location_maps` | мастер; игрок — выбранную карту активной сцены, если мастер её не скрыл, и открытые карты открытых локаций | мастер | мастер, если локация не в активной сцене; доступ игроков — RPC `set_location_map_access` в любой момент | мастер; карту активной сцены не даёт удалить триггер | да |
 | `npcs` | мастер; игрок — только функциями | мастер | мастер | мастер; NPC готовой или активной сцены удалить нельзя (FK и триггер) | да |
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
 | `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
@@ -59,6 +64,8 @@
 | `scene-photos` | нет | 50 КБ | JPEG, PNG, WebP |
 | `location-maps` | нет | 70 КБ | JPEG, PNG, WebP |
 | `portraits` | нет | 50 КБ | JPEG, PNG, WebP |
+| `location-backgrounds` | нет | 70 КБ | JPEG, PNG, WebP |
+| `world-images` | нет | 70 КБ | JPEG, PNG, WebP |
 
 - Ограничивающие (`restrictive`) политики на `storage.objects` для `select`, `insert`, `delete` пускают к этим бакетам только `authenticated` и только если `can_read_questroom_asset`, `can_insert_questroom_asset`, `can_delete_questroom_asset` вернули `true`. Так широкая политика Storage, если она когда-то появится, бакеты не откроет.
 - `update` на этих бакетах запрещён ограничивающей политикой: файлы не перезаписываются, новый файл грузится по новому пути ([decisions.md](decisions.md), 2026-12-15).
@@ -83,13 +90,22 @@
 - Фишку двигает функция `place_map_token`: игрок только свою и только на карте, которая сейчас на столе и не скрыта. Координаты вне картинки база не принимает.
 - NPC в засаде закрыт от игрока в четырёх местах: `map_tokens`, `scene_npcs`, `list_scene_npcs` и портрет в Storage. Это проверяет `supabase/tests/map.sql`.
 
+## Материалы
+
+- Файл фона, карты и картинки статьи игрок получает, только если ему видна строка, в которой записан этот путь. Закрыл мастер локацию или статью — следующий запрос файла получает отказ; изображение, которое уже показал браузер, отозвать нельзя.
+- Карта, скрытая на столе (`map_hidden`), закрыта и в «Материалах», даже если открыта там (`can_see_location_map`).
+- Описание лежит отдельно от `locations`: строку локации активной сцены игрок читает, а RLS не скрывает отдельные колонки.
+- `materials_refresh` сообщает только «перечитай»: ни ID, ни текста в нём нет.
+- Копию сцены создаёт `copy_scene`: только мастер, не из активной сцены.
+- Всё это проверяют `supabase/tests/materials.sql` и `supabase/tests/world-and-rules.sql`.
+
 ## Телефон
 
 Игрок не читает `phone_messages` и `phone_contacts` напрямую: по `npc_id` каталог персонажей выдал бы неизвестного отправителя. Функции (`20261222000100_phone.sql`) отдают игроку только `phone_contacts.id` и четыре цифры номера, а имя и портрет — если NPC в его книжке. Имя, под которым игрок сам сохранил номер (`save_phone_contact`, `20261222000150_phone_saved_contacts.sql`), о настоящем NPC ничего не говорит; настоящее имя рядом с ним получает только мастер. Профиль определяется по сессии; чужой телефон, книжку и отправку от имени NPC или анонима функции разрешают только мастеру (`42501`). Удалить можно только сообщение анонима или NPC и только мастеру. В Realtime идёт `phone_refresh` без текста и ID сообщений. Всё это проверяет `supabase/tests/phone.sql`.
 
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `materials_refresh`, `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `location_materials`, `location_master_notes`, `world_articles`, `rule_sections`, `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots`, `npcs`, чужих `character_notes` и `stat_changes` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id`, `npc_id`, `profile_id` или `id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.

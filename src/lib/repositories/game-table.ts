@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables } from '../supabase/database.types.ts'
-import { AppError } from '../supabase/errors.ts'
-import { setNpcAmbush, toSceneEditorError } from './scene-editor.ts'
+import { run, setNpcAmbush, toSceneEditorError, unwrap, type SceneEditorAssetBucket } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 
-export type TableScene = Tables<'scenes'>
+// Only a completed scene may have lost its location, and the table shows ready and active ones
+export type TableScene = Tables<'scenes'> & { location_id: string }
 export type TableLocation = Tables<'locations'>
 export type TableMap = Tables<'location_maps'>
 export type TablePhoto = Tables<'scene_photos'>
@@ -27,7 +27,7 @@ export interface SceneNpc {
   // Players do not get NPCs in ambush at all, so this is only for the master
   ambush?: boolean
 }
-export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
+export type TableAssetBucket = SceneEditorAssetBucket
 
 // Column names of the four stats, in display order (Сон, Голод, Физика, Менталка)
 export const STAT_KEYS = ['sleep', 'hunger', 'physical', 'mental'] as const
@@ -49,7 +49,7 @@ export const STAT_REASON_MAX_LENGTH = 120
 export interface ActiveSceneData {
   scene: TableScene
   location: TableLocation | null
-  // Master: every map of the location. Player: RLS leaves only the selected one.
+  // Master: every map of the location. Player: RLS leaves the one on the table and maps opened in «Материалы».
   maps: TableMap[]
   // Master: hidden photos too. Player: RLS leaves visible ones.
   photos: TablePhoto[]
@@ -68,25 +68,17 @@ export interface ReadyScene {
   npcCount: number
 }
 
-async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
-  const { data, error, status } = await result
-  if (error) throw toSceneEditorError(error, status)
-  if (data === null) throw new AppError('server', 'Сервер вернул пустой ответ.')
-  return data as T
-}
-
-async function run(result: PromiseLike<{ error: unknown; status: number }>): Promise<void> {
-  const { error, status } = await result
-  if (error) throw toSceneEditorError(error, status)
-}
-
 // null when the scene is gone or no longer readable (for a player: no longer active)
 export async function loadActiveScene(
   client: Client,
   sceneId: string,
   isMaster: boolean,
 ): Promise<ActiveSceneData | null> {
-  const { data: scene, error, status } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle()
+  const {
+    data: scene,
+    error,
+    status,
+  } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle<TableScene>()
   if (error) throw toSceneEditorError(error, status)
   if (!scene) return null
 

@@ -42,6 +42,8 @@ npx supabase db push --remote              # применить их по пор
 
 `20261223000200_map_tokens.sql` (фишки, засада и указатель на карте) применяется до деплоя, прежняя версия сайта с ней работает. Проверка прав — [supabase/tests/map.sql](supabase/tests/map.sql), тоже в откатываемой транзакции.
 
+`20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql).
+
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
@@ -159,6 +161,8 @@ src/
       table-state.ts     чтение единственной строки table_state
       characters.ts      досье, доступ к тайнам и обновления каталога
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
+      locations.ts       локации, их карты и доступ игроков
+      world.ts           статьи о мире и правила
       table-map.ts       фишки и указатель на карте
       game-table.ts      чтение и действия игрового стола: сцена, показатели, броски, панель мастера
     viewport/
@@ -175,6 +179,7 @@ src/
       CheckboxField.svelte чекбокс с подписью и счётчиком
       OnlinePlayers.svelte онлайн-список участников
       ImageUpload.svelte выбор файла, drag-and-drop и превью изображения
+      ImageDropTile.svelte плитка загрузки среди миниатюр
       NewsTicker.svelte  бегущая строка «Срочные новости» и часы
       Icon.svelte        общий набор иконок 24 × 24 (контур или заливка)
       IconButton.svelte  кнопка-иконка: квадрат 32 px или круг 44 px
@@ -195,6 +200,7 @@ src/
         TableScreen.svelte        игровой стол: три колонки, карта или фото, бросок
         TableCharacterPane.svelte карточка персонажа, показатели и заметки
         TableWaitingView.svelte   экран ожидания и запуск сцены
+        TableOpenLocation.svelte  вопрос после сцены: открыть ли её локацию в «Материалах»
         TablePhotoStrip.svelte    лента фото сцены
         TableNpcStrip.svelte      портреты NPC сцены
         stat-changes.ts, stat-reason.svelte.ts  что изменилось в показателях и причина от мастера
@@ -212,6 +218,12 @@ src/
         table.css                 общие стили стола
       characters/
         CharactersScreen.svelte каталог, поиск, досье и формы мастера
+      materials/
+        MaterialsScreen.svelte    вкладки «Локации», «Мир» и «Правила»
+        MaterialsLocations.svelte, MaterialsArticles.svelte, MaterialsRules.svelte  вкладки: список, просмотр, формы
+        RulesText.svelte          правила с оглавлением
+        RulesDialog.svelte        они же поверх стола, кнопка «?»
+        leave-guard.svelte.ts     вопрос о несохранённых правках
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
@@ -221,7 +233,7 @@ src/
         SceneEditorHistoryView.svelte завершённая сцена в режиме чтения
         SceneEditorSummary.svelte    сводка, сохранение и действия
         SceneEditorTableBar.svelte   нижняя плашка: что сейчас на столе
-        SceneEditorDropTile.svelte   плитка загрузки изображений (клик и drag-and-drop)
+        scene-photo-copy.svelte.ts   копирование фото в копию сцены по одному, с повтором
         table-status.svelte.ts       состояние стола для шапки и нижней плашки
         format.ts                    склонения, даты и названия статусов
         types.ts                     общие типы раздела
@@ -278,7 +290,8 @@ docs/                    спецификации, дизайн-система, 
 - [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
 - [docs/players.md](docs/players.md) — раздел «Игроки»: как мастер добавляет и убирает игроков, данные и права; код ещё не написан
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
-- [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права, план миграций
+- [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
+- [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
 - [docs/documents-and-items.md](docs/documents-and-items.md) — документы и предметы в «Материалах»: будущие фичи, сейчас не делаем
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`

@@ -12,6 +12,8 @@
   import Icon from '../../ui/Icon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
   import { readHistorySnapshot } from './history-snapshot.ts'
+  import { ScenePhotoCopy } from './scene-photo-copy.svelte.ts'
+  import NoticeBox from '../../ui/NoticeBox.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -19,12 +21,9 @@
   import { supabase } from '../../supabase/client.ts'
   import {
     addSceneEditorSceneNpc,
-    createSceneEditorLocation,
-    createSceneEditorMap,
+    copySceneEditorScene,
     createSceneEditorPhoto,
     createSceneEditorScene,
-    deleteSceneEditorLocation,
-    deleteSceneEditorMap,
     deleteSceneEditorNpc,
     deleteSceneEditorPhoto,
     deleteSceneEditorScene,
@@ -36,8 +35,6 @@
     saveSceneEditorNpcNotes,
     saveSceneEditorSceneNotes,
     startSceneEditorScene,
-    updateSceneEditorLocation,
-    updateSceneEditorMap,
     updateSceneEditorNpc,
     saveSceneEditorNpc,
     setNpcAmbush,
@@ -46,12 +43,24 @@
     uploadSceneEditorAsset,
     type SceneEditorData,
     type SceneEditorAssetBucket,
-    type SceneEditorLocation,
-    type SceneEditorMap,
     type SceneEditorNpc,
     type SceneEditorPhoto,
     type SceneEditorScene,
   } from '../../repositories/scene-editor.ts'
+  import {
+    createLocation,
+    createLocationMap,
+    deleteLocation,
+    deleteLocationMap,
+    nextMapLabel,
+    nextMapOrder,
+    reorderMaps,
+    setLocationInMaterials,
+    updateLocation,
+    updateLocationMap,
+    type LocationMap,
+    type LocationRow,
+  } from '../../repositories/locations.ts'
   import { AppError } from '../../supabase/errors.ts'
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
   import { ImageProcessingError, prepareImage } from './image-processing.ts'
@@ -68,6 +77,7 @@
     SaveIndicator,
     SceneStatus,
     SummaryAction,
+    SummaryCopy,
     SummaryPreview,
     SummaryStatus,
     SummaryUsage,
@@ -148,6 +158,13 @@
   let imageUploadBusy = $state(false)
   let imageUploadError = $state('')
   let npcBusy = $state(false)
+  const photoCopy = new ScenePhotoCopy()
+  // What did not get into the copy that is open now
+  let copyNotice = $state<{ sceneId: string; text: string } | null>(null)
+  let copyError = $state('')
+  let copyLocationId = $state('')
+  // Leaving a copy whose photos are not all there waits for an answer
+  let copyLeave = $state.raw<(() => void) | null>(null)
   // Caption, visibility, map label and order saves run one after another without locking the editor
   let metadataQueue: Promise<void> = Promise.resolve()
   let metadataSavesPending = $state(0)
@@ -199,6 +216,19 @@
   )
   const locationTitles = $derived(new Map((data?.locations ?? []).map((location) => [location.id, location.title])))
 
+  // History shows the copy each scene saved, so later edits and deletions do not leak into it
+  const historyViews = $derived(
+    new Map((data?.snapshots ?? []).map((row) => [row.scene_id, readHistorySnapshot(row.snapshot)])),
+  )
+  function historyLocationTitle(scene: SceneEditorScene) {
+    return historyViews.get(scene.id)?.locationTitle || (locationTitles.get(scene.location_id ?? '') ?? 'без локации')
+  }
+  const filterLocations = $derived.by(() => {
+    if (selectedTab !== 'history') return locationOptions
+    const deleted = new Set((data?.scenes ?? []).filter((scene) => !scene.location_id).map(historyLocationTitle))
+    return [...locationOptions, ...[...deleted].map((name) => ({ id: `deleted:${name}`, title: `${name} · удалена` }))]
+  })
+
   const allEntries = $derived.by<NavigatorEntry[]>(() => {
     if (!data) return []
     const source = data
@@ -235,7 +265,9 @@
     return scenes.map((scene) => {
       const photoCount = source.photos.filter((photo) => photo.scene_id === scene.id).length
       const npcCount = source.sceneNpcs.filter((row) => row.scene_id === scene.id).length
-      const location = locationTitles.get(scene.location_id) ?? 'без локации'
+      const location = isHistory
+        ? historyLocationTitle(scene)
+        : (locationTitles.get(scene.location_id ?? '') ?? 'без локации')
       return {
         id: scene.id,
         title: scene.title,
@@ -244,7 +276,7 @@
         live: scene.status === 'active',
         status: scene.status,
         showImage: false,
-        locationId: scene.location_id,
+        locationKey: scene.location_id ?? `deleted:${location}`,
       }
     })
   })
@@ -254,7 +286,7 @@
     return allEntries.filter((entry) => {
       if (!entry.title.toLocaleLowerCase().includes(query)) return false
       if (!filterByLocation) return true
-      return data?.scenes.find((scene) => scene.id === entry.id)?.location_id === locationFilter
+      return entry.locationKey === locationFilter
     })
   })
 
@@ -274,10 +306,12 @@
     new Set((data?.ambushes ?? []).filter((row) => row.scene_id === selectedId).map((row) => row.npc_id)),
   )
 
+  // A completed scene keeps its own copy and holds neither its location nor its map
+  const blockingScenes = $derived((data?.scenes ?? []).filter((scene) => scene.status !== 'completed'))
   const mapItems = $derived<MapItem[]>(
     currentLocationMaps.map((map, index) => {
       const locationIsActive = activeScene?.location_id === map.location_id
-      const referencingScenes = data?.scenes.filter((scene) => scene.selected_map_id === map.id) ?? []
+      const referencingScenes = blockingScenes.filter((scene) => scene.selected_map_id === map.id)
       let deleteReason = ''
       if (locationIsActive) deleteReason = 'Используется в активной сцене. Сначала заверши её на игровом столе.'
       else if (referencingScenes.length)
@@ -328,8 +362,7 @@
     const snapshot = data?.snapshots.find((row) => row.scene_id === selectedId)?.snapshot
     return snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? snapshot : null
   })
-  // History shows the copy the scene saved, so later edits of NPCs, locations and maps do not leak into it
-  const historyView = $derived(readHistorySnapshot(historySnapshot))
+  const historyView = $derived(selectedTab === 'history' ? (historyViews.get(selectedId ?? '') ?? null) : null)
   const historyNpcs = $derived<NpcOption[]>(
     (historyView?.npcs ?? []).map((npc) => ({
       id: npc.id,
@@ -397,16 +430,26 @@
     if (selectedTab === 'npcs') {
       return `${occupation.trim() || 'род занятий не указан'} · ${countLabel(usageItems.length, SCENE_FORMS)}`
     }
-    const location = locationTitles.get(locationId) ?? 'без локации'
+    const location =
+      selectedTab === 'history' && selectedScene
+        ? historyLocationTitle(selectedScene)
+        : (locationTitles.get(locationId) ?? 'без локации')
     return `${location} · ${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${currentScenePhotos.length} фото · ${sceneNpcIds.size} NPC`
   })
   const summaryPreview = $derived.by<SummaryPreview | null>(() => {
     if (!formOpen || (selectedTab !== 'scenes' && selectedTab !== 'history')) return null
+    if (selectedTab === 'history') {
+      return {
+        mapUrl: historyMap?.previewUrl ?? null,
+        mapLabel: historyMap?.label ?? '',
+        sceneLineText: historyLineText,
+      }
+    }
     const map = currentLocationMaps.find((item) => item.id === selectedMapId)
     return {
       mapUrl: map ? (assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null) : null,
       mapLabel: map?.label ?? '',
-      sceneLineText: selectedTab === 'history' ? historyLineText : sceneLineText,
+      sceneLineText,
     }
   })
   const summaryUsage = $derived<SummaryUsage | null>(
@@ -424,11 +467,12 @@
   })
   const deleteBlockedReason = $derived.by(() => {
     if (!data || !selectedId) return ''
+    if (photoCopy.running && photoCopy.sceneId === selectedId) return 'Дождись, пока скопируются фото.'
     if (selectedTab === 'scenes' || selectedTab === 'history') {
       return selectedScene?.status === 'active' ? 'Сцена идёт на столе. Сначала заверши её на игровом столе.' : ''
     }
-    if (selectedTab === 'locations' && usageItems.length) {
-      return 'Локацию используют сцены. Удалить её можно, когда ни одна сцена на неё не ссылается.'
+    if (selectedTab === 'locations' && usageItems.some((item) => item.status !== 'completed')) {
+      return 'Локацию используют готовые или активная сцены. Сначала выбери в них другую локацию или удали их.'
     }
     if (selectedTab === 'npcs' && usageItems.length) {
       return usageItems.some((item) => item.status === 'completed')
@@ -447,12 +491,19 @@
       ? `На столе уже идёт «${otherActive.title}». Сначала заверши её на игровом столе.`
       : ''
     if (selectedTab === 'scenes' && selectedScene.status === 'ready') {
+      if (photoCopy.running && photoCopy.sceneId === selectedScene.id) {
+        return { kind: 'start', disabled: true, note: 'Дождись, пока скопируются фото.' }
+      }
       return { kind: 'start', disabled: !!otherActive, note: blockedNote }
     }
-    if (selectedTab === 'history' && selectedScene.status === 'completed') {
+    if (selectedTab === 'history' && selectedScene.status === 'completed' && selectedScene.location_id) {
       return { kind: 'restore', disabled: !!otherActive, note: blockedNote }
     }
     return null
+  })
+  const summaryCopy = $derived.by<SummaryCopy | null>(() => {
+    if (!selectedScene || selectedScene.status === 'active') return null
+    return { disabled: photoCopy.running, error: copyError, needsLocation: !selectedScene.location_id }
   })
   const pendingChanges = $derived.by(() => {
     if (!savedSnapshot || readOnly) return []
@@ -523,6 +574,13 @@
     const stopTableState = initTableState()
     void reloadData()
     router.setBeforeLeaveGuard((proceed) => {
+      if (photoCopy.isUnfinished) {
+        copyLeave = () => {
+          if (hasUnsavedWork) pendingAction = { type: 'leave', proceed }
+          else proceed()
+        }
+        return false
+      }
       if (!hasUnsavedWork) {
         if (!metadataSavesPending) return true
         void metadataQueue.then(proceed)
@@ -533,13 +591,14 @@
       return false
     })
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedWork && !metadataSavesPending) return
+      if (!hasUnsavedWork && !metadataSavesPending && !photoCopy.isUnfinished) return
       event.preventDefault()
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     return () => {
       isDestroyed = true
+      photoCopy.abandon()
       clearAutosaveTimer()
       clearTimeout(deleteArmTimer)
       router.setBeforeLeaveGuard(null)
@@ -574,6 +633,10 @@
 
   function isAssetInData(bucket: SceneEditorAssetBucket, path: string) {
     if (!data) return false
+    // History shows files of maps and NPCs that may be deleted by now
+    for (const view of historyViews.values()) {
+      if (view?.map?.storagePath === path || view?.npcs.some((npc) => npc.portraitPath === path)) return true
+    }
     if (bucket === 'location-maps') return data.maps.some((map) => map.storage_path === path)
     if (bucket === 'scene-photos') return data.photos.some((photo) => photo.storage_path === path)
     return data.npcs.some((npc) => npc.portrait_path === path)
@@ -651,7 +714,7 @@
     return 'Произошла непредвиденная ошибка. Проверь данные и повтори попытку.'
   }
 
-  function upsertLocationInData(location: SceneEditorLocation) {
+  function upsertLocationInData(location: LocationRow) {
     if (!data) return
     const next = data.locations.some((item) => item.id === location.id)
       ? data.locations.map((item) => (item.id === location.id ? location : item))
@@ -660,7 +723,7 @@
     data = { ...data, locations: next }
   }
 
-  function upsertMapInData(map: SceneEditorMap) {
+  function upsertMapInData(map: LocationMap) {
     if (!data) return
     const next = data.maps.some((item) => item.id === map.id)
       ? data.maps.map((item) => (item.id === map.id ? map : item))
@@ -731,16 +794,12 @@
         const path = `locations/${selectedId}/${mapId}.${extension}`
         await uploadSceneEditorAsset(supabase, bucket, path, preparedFile)
         try {
-          const nextOrder = Math.max(-1, ...currentLocationMaps.map((map) => map.sort_order)) + 1
-          // After a deletion the count repeats an existing number, so take the largest «Карта N» instead
-          const nextNumber =
-            Math.max(0, ...currentLocationMaps.map((map) => Number(/^Карта (\d+)$/.exec(map.label)?.[1] ?? 0))) + 1
-          const map = await createSceneEditorMap(supabase, {
+          const map = await createLocationMap(supabase, {
             id: mapId,
             location_id: selectedId,
-            label: `Карта ${nextNumber}`,
+            label: nextMapLabel(currentLocationMaps),
             storage_path: path,
-            sort_order: nextOrder,
+            sort_order: nextMapOrder(currentLocationMaps),
           })
           upsertMapInData(map)
           setAssetPreview(bucket, path, preparedFile)
@@ -818,7 +877,7 @@
     let mapRowDeleted = false
     try {
       await metadataQueue
-      await deleteSceneEditorMap(supabase, map.id)
+      await deleteLocationMap(supabase, map.id)
       mapRowDeleted = true
       if (data) data = { ...data, maps: data.maps.filter((item) => item.id !== map.id) }
       revokeAssetPreview('location-maps', map.storage_path)
@@ -917,25 +976,17 @@
         imageUploadError = 'Подпись карты не может быть пустой.'
         return
       }
-      upsertMapInData(await updateSceneEditorMap(supabase, map.id, { label: nextLabel }))
+      upsertMapInData(await updateLocationMap(supabase, map.id, { label: nextLabel }))
     })
   }
 
   function moveMap(mapId: string, direction: -1 | 1) {
-    const ordered = [...currentLocationMaps]
-    const index = ordered.findIndex((map) => map.id === mapId)
-    const target = index + direction
-    if (index < 0 || target < 0 || target >= ordered.length) return
-    ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
-    // Numbers follow positions, so equal or sparse sort_order values become 0, 1, 2…
-    const changed = ordered
-      .map((map, order) => ({ map, order }))
-      .filter(({ map, order }) => map.sort_order !== order)
-      .map(({ map, order }) => ({ ...map, sort_order: order }))
+    const changed = reorderMaps(currentLocationMaps, mapId, direction)
+    if (!changed.length) return
     changed.forEach(upsertMapInData)
     return queueMetadataSave(async () => {
       for (const map of changed) {
-        upsertMapInData(await updateSceneEditorMap(supabase, map.id, { sort_order: map.sort_order }))
+        upsertMapInData(await updateLocationMap(supabase, map.id, { sort_order: map.sort_order }))
       }
     })
   }
@@ -1067,7 +1118,7 @@
       title = scene.title
       alias = ''
       occupation = ''
-      locationId = scene.location_id
+      locationId = scene.location_id ?? ''
       selectedMapId = scene.selected_map_id ?? ''
       mapHidden = scene.map_hidden
       sceneLineText = scene.scene_line_text
@@ -1084,6 +1135,9 @@
     saveError = false
     titleError = false
     errorMessage = ''
+    copyError = ''
+    copyLocationId = ''
+    copyNotice = null
   }
 
   function applySelectTab(tab: EditorTab) {
@@ -1139,6 +1193,10 @@
       imageUploadError = 'Дождись завершения загрузки изображения.'
       return
     }
+    if (photoCopy.isUnfinished) {
+      copyLeave = () => void requestSwitch(action)
+      return
+    }
     if (!hasUnsavedWork) {
       runPendingAction(action)
       return
@@ -1189,8 +1247,8 @@
   async function persistSnapshot(snapshot: FormSnapshot): Promise<void> {
     if (selectedTab === 'locations') {
       const saved = selectedId
-        ? await updateSceneEditorLocation(supabase, selectedId, { title: snapshot.title.trim() })
-        : await createSceneEditorLocation(supabase, snapshot.title.trim())
+        ? await updateLocation(supabase, selectedId, { title: snapshot.title.trim() })
+        : await createLocation(supabase, snapshot.title.trim())
       selectedId = saved.id
       draftOpen = false
       // The locations form keeps its own id in locationId (see loadEntryFields), or it never stops being dirty
@@ -1279,7 +1337,7 @@
         savedSnapshot = {
           ...(savedSnapshot ?? snapshot),
           title: saved.title,
-          locationId: saved.location_id,
+          locationId: saved.location_id ?? '',
           selectedMapId: saved.selected_map_id ?? '',
           mapHidden: saved.map_hidden,
           sceneLineText: saved.scene_line_text,
@@ -1481,6 +1539,71 @@
     }
   }
 
+  function photoCopied(photo: SceneEditorPhoto) {
+    upsertPhotoInData(photo)
+  }
+
+  async function copySelectedScene() {
+    const source = selectedScene
+    if (!source || source.status === 'active' || saving || imageUploadBusy || photoCopy.running) return
+    if (photoCopy.isUnfinished) {
+      copyLeave = () => void copySelectedScene()
+      return
+    }
+    copyError = ''
+    if (isDirty && !(await saveChanges())) {
+      copyError = 'Копия не создана: сначала нужно сохранить правки.'
+      return
+    }
+    await metadataQueue
+    saving = true
+    const photos = (data?.photos ?? []).filter((photo) => photo.scene_id === source.id)
+    try {
+      const copy = await copySceneEditorScene(supabase, source.id, source.location_id ? undefined : copyLocationId)
+      await reloadData({ preserveForm: true })
+      photoCopy.abandon()
+      applySelectTab('scenes')
+      applySelectEntry(copy.sceneId)
+      saveStatus = 'Копия создана'
+      const missing = [
+        ...copy.missingNpcs.map((name) => `NPC «${name}»`),
+        ...(copy.missingMap ? [`карта «${copy.missingMap}»`] : []),
+      ]
+      if (missing.length)
+        copyNotice = { sceneId: copy.sceneId, text: `Удалены и не попали в копию: ${missing.join(', ')}.` }
+      void photoCopy.start(copy.sceneId, photos, photoCopied)
+    } catch (error) {
+      console.error(error)
+      copyError = getErrorMessage(error)
+    } finally {
+      saving = false
+    }
+  }
+
+  function leaveUnfinishedCopy() {
+    const proceed = copyLeave
+    copyLeave = null
+    photoCopy.abandon()
+    proceed?.()
+  }
+
+  async function returnToMaterials() {
+    const id = selectedId
+    if (!id || saving) return
+    saving = true
+    errorMessage = ''
+    try {
+      await setLocationInMaterials(supabase, id, true)
+      await reloadData({ preserveForm: true })
+      markSaved('Локация вернулась в материалы')
+    } catch (error) {
+      console.error(error)
+      errorMessage = getErrorMessage(error)
+    } finally {
+      saving = false
+    }
+  }
+
   // The first press arms the button for a few seconds, the second one deletes
   function requestDelete() {
     if (!selectedId || deleteBlockedReason || saving || imageUploadBusy) return
@@ -1509,7 +1632,8 @@
         data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
       } else if (tab === 'locations') {
         const maps = data.maps.filter((map) => map.location_id === deletedId)
-        await deleteSceneEditorLocation(supabase, deletedId)
+        const backgroundPath = data.materials.get(deletedId)?.background_path
+        await deleteLocation(supabase, deletedId)
         data = {
           ...data,
           locations: data.locations.filter((location) => location.id !== deletedId),
@@ -1519,6 +1643,7 @@
           revokeAssetPreview('location-maps', map.storage_path)
           if (!(await cleanupUploadedAsset('location-maps', map.storage_path))) filesLeft = true
         }
+        if (backgroundPath && !(await cleanupUploadedAsset('location-backgrounds', backgroundPath))) filesLeft = true
       } else {
         const portraitPath = data.npcs.find((npc) => npc.id === deletedId)?.portrait_path
         await deleteSceneEditorNpc(supabase, deletedId)
@@ -1553,7 +1678,7 @@
     loadState={data ? 'ready' : loading ? 'loading' : 'error'}
     bind:searchQuery
     bind:locationFilter
-    locations={locationOptions}
+    locations={filterLocations}
     {entries}
     totalCount={allEntries.length}
     {selectedId}
@@ -1572,6 +1697,26 @@
     tabindex="-1"
   >
     {#if formOpen && selectedTab === 'scenes'}
+      {#if copyNotice?.sceneId === selectedId}
+        <NoticeBox tone="info" role="status" data-testid="scene-editor-copy-notice">{copyNotice?.text}</NoticeBox>
+      {/if}
+      {#if photoCopy.sceneId === selectedId && photoCopy.running}
+        <NoticeBox tone="info" icon="spinner" role="status" data-testid="scene-editor-photo-copy" data-status="running">
+          Копируем фото: {photoCopy.done} из {photoCopy.total}
+        </NoticeBox>
+      {:else if photoCopy.sceneId === selectedId && photoCopy.failed.length}
+        <NoticeBox role="alert" data-testid="scene-editor-photo-copy" data-status="failed">
+          Не скопировалось {photoCopy.failed.length} фото. Сцену можно запустить и без них.
+          {#snippet actions()}
+            <SecondaryButton
+              data-testid="scene-editor-photo-copy-retry"
+              onclick={() => void photoCopy.retry(photoCopied)}
+            >
+              Повторить
+            </SecondaryButton>
+          {/snippet}
+        </NoticeBox>
+      {/if}
       <SceneEditorSceneForm
         bind:title
         bind:locationId
@@ -1609,6 +1754,8 @@
         {usageLine}
         {titleError}
         liveSceneTitle={activeScene && activeScene.location_id === selectedId ? activeScene.title : ''}
+        isInMaterials={!selectedId || (data?.materials.get(selectedId)?.is_in_materials ?? true)}
+        onReturnToMaterials={returnToMaterials}
         maps={mapItems}
         imageBusy={imageUploadBusy}
         imageError={imageUploadError}
@@ -1688,7 +1835,13 @@
     showDelete={!!selectedId}
     {deleteBlockedReason}
     {deleteArmed}
+    deleteWarning={selectedTab === 'locations' && usageItems.length
+      ? 'Завершённые сцены с этой локацией нельзя будет восстановить.'
+      : ''}
     action={summaryAction}
+    copy={summaryCopy}
+    bind:copyLocationId
+    locations={locationOptions}
     showTableLink={selectedTab === 'scenes' && selectedScene?.status === 'active'}
     discardLabel={formOpen && !readOnly && (isNewDraft || isDirty)
       ? isNewDraft
@@ -1699,6 +1852,8 @@
     onDelete={requestDelete}
     onStart={startSelectedScene}
     onRestore={restoreSelectedScene}
+    onCopy={copySelectedScene}
+    onOpenLocations={() => selectTab('locations')}
     onDiscard={discardDraft}
   />
 
@@ -1713,6 +1868,30 @@
           Повторить
         </SecondaryButton>
       {/if}
+    </div>
+  {/if}
+
+  {#if copyLeave}
+    <div
+      class="scene-editor-confirm-overlay"
+      data-testid="scene-editor-copy-leave"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="scene-editor-copy-leave-title"
+      aria-describedby="scene-editor-copy-leave-text"
+    >
+      <DialogPanel class="scene-editor-confirm-panel">
+        <h2 id="scene-editor-copy-leave-title" class="dialog-title">Не все фото скопированы</h2>
+        <p id="scene-editor-copy-leave-text" class="dialog-text">
+          Если уйти сейчас, недостающие фото придётся загрузить в копию вручную.
+        </p>
+        <div class="scene-editor-confirm-actions">
+          <PrimaryButton data-testid="scene-editor-copy-leave-stay" onclick={() => (copyLeave = null)}>
+            <span>Остаться</span>
+          </PrimaryButton>
+          <SecondaryButton data-testid="scene-editor-copy-leave-go" onclick={leaveUnfinishedCopy}>Уйти</SecondaryButton>
+        </div>
+      </DialogPanel>
     </div>
   {/if}
 
