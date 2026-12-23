@@ -1,9 +1,11 @@
--- A change of the NPCs of the active scene reaches the table through scenes.updated_at, like photos and names do.
+-- A change of the NPCs of a scene reaches the table through scenes.updated_at, like photos and names do. A ready scene
+-- too: the master sees the number of its NPCs while no scene is active.
 -- Goes before the deploy: the site before it gets the same signal twice, which only means an extra re-read.
 create function public.touch_scene_on_npc_set() returns trigger language plpgsql security definer
 set search_path = pg_catalog, public as $$
 begin
-  update public.scenes set updated_at = now() where id = coalesce(new.scene_id, old.scene_id) and status = 'active';
+  update public.scenes set updated_at = now()
+  where id = coalesce(new.scene_id, old.scene_id) and status in ('ready', 'active');
   return null;
 end;
 $$;
