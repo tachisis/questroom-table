@@ -26,16 +26,16 @@ const lock = join(tmpdir(), `${PROJECT}.pid`)
 // are null. The players are added by the same function as on the site, on behalf of the master.
 const PLAYER_IDS = [1, 2, 3, 4].map((number) => `player_00000000000${number}`)
 const PLAYER_ICONS = ['microphone', 'snake', 'dog', 'ferret']
-const USERS_SQL = `
+const createUsersSql = (emails: string[]) => `
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
   created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new
 )
 select
-  '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', id || '@questroom.local',
+  '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', email,
   extensions.crypt('${PASSWORD}', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}',
   now(), now(), '', '', '', ''
-from unnest(array['master', '${PLAYER_IDS.join("', '")}']) as id;
+from unnest(array['${emails.join("', '")}']) as email;
 `
 const PLAYERS_SQL = `
 select set_config('request.jwt.claims', json_build_object('sub', auth_user_id, 'role', 'authenticated')::text, false)
@@ -106,7 +106,14 @@ function writeProject() {
   mkdirSync(target, { recursive: true })
   cpSync('supabase/migrations', join(target, 'migrations'), { recursive: true })
   cpSync('supabase/functions', join(target, 'functions'), { recursive: true })
-  writeFileSync(join(target, 'seed.sql'), USERS_SQL + readFileSync('supabase/create-master.sql', 'utf8') + PLAYERS_SQL)
+  // create-master.sql wants the master to be the only user, with any email; create_player looks for its own login
+  const seed = [
+    createUsersSql(['master@example.local']),
+    readFileSync('supabase/create-master.sql', 'utf8'),
+    createUsersSql(PLAYER_IDS.map((id) => `${id}@questroom.local`)),
+    PLAYERS_SQL,
+  ]
+  writeFileSync(join(target, 'seed.sql'), seed.join('\n'))
 
   const { config, error } = ts.parseConfigFileTextToJson('config.jsonc', readFileSync('supabase/config.jsonc', 'utf8'))
   if (error) throw new Error('Не удалось прочитать supabase/config.jsonc')
