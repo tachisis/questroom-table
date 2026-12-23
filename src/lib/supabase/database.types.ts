@@ -735,8 +735,24 @@ export type Database = {
           },
         ]
       }
+      profile_list_refresh: {
+        Row: {
+          id: number
+          revision: string
+        }
+        Insert: {
+          id?: number
+          revision?: string
+        }
+        Update: {
+          id?: number
+          revision?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          archived_at: string | null
           auth_user_id: string
           created_at: string
           email: string
@@ -747,6 +763,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           auth_user_id: string
           created_at?: string
           email: string
@@ -756,6 +773,7 @@ export type Database = {
           position: number
         }
         Update: {
+          archived_at?: string | null
           auth_user_id?: string
           created_at?: string
           email?: string

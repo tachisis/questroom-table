@@ -14,6 +14,8 @@
   import { UNKNOWN_NAME } from './phone-names.ts'
 
   const message = $derived(phone.newMessage)
+  // The chosen player may be removed from the game while the text is being typed
+  const hasRecipient = $derived(message.to === 'all' || profiles.playerIds.includes(message.to))
   const npcs = $derived(
     (phone.npcs ?? [])
       .map((npc) => ({ id: npc.id, name: characterDisplayName(npc) }))
@@ -110,7 +112,7 @@
   </div>
   <PrimaryButton
     type="submit"
-    disabled={!phone.npcs || !message.to || !message.text.trim() || phone.sendingNewMessage}
+    disabled={!phone.npcs || !hasRecipient || !message.text.trim() || phone.sendingNewMessage}
     data-testid="phone-compose-send"
   >
     <Icon name="send" />

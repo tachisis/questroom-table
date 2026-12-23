@@ -225,3 +225,21 @@ test('пока список грузится: пустые плитки, а пр
   release()
   await expect(tile(page, 'player_2')).toBeEnabled()
 })
+
+test('игрока убрали, пока он вводил пароль: вход не проходит, плитка пропадает', async ({ page }) => {
+  let isRemoved = false
+  await page.route(LIST_URL, async (route) => {
+    const response = await route.fetch()
+    const list = (await response.json()) as { id: string }[]
+    await route.fulfill({ json: isRemoved ? list.filter(({ id }) => id !== PLAYER_ID) : list })
+  })
+  await fillLogin(page)
+  isRemoved = true
+  await field(page).press('Enter')
+  await expect(tile(page, PLAYER_ID)).toHaveCount(0)
+  await expect(page.locator('#msg')).toHaveAttribute('data-tone', 'error')
+  await expect(tile(page, 'master')).toBeEnabled()
+  await expect(table(page)).toBeHidden()
+  await page.reload()
+  await expect(tile(page, 'master')).toBeEnabled()
+})

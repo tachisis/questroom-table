@@ -46,6 +46,8 @@ npx supabase db push --remote              # применить их по пор
 
 `20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql). `20261223000500_locations_unpublish.sql` — **после** деплоя, как `20261223000220`; открытые вкладки потом нужно перезагрузить.
 
+`20261223000600_archived_players.sql` (права игроков, убранных из игры) применяется до деплоя: новый сайт читает новую колонку и без неё не покажет список игроков. Прежняя версия сайта с ней работает. Права проверяет [supabase/tests/archived-players.sql](supabase/tests/archived-players.sql), тоже в откатываемой транзакции.
+
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.

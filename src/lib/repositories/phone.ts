@@ -41,7 +41,7 @@ export interface PhoneConversation {
   self: PhoneParty
   peer: PhoneParty
   // Why there is no input; null when writing is allowed
-  locked: 'view' | 'no-messages' | 'not-in-book' | 'self' | null
+  locked: 'view' | 'no-messages' | 'not-in-book' | 'self' | 'archived' | null
   has_more: boolean
   // Oldest first
   messages: PhoneMessage[]

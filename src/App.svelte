@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { auth, initAuth } from './lib/stores/auth.svelte.ts'
+  import { auth, initAuth, initProfileList } from './lib/stores/auth.svelte.ts'
   import { initPhone, phone } from './lib/stores/phone.svelte.ts'
   import { initPresence } from './lib/stores/presence.svelte.ts'
   import { profiles } from './lib/stores/profiles.svelte.ts'
@@ -34,16 +34,18 @@
   // The participant whose section is on the screen; null on the login screen
   const presentProfileId = $derived(auth.status === 'signed-in' && !auth.entryPending ? auth.profileId : null)
 
-  // Presence and the phone work in every inner section, not only on the table. Untracked: they read their own state
+  // Presence, the phone and the list of players work in every inner section, not only on the table. Untracked: they read their own state
   $effect(() => {
     const id = presentProfileId
     if (!id) return
     return untrack(() => {
+      const stopProfileList = initProfileList(id)
       const stopPresence = initPresence(id)
       const stopPhone = initPhone(id)
       return () => {
         stopPhone()
         stopPresence()
+        stopProfileList()
       }
     })
   })
