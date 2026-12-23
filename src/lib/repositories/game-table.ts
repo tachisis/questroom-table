@@ -15,6 +15,16 @@ export type TableCharacter = Tables<'characters'> & { alias: string }
 export type TableRoll = Tables<'rolls'>
 export type HiddenRoll = Tables<'hidden_rolls'>
 export type RollRequest = Tables<'roll_requests'>
+export interface StatChange extends Tables<'stat_changes'> {
+  stat: StatKey
+}
+// An NPC on the table as everyone sees it. The name of a hidden one reaches only the master.
+export interface SceneNpc {
+  id: string
+  name: string
+  portrait_path: string | null
+  revealed: boolean
+}
 export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
 
 // Column names of the four stats, in display order; their names are in src/game/game.ts
@@ -29,6 +39,9 @@ export interface RollLabel {
   text: string
   stat: StatKey | null
 }
+// A player who comes back to the table still sees what has just changed
+const STAT_CHANGES_LIMIT = 50
+export const STAT_REASON_MAX_LENGTH = 120
 
 export interface ActiveSceneData {
   scene: TableScene
@@ -38,6 +51,8 @@ export interface ActiveSceneData {
   // Master: hidden photos too. Player: RLS leaves visible ones.
   photos: TablePhoto[]
   npcIdsOnTable: string[]
+  // Player only: the master has the full rows of npcs
+  playerNpcs: SceneNpc[]
 }
 
 export interface ReadyScene {
@@ -61,18 +76,23 @@ async function run(result: PromiseLike<{ error: unknown; status: number }>): Pro
 }
 
 // null when the scene is gone or no longer readable (for a player: no longer active)
-export async function loadActiveScene(client: Client, sceneId: string): Promise<ActiveSceneData | null> {
+export async function loadActiveScene(
+  client: Client,
+  sceneId: string,
+  isMaster: boolean,
+): Promise<ActiveSceneData | null> {
   const { data: scene, error, status } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle()
   if (error) throw toSceneEditorError(error, status)
   if (!scene) return null
 
-  const [locations, maps, photos, sceneNpcs] = await Promise.all([
+  const [locations, maps, photos, sceneNpcs, playerNpcs] = await Promise.all([
     unwrap<TableLocation[]>(client.from('locations').select('*').eq('id', scene.location_id)),
     unwrap<TableMap[]>(
       client.from('location_maps').select('*').eq('location_id', scene.location_id).order('sort_order'),
     ),
     unwrap<TablePhoto[]>(client.from('scene_photos').select('*').eq('scene_id', scene.id).order('sort_order')),
     unwrap<{ npc_id: string }[]>(client.from('scene_npcs').select('npc_id').eq('scene_id', scene.id)),
+    isMaster ? [] : unwrap<SceneNpc[]>(client.rpc('list_scene_npcs')),
   ])
 
   return {
@@ -81,10 +101,11 @@ export async function loadActiveScene(client: Client, sceneId: string): Promise<
     maps,
     photos,
     npcIdsOnTable: sceneNpcs.map((row) => row.npc_id),
+    playerNpcs,
   }
 }
 
-// Master: all NPCs (the card selector and the panel). Player: RLS leaves the NPCs of the active scene.
+// Master only: RLS gives players no rows, they get SceneNpc with the scene
 export async function listTableNpcs(client: Client): Promise<TableNpc[]> {
   const npcs = await unwrap<TableNpc[]>(client.from('npcs').select('*, alias'))
   // Same key as the catalog: the full name, or the alias when there is none
@@ -276,24 +297,48 @@ export async function createScenePhoto(
   }
 }
 
-export async function setCharacterStat(client: Client, profileId: string, stat: StatKey, value: number) {
-  const changes: Partial<Record<StatKey, number>> = { [stat]: value }
-  const { data, error, status } = await client
-    .from('characters')
-    .update(changes)
-    .eq('profile_id', profileId)
-    .select('profile_id')
-    .maybeSingle()
-  if (error) throw toSceneEditorError(error, status)
-  if (!data) throw new AppError('not-found', 'Карточка персонажа не найдена или недоступна.')
+// null takes the photo off everyone's screen. Showing also opens a hidden photo to players.
+export async function showScenePhoto(client: Client, photoId: string | null): Promise<void> {
+  await run(client.rpc('show_scene_photo', { p_photo_id: photoId }))
+}
+
+export async function setNpcRevealed(client: Client, npcId: string, revealed: boolean): Promise<void> {
+  await run(client.from('npcs').update({ revealed }).eq('id', npcId))
+}
+
+export async function setCharacterStat(
+  client: Client,
+  profileId: string,
+  stat: StatKey,
+  value: number,
+  reason: string,
+): Promise<void> {
+  await run(client.rpc('set_player_stat', { p_profile_id: profileId, p_stat: stat, p_value: value, p_reason: reason }))
+}
+
+// RLS: a player reads only their own changes. The latest ones, oldest first. No time limit in the query:
+// the clock of the device may be wrong, and a fresh change must arrive anyway.
+export async function listRecentStatChanges(client: Client): Promise<StatChange[]> {
+  const latest = await unwrap<StatChange[]>(
+    client.from('stat_changes').select('*').order('created_at', { ascending: false }).limit(STAT_CHANGES_LIMIT),
+  )
+  return latest.reverse()
 }
 
 export async function setNpcStat(client: Client, npcId: string, stat: StatKey, value: number): Promise<void> {
   await run(client.rpc('set_npc_stat', { p_npc_id: npcId, p_stat: stat, p_value: value }))
 }
 
-export async function adjustPlayerStat(client: Client, profileIds: string[], stat: StatKey, delta: 1 | -1) {
-  await run(client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta }))
+export async function adjustPlayerStat(
+  client: Client,
+  profileIds: string[],
+  stat: StatKey,
+  delta: 1 | -1,
+  reason: string,
+): Promise<void> {
+  await run(
+    client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta, p_reason: reason }),
+  )
 }
 
 export async function downloadTableAsset(client: Client, bucket: TableAssetBucket, path: string): Promise<Blob> {

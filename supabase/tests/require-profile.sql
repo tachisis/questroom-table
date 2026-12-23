@@ -1,4 +1,4 @@
--- Run in a test database after 20261222000300_require_profile.sql. Everything is rolled back.
+-- Run in a test database after 20261222000600_npc_reveal.sql. Everything is rolled back.
 -- A signed-in account without a profile reads nothing; a player still reads the shared data and the active scene.
 begin;
 select set_config('test.player', auth_user_id::text, true) from public.profiles where id <> 'master' order by id limit 1;
@@ -39,7 +39,7 @@ create function pg_temp.visible() returns jsonb language sql as $$
     'locations', (select count(*) from public.locations),
     'table_state', (select count(*) from public.table_state),
     'scenes', (select count(*) from public.scenes),
-    'npcs', (select count(*) from public.npcs),
+    'scene_npc_list', jsonb_array_length(public.list_scene_npcs()),
     'scene_npcs', (select count(*) from public.scene_npcs),
     'scene_photos', (select count(*) from public.scene_photos),
     'location_maps', (select count(*) from public.location_maps),
@@ -61,14 +61,14 @@ declare
 begin
   perform pg_temp.act_as(gen_random_uuid()::text);
   v_seen := pg_temp.visible();
-  assert not exists (select from jsonb_each_text(v_seen) where value <> '0'), 'no profile: ' || v_seen;
+  assert not exists (select from jsonb_each_text(v_seen) where value <> '0'), 'no profile: ' || v_seen::text;
   assert not exists (select from public.rolls), 'no profile: rolls';
   assert not exists (select from public.character_secrets), 'no profile: secrets';
   assert not pg_temp.can_track('presence'), 'no profile: presence';
 
   perform pg_temp.act_as(current_setting('test.player'));
   v_seen := pg_temp.visible();
-  assert not exists (select from jsonb_each_text(v_seen) where value = '0'), 'player: ' || v_seen;
+  assert not exists (select from jsonb_each_text(v_seen) where value = '0'), 'player: ' || v_seen::text;
   assert pg_temp.can_track('presence'), 'player: presence';
   assert not pg_temp.can_track('broadcast'), 'player: broadcast';
 end;

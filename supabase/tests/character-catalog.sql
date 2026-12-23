@@ -40,7 +40,23 @@ begin
     where value->>'id'=player->>'id' and (value->'relations') ? target::text);
   assert jsonb_array_length(public.read_character_secrets(target))=3;
 
+  -- A new NPC is hidden: no dossier, no portrait, no open secrets, not even an id among the relations
   perform set_config('request.jwt.claim.sub',current_setting('test.player_1'),true);
+  assert not public.can_read_questroom_asset('portraits',draft->>'portrait_path');
+  assert public.read_character_secrets(target)='[]'::jsonb;
+  assert not exists(select from public.character_secrets where dossier_id=target);
+  assert not exists(select from public.character_dossiers where id=target);
+  assert not exists(select from jsonb_array_elements(public.list_character_dossiers())
+    where value->>'id'=target::text or (value->'relations') ? target::text);
+  update public.npcs set revealed=true where id=npc;
+  assert not found, 'player opened an NPC';
+  perform set_config('request.jwt.claim.sub',current_setting('test.master'),true);
+  assert (select not (value->>'revealed')::boolean from jsonb_array_elements(public.list_character_dossiers())
+    where value->>'id'=target::text);
+  update public.npcs set revealed=true where id=npc;
+
+  perform set_config('request.jwt.claim.sub',current_setting('test.player_1'),true);
+  assert exists(select from jsonb_array_elements(public.list_character_dossiers()) where value->>'id'=target::text);
   assert public.can_read_questroom_asset('portraits',draft->>'portrait_path');
   assert not public.can_read_questroom_asset('portraits','npcs/'||npc||'-unused.jpg');
   assert public.read_character_secrets(target)='[{"body":"shared"},{"body":"public"}]'::jsonb;

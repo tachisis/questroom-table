@@ -373,6 +373,7 @@ export type Database = {
           occupation: string
           physical: number
           portrait_path: string | null
+          revealed: boolean
           sleep: number
           updated_at: string
         }
@@ -386,6 +387,7 @@ export type Database = {
           occupation?: string
           physical?: number
           portrait_path?: string | null
+          revealed?: boolean
           sleep?: number
           updated_at?: string
         }
@@ -398,6 +400,7 @@ export type Database = {
           occupation?: string
           physical?: number
           portrait_path?: string | null
+          revealed?: boolean
           sleep?: number
           updated_at?: string
         }
@@ -769,6 +772,8 @@ export type Database = {
           map_hidden: boolean
           scene_line_text: string
           selected_map_id: string | null
+          shown_photo_at: string | null
+          shown_photo_id: string | null
           status: string
           title: string
           updated_at: string
@@ -782,6 +787,8 @@ export type Database = {
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_photo_at?: string | null
+          shown_photo_id?: string | null
           status?: string
           title: string
           updated_at?: string
@@ -794,6 +801,8 @@ export type Database = {
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_photo_at?: string | null
+          shown_photo_id?: string | null
           status?: string
           title?: string
           updated_at?: string
@@ -812,6 +821,49 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "location_maps"
             referencedColumns: ["id", "location_id"]
+          },
+          {
+            foreignKeyName: "scenes_shown_photo_id_fkey"
+            columns: ["shown_photo_id"]
+            isOneToOne: false
+            referencedRelation: "scene_photos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stat_changes: {
+        Row: {
+          created_at: string
+          delta: number
+          id: string
+          profile_id: string
+          reason: string
+          stat: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delta: number
+          id?: string
+          profile_id: string
+          reason?: string
+          stat: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          id?: string
+          profile_id?: string
+          reason?: string
+          stat?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stat_changes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -860,7 +912,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_read_dossier: {
+        Args: { p_dossier_id: string }
+        Returns: boolean
+      }
       list_character_dossiers: { Args: never; Returns: Json }
+      list_scene_npcs: {
+        Args: never
+        Returns: Json
+      }
       read_character_secrets: { Args: { target: string }; Returns: Json }
       save_character_dossier: { Args: { payload: Json }; Returns: string }
       save_scene_editor_npc: {
@@ -886,7 +946,12 @@ export type Database = {
             Returns: string
           }
       adjust_player_stat: {
-        Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
+        Args: {
+          p_delta: number
+          p_profile_ids: string[]
+          p_reason?: string
+          p_stat: string
+        }
         Returns: undefined
       }
       can_delete_questroom_asset: {
@@ -966,6 +1031,19 @@ export type Database = {
       }
       set_phone_contact: {
         Args: { p_in_book: boolean; p_npc_id: string; p_profile_id: string }
+        Returns: undefined
+      }
+      set_player_stat: {
+        Args: {
+          p_profile_id: string
+          p_reason?: string
+          p_stat: string
+          p_value: number
+        }
+        Returns: undefined
+      }
+      show_scene_photo: {
+        Args: { p_photo_id: string | null }
         Returns: undefined
       }
       start_scene: { Args: { p_scene_id: string }; Returns: string }
