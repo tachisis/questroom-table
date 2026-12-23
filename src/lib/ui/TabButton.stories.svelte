@@ -34,6 +34,11 @@
     </div>
   {/snippet}
 </Story>
+<Story name="Длинная подпись">
+  {#snippet template()}
+    <div style="width: 72px; display: grid"><TabButton title="Александра">Александра</TabButton></div>
+  {/snippet}
+</Story>
 <Story name="Неактивна">
   {#snippet template()}
     <div style="width: 120px; display: grid"><TabButton disabled>Игрок 1</TabButton></div>

@@ -6,14 +6,14 @@ import { mockRealtime } from './realtime-mock.ts'
 import { OTHER_PLAYER_ID, PLAYER_ID } from './test-profiles.ts'
 
 // The master stays real: the session is matched to the profile by email
-async function mockPlayers(page: Page, count: number, wait?: Promise<void>) {
+async function mockPlayers(page: Page, count: number, wait?: Promise<void>, name?: string) {
   await page.route('**/rest/v1/profiles?*', async (route) => {
     const response = await route.fetch()
     const list = (await response.json()) as { id: string }[]
     await wait
     const players = Array.from({ length: count }, (_, index) => ({
       id: `player_${index + 1}`,
-      name: `Игрок ${index + 1}`,
+      name: name ?? `Игрок ${index + 1}`,
       icon: null,
       email: `${index + 1}@example.test`,
     }))
@@ -50,6 +50,23 @@ test('стол мастера показывает шестерых игроко
   await expect(asMaster.getByTestId('character-card')).toHaveAttribute('data-profile-id', 'player_1')
   expect(await idsOf(asMaster, 'master-panel-recipient')).toEqual(['all', ...ids])
   await expect(asMaster.locator('[data-testid="master-panel-recipient"][data-selected="true"]')).toHaveCount(7)
+})
+
+test('восемь игроков стоят на столе мастера в два ряда, длинное имя обрезано', async ({ asMaster }) => {
+  await mockPlayers(asMaster, 8, undefined, 'Щщщщщщщщщщ')
+  await asMaster.goto('./#/table')
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await asMaster.locator('[data-testid="master-panel-tab"][data-tab="stats"]').click()
+  await expect(asMaster.getByTestId('master-panel-recipient')).toHaveCount(9)
+  for (const testId of ['character-tab', 'master-panel-recipient']) {
+    const tabs = asMaster.getByTestId(testId)
+    const rows = await tabs.evaluateAll((items) => new Set(items.map((item) => item.getBoundingClientRect().top)).size)
+    expect(rows, testId).toBe(2)
+    expect(await tabs.evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).length)).toBe(
+      0,
+    )
+    await expect(tabs.last()).toHaveAttribute('title', 'Щщщщщщщщщщ')
+  }
 })
 
 test('стол мастера открывается и без игроков', async ({ asMaster }) => {

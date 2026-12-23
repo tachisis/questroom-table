@@ -17,6 +17,10 @@
     { label: 'Материалы', route: 'materials', href: '#/materials' },
     { label: 'Персонажи', route: 'characters', href: '#/characters' },
   ]
+  const masterItems = [
+    { label: 'Редактор сцен', route: 'scene-editor', href: '#/scene-editor' },
+    { label: 'Игроки', route: 'players', href: '#/players' },
+  ]
 </script>
 
 <header class="table-header" data-testid="inner-header">
@@ -35,14 +39,16 @@
       </a>
     {/each}
     {#if isMaster}
-      <a
-        class:is-active={activeRoute === 'scene-editor'}
-        aria-current={activeRoute === 'scene-editor' ? 'page' : undefined}
-        href="#/scene-editor"
-        data-testid="header-scene-editor-link"
-      >
-        Редактор сцен<span class="table-header-lock"><Icon name="lock" /></span>
-      </a>
+      {#each masterItems as item}
+        <a
+          class:is-active={item.route === activeRoute}
+          aria-current={item.route === activeRoute ? 'page' : undefined}
+          href={item.href}
+          data-testid={'header-' + item.route + '-link'}
+        >
+          {item.label}<span class="table-header-lock"><Icon name="lock" /></span>
+        </a>
+      {/each}
     {/if}
   </nav>
   <div class="table-header-account">

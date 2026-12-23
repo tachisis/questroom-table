@@ -21,4 +21,5 @@
 {/snippet}
 
 <Story name="Обычная" />
+<Story name="Плотная" args={{ compact: true }} />
 <Story name="Ошибка" args={{ err: true }} />

@@ -34,6 +34,7 @@
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { characterDisplayName } from './display-name.ts'
+  import { takeRequestedCharacter } from './requested-character.ts'
   import { prepareImage } from '../scene-editor/image-processing.ts'
   import './characters.css'
 
@@ -181,6 +182,11 @@
       const data = await listCharacters(supabase)
       if (token !== version) return
       catalog = data
+      const requested = takeRequestedCharacter()
+      if (requested) {
+        const id = data.find((c) => c.profile_id === requested)?.id
+        if (id) selectCharacter(id)
+      }
       if (!current && !draft) selected = ''
       for (const path of Object.keys(portraits))
         if (!data.some((c) => c.portrait_path === path)) {

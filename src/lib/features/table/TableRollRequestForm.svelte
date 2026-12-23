@@ -85,6 +85,7 @@
           aria-pressed={recipients.includes(id)}
           data-testid="roll-request-recipient"
           data-profile-id={id}
+          title={profiles.nameOf(id)}
           onclick={() => toggleRecipient(id)}
         >
           {profiles.nameOf(id)}

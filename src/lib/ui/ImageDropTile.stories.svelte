@@ -33,3 +33,4 @@
 <Story name="Загрузка" args={{ busy: true }} />
 <Story name="Недоступна" args={{ disabled: true, hint: 'после сохранения сцены' }} />
 <Story name="Строка" args={{ shape: 'row', label: 'Загрузить карту', hint: 'новая карта скрыта от игроков' }} />
+<Story name="SVG" args={{ shape: 'row', format: 'svg', label: 'Загрузить свою', hint: 'SVG, до 10 КБ' }} />

@@ -123,7 +123,12 @@ export async function signIn(selectedProfileId: ProfileId, password: string): Pr
   if (!email) throw new AppError('server', 'The selected profile has no email')
 
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) throw toAppError(error)
+  if (error) {
+    const appError = toAppError(error)
+    // Removed from the game while the login screen was open: the tile goes too
+    if (appError.kind === 'not-found') await loadProfiles().catch(console.error)
+    throw appError
+  }
 
   // A guest gets no removed players, and their names are needed inside. The same list tells about a player removed
   // while the password was being typed. Without an answer the old list stays: the database lets nobody removed read.
@@ -145,13 +150,20 @@ export async function signIn(selectedProfileId: ProfileId, password: string): Pr
   status = 'signed-in'
 }
 
+// The server ends the sessions of a player who got a new password. supabase-js drops a session that is gone.
+async function checkSessionExists() {
+  const { error } = await supabase.auth.getUser()
+  if (error && !isConnectionError(toAppError(error))) await signOut()
+}
+
 // The list changes for everyone at once; a player who is no longer in it goes to the login screen
 export function initProfileList(currentProfileId: ProfileId): () => void {
   const reloader = createReloader(
     () => listProfiles(supabase),
     (list) => {
       setProfiles(list)
-      if (!profiles.isActive(currentProfileId)) signOut().catch(console.error)
+      const checked = profiles.isActive(currentProfileId) ? checkSessionExists() : signOut()
+      checked.catch(console.error)
     },
     console.error,
   )

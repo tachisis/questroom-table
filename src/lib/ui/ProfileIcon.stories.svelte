@@ -16,6 +16,12 @@
 
 <Story name="Одна иконка" />
 <Story name="Запасная иконка" args={{ icon: null }} />
+<Story
+  name="Своя иконка"
+  args={{
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.6 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>',
+  }}
+/>
 <Story name="Весь набор">
   {#snippet template()}
     <div
