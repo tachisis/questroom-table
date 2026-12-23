@@ -40,13 +40,16 @@
     onclose()
   }
 
-  // Esc and Tab work from the form at once; the focus goes back to where it was
+  // Esc and Tab work from the form at once; the focus goes back to where it was, if it is still here
   function holdFocus(form: HTMLElement) {
     const opener = document.activeElement
     form.focus()
     return {
       destroy() {
-        if (opener instanceof HTMLElement) opener.focus()
+        // While the request was being sent, the master may have started typing somewhere else
+        const active = document.activeElement
+        const isFocusLost = !active || active === document.body || form.contains(active)
+        if (isFocusLost && opener instanceof HTMLElement) opener.focus()
       },
     }
   }

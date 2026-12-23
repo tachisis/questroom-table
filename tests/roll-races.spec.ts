@@ -200,3 +200,22 @@ test('The request form closes by Esc at once and fits a low window with eight pl
   expect(overflow).toBeLessThanOrEqual(0)
   expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0)
 })
+
+test('The request form closes without taking the focus from another field', async ({ asMaster: page }) => {
+  const answer = createGate()
+  await page.route('**/rest/v1/rpc/request_rolls', async (route) => {
+    await answer.opened
+    await route.fulfill({ status: 204 })
+  })
+  await openTable(page)
+  await page.getByTestId('roll-request-open').click()
+  const form = page.getByTestId('roll-request-form')
+  await form.getByTestId('roll-label-select').selectOption('stat:mental')
+  await form.getByTestId('roll-request-send').click()
+
+  const reason = page.getByTestId('character-stat-reason')
+  await reason.click()
+  answer.open()
+  await expect(form).toHaveCount(0)
+  await expect(reason).toBeFocused()
+})
