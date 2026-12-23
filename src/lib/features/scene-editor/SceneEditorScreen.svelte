@@ -1043,7 +1043,8 @@
     const currentLoad = ++loadVersion
     // Refreshes after a save or an action keep the editor on screen without the loading banner
     if (!data) loading = true
-    errorMessage = ''
+    // A background refresh, such as a new scene on the table, must not hide why the last save failed
+    if (!saveError) errorMessage = ''
     try {
       const loaded = await loadSceneEditorData(supabase)
       if (currentLoad !== loadVersion) return true
