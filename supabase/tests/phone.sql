@@ -1,4 +1,4 @@
--- Run in a test database after 20261222000100_phone.sql and 20261222000150_phone_saved_contacts.sql. All fixture writes are rolled back.
+-- Run in a test database after all migrations. All fixture writes are rolled back.
 -- Rights and the «who may write to whom» table of docs/phone.md, called the way the browser calls them.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$
