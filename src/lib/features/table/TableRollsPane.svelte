@@ -8,7 +8,8 @@
   import CornerFrame from '../../ui/CornerFrame.svelte'
   import Icon from '../../ui/Icon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
-  import { formatClock } from './format.ts'
+  import { ROLL_MARK_LABELS, rollMark } from './dice.ts'
+  import { formatClock, formatRollTime, groupByDay } from './format.ts'
 
   interface Props {
     profileId: ProfileId
@@ -21,6 +22,20 @@
 
   let { profileId, rolling, busy, onroll }: Props = $props()
   const last = $derived(gameTable.rolls[0])
+  const lastMark = $derived(last && !rolling ? rollMark(last.value) : undefined)
+
+  // A table left open overnight must not call yesterday's rolls «Сегодня»
+  let now = $state(new Date())
+  $effect(() => {
+    void gameTable.rolls
+    now = new Date()
+  })
+  $effect(() => {
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+    const timer = setTimeout(() => (now = new Date()), midnight.getTime() - now.getTime())
+    return () => clearTimeout(timer)
+  })
+  const days = $derived(groupByDay(gameTable.rolls, now))
 </script>
 
 <aside class="table-pane rolls-pane" aria-label="Броски" data-testid="rolls-pane">
@@ -31,16 +46,24 @@
   </PrimaryButton>
 
   <BlockTitle>Результат броска</BlockTitle>
-  <div class="rolls-result" class:is-waiting={rolling || !last} aria-live="polite" data-testid="roll-result">
+  <div
+    class="rolls-result"
+    class:is-waiting={rolling || !last}
+    data-mark={lastMark}
+    aria-live="polite"
+    data-testid="roll-result"
+  >
     <CornerFrame tone="red-dim" />
     {#if rolling}
       <p class="rolls-result-value">—</p>
       <p class="rolls-result-caption">d20 · ожидание броска</p>
     {:else if last}
       <p class="rolls-result-value" data-testid="roll-result-value">{last.value}</p>
+      {#if lastMark}<p class="rolls-result-mark">{ROLL_MARK_LABELS[lastMark]}</p>{/if}
       <p class="rolls-result-caption">
-        d20 · <b class:is-self={last.profile_id === profileId}>{profiles.nameOf(last.profile_id)}</b> · {formatClock(
+        d20 · <b class:is-self={last.profile_id === profileId}>{profiles.nameOf(last.profile_id)}</b> · {formatRollTime(
           last.created_at,
+          now,
         )}
       </p>
     {:else}
@@ -54,25 +77,47 @@
       <Icon name="log" />
       Журнал бросков<span>{gameTable.rolls.length} / {ROLL_LOG_LIMIT}</span>
     </h3>
-    <ol
+    <div
       class="rolls-log-list table-scroll"
+      role="group"
       aria-label="Журнал бросков, новые сверху"
       data-testid="roll-log"
       data-loaded={gameTable.rollsLoaded}
     >
-      {#each gameTable.rolls as roll, index (roll.id)}
-        <li class="rolls-log-item" class:is-last={index === 0} data-profile-id={roll.profile_id} data-roll-id={roll.id}>
-          <span class="rolls-log-time">{formatClock(roll.created_at)}</span>
-          <span class="rolls-log-entry">
-            <b class:is-master={roll.profile_id === 'master'} class:is-self={roll.profile_id === profileId}>
-              {profiles.nameOf(roll.profile_id)}
-            </b>
-            <i>→</i>
-            {roll.value}
-          </span>
-        </li>
+      <!-- No key: rolls out of order would give two groups of one day, and a repeated key breaks the page -->
+      {#each days as group}
+        <section aria-label={group.day}>
+          <h4 class="rolls-log-day" data-testid="roll-log-day">{group.day}</h4>
+          <ol class="rolls-log-rows">
+            {#each group.items as roll (roll.id)}
+              {@const mark = rollMark(roll.value)}
+              <li
+                class="rolls-log-item"
+                class:is-last={roll === last}
+                data-profile-id={roll.profile_id}
+                data-roll-id={roll.id}
+              >
+                <span class="rolls-log-time">{formatClock(roll.created_at)}</span>
+                <span class="rolls-log-entry">
+                  <b class:is-master={roll.profile_id === 'master'} class:is-self={roll.profile_id === profileId}>
+                    {profiles.nameOf(roll.profile_id)}
+                  </b>
+                  <i>→</i>
+                  <span
+                    class="rolls-log-value"
+                    data-testid="roll-log-value"
+                    data-mark={mark}
+                    title={mark && ROLL_MARK_LABELS[mark]}
+                  >
+                    {roll.value}
+                  </span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+        </section>
       {/each}
-    </ol>
+    </div>
   </div>
 </aside>
 
@@ -86,13 +131,15 @@
 
   .rolls-result {
     position: relative;
-    min-height: 148px;
+
+    /* room for the mark of 1 and 20, so the log below does not jump */
+    min-height: 164px;
     flex: none;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 10px;
     padding: 16px;
     background: color-mix(in srgb, var(--bg) 80%, transparent);
   }
@@ -102,6 +149,25 @@
     color: var(--red-mid);
     font: 600 72px/1 var(--font-display);
     text-shadow: 0 0 18px color-mix(in srgb, var(--red-glow) 40%, transparent);
+  }
+
+  .rolls-result[data-mark='success'] {
+    .rolls-result-value {
+      color: var(--cyan);
+      text-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 40%, transparent);
+    }
+
+    .rolls-result-mark {
+      color: var(--cyan-text);
+    }
+  }
+
+  .rolls-result-mark {
+    margin: 0;
+    color: var(--red-text);
+    font: 600 12px/1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   .rolls-result.is-waiting {
@@ -168,6 +234,25 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    gap: 6px;
+
+    /* the last row can be scrolled out from under the folded phone notification */
+    padding-bottom: 36px;
+  }
+
+  .rolls-log-day {
+    flex: none;
+    margin: 0;
+    padding: 6px 8px;
+    color: var(--text-muted);
+    font: 500 11px/1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .rolls-log-rows {
+    display: flex;
+    flex-direction: column;
     gap: 2px;
     margin: 0;
     padding: 0;
@@ -203,6 +288,7 @@
   .rolls-log-entry {
     min-width: 0;
     overflow: hidden;
+    padding: 4px 0;
     color: var(--text);
     font-weight: 600;
     text-overflow: ellipsis;
@@ -224,5 +310,17 @@
       font-style: normal;
       font-weight: 400;
     }
+  }
+
+  .rolls-log-value[data-mark] {
+    padding: 2px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--red-deep);
+    color: var(--text-strong);
+  }
+
+  .rolls-log-value[data-mark='success'] {
+    background: var(--cyan);
+    color: var(--bg);
   }
 </style>

@@ -35,3 +35,4 @@
   name="Несколько отправителей"
   args={{ party: STORY_PARTIES.unknown, sender: 'Неизвестный и ещё 2', count: 5, time: '21:44' }}
 />
+<Story name="Свёрнуто" args={{ count: 5, collapsed: true }} />
