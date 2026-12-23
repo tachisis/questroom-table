@@ -8,19 +8,30 @@
 
   type Props = {
     checked?: boolean
+    // Some of the things it stands for are on, some are off: a dash instead of the check mark
+    indeterminate?: boolean
     disabled?: boolean
     count?: number | string
     onchange?: (checked: boolean) => void
     children?: Snippet
   } & Omit<HTMLLabelAttributes, 'onchange'>
 
-  let { checked = $bindable(false), disabled = false, count, onchange, children, ...rest }: Props = $props()
+  let {
+    checked = $bindable(false),
+    indeterminate = false,
+    disabled = false,
+    count,
+    onchange,
+    children,
+    ...rest
+  }: Props = $props()
 </script>
 
-<label class="checkbox-field" class:is-checked={checked} class:is-disabled={disabled} {...rest}>
+<label class="checkbox-field" class:is-checked={checked || indeterminate} class:is-disabled={disabled} {...rest}>
   <input
     type="checkbox"
     {checked}
+    {indeterminate}
     {disabled}
     onchange={(event) => {
       const next = event.currentTarget.checked
@@ -31,7 +42,7 @@
     }}
   />
   <span class="checkbox-field-box" aria-hidden="true">
-    <Icon name="check" />
+    <Icon name={indeterminate ? 'minus' : 'check'} />
   </span>
   <span class="checkbox-field-label">{@render children?.()}</span>
   {#if count !== undefined}<span class="checkbox-field-count">{count}</span>{/if}

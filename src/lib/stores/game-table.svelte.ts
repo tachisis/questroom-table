@@ -100,6 +100,10 @@ const announcedRollIds = new Set<string>()
 // Rolls whose die this page has already dropped: the own ones and the hidden ones it reveals. They outlive the table,
 // because an event may come after the participant has left it and come back.
 const droppedRollIds = new Set<string>()
+// Somebody else's fresh rolls: written down at the press of the button, they stay out of the log until the die of
+// their roller must have landed (a fall takes 5 s at most, see d20-die.ts) or its copy has landed here
+const ROLL_FALL_MS = 5000
+let heldRollIds = $state<string[]>([])
 // Own rolls on their way to the database: their ids are not known yet
 let recordingRolls = 0
 const rollLog = $derived.by<LogRoll[]>(() => {
@@ -190,12 +194,27 @@ async function lastResult(getQueue: () => Promise<boolean> | undefined): Promise
 }
 
 function applyRolls(value: TableRoll[]) {
-  const arrived = value.find((roll) => announcedRollIds.has(roll.id) && !hasDropped(roll))
+  // The re-read for one roll may bring the next one ahead of its event: anything new since then is fresh as well
+  const known = new Set(rolls.map((roll) => roll.id))
+  const announcedAt = value.filter((roll) => announcedRollIds.has(roll.id)).map((roll) => Date.parse(roll.created_at))
+  const since = Math.min(...announcedAt)
+  const fresh = value.filter((roll) => !known.has(roll.id) && Date.parse(roll.created_at) >= since && !hasDropped(roll))
+  const arrived = fresh[0]
+  for (const roll of fresh) holdRoll(roll.id)
   for (const roll of value) announcedRollIds.delete(roll.id)
   rolls = value
   rollsLoaded = true
-  // One die at a time: a roll that comes while another die is on the table is only written down
+  // One die at a time: a roll that comes while another die is on the table only goes to the log
   if (arrived && !throwing && !arrivedRoll) arrivedRoll = arrived
+}
+
+function holdRoll(id: string) {
+  heldRollIds = [...heldRollIds, id]
+  setTimeout(() => releaseRoll(id), ROLL_FALL_MS)
+}
+
+function releaseRoll(id: string) {
+  heldRollIds = heldRollIds.filter((item) => item !== id)
 }
 
 function hasDropped(roll: TableRoll): boolean {
@@ -316,6 +335,7 @@ function openGameTable(currentProfileId: ProfileId) {
   arrivedRoll = null
   throwing = false
   announcedRollIds.clear()
+  heldRollIds = []
   readyScenes = []
   readyScenesLoaded = false
   // statQueues stay: a write still on its way must finish before a new one to the same stat
@@ -530,6 +550,11 @@ export const gameTable = {
   get arrivedRoll() {
     return arrivedRoll
   },
+  // The die of its roller is still in the air: the result is not shown yet
+  isRollHeld(id: string) {
+    return heldRollIds.includes(id)
+  },
+  releaseRoll,
   get rollRequests() {
     return rollRequests
   },

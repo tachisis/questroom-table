@@ -58,10 +58,14 @@ test('восемь игроков стоят на столе мастера в �
   await asMaster.getByTestId('master-panel-toggle').click()
   await asMaster.locator('[data-testid="master-panel-tab"][data-tab="stats"]').click()
   await expect(asMaster.getByTestId('master-panel-recipient')).toHaveCount(9)
-  for (const testId of ['character-tab', 'master-panel-recipient']) {
+  // «Все игроки» stands in a row of its own above the players
+  for (const [testId, rowCount] of [
+    ['character-tab', 2],
+    ['master-panel-recipient', 4],
+  ] as const) {
     const tabs = asMaster.getByTestId(testId)
     const rows = await tabs.evaluateAll((items) => new Set(items.map((item) => item.getBoundingClientRect().top)).size)
-    expect(rows, testId).toBe(2)
+    expect(rows, testId).toBe(rowCount)
     expect(await tabs.evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).length)).toBe(
       0,
     )

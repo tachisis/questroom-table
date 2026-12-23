@@ -26,11 +26,12 @@
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
+  import TableRollRequest from './TableRollRequest.svelte'
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
   import TableOwnDie from './TableOwnDie.svelte'
-  import { prefersReducedMotion } from './dice.ts'
+  import { loadD20Die, prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
   import { tableMapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
@@ -227,6 +228,14 @@
     }
   }
 
+  // A player has one open request at most
+  const rollRequest = $derived(isMaster ? undefined : gameTable.rollRequests[0])
+
+  // Ahead of the first roll: the die of somebody else must not wait for its code.
+  $effect(() => {
+    if (onScreen && !prefersReducedMotion()) loadD20Die().catch(() => {})
+  })
+
   // Somebody else's roll: its die falls here too, unless motion is reduced
   const arrivedRoll = $derived(prefersReducedMotion() || !onScreen ? null : gameTable.arrivedRoll)
   // Until that die lies still, the pane must not give the result away
@@ -361,6 +370,10 @@
         </div>
       {/if}
 
+      {#if rollRequest && !ownRoll.busy}
+        <TableRollRequest request={rollRequest} folded={!!arrivedRoll} onroll={() => ownRoll.start(rollRequest)} />
+      {/if}
+
       {#if ownRoll.current && onScreen}
         <TableOwnDie {rollerName} />
       {:else if arrivedRoll}
@@ -368,9 +381,10 @@
           <TableDie
             rollerName={profiles.nameOf(arrivedRoll.profile_id)}
             label={formatRollLabel(arrivedRoll)}
-            knownValue={arrivedRoll.value}
+            value={arrivedRoll.value}
             onsettle={() => {
               settledRollId = arrivedRoll.id
+              gameTable.releaseRoll(arrivedRoll.id)
             }}
             ondone={gameTable.dismissArrivedRoll}
           />
@@ -413,7 +427,7 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane {profileId} {fallingRollId} />
+    <TableRollsPane {profileId} {fallingRollId} requestElsewhere />
   {/if}
 </section>
 

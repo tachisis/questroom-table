@@ -21,6 +21,7 @@
 
 <Story name="Не отмечен" />
 <Story name="Отмечен" args={{ checked: true }} />
+<Story name="Отмечена часть" args={{ indeterminate: true, count: '2 из 4' }} />
 <Story name="Со счётчиком" args={{ count: 4 }} />
 <Story name="Отмечен со счётчиком" args={{ checked: true, count: 4 }} />
 <Story name="Неактивен" args={{ disabled: true, count: 0 }} />
