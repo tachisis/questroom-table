@@ -5,7 +5,8 @@ import * as CANNON from 'cannon-es'
 
 const PHYSICS_STEP = 1 / 60
 const DIE_SCALE = 1.08
-// The number is known before the fall, so the fall may be chosen: longer ones are thrown again, unseen. Four falls of five fit into 5 s,
+// The number is known before the fall, so the fall may be chosen: longer ones are thrown again, unseen. The log of
+// the others waits as long (ROLL_FALL_MS in game-table.svelte.ts). Four falls of five fit into 5 s,
 // so eight attempts practically never fail; only a third fits into 4 s
 const FALL_MAX_STEPS = 5 / PHYSICS_STEP
 const FALL_ATTEMPTS = 8

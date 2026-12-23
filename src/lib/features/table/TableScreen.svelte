@@ -371,7 +371,7 @@
       {/if}
 
       {#if rollRequest && !ownRoll.busy}
-        <TableRollRequest request={rollRequest} onroll={() => ownRoll.start(rollRequest)} />
+        <TableRollRequest request={rollRequest} folded={!!arrivedRoll} onroll={() => ownRoll.start(rollRequest)} />
       {/if}
 
       {#if ownRoll.current && onScreen}
@@ -384,6 +384,7 @@
             value={arrivedRoll.value}
             onsettle={() => {
               settledRollId = arrivedRoll.id
+              gameTable.releaseRoll(arrivedRoll.id)
             }}
             ondone={gameTable.dismissArrivedRoll}
           />

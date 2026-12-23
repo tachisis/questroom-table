@@ -34,7 +34,9 @@
   const busy = $derived(ownRoll.busy)
   const isMaster = $derived(profileId === 'master')
   const rolls = $derived(
-    gameTable.rollLog.filter((roll) => roll.id !== fallingRollId && !ownRoll.isFalling(roll, profileId)),
+    gameTable.rollLog.filter(
+      (roll) => roll.id !== fallingRollId && !gameTable.isRollHeld(roll.id) && !ownRoll.isFalling(roll, profileId),
+    ),
   )
   const last = $derived(rolls[0])
   const lastMark = $derived(last && !rolling ? rollMark(last.value) : undefined)

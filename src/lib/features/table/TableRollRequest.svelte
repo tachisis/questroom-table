@@ -9,16 +9,27 @@
   interface Props {
     request: RollRequest
     onroll?: () => void
+    // One row at the top: somebody else's die is falling under the card
+    folded?: boolean
   }
 
-  let { request, onroll }: Props = $props()
+  let { request, onroll, folded = false }: Props = $props()
 </script>
 
-<div class="roll-request" class:is-over-scene={onroll} role="status" data-testid="roll-request">
+<div
+  class="roll-request"
+  class:is-over-scene={onroll}
+  class:is-folded={folded}
+  role="status"
+  data-testid="roll-request"
+  data-folded={folded}
+>
   <FieldLabel as="p" tone="alert"><span>Мастер просит бросок</span></FieldLabel>
-  <p>{request.label}</p>
+  <p title={request.label}>{request.label}</p>
   {#if onroll}
-    <PrimaryButton onclick={onroll} data-testid="roll-request-roll"><Icon name="d20" />Бросить d20</PrimaryButton>
+    <PrimaryButton size={folded ? 'small' : 'medium'} onclick={onroll} data-testid="roll-request-roll">
+      <Icon name="d20" />Бросить d20
+    </PrimaryButton>
   {/if}
 </div>
 
@@ -66,6 +77,29 @@
 
     > p:not(:global(.field-label)) {
       font-size: 22px;
+    }
+  }
+
+  .roll-request.is-folded {
+    top: 48px;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 8px 8px 8px 16px;
+
+    > :global(.field-label) {
+      display: none;
+    }
+
+    > p:not(:global(.field-label)) {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    > :global(.primary-button) {
+      flex: none;
     }
   }
 </style>

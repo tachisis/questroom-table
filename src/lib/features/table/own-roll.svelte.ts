@@ -107,7 +107,7 @@ class OwnRoll {
       const saved = hidden
         ? await gameTable.recordHiddenRoll(value, label)
         : await gameTable.recordRoll(value, label, requestId)
-      // The table shows the error: a die that does not count must not land
+      // The table shows the error. A die that does not count goes away, also when it has landed before a late answer
       if (!saved && this.current === thrown) this.remove()
     } finally {
       this.#recording = false
