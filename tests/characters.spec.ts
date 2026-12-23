@@ -15,6 +15,7 @@ const player: Omit<Dossier, 'kind'> = {
   status: 'alive',
   portrait_path: null,
   in_scene: false,
+  revealed: true,
   relations: [],
   biography: '',
 }

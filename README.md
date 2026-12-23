@@ -36,6 +36,8 @@ npx supabase db push --remote              # применить их по пор
 
 `20261222000300_require_profile.sql` применяется до деплоя: без неё новый сайт не покажет, кто в сети. Проверка прав — [supabase/tests/require-profile.sql](supabase/tests/require-profile.sql), тоже в откатываемой транзакции.
 
+`20261222000600_npc_reveal.sql`, `20261222000700_photo_for_everyone.sql` и `20261222000800_stat_changes.sql` тоже применяются до деплоя; прежняя версия сайта с ними работает. После первой все NPC скрыты от игроков, пока мастер их не откроет. Права проверяет [supabase/tests/scene-for-players.sql](supabase/tests/scene-for-players.sql).
+
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
 Новая миграция: `npx supabase migration new <имя>` создаст пустой файл с текущим временем в имени.
@@ -188,6 +190,8 @@ src/
         TableCharacterPane.svelte карточка персонажа, показатели и заметки
         TableWaitingView.svelte   экран ожидания и запуск сцены
         TablePhotoStrip.svelte    лента фото сцены
+        TableNpcStrip.svelte      портреты NPC сцены
+        stat-changes.ts, stat-reason.svelte.ts  что изменилось в показателях и причина от мастера
         TableMasterPanel.svelte   панель мастера
         TableRollsPane.svelte     бросок d20 и журнал
         TableSceneLine.svelte     строка сцены внизу стола

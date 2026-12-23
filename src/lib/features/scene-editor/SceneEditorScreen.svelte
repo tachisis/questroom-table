@@ -1614,7 +1614,7 @@
         bind:masterNotes
         bind:stats
         isPersisted={selectedId !== null}
-        {usageLine}
+        usageLine={currentNpc && !currentNpc.revealed ? `${usageLine} · скрыт от игроков` : usageLine}
         {titleError}
         {portraitPreviewUrl}
         portraitExists={!!currentNpc?.portrait_path}

@@ -13,6 +13,7 @@ import {
   listReadyScenes,
   listRecentRolls,
   listTableCharacters,
+  listRecentStatChanges,
   listTableNpcs,
   loadActiveScene,
   removeSceneNpc,
@@ -22,11 +23,15 @@ import {
   saveSceneNotes,
   selectSceneMap,
   setCharacterStat,
+  setNpcRevealed,
   setNpcStat,
   setScenePhotoHidden,
+  showScenePhoto,
   startTableScene,
   type ActiveSceneData,
   type ReadyScene,
+  type SceneNpc,
+  type StatChange,
   type StatKey,
   type TableCharacter,
   type TableNpc,
@@ -38,6 +43,9 @@ import { supabase } from '../supabase/client.ts'
 import { createReloader as createStoreReloader, type Reloader } from './reloader.ts'
 
 const ERROR_VISIBLE_MS = 6000
+const STAT_HIGHLIGHT_MS = 5000
+// A reopened table shows only the changes of the last minutes
+const OLD_STAT_CHANGE_MS = 10 * 60_000
 // supabase.removeChannel is async: a remount in the same tick would get the old, already subscribed channel back
 let channelCount = 0
 
@@ -57,6 +65,12 @@ let characterNotesLoaded = $state(false)
 let npcNotesLoaded = $state(false)
 let sceneNotes = $state<{ sceneId: string; content: string } | null>(null)
 let sceneNotesLoadFailed = $state(false)
+// Player only: the fresh changes of the own stats, and the ones that came while the table was open
+let statChanges = $state<StatChange[]>([])
+// The number grows with every change, so that the fade starts over even when the direction is the same
+let statHighlights = $state<Partial<Record<StatKey, number>>>({})
+let statHighlightCount = 0
+const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
 let readyScenes = $state<ReadyScene[]>([])
@@ -68,6 +82,13 @@ const statQueues = new Map<string, Promise<void>>()
 const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: boolean }>()
 // Adding and removing one NPC go one at a time: a parallel insert can overtake the delete before it and be lost
 const npcQueues = new Map<string, Promise<void>>()
+// NPCs the master has just opened or hidden, until the server has the choice. One at a time as well: an «open»
+// that lands after a later «hide» would show the players a name they must not know.
+const pendingReveals = new Map<string, { revealed: boolean }>()
+const revealQueues = new Map<string, Promise<void>>()
+// «Показать всем»: the last showing this participant has seen. Outlives the table, so that a photo they have
+// closed does not open again when they come back from another section.
+let seenPhotoShowing: { profileId: ProfileId; key: string; photoId: string | null } | null = null
 let errorMessage = $state('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -87,6 +108,7 @@ let reloaders = {
   characterNotes: noop,
   npcNotes: noop,
   sceneNotes: noop,
+  statChanges: noop,
   rolls: noop,
   readyScenes: noop,
 }
@@ -104,6 +126,25 @@ function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
     else ids.delete(npcId)
   }
   return { ...data, npcIdsOnTable: [...ids] }
+}
+
+function withPendingReveals(rows: TableNpc[]): TableNpc[] {
+  return rows.map((npc) => ({ ...npc, revealed: pendingReveals.get(npc.id)?.revealed ?? npc.revealed }))
+}
+
+function highlightStat(stat: StatKey) {
+  statHighlights[stat] = ++statHighlightCount
+  clearTimeout(statHighlightTimers.get(stat))
+  statHighlightTimers.set(
+    stat,
+    setTimeout(() => delete statHighlights[stat], STAT_HIGHLIGHT_MS),
+  )
+}
+
+function clearStatHighlights() {
+  for (const timer of statHighlightTimers.values()) clearTimeout(timer)
+  statHighlightTimers.clear()
+  statHighlights = {}
 }
 
 function describeError(error: unknown): string {
@@ -150,6 +191,11 @@ export function initGameTable(currentProfileId: ProfileId) {
   npcNotesLoaded = false
   sceneNotes = null
   sceneNotesLoadFailed = false
+  statChanges = []
+  clearStatHighlights()
+  let statChangesLoaded = false
+  // Changes from before the table was opened: known, but too old to show
+  const oldStatChanges = new Set<string>()
   rolls = []
   rollsLoaded = false
   readyScenes = []
@@ -157,13 +203,14 @@ export function initGameTable(currentProfileId: ProfileId) {
   // statQueues stay: a write still on its way must finish before a new one to the same stat
   pendingStats = {}
   pendingNpcs.clear()
+  // pendingReveals stay too: a «hide» still waiting for its turn must reach the server
   errorMessage = ''
 
   reloaders = {
     scene: createReloader(
       async () => {
         const sceneId = activeSceneId
-        return { sceneId, data: sceneId ? await loadActiveScene(supabase, sceneId) : null }
+        return { sceneId, data: sceneId ? await loadActiveScene(supabase, sceneId, isMaster) : null }
       },
       ({ sceneId, data }) => {
         if (sceneId !== activeSceneId) return
@@ -171,10 +218,12 @@ export function initGameTable(currentProfileId: ProfileId) {
         sceneLoaded = true
       },
     ),
-    npcs: createReloader(
-      () => listTableNpcs(supabase),
-      (value) => (npcs = value),
-    ),
+    npcs: isMaster
+      ? createReloader(
+          () => listTableNpcs(supabase),
+          (value) => (npcs = withPendingReveals(value)),
+        )
+      : noop,
     characters: createReloader(
       () => listTableCharacters(supabase),
       (value) => (characters = value),
@@ -208,6 +257,24 @@ export function initGameTable(currentProfileId: ProfileId) {
           () => (sceneNotesLoadFailed = true),
         )
       : noop,
+    statChanges: isMaster
+      ? noop
+      : createReloader(
+          () => listRecentStatChanges(supabase),
+          (value) => {
+            if (!statChangesLoaded) {
+              const oldest = Date.now() - OLD_STAT_CHANGE_MS
+              for (const change of value) if (Date.parse(change.created_at) < oldest) oldStatChanges.add(change.id)
+            }
+            const known = new Set(statChanges.map((change) => change.id))
+            const shown = value.filter((change) => !oldStatChanges.has(change.id))
+            const fresh = new Set(shown.filter((change) => !known.has(change.id)).map((change) => change.stat))
+            statChanges = shown
+            // What happened before the table was opened is written under the stats, but not highlighted
+            if (statChangesLoaded) fresh.forEach(highlightStat)
+            statChangesLoaded = true
+          },
+        ),
     rolls: createReloader(
       () => listRecentRolls(supabase),
       (value) => {
@@ -259,16 +326,29 @@ export function initGameTable(currentProfileId: ProfileId) {
         void current.sceneNotes.reload()
       })
   }
-  channel.subscribe((status) => {
-    // Events missed while disconnected are lost: read everything again
-    if (status === 'SUBSCRIBED') reloadAll()
-  })
+  if (!isMaster) {
+    channel = channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stat_changes' }, () => {
+      void current.statChanges.reload()
+    })
+  }
+  // A channel joined before the socket has the session token is a guest's: it stays silent for good
+  let stopped = false
+  const subscribe = () => {
+    if (stopped) return
+    channel.subscribe((status) => {
+      // Events missed while disconnected are lost: read everything again
+      if (status === 'SUBSCRIBED') reloadAll()
+    })
+  }
+  supabase.realtime.setAuth().then(subscribe, subscribe)
 
   reloadAll()
 
   return () => {
+    stopped = true
     for (const reloader of Object.values(current)) reloader.dispose()
     clearTimeout(errorTimer)
+    clearStatHighlights()
     void supabase.removeChannel(channel)
   }
 }
@@ -285,8 +365,6 @@ export function syncActiveScene(sceneId: string | null) {
   }
   void reloaders.scene.reload()
   void reloaders.sceneNotes.reload()
-  // NPCs visible to a player depend on the active scene
-  void reloaders.npcs.reload()
 }
 
 export const gameTable = {
@@ -299,8 +377,32 @@ export const gameTable = {
   get npcs() {
     return npcs
   },
+  // Everyone's row of NPCs on the table: opened ones by name, then the unknown.
+  // The unknown go by id, so that the master and the players see the same order and it gives no name away
+  get sceneNpcs(): SceneNpc[] {
+    if (!sceneData) return []
+    const { npcIdsOnTable, playerNpcs } = sceneData
+    const rows = isMaster
+      ? npcs
+          .filter((npc) => npcIdsOnTable.includes(npc.id))
+          .map((npc) => ({ ...npc, name: npc.name.trim() || npc.alias.trim() }))
+      : [...playerNpcs]
+    return rows.sort(
+      (a, b) =>
+        Number(b.revealed) - Number(a.revealed) ||
+        (a.revealed ? a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' }) : 0) ||
+        a.id.localeCompare(b.id),
+    )
+  },
   get characters() {
     return characters
+  },
+  get statChanges() {
+    return statChanges
+  },
+  // Set while the stat is highlighted; another number means another change
+  statHighlight(stat: StatKey): number | undefined {
+    return statHighlights[stat]
   },
   get rolls() {
     return rolls
@@ -348,7 +450,8 @@ export const gameTable = {
     return row ? row[stat] : 10
   },
 
-  async setStat(target: StatTarget, stat: StatKey, value: number) {
+  // reason: the master's words for the player, only for a player's card
+  async setStat(target: StatTarget, stat: StatKey, value: number, reason = '') {
     const clamped = Math.min(10, Math.max(1, value))
     const key = statKey(target, stat)
     pendingStats[key] = clamped
@@ -363,7 +466,7 @@ export const gameTable = {
         // The saved value goes into the row at once: a newer re-read can supersede the one below, and the old
         // value would show until it arrives
         if (target.kind === 'character') {
-          await setCharacterStat(supabase, target.profileId, stat, clamped)
+          await setCharacterStat(supabase, target.profileId, stat, clamped, reason)
           characters = characters.map((row) =>
             row.profile_id === target.profileId ? { ...row, [stat]: clamped } : row,
           )
@@ -380,13 +483,13 @@ export const gameTable = {
     if (isLatest()) statQueues.delete(key)
   },
 
-  async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1): Promise<boolean> {
+  async adjustPlayers(profileIds: string[], stat: StatKey, delta: 1 | -1, reason: string): Promise<boolean> {
     characters = characters.map((character) =>
       profileIds.includes(character.profile_id)
         ? { ...character, [stat]: Math.min(10, Math.max(1, character[stat] + delta)) }
         : character,
     )
-    return write(() => adjustPlayerStat(supabase, profileIds, stat, delta), reloaders.characters)
+    return write(() => adjustPlayerStat(supabase, profileIds, stat, delta, reason), reloaders.characters)
   },
 
   async saveCharacterNotes(id: string, content: string) {
@@ -467,6 +570,43 @@ export const gameTable = {
       photos: data.photos.map((photo) => (photo.id === photoId ? { ...photo, hidden } : photo)),
     }
     await write(() => setScenePhotoHidden(supabase, photoId, hidden), reloaders.scene)
+  },
+
+  async setNpcRevealed(npcId: string, revealed: boolean) {
+    // Compared by identity, as in setNpcOnTable
+    const change = { revealed }
+    pendingReveals.set(npcId, change)
+    npcs = withPendingReveals(npcs)
+    const queued = (revealQueues.get(npcId) ?? Promise.resolve()).then(async () => {
+      // A newer click is already waiting: only the latest choice needs to reach the server
+      if (pendingReveals.get(npcId) !== change) return
+      await write(async () => {
+        try {
+          await setNpcRevealed(supabase, npcId, revealed)
+        } finally {
+          // Before the re-read, so that it shows the server's version; a newer click keeps its own value
+          if (pendingReveals.get(npcId) === change) pendingReveals.delete(npcId)
+        }
+      }, reloaders.npcs)
+    })
+    revealQueues.set(npcId, queued)
+    await queued
+    if (revealQueues.get(npcId) === queued) revealQueues.delete(npcId)
+  },
+
+  // Tells whether the showing has started or ended since this participant last saw the table.
+  // Returns the photo of the previous showing, or null when nothing has changed.
+  notePhotoShowing(photoId: string | null, shownAt: string | null): { previousPhotoId: string | null } | null {
+    if (!profileId) return null
+    const seen = seenPhotoShowing?.profileId === profileId ? seenPhotoShowing : null
+    const key = photoId ? `${photoId}:${shownAt}` : ''
+    if (key === (seen?.key ?? '')) return null
+    seenPhotoShowing = { profileId, key, photoId }
+    return { previousPhotoId: seen?.photoId ?? null }
+  },
+
+  async showPhoto(photoId: string | null): Promise<boolean> {
+    return write(() => showScenePhoto(supabase, photoId), reloaders.scene)
   },
 
   async addPhoto(file: File) {
