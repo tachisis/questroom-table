@@ -325,10 +325,7 @@ export function initGameTable(currentProfileId: ProfileId) {
       : noop,
   }
   const current = reloaders
-
-  function reloadAll() {
-    for (const reloader of Object.values(current)) void reloader.reload()
-  }
+  const reloadAll = () => gameTable.refresh()
 
   // Scene contents change in many tables; one re-read of the active scene covers them all
   const sceneTables = ['scenes', 'location_maps', 'scene_photos', 'scene_npcs', 'locations'] as const
@@ -474,6 +471,11 @@ export const gameTable = {
   },
   get errorMessage() {
     return errorMessage
+  },
+
+  // Events do not reach a locked smartphone: read again when it wakes up
+  refresh() {
+    for (const reloader of Object.values(reloaders)) void reloader.reload()
   },
 
   characterNotes(id: string) {

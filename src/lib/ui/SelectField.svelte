@@ -121,4 +121,13 @@
       }
     }
   }
+
+  /* Safari zooms the page in on a field with smaller text */
+  @media (pointer: coarse) {
+    .select-field {
+      select {
+        font-size: 16px;
+      }
+    }
+  }
 </style>

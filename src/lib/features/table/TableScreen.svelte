@@ -25,10 +25,11 @@
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
-  import TableRollsPane, { type Throw } from './TableRollsPane.svelte'
+  import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
   import { prefersReducedMotion } from './dice.ts'
+  import { DieThrow } from './die-throw.svelte.ts'
   import { formatRollLabel } from './format.ts'
   import { MapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
@@ -45,9 +46,7 @@
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
-  // The own die while it is on the table
-  let thrown = $state<Throw | null>(null)
-  let dieSettled = $state(false)
+  const dieThrow = new DieThrow()
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
@@ -217,27 +216,6 @@
   // Until that die lies still, the pane must not give the result away
   const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
 
-  // The die layer mounts while the die is thrown; the log gets the value as soon as the die settles
-  function throwDie(value: Throw) {
-    if (thrown) return
-    gameTable.startThrow()
-    dieSettled = false
-    thrown = value
-  }
-
-  async function recordDieValue(value: number) {
-    if (!thrown) return
-    const { label, requestId, hidden } = thrown
-    if (hidden) await gameTable.recordHiddenRoll(value, label)
-    else await gameTable.recordRoll(value, label, requestId)
-    dieSettled = true
-  }
-
-  function removeDie() {
-    thrown = null
-    gameTable.endThrow()
-  }
-
   async function addPhoto(file: File) {
     uploading = true
     try {
@@ -367,13 +345,13 @@
         </div>
       {/if}
 
-      {#if thrown}
+      {#if dieThrow.current}
         <TableDie
           {rollerName}
-          label={thrown.label?.text}
-          hidden={thrown.hidden}
-          onsettle={recordDieValue}
-          ondone={removeDie}
+          label={dieThrow.current.label?.text}
+          hidden={dieThrow.current.hidden}
+          onsettle={dieThrow.record}
+          ondone={dieThrow.remove}
         />
       {:else if arrivedRoll}
         {#key arrivedRoll.id}
@@ -427,10 +405,10 @@
   {#if profileId}
     <TableRollsPane
       {profileId}
-      rolling={thrown !== null && !dieSettled}
-      busy={thrown !== null}
+      rolling={dieThrow.rolling}
+      busy={dieThrow.current !== null}
       {fallingRollId}
-      onroll={throwDie}
+      onroll={dieThrow.start}
     />
   {/if}
 </section>

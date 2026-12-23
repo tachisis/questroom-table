@@ -10,7 +10,9 @@
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
+  import CompactLayout from './lib/layout/CompactLayout.svelte'
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
+  import CompactPlayerScreen from './lib/features/compact/CompactPlayerScreen.svelte'
   import MaterialsScreen from './lib/features/materials/MaterialsScreen.svelte'
   import PhoneLayer from './lib/features/phone/PhoneLayer.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
@@ -71,6 +73,8 @@
     })
   }
 
+  // A player on a small screen gets the reduced view of docs/smartphone.md, the master the notice of InnerLayout
+  const compactProfileId = $derived(isWindowTooSmall() && auth.profileId !== 'master' ? auth.profileId : null)
   const isSceneEditor = $derived(router.route === 'scene-editor' && auth.profileId === 'master')
   async function retrySession() {
     await auth.verifySession()
@@ -86,31 +90,39 @@
 {:else if auth.status === 'signed-out' || auth.entryPending}
   <LoginScreen />
 {:else}
-  <InnerLayout
-    profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
-    isMaster={auth.profileId === 'master'}
-    activeRoute={router.route}
-    connectionLost={auth.connectionError !== null}
-    onlogout={logout}
-    onretry={retrySession}
-    footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
-  >
-    {#key `${router.route}-${sectionVersion}`}
-      {#if router.route === 'table'}
-        <TableScreen />
-      {:else if router.route === 'materials' && auth.profileId}
-        {#key auth.profileId}
-          <MaterialsScreen isMaster={auth.profileId === 'master'} />
-        {/key}
-      {:else if router.route === 'characters' && auth.profileId}
-        {#key auth.profileId}
-          <CharactersScreen profileId={auth.profileId} />
-        {/key}
-      {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
-        <SceneEditorScreen />
-      {/if}
-    {/key}
-  </InnerLayout>
+  {#if compactProfileId}
+    <CompactLayout connectionLost={auth.connectionError !== null} onretry={retrySession}>
+      {#key `${compactProfileId}-${sectionVersion}`}
+        <CompactPlayerScreen profileId={compactProfileId} onlogout={logout} />
+      {/key}
+    </CompactLayout>
+  {:else}
+    <InnerLayout
+      profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
+      isMaster={auth.profileId === 'master'}
+      activeRoute={router.route}
+      connectionLost={auth.connectionError !== null}
+      onlogout={logout}
+      onretry={retrySession}
+      footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
+    >
+      {#key `${router.route}-${sectionVersion}`}
+        {#if router.route === 'table'}
+          <TableScreen />
+        {:else if router.route === 'materials' && auth.profileId}
+          {#key auth.profileId}
+            <MaterialsScreen isMaster={auth.profileId === 'master'} />
+          {/key}
+        {:else if router.route === 'characters' && auth.profileId}
+          {#key auth.profileId}
+            <CharactersScreen profileId={auth.profileId} />
+          {/key}
+        {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
+          <SceneEditorScreen />
+        {/if}
+      {/key}
+    </InnerLayout>
+  {/if}
   <PhoneLayer available={phoneAvailable} />
 {/if}
 

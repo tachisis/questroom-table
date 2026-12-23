@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Header of a phone screen under the camera: «back» with a counter, then the title with the owner's line.
+  // Header of a phone screen, under the camera when the phone has a body: «back» with a counter, then the title with the owner's line.
   // children replaces the title, as in a conversation.
   import { onMount, tick, type Snippet } from 'svelte'
   import CountBadge from '../../ui/CountBadge.svelte'
@@ -47,12 +47,12 @@
 
 <style>
   .phone-header {
-    min-height: 102px;
+    min-height: calc(66px + var(--phone-camera-space, 0px));
     flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 46px 14px 10px;
+    padding: calc(10px + var(--phone-camera-space, 0px)) 14px 10px;
     border-bottom: 1px solid var(--phone-line);
     background: var(--phone-chrome);
   }

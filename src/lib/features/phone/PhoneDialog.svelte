@@ -4,15 +4,8 @@
   import { onDestroy, onMount } from 'svelte'
   import { phone } from '../../stores/phone.svelte.ts'
   import IconButton from '../../ui/IconButton.svelte'
-  import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
-  import PhoneAddContact from './PhoneAddContact.svelte'
-  import PhoneChat from './PhoneChat.svelte'
-  import PhoneCompose from './PhoneCompose.svelte'
-  import PhoneContacts from './PhoneContacts.svelte'
-  import PhoneHeader from './PhoneHeader.svelte'
-  import PhoneMessageList from './PhoneMessageList.svelte'
-  import PhoneTabs from './PhoneTabs.svelte'
+  import PhoneScreens from './PhoneScreens.svelte'
   import { playerNick } from './phone-names.ts'
 
   const CLOSE_MS = 500
@@ -86,38 +79,7 @@
     </span>
     <div class="phone-screen">
       <span class="phone-camera" aria-hidden="true"></span>
-      {#if phone.screen === 'chat'}
-        {#key `${phone.chat?.self}|${phone.chat?.peer}`}<PhoneChat {assets} />{/key}
-      {:else if phone.screen === 'add'}
-        <PhoneAddContact {assets} />
-      {:else if phone.screen === 'compose'}
-        <PhoneCompose />
-      {:else}
-        {#key phone.screen}
-          <PhoneHeader title={phone.screen === 'contacts' ? 'Контакты' : 'Переписки'} subtitle={ownerLabel} />
-        {/key}
-        {#if phone.screen === 'contacts'}<PhoneContacts {assets} />{:else}<PhoneMessageList {assets} />{/if}
-      {/if}
-      {#if phone.screen !== 'chat' && phone.notice}
-        <div class="phone-notice">
-          <StatusMessage tone="error" role="alert" data-testid="phone-notice">{phone.notice}</StatusMessage>
-        </div>
-      {/if}
-      {#if phone.connectionLost}
-        <div class="phone-notice">
-          <StatusMessage tone="error" role="status" data-testid="phone-connection">
-            Нет связи с сервером. Пробую ещё раз…
-          </StatusMessage>
-        </div>
-      {/if}
-      {#if phone.screen === 'messages' || phone.screen === 'contacts'}
-        <PhoneTabs
-          current={phone.screen}
-          unread={phone.otherUnreadCount}
-          canCompose={phone.owner === 'master'}
-          onselect={(target) => phone.showScreen(target)}
-        />
-      {/if}
+      <PhoneScreens {assets} {ownerLabel} />
     </div>
   </div>
 </dialog>
@@ -180,6 +142,9 @@
   }
 
   .phone-screen {
+    /* the header of every screen goes under the camera */
+    --phone-camera-space: 36px;
+
     position: relative;
     height: 100%;
     display: flex;

@@ -2,11 +2,9 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
+  import ConnectionLostOverlay from './ConnectionLostOverlay.svelte'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
-  import DialogPanel from '../ui/DialogPanel.svelte'
-  import Icon from '../ui/Icon.svelte'
-  import PrimaryButton from '../ui/PrimaryButton.svelte'
 
   let {
     onlogout,
@@ -28,16 +26,6 @@
     footer?: Snippet
     children?: Snippet
   } = $props()
-  let retrying = $state(false)
-
-  async function retryConnection() {
-    retrying = true
-    try {
-      await onretry()
-    } finally {
-      retrying = false
-    }
-  }
 </script>
 
 <main class="app inner-layout" class:is-window-too-small={isWindowTooSmall()}>
@@ -46,7 +34,7 @@
 
   {#if isWindowTooSmall()}
     <div class="inner-layout-small-window">
-      <SmallWindowNotice message="Стол недоступен" />
+      <SmallWindowNotice />
     </div>
   {:else}
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
@@ -56,15 +44,7 @@
         {@render children?.()}
       </div>
       {#if connectionLost}
-        <div class="connection-overlay" role="alert" data-testid="connection-overlay">
-          <DialogPanel err>
-            <h2 class="dialog-title">Нет связи с сервером</h2>
-            <p class="dialog-text">Проверь интернет и попробуй ещё раз.</p>
-            <PrimaryButton size="medium" loading={retrying} disabled={retrying} onclick={retryConnection}>
-              <span>Повторить</span><Icon name="retry" />
-            </PrimaryButton>
-          </DialogPanel>
-        </div>
+        <ConnectionLostOverlay {onretry} />
       {/if}
     </div>
   {/if}
@@ -98,21 +78,12 @@
     height: 100%;
   }
 
-  .connection-overlay {
-    position: absolute;
-    z-index: 5;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    background: color-mix(in srgb, var(--bg) 72%, transparent);
-  }
-
   .inner-layout-small-window {
     position: absolute;
     z-index: 3;
     inset: clamp(96px, 18vh, 140px) 0 52px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 12px 16px;
   }

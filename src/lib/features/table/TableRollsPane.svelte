@@ -1,17 +1,7 @@
-<script lang="ts" module>
-  import type { RollLabel } from '../../repositories/game-table.ts'
-
-  // What the die is thrown for; fixed at the moment of the throw
-  export interface Throw {
-    label: RollLabel | null
-    requestId: string | null
-    hidden: boolean
-  }
-</script>
-
 <script lang="ts">
   // Right pane: what the roll is for, the d20 button, the master's requests and hidden rolls, the latest result and
   // the log. Behaviour: docs/rolls.md
+  import type { RollLabel } from '../../repositories/game-table.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
@@ -27,6 +17,7 @@
   import TableRollLog from './TableRollLog.svelte'
   import TableRollRequestForm from './TableRollRequestForm.svelte'
   import { ROLL_MARK_LABELS, rollMark } from './dice.ts'
+  import type { Throw } from './die-throw.svelte.ts'
   import { formatRollLabel, formatRollTime } from './format.ts'
 
   interface Props {

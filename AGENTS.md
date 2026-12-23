@@ -12,6 +12,7 @@
 - [Карта: приближение, фишки, засада](docs/map.md)
 - [Броски](docs/rolls.md)
 - [Телефон персонажа](docs/phone.md)
+- [Вид игрока для смартфона](docs/smartphone.md)
 - [Раздел «Игроки»](docs/players.md)
 - [Материалы: локации](docs/materials.md)
 - [Материалы: мир и правила](docs/world-and-rules.md)

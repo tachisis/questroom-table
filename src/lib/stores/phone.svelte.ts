@@ -621,6 +621,8 @@ export const phone = {
     return books?.find((entry) => entry.profile_id === playerId && entry.npc_id === npcId)?.label ?? ''
   },
 
+  // Signals do not reach a locked smartphone: read again when it wakes up
+  refresh: reloadAll,
   open: openPhone,
   close: closePhone,
   showScreen,
