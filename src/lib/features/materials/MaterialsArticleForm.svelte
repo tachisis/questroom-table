@@ -5,7 +5,6 @@
   import { supabase } from '../../supabase/client.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
-  import IconButton from '../../ui/IconButton.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
@@ -63,47 +62,46 @@
   }
 </script>
 
-<aside
-  class="materials-pane materials-panel"
+<div
+  class="materials-reading"
+  role="group"
   aria-labelledby="materials-form-title"
   data-testid="materials-form"
   data-article-id={draft.id}
 >
-  <span class="iridescent-border" aria-hidden="true"></span>
-  <header class="materials-head">
-    <BlockTitle id="materials-form-title">{isNew ? 'Новая статья' : 'Редактирование'}</BlockTitle>
-    <IconButton icon="close" label="Закрыть" data-testid="materials-close" onclick={onclose} />
-  </header>
   <form class="materials-scroll" id="materials-article-form" onsubmit={submitForm}>
-    <MaterialsTextFields
-      {draft}
-      titlePlaceholder="Например, «Организация 1»"
-      titleError="Без заголовка статью не сохранить."
-      bodyPlaceholder="Что персонажи об этом знают"
-    />
-    {#if article}
-      <MaterialsImageField
-        label="Картинка"
-        uploadLabel="Загрузить картинку"
-        removeLabel="Убрать картинку"
-        hasImage={article.image_path !== null}
-        url={imageUrl}
-        disabled={draft.saving}
-        bind:busy={imageBusy}
-        bind:error={imageError}
-        onreplace={async (file) => {
-          const isClean = await replaceWorldArticleImage(supabase, article.id, article.image_path, file)
-          await reload()
-          return isClean
-        }}
-        {onzoom}
+    <div class="materials-column is-text">
+      <BlockTitle id="materials-form-title">{isNew ? 'Новая статья' : 'Редактирование'}</BlockTitle>
+      <MaterialsTextFields
+        {draft}
+        titlePlaceholder="Например, «Организация 1»"
+        titleError="Без заголовка статью не сохранить."
+        bodyPlaceholder="Что персонажи об этом знают"
       />
-    {:else if !draft.id}
-      <div class="materials-field">
-        <FieldLabel as="p">Картинка</FieldLabel>
-        <StatusMessage icon="info">Появится после первого сохранения. Форма останется открытой.</StatusMessage>
-      </div>
-    {/if}
+      {#if article}
+        <MaterialsImageField
+          label="Картинка"
+          uploadLabel="Загрузить картинку"
+          removeLabel="Убрать картинку"
+          hasImage={article.image_path !== null}
+          url={imageUrl}
+          disabled={draft.saving}
+          bind:busy={imageBusy}
+          bind:error={imageError}
+          onreplace={async (file) => {
+            const isClean = await replaceWorldArticleImage(supabase, article.id, article.image_path, file)
+            await reload()
+            return isClean
+          }}
+          {onzoom}
+        />
+      {:else if !draft.id}
+        <div class="materials-field">
+          <FieldLabel as="p">Картинка</FieldLabel>
+          <StatusMessage icon="info">Появится после первого сохранения. Форма останется открытой.</StatusMessage>
+        </div>
+      {/if}
+    </div>
   </form>
   <footer class="materials-foot">
     {#if draft.error}
@@ -137,4 +135,4 @@
       </PrimaryButton>
     </div>
   </footer>
-</aside>
+</div>

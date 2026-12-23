@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The body of a list: placeholders while it loads, an error with «Повторить», an empty state or the content
+  // The body of a list: a loader, an error with «Повторить», an empty state or the content
   import type { Snippet } from 'svelte'
   import CornerFrame from '../../ui/CornerFrame.svelte'
+  import CornerLoader from '../../ui/CornerLoader.svelte'
   import Icon from '../../ui/Icon.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
@@ -14,27 +15,14 @@
     loaded: boolean
     failed: boolean
     empty: boolean
-    // Empty cards while the list loads
-    placeholders?: boolean
     onretry: () => void
     // Button under the empty state
     action?: Snippet
     children: Snippet
   }
 
-  let {
-    loadingText,
-    errorTitle,
-    emptyTitle,
-    emptyText,
-    loaded,
-    failed,
-    empty,
-    placeholders = true,
-    onretry,
-    action,
-    children,
-  }: Props = $props()
+  let { loadingText, errorTitle, emptyTitle, emptyText, loaded, failed, empty, onretry, action, children }: Props =
+    $props()
 </script>
 
 {#if !loaded && failed}
@@ -47,13 +35,8 @@
     </div>
   </div>
 {:else if !loaded}
-  <div class="materials-state-loading" data-testid="materials-loading">
-    <StatusMessage tone="info" icon="spinner" role="status">{loadingText}</StatusMessage>
-    {#if placeholders}
-      <div class="materials-grid" aria-hidden="true">
-        {#each { length: 8 }, index (index)}<span class="materials-state-ghost"></span>{/each}
-      </div>
-    {/if}
+  <div class="materials-state">
+    <CornerLoader data-testid="materials-loading">{loadingText}</CornerLoader>
   </div>
 {:else}
   {#if failed}
@@ -111,15 +94,6 @@
     }
   }
 
-  .materials-state-loading {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    overflow: hidden;
-  }
-
   /* Shared with the loaded lists, which are passed as children */
   :global(.materials-grid) {
     flex: 1;
@@ -136,11 +110,5 @@
     overflow: hidden auto;
     scrollbar-color: var(--line) transparent;
     scrollbar-width: thin;
-  }
-
-  .materials-state-ghost {
-    aspect-ratio: 3 / 2;
-    background: color-mix(in srgb, var(--surface-disabled) 60%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 15%, transparent);
   }
 </style>

@@ -8,7 +8,7 @@
     component: TextArea,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,
-    argTypes: { size: { control: 'inline-radio', options: ['medium', 'tall', 'fill', 'message'] } },
+    argTypes: { size: { control: 'inline-radio', options: ['medium', 'tall', 'article', 'fill', 'message'] } },
     args: { value: '', placeholder: 'Что должно случиться, кто что знает, чего не говорить', size: 'medium' },
   })
 </script>

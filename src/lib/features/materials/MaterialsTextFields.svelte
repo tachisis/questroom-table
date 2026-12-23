@@ -35,5 +35,5 @@
 </label>
 <label class="materials-field">
   <FieldLabel>Текст</FieldLabel>
-  <TextArea rows={12} placeholder={bodyPlaceholder} data-testid="materials-body-input" bind:value={draft.body} />
+  <TextArea size="article" placeholder={bodyPlaceholder} data-testid="materials-body-input" bind:value={draft.body} />
 </label>

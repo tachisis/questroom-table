@@ -2,6 +2,7 @@
   // Button with one icon: close, edit, back, send. label is required: it is the only name a screen reader gets.
   // size: medium is a 32 px square, large a 44 px circle.
   // aria-disabled instead of disabled keeps the button pressable, so that it can explain why it does not work.
+  // lit: a switch that is on (cyan) or off (muted), such as the eye of what players see.
   // tone: default has a frame, plain and danger are the icon alone, primary is filled with red.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
@@ -11,12 +12,22 @@
     label: string
     size?: 'medium' | 'large'
     tone?: 'default' | 'plain' | 'danger' | 'primary'
+    lit?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
-  let { icon, label, size = 'medium', tone = 'default', type = 'button', ...rest }: Props = $props()
+  let { icon, label, size = 'medium', tone = 'default', lit, type = 'button', ...rest }: Props = $props()
 </script>
 
-<button class="icon-button" data-size={size} data-tone={tone} {type} aria-label={label} title={label} {...rest}>
+<button
+  class="icon-button"
+  data-size={size}
+  data-tone={tone}
+  data-lit={lit}
+  {type}
+  aria-label={label}
+  title={label}
+  {...rest}
+>
   <Icon name={icon} />
 </button>
 
@@ -76,6 +87,14 @@
     background: var(--red-deep);
     box-shadow: none;
     color: var(--text-strong);
+  }
+
+  .icon-button[data-lit='true'] {
+    color: var(--cyan-text);
+  }
+
+  .icon-button[data-lit='false'] {
+    color: var(--text-muted);
   }
 
   .icon-button:focus-visible {
