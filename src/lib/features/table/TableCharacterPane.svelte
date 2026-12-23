@@ -15,6 +15,7 @@
   import SelectField from '../../ui/SelectField.svelte'
   import StatDots from '../../ui/StatDots.svelte'
   import TabButton from '../../ui/TabButton.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { NoteDraft } from './note-draft.svelte.ts'
@@ -299,9 +300,12 @@
 
       {#if !compact}
         <div class="character-notes">
-          <BlockTitle>
-            {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
-          </BlockTitle>
+          <div class="character-notes-heading">
+            <BlockTitle>
+              {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
+            </BlockTitle>
+            {#if notesEditable}<SavedMark visible={notes.saved.visible} />{/if}
+          </div>
           {#if notesEditable}
             <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
             <TextArea
@@ -551,6 +555,13 @@
     flex-direction: column;
     gap: 12px;
     margin-top: 8px;
+  }
+
+  .character-notes-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   @media (hover: hover) {

@@ -45,9 +45,11 @@
     oncreated: (id: string) => void
     reload: () => Promise<void>
     onzoom: (key: string) => void
+    // After «Сохранить» that changed the notes and closed the form
+    onnotessaved: () => void
     onclose: () => void
   }
-  let { initial, location, scenes, guard, assets, oncreated, reload, onzoom, onclose }: Props = $props()
+  let { initial, location, scenes, guard, assets, oncreated, reload, onzoom, onnotessaved, onclose }: Props = $props()
 
   const MAP_LIMITS = { maxBytes: 71_680, maxDimension: 1700 }
   const start = untrack(() => ({
@@ -145,10 +147,15 @@
   async function submitForm(event: SubmitEvent) {
     event.preventDefault()
     const isFirstSave = !id
+    const notesChanged = draft.notes !== saved.notes
     if (!(await saveTexts())) return
     // Files need a saved location, so the form of a new one stays open for them
-    if (isFirstSave) justSaved = true
-    else onclose()
+    if (isFirstSave) {
+      justSaved = true
+      return
+    }
+    onclose()
+    if (notesChanged) onnotessaved()
   }
 
   // Changes of maps go one at a time; the list is read again after each, also after a failed one

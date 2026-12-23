@@ -51,3 +51,47 @@ test('текст записи, с которой ушли, сохраняетс�
   await draft.flush()
   expect(saved).toEqual(['npc:1=заметка'])
 })
+
+test('отметка «Сохранено» только у записи на экране и до следующей правки', async () => {
+  const draft = new NoteDraft(
+    async () => {},
+    () => {},
+  )
+  draft.sync('npc:1', '')
+  draft.input('заметка')
+  expect(draft.saved.visible).toBe(false)
+  await draft.flush()
+  expect(draft.saved.visible).toBe(true)
+  draft.input('заметка дальше')
+  expect(draft.saved.visible).toBe(false)
+
+  // The text of the first record is saved after its field has gone
+  draft.sync('npc:2', '')
+  await draft.flush()
+  expect(draft.saved.visible).toBe(false)
+})
+
+test('забытый текст завершённой записи не мешает сохранить следующую', async () => {
+  const saved: string[] = []
+  const errors: unknown[] = []
+  let refuse = () => {}
+  const draft = new NoteDraft(
+    async (key, value) => {
+      if (key === 'scene:1') await new Promise<void>((_, reject) => (refuse = () => reject(new Error('forbidden'))))
+      saved.push(`${key}=${value}`)
+    },
+    (error) => errors.push(error),
+  )
+  draft.sync('scene:1', '')
+  draft.input('старая')
+  const running = draft.flush()
+  await new Promise((resolve) => setTimeout(resolve))
+  draft.keepOnly('scene:2')
+  draft.sync('scene:2', '')
+  draft.input('новая')
+  refuse()
+  expect(await running).toBe(true)
+  expect(await draft.flush()).toBe(true)
+  expect(saved).toEqual(['scene:2=новая'])
+  expect(errors).toEqual([])
+})

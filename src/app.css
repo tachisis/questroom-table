@@ -91,6 +91,9 @@ html,
 body {
   margin: 0;
   background: var(--bg);
+
+  /* the page does not stretch and spring back at its edges */
+  overscroll-behavior: none;
 }
 
 html {

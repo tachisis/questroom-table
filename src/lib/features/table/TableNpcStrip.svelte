@@ -2,6 +2,7 @@
   // Portraits of the NPCs on the table, next to the photos. Until the master opens an NPC, players see
   // «Неизвестный» under the portrait; the master sees the name and opens or hides it with the eye.
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import Icon from '../../ui/Icon.svelte'
   import type { SceneNpc } from '../../repositories/game-table.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
@@ -18,41 +19,43 @@
 
 <div class="npc-strip" data-testid="npc-strip">
   <FieldLabel as="p"><span>NPC в сцене · <b>{npcs.length}</b></span></FieldLabel>
-  <ul class="npc-strip-list">
-    {#each npcs as npc (npc.id)}
-      {@const url = assets.url('portraits', npc.portrait_path)}
-      {@const name = npc.name || 'Неизвестный'}
-      <li
-        class="npc-strip-item"
-        class:is-unknown={!npc.revealed}
-        class:is-ambush={npc.ambush}
-        title={npc.ambush ? `${name} · в засаде, игроки не видят` : name}
-        data-testid="npc-strip-item"
-        data-npc-id={npc.id}
-        data-revealed={npc.revealed}
-        data-ambush={npc.ambush ?? false}
-      >
-        {#if url}<img src={url} alt="" />{:else}<Icon name="person" />{/if}
-        <span class="npc-strip-name" data-testid="npc-strip-name">{name}</span>
-        {#if npc.ambush}<span class="npc-strip-mask"><Icon name="mask" /></span>{/if}
-        {#if isMaster}
-          <button
-            type="button"
-            class="npc-strip-eye"
-            aria-pressed={npc.revealed}
-            aria-label="Игроки знают: {name}"
-            title={npc.revealed
-              ? 'Игроки видят имя и досье. Скрыть'
-              : 'Игроки видят «Неизвестный». Открыть имя и досье'}
-            data-testid="npc-strip-reveal"
-            onclick={() => onreveal(npc.id, !npc.revealed)}
-          >
-            <Icon name={npc.revealed ? 'eye' : 'eye-off'} />
-          </button>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  <HorizontalScroller>
+    <ul class="npc-strip-list">
+      {#each npcs as npc (npc.id)}
+        {@const url = assets.url('portraits', npc.portrait_path)}
+        {@const name = npc.name || 'Неизвестный'}
+        <li
+          class="npc-strip-item"
+          class:is-unknown={!npc.revealed}
+          class:is-ambush={npc.ambush}
+          title={npc.ambush ? `${name} · в засаде, игроки не видят` : name}
+          data-testid="npc-strip-item"
+          data-npc-id={npc.id}
+          data-revealed={npc.revealed}
+          data-ambush={npc.ambush ?? false}
+        >
+          {#if url}<img src={url} alt="" />{:else}<Icon name="person" />{/if}
+          <span class="npc-strip-name" data-testid="npc-strip-name">{name}</span>
+          {#if npc.ambush}<span class="npc-strip-mask"><Icon name="mask" /></span>{/if}
+          {#if isMaster}
+            <button
+              type="button"
+              class="npc-strip-eye"
+              aria-pressed={npc.revealed}
+              aria-label="Игроки знают: {name}"
+              title={npc.revealed
+                ? 'Игроки видят имя и досье. Скрыть'
+                : 'Этот NPC ещё не появлялся в игре, поэтому игроки видят «Неизвестный». Открыть имя и досье'}
+              data-testid="npc-strip-reveal"
+              onclick={() => onreveal(npc.id, !npc.revealed)}
+            >
+              <Icon name={npc.revealed ? 'eye' : 'eye-off'} />
+            </button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </HorizontalScroller>
 </div>
 
 <style>
@@ -69,12 +72,9 @@
     height: 106px;
     display: flex;
     gap: 8px;
-    overflow-x: auto;
     margin: 0;
     padding: 0 0 6px;
     list-style: none;
-    scrollbar-color: var(--cyan) var(--surface-disabled);
-    scrollbar-width: thin;
   }
 
   .npc-strip-item {

@@ -51,7 +51,7 @@
           : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
-    if (phase === 'ok') return { tone: 'info' as const, icon: 'check' as const, text: 'Доступ открыт. Загружаем стол…' }
+    if (phase === 'ok') return { tone: 'info' as const, text: 'Загружаем стол…' }
     if (masterBlocked)
       return {
         tone: 'info' as const,

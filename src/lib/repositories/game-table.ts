@@ -236,8 +236,9 @@ export async function completeTableScene(client: Client): Promise<void> {
 }
 
 // The trigger on scenes copies the map and the scene line into table_state for everyone
+// A map is chosen on the table to be seen: hiding belonged to the previous one
 export async function selectSceneMap(client: Client, sceneId: string, mapId: string): Promise<void> {
-  await run(client.from('scenes').update({ selected_map_id: mapId }).eq('id', sceneId))
+  await run(client.from('scenes').update({ selected_map_id: mapId, map_hidden: false }).eq('id', sceneId))
 }
 
 export async function saveSceneLine(client: Client, sceneId: string, text: string): Promise<void> {
