@@ -8,7 +8,7 @@
     // The question shown after the first press
     question?: string
     tone?: 'default' | 'danger'
-    // What the action is about, for a screen reader: «из книжки: Дино»
+    // What the action is about, for a screen reader: «из книжки: Имя NPC»
     about?: string
     label: string
     onconfirm: () => void

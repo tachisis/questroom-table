@@ -89,4 +89,12 @@
     scrollbar-color: var(--line) transparent;
     scrollbar-width: thin;
   }
+
+  /* Safari zooms the page in on a field with smaller text */
+  @media (pointer: coarse) {
+    .text-area,
+    .text-area[data-size='message'] {
+      font-size: 16px;
+    }
+  }
 </style>

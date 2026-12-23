@@ -1,6 +1,7 @@
 /* Shared by the phone screens: lists and texts. Proportions come from questroom-game and the phone mockups. */
 .phone-dialog,
-.phone-notification {
+.phone-notification,
+.compact-phone {
   box-sizing: border-box;
 
   * {

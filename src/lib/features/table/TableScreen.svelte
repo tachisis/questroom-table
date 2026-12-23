@@ -8,20 +8,33 @@
   import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
+  import { initTableMap, syncTableMap, tableMap } from '../../stores/table-map.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { isLocationHiddenInMaterials } from '../../repositories/locations.ts'
+  import { supabase } from '../../supabase/client.ts'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
+  import RulesDialog from '../materials/RulesDialog.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
+  import TableMap from './TableMap.svelte'
   import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
+  import TableNpcStrip from './TableNpcStrip.svelte'
+  import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
+  import TableOwnDie from './TableOwnDie.svelte'
+  import { prefersReducedMotion } from './dice.ts'
+  import { formatRollLabel } from './format.ts'
+  import { tableMapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
+  import { ownRoll } from './own-roll.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
   // Same limits as in the scene editor (docs/decisions.md, 2026-12-15)
@@ -30,15 +43,20 @@
 
   const profileId = $derived(auth.profileId)
   const isMaster = $derived(profileId === 'master')
+  // A player's small window shows the smartphone view: the dice fall there
+  const onScreen = $derived(isMaster || !isWindowTooSmall())
   const assets = new TableAssetUrls()
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
-  let rolling = $state(false)
-  let dieSettled = $state(false)
+  let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
+  let rulesOpen = $state(false)
+  // The location of the scene that has just ended, while the master is asked about it
+  let playedLocation = $state<PlayedLocation | null>(null)
   let uploading = $state(false)
+  let showingPhoto = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
 
   // The init functions read store state on their first reload: untracked, so a store change does not re-run
@@ -51,12 +69,25 @@
     return untrack(() => initGameTable(id))
   })
 
+  $effect(() => {
+    const id = profileId
+    if (!id) return
+    return untrack(() => initTableMap(id))
+  })
+
   // A new scene, a map switch or a scene line change in table_state: re-read the scene
   $effect(() => {
     const sceneId = tableState.activeSceneId
     void tableState.activeMapId
     void profileId
     untrack(() => syncActiveScene(sceneId))
+  })
+
+  $effect(ownRoll.open)
+
+  // The smartphone view does not count what the player has seen here
+  $effect(() => {
+    if (!isMaster && onScreen) gameTable.markStatChangesSeen()
   })
 
   onDestroy(() => {
@@ -72,6 +103,13 @@
   const selectedMap = $derived(
     data?.scene.map_hidden && !isMaster ? undefined : data?.maps.find((map) => map.id === selectedMapId),
   )
+  // After initTableMap, which starts without a map
+  $effect(() => {
+    void profileId
+    const sceneId = data?.scene.id ?? null
+    const mapId = selectedMap?.id ?? null
+    untrack(() => syncTableMap(sceneId, mapId))
+  })
   const selectedMapIndex = $derived(data && selectedMap ? data.maps.indexOf(selectedMap) : -1)
   const mapUrl = $derived(assets.url('location-maps', selectedMap?.storage_path))
   // RLS already hides hidden photos from players; the filter keeps an optimistic hide from flashing
@@ -97,8 +135,40 @@
       endConfirm = false
       return
     }
+    // The scene that has just ended may stay here a little longer than its question comes
+    if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
   })
+
+  // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
+  // or look at another one. A table opened later joins the showing; coming back from another section does not
+  // open the photo again.
+  $effect(() => {
+    const scene = data?.scene
+    if (!scene) return
+    const photoId = scene.shown_photo_id
+    const change = gameTable.notePhotoShowing(photoId, scene.shown_photo_at)
+    if (!change) return
+    if (photoId) openPhotoId = photoId
+    else if (untrack(() => openPhotoId) === change.previousPhotoId) openPhotoId = null
+  })
+
+  // «Смотрите сюда» from the master: the map comes back from under a photo
+  let lastMasterPointId: string | undefined
+  $effect(() => {
+    if (profileId === 'master') return
+    const pointId = tableMap.points.find((point) => point.profileId === 'master')?.id
+    // Once per point: a photo opened while it is still shown stays
+    if (!pointId || pointId === lastMasterPointId) return
+    lastMasterPointId = pointId
+    openPhotoId = null
+  })
+
+  async function showPhotoToEveryone(photoId: string | null) {
+    showingPhoto = true
+    await gameTable.showPhoto(photoId)
+    showingPhoto = false
+  }
 
   function togglePhoto(photoId: string) {
     openPhotoId = openPhotoId === photoId ? null : photoId
@@ -127,23 +197,40 @@
     try {
       // A completed scene no longer accepts the scene line and notes: save what is still being typed first
       if (!(await flushAllDrafts())) return
-      await gameTable.completeScene()
+      const played = data
+      playedLocation = null
+      if (await gameTable.completeScene()) await askToOpenLocation(played)
     } finally {
       ending = false
     }
   }
 
-  // The die layer mounts while rolling; the log gets the value as soon as the die settles
-  function rollDie() {
-    if (rolling) return
-    dieSettled = false
-    rolling = true
+  async function askToOpenLocation(played: typeof data) {
+    const location = played?.location
+    if (!played || !location) return
+    try {
+      if (!(await isLocationHiddenInMaterials(supabase, location.id))) return
+    } catch (error) {
+      // Only a reminder: without it the location is opened in «Материалы»
+      console.error(error)
+      return
+    }
+    // The next scene is already on the table
+    if (sceneActive && data && data.scene.id !== played.scene.id) return
+    const { id: sceneId, selected_map_id: mapId, map_hidden: mapHidden } = played.scene
+    const map = mapHidden ? undefined : played.maps.find((item) => item.id === mapId)
+    playedLocation = {
+      sceneId,
+      id: location.id,
+      title: location.title,
+      map: map && !map.is_open_to_players ? { id: map.id, label: map.label } : null,
+    }
   }
 
-  async function recordDieValue(value: number) {
-    await gameTable.recordRoll(value)
-    dieSettled = true
-  }
+  // Somebody else's roll: its die falls here too, unless motion is reduced
+  const arrivedRoll = $derived(prefersReducedMotion() || !onScreen ? null : gameTable.arrivedRoll)
+  // Until that die lies still, the pane must not give the result away
+  const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
 
   async function addPhoto(file: File) {
     uploading = true
@@ -182,8 +269,8 @@
           <BlockTitle>{isMaster ? 'Сцена не запущена' : 'Ждём мастера'}</BlockTitle>
         {/if}
       </div>
-      {#if isMaster && sceneActive}
-        <div class="table-scene-actions">
+      <div class="table-scene-actions">
+        {#if isMaster && sceneActive}
           <SecondaryButton
             aria-pressed={panelTab !== null}
             data-pressed={panelTab !== null}
@@ -203,8 +290,9 @@
             <Icon name="stop" filled />
             {ending ? 'Завершаем…' : endConfirm ? 'Точно завершить?' : 'Завершить сцену'}
           </SecondaryButton>
-        </div>
-      {/if}
+        {/if}
+        <IconButton icon="question" label="Правила" data-testid="rules-button" onclick={() => (rulesOpen = true)} />
+      </div>
     </div>
 
     {#if gameTable.errorMessage}
@@ -214,9 +302,13 @@
     <div class="table-stage">
       {#if !sceneActive}
         {#if profileId}<TableWaitingView {isMaster} {profileId} />{/if}
+        {#if isMaster && playedLocation}
+          <TableOpenLocation location={playedLocation} onclose={() => (playedLocation = null)} />
+        {/if}
       {:else if openPhoto}
         <div
           class="table-view is-photo"
+          class:is-master={isMaster}
           role="dialog"
           aria-label="Фото сцены: {openPhoto.caption}"
           data-testid="photo-viewer"
@@ -230,13 +322,34 @@
             </em>
           </div>
           <div class="table-view-close">
+            {#if isMaster}
+              {@const shown = data?.scene.shown_photo_id === openPhoto.id}
+              <SecondaryButton
+                aria-pressed={shown}
+                disabled={showingPhoto}
+                data-testid="photo-show-everyone"
+                data-shown={shown}
+                onclick={() => void showPhotoToEveryone(shown ? null : openPhoto.id)}
+              >
+                <Icon name="screen" />
+                {shown ? 'Убрать у всех' : 'Показать всем'}
+              </SecondaryButton>
+            {/if}
             <IconButton icon="close" label="Закрыть фото" onclick={() => (openPhotoId = null)} />
           </div>
         </div>
       {:else}
         <div class="table-view" data-testid="map-view">
-          {#if mapUrl}
-            <img class="table-view-image" src={mapUrl} alt="Карта: {selectedMap?.label}" />
+          {#if selectedMap && profileId}
+            <TableMap
+              map={selectedMap}
+              url={mapUrl}
+              view={tableMapView}
+              hiddenFromPlayers={data?.scene.map_hidden ?? false}
+              {isMaster}
+              {profileId}
+              {assets}
+            />
           {:else if data && !selectedMap}
             <p class="table-view-empty">Карта для этой сцены не выбрана</p>
           {/if}
@@ -248,21 +361,44 @@
         </div>
       {/if}
 
-      {#if rolling}
-        <TableDie {rollerName} onsettle={recordDieValue} ondone={() => (rolling = false)} />
+      {#if ownRoll.current && onScreen}
+        <TableOwnDie {rollerName} />
+      {:else if arrivedRoll}
+        {#key arrivedRoll.id}
+          <TableDie
+            rollerName={profiles.nameOf(arrivedRoll.profile_id)}
+            label={formatRollLabel(arrivedRoll)}
+            knownValue={arrivedRoll.value}
+            onsettle={() => {
+              settledRollId = arrivedRoll.id
+            }}
+            ondone={gameTable.dismissArrivedRoll}
+          />
+        {/key}
       {/if}
     </div>
 
     {#if sceneActive && data}
-      <TablePhotoStrip
-        {photos}
-        {isMaster}
-        {openPhotoId}
-        {uploading}
-        {assets}
-        onopen={togglePhoto}
-        onaddphoto={(file) => void addPhoto(file)}
-      />
+      <div class="table-strips">
+        {#if gameTable.sceneNpcs.length}
+          <TableNpcStrip
+            npcs={gameTable.sceneNpcs}
+            {isMaster}
+            {assets}
+            onreveal={(npcId, revealed) => void gameTable.setNpcRevealed(npcId, revealed)}
+          />
+        {/if}
+        <TablePhotoStrip
+          {photos}
+          {isMaster}
+          {openPhotoId}
+          shownPhotoId={data.scene.shown_photo_id}
+          {uploading}
+          {assets}
+          onopen={togglePhoto}
+          onaddphoto={(file) => void addPhoto(file)}
+        />
+      </div>
     {/if}
 
     {#if isMaster && sceneActive && data && panelTab}
@@ -277,9 +413,11 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane {profileId} rolling={rolling && !dieSettled} busy={rolling} onroll={rollDie} />
+    <TableRollsPane {profileId} {fallingRollId} />
   {/if}
 </section>
+
+{#if rulesOpen}<RulesDialog {isMaster} onclose={() => (rulesOpen = false)} />{/if}
 
 <style>
   .table-screen {
@@ -347,6 +485,12 @@
     transform: translateX(-50%);
   }
 
+  .table-strips {
+    flex: none;
+    display: flex;
+    gap: 16px;
+  }
+
   .table-stage {
     position: relative;
     min-height: 0;
@@ -404,6 +548,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     white-space: nowrap;
+    pointer-events: none;
 
     b {
       width: 6px;
@@ -433,9 +578,18 @@
     }
   }
 
+  /* room for «Показать всем» */
+  .table-view.is-photo.is-master {
+    .table-view-tag {
+      max-width: calc(100% - 240px);
+    }
+  }
+
   .table-view-close {
     position: absolute;
     top: 12px;
     right: 12px;
+    display: flex;
+    gap: 8px;
   }
 </style>

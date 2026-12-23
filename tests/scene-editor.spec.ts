@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 
 interface MockState {
   locations: { id: string; title: string; created_at: string }[]
+  materials: { location_id: string; is_in_materials: boolean; is_open_to_players: boolean }[]
   maps: {
     id: string
     location_id: string
@@ -48,6 +49,7 @@ interface MockState {
     created_at: string
   }[]
   sceneNpcs: { scene_id: string; npc_id: string }[]
+  ambushes: { scene_id: string; npc_id: string }[]
   snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
   photoPatches: number
   photoPatchDelayMs: number
@@ -65,9 +67,10 @@ function createMockState(): MockState {
   const now = '2026-12-17T12:00:00.000Z'
   return {
     locations: [
-      { id: 'loc-1', title: 'Старый парк', created_at: now },
+      { id: 'loc-1', title: 'Локация 1', created_at: now },
       { id: 'loc-2', title: 'Заброшенный причал', created_at: now },
     ],
+    materials: [],
     maps: [
       {
         id: 'map-2',
@@ -100,7 +103,7 @@ function createMockState(): MockState {
         location_id: 'loc-1',
         selected_map_id: null,
         map_hidden: false,
-        title: 'Вход в парк',
+        title: 'Сцена 1',
         status: 'ready',
         scene_line_text: 'Ворота скрипят',
         created_at: now,
@@ -123,6 +126,7 @@ function createMockState(): MockState {
     sceneNotes: [{ scene_id: 'scene-1', content: 'Заметка к первой сцене' }],
     photos: [],
     sceneNpcs: [],
+    ambushes: [],
     snapshots: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
@@ -150,8 +154,20 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
     // Let profiles pass through for auth.verifySession()
-    if (path === 'profiles' || path === 'table_state') {
+    if (path === 'profiles') {
       await route.continue()
+      return
+    }
+
+    // Not the real row: a scene that happens to be on the shared table would make the editor load its data twice
+    if (path === 'table_state') {
+      await json({
+        id: 1,
+        active_scene_id: null,
+        active_map_id: null,
+        scene_line_text: '',
+        updated_at: '2026-12-17T12:00:00.000Z',
+      })
       return
     }
 
@@ -163,6 +179,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
 
     if (method === 'GET') {
       if (path === 'locations') return json(state.locations)
+      if (path === 'location_materials') return json(state.materials)
       if (path === 'location_maps') return json(state.maps)
       if (path === 'npcs') return json(state.npcs)
       if (path === 'npc_notes') return json(state.npcNotes)
@@ -171,6 +188,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'scene_history_snapshots') return json(state.snapshots)
       if (path === 'scene_photos') return json(state.photos)
       if (path === 'scene_npcs') return json(state.sceneNpcs)
+      if (path === 'scene_npc_ambush') return json(state.ambushes)
     }
 
     if (path === 'scenes' && method === 'POST') {
@@ -270,6 +288,19 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json(body, 201)
     }
 
+    if (path === 'rpc/set_npc_ambush' && method === 'POST') {
+      const body = request.postDataJSON() as { p_scene_id: string; p_npc_id: string; p_ambush: boolean }
+      const isOther = (row: { scene_id: string; npc_id: string }) =>
+        row.scene_id !== body.p_scene_id || row.npc_id !== body.p_npc_id
+      const pair = { scene_id: body.p_scene_id, npc_id: body.p_npc_id }
+      state.ambushes = state.ambushes.filter(isOther)
+      if (body.p_ambush) {
+        state.ambushes.push(pair)
+        state.sceneNpcs = [...state.sceneNpcs.filter(isOther), pair]
+      }
+      return route.fulfill({ status: 204 })
+    }
+
     if (path === 'scene_npcs' && method === 'DELETE') {
       const sceneId = url.searchParams.get('scene_id')?.replace('eq.', '')
       const npcId = url.searchParams.get('npc_id')?.replace('eq.', '')
@@ -311,6 +342,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG_BASE64, 'base64') })
     }
     if (method === 'POST') {
+      if (request.url().includes('/object/list/')) return route.fulfill({ json: [] })
       const objectPath = new URL(request.url()).pathname.replace(/^.*\/storage\/v1\/object\/[^/]+\//, '')
       state.uploadedPaths.push(objectPath)
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: objectPath }) })
@@ -377,10 +409,10 @@ test('NPC сохраняется с одной кличкой, а без ФИО 
   await asMaster.getByTestId('scene-editor-title-input').fill('   ')
   await expect(asMaster.getByTestId('scene-editor-save-button')).toBeDisabled()
 
-  await asMaster.getByTestId('scene-editor-alias-input').fill('Шрам')
+  await asMaster.getByTestId('scene-editor-alias-input').fill('Кличка')
   await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
-  expect(state.npcs.find((npc) => npc.alias === 'Шрам')).toMatchObject({ name: '' })
+  expect(state.npcs.find((npc) => npc.alias === 'Кличка')).toMatchObject({ name: '' })
 })
 
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {
@@ -403,6 +435,32 @@ test('повторное сохранение после ошибки запис
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeHidden()
   await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
   expect(state.sceneInserts).toBe(1)
+})
+
+test('ошибка сохранения не пропадает, когда на столе сменилась сцена и список перечитался', async ({ asMaster }) => {
+  const state = createMockState()
+  state.failNextSceneNotes = true
+  await setupSceneEditorMocks(asMaster, state)
+  let sendTableState = () => {}
+  const errorShown = new Promise<void>((resolve) => (sendTableState = resolve))
+  await asMaster.route('**/rest/v1/table_state**', async (route) => {
+    await errorShown
+    const row = { id: 1, active_scene_id: 'scene-1', active_map_id: null, scene_line_text: '' }
+    await route.fulfill({ json: { ...row, updated_at: new Date().toISOString() } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сцена 3')
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
+
+  const reread = asMaster.waitForResponse('**/rest/v1/scenes?**')
+  sendTableState()
+  await reread
+  await asMaster.waitForLoadState('networkidle')
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 })
 
 test('ошибка reloadData после сохранения не скрывается и не пишет «Все изменения сохранены»', async ({ asMaster }) => {
@@ -682,6 +740,32 @@ test('«Назад» на запись из прошлой загрузки ст
   expect(beforeUnloadDialogs).toBe(0)
 })
 
+test('правка, набранная во время копирования, остаётся в исходной сцене, а уход дожидается копии', async ({
+  asMaster,
+}) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let sendCopy = () => {}
+  const released = new Promise<void>((resolve) => (sendCopy = resolve))
+  await asMaster.route('**/rest/v1/rpc/copy_scene', async (route) => {
+    await released
+    const source = state.scenes.find((scene) => scene.id === 'scene-1')!
+    state.scenes.push({ ...source, id: 'scene-copy', title: 'Сцена 1 (копия)' })
+    await route.fulfill({ json: { scene_id: 'scene-copy', missing_map: null, missing_npcs: [] } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-copy-button').click()
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Набрано во время копирования')
+  await asMaster.getByTestId('header-characters-link').click()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toBeVisible()
+  sendCopy()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveCount(0)
+  await expect(asMaster.getByTestId('character-catalog')).toBeVisible()
+  expect(state.sceneNotes.find((note) => note.scene_id === 'scene-1')?.content).toBe('Набрано во время копирования')
+})
+
 test('подпись фото и «Скрыть от игроков» сразу после неё сохраняются обе, без лишних запросов', async ({
   asMaster,
 }) => {
@@ -820,4 +904,27 @@ test('пока данные грузятся или не загрузились,
   await answer(true)
   await expect(list).toHaveAttribute('data-state', 'ready')
   await expect(asMaster.getByTestId('scene-editor-create-button')).toBeEnabled()
+})
+
+test('NPC ставят в сцену сразу в засаду и выводят из неё', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+
+  await asMaster.getByTestId('scene-editor-npc-menu-button').click()
+  await asMaster.getByTestId('scene-editor-npc-ambush').click()
+  await asMaster.locator('[data-testid="scene-editor-npc-option"][data-npc-id="npc-1"]').click()
+  const pair = { scene_id: 'scene-1', npc_id: 'npc-1' }
+  await expect.poll(() => state.ambushes).toEqual([pair])
+  expect(state.sceneNpcs).toEqual([pair])
+
+  const toggle = asMaster
+    .locator('[data-testid="scene-editor-npc-pill"][data-npc-id="npc-1"]')
+    .getByTestId('scene-editor-npc-ambush-toggle')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => state.ambushes).toEqual([])
+  expect(state.sceneNpcs).toEqual([pair])
 })

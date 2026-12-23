@@ -1,0 +1,282 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Locator, Page } from '@playwright/test'
+import { clientFor, test, expect } from './fixtures.ts'
+import type { Database } from '../src/lib/supabase/database.types.ts'
+import { PLAYER_ID } from './test-profiles.ts'
+
+// The map of an active scene (docs/map.md): zoom is private, tokens and «look here» are shared.
+
+type Client = SupabaseClient<Database>
+
+test.describe.configure({ timeout: 90_000 })
+
+let cleanup: (() => PromiseLike<{ error: unknown }>)[] = []
+
+// Every step runs even if an earlier one fails: a scene left active breaks the next runs
+test.afterEach(async () => {
+  const errors: unknown[] = []
+  for (const step of cleanup.reverse()) {
+    const { error } = await step()
+    if (error) errors.push(error)
+  }
+  cleanup = []
+  if (errors.length) throw new AggregateError(errors, 'e2e cleanup failed, remove e2e-* rows by hand')
+})
+
+async function must<T>(query: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
+  const { data, error } = await query
+  if (error) throw error
+  if (data === null || data === undefined) throw new Error('Supabase returned no data')
+  return data
+}
+
+async function run(query: PromiseLike<{ error: unknown }>) {
+  const { error } = await query
+  if (error) throw error
+}
+
+// A grid instead of a real map, drawn by the browser
+async function drawMap(page: Page) {
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 800
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'darkslategray'
+    context.fillRect(0, 0, 1200, 800)
+    context.fillStyle = 'slategray'
+    for (let x = 0; x < 12; x += 1) for (let y = x % 2; y < 8; y += 2) context.fillRect(x * 100, y * 100, 100, 100)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.6))
+    return [...new Uint8Array(await blob!.arrayBuffer())]
+  })
+  return new Blob([new Uint8Array(bytes)], { type: 'image/webp' })
+}
+
+async function startScene(asMaster: Page, asPlayer: Page, { ambush = false } = {}) {
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const player = await clientFor(asPlayer)
+  const prefix = `e2e-${Date.now()}-`
+
+  const location = await must(
+    master
+      .from('locations')
+      .insert({ title: `${prefix}location` })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(() => master.from('locations').delete().eq('id', location.id))
+  const image = await drawMap(asMaster)
+  const maps: string[] = []
+  for (const label of ['Карта 1', 'Карта 2']) {
+    const id = crypto.randomUUID()
+    const path = `locations/${location.id}/${id}.webp`
+    await run(master.storage.from('location-maps').upload(path, image, { contentType: 'image/webp' }))
+    await run(master.from('location_maps').insert({ id, location_id: location.id, label, storage_path: path }))
+    cleanup.push(async () => {
+      const removed = await master.from('location_maps').delete().eq('id', id)
+      await master.storage.from('location-maps').remove([path])
+      return removed
+    })
+    maps.push(id)
+  }
+  const npc = await must(
+    master
+      .from('npcs')
+      .insert({ name: `${prefix}npc`, occupation: 'e2e' })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(() => master.from('npcs').delete().eq('id', npc.id))
+  const scene = await must(
+    master
+      .from('scenes')
+      .insert({ location_id: location.id, selected_map_id: maps[0], title: `${prefix}scene` })
+      .select('id')
+      .single(),
+  )
+  cleanup.push(async () => {
+    const { data } = await master.from('scenes').select('status').eq('id', scene.id).maybeSingle()
+    if (data?.status === 'active') await master.rpc('complete_active_scene')
+    return master.rpc('delete_scene', { p_scene_id: scene.id })
+  })
+  if (ambush) await run(master.rpc('set_npc_ambush', { p_scene_id: scene.id, p_npc_id: npc.id, p_ambush: true }))
+  else await run(master.from('scene_npcs').insert({ scene_id: scene.id, npc_id: npc.id }))
+  await run(master.rpc('start_scene', { p_scene_id: scene.id }))
+  for (const page of [asMaster, asPlayer]) await expect(page.getByTestId('map-zoom-value')).toBeVisible()
+  await expect(asPlayer.getByTestId('table-map-image')).toBeVisible()
+  await expect(asMaster.getByTestId('table-map-image')).toBeVisible()
+  return { master, player, sceneId: scene.id, npcId: npc.id, maps }
+}
+
+const token = (page: Page, owner: string) => page.locator(`[data-testid="map-token"][data-owner="${owner}"]`)
+const trayToken = (page: Page, owner: string) => page.locator(`[data-testid="map-tray-token"][data-owner="${owner}"]`)
+
+async function center(locator: Locator) {
+  const box = (await locator.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+async function dragBy(page: Page, locator: Locator, dx: number, dy: number) {
+  const { x, y } = await center(locator)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 })
+  await page.mouse.move(x + dx, y + dy, { steps: 4 })
+  await page.mouse.up()
+}
+
+async function placeOf(client: Client, column: 'profile_id' | 'npc_id', id: string) {
+  const { data } = await client.from('map_tokens').select('x, y').eq(column, id).maybeSingle()
+  return data
+}
+
+test('приближение у каждого своё: колесо, кнопки и клавиши', async ({ asMaster, asPlayer }) => {
+  await startScene(asMaster, asPlayer)
+  const map = asPlayer.getByTestId('table-map')
+  await expect(map).toHaveAttribute('data-zoom', '1.00')
+  await expect(asPlayer.getByTestId('map-zoom-out')).toBeDisabled()
+
+  const { x, y } = await center(map)
+  await asPlayer.mouse.move(x, y)
+  await asPlayer.mouse.wheel(0, -400)
+  await expect(map).not.toHaveAttribute('data-zoom', '1.00')
+  const image = asPlayer.getByTestId('table-map-image')
+  const before = (await image.boundingBox())!
+  await asPlayer.mouse.down()
+  await asPlayer.mouse.move(x + 60, y + 30, { steps: 4 })
+  await asPlayer.mouse.up()
+  const after = (await image.boundingBox())!
+  expect(after.x - before.x).toBeCloseTo(60, 0)
+
+  await asPlayer.getByTestId('map-zoom-reset').click()
+  await expect(map).toHaveAttribute('data-zoom', '1.00')
+  await asPlayer.getByTestId('table-map-surface').focus()
+  await asPlayer.keyboard.press('+')
+  await expect(map).toHaveAttribute('data-zoom', '1.40')
+  await expect(asMaster.getByTestId('table-map')).toHaveAttribute('data-zoom', '1.00')
+})
+
+test('игрок ставит и двигает свою фишку, мастер видит её сразу', async ({ asMaster, asPlayer }) => {
+  const { player } = await startScene(asMaster, asPlayer)
+  const owner = `profile:${PLAYER_ID}`
+  await expect(asPlayer.getByTestId('map-tray-token')).toHaveCount(1)
+  await trayToken(asPlayer, owner).click()
+  await expect(token(asPlayer, owner)).toBeVisible()
+  await expect(asPlayer.getByTestId('map-tray')).toHaveCount(0)
+  await expect(token(asMaster, owner)).toBeVisible()
+
+  await dragBy(asPlayer, token(asPlayer, owner), -120, -60)
+  const x = (await token(asPlayer, owner).getAttribute('data-x'))!
+  expect(Number(x)).toBeLessThan(0.45)
+  await expect(token(asMaster, owner)).toHaveAttribute('data-x', x)
+  await expect.poll(async () => (await placeOf(player, 'profile_id', PLAYER_ID))?.x.toFixed(3)).toBe(x)
+
+  await token(asPlayer, owner).getByRole('button').focus()
+  await asPlayer.keyboard.press('ArrowRight')
+  await expect(token(asPlayer, owner)).not.toHaveAttribute('data-x', x)
+
+  // The master takes it off, and it comes back to the player's tray
+  await token(asMaster, owner).click()
+  await asMaster.getByTestId('map-token-remove').click()
+  await expect(token(asPlayer, owner)).toHaveCount(0)
+  await expect(trayToken(asPlayer, owner)).toBeVisible()
+})
+
+test('чужую фишку игрок не двигает, места у каждой карты свои', async ({ asMaster, asPlayer }) => {
+  const { master, sceneId, npcId, maps } = await startScene(asMaster, asPlayer)
+  const owner = `npc:${npcId}`
+  const surface = (await asMaster.getByTestId('table-map-surface').boundingBox())!
+  const from = await center(trayToken(asMaster, owner))
+  await dragBy(asMaster, trayToken(asMaster, owner), surface.x + surface.width / 2 - from.x, -200)
+  await expect(token(asPlayer, owner)).toBeVisible()
+  const x = (await token(asPlayer, owner).getAttribute('data-x'))!
+
+  await dragBy(asPlayer, token(asPlayer, owner), 100, 0)
+  await expect(token(asPlayer, owner)).toHaveAttribute('data-x', x)
+  expect((await placeOf(master, 'npc_id', npcId))?.x.toFixed(3)).toBe(x)
+
+  await run(master.from('scenes').update({ selected_map_id: maps[1] }).eq('id', sceneId))
+  await expect(token(asPlayer, owner)).toHaveCount(0)
+  await expect(trayToken(asMaster, owner)).toBeVisible()
+  await run(master.from('scenes').update({ selected_map_id: maps[0] }).eq('id', sceneId))
+  await expect(token(asPlayer, owner)).toHaveAttribute('data-x', x)
+})
+
+test('NPC в засаде виден только мастеру, пока он его не выведет', async ({ asMaster, asPlayer }) => {
+  const { player, npcId } = await startScene(asMaster, asPlayer, { ambush: true })
+  const owner = `npc:${npcId}`
+  const strip = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
+  await expect(strip(asMaster)).toHaveAttribute('data-ambush', 'true')
+  await trayToken(asMaster, owner).click()
+  await expect(token(asMaster, owner)).toBeVisible()
+  await expect.poll(() => placeOf(player, 'npc_id', npcId)).toBeNull()
+  await expect(strip(asPlayer)).toHaveCount(0)
+  await expect(token(asPlayer, owner)).toHaveCount(0)
+  expect(JSON.stringify(await must(player.rpc('list_scene_npcs')))).not.toContain(npcId)
+
+  await token(asMaster, owner).click()
+  await asMaster.getByTestId('map-token-ambush').click()
+  await expect(strip(asMaster)).toHaveAttribute('data-ambush', 'false')
+  await expect(token(asPlayer, owner)).toBeVisible()
+  await expect(strip(asPlayer)).toBeVisible()
+
+  // And back, from the panel
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await asMaster.getByTestId('master-panel-npc-ambush-toggle').click()
+  await expect(token(asPlayer, owner)).toHaveCount(0)
+  await expect(strip(asPlayer)).toHaveCount(0)
+  await expect(token(asMaster, owner)).toBeVisible()
+})
+
+test('указатель мастера сдвигает карту игрока, указатель игрока ждёт у края', async ({ asMaster, asPlayer }) => {
+  const { master, sceneId } = await startScene(asMaster, asPlayer)
+  const point = (page: Page, author: string) => page.locator(`[data-testid="map-point"][data-profile-id="${author}"]`)
+  const pointAtLeft = async (page: Page) => {
+    const image = (await page.getByTestId('table-map-image').boundingBox())!
+    await page.getByTestId('map-point-toggle').click()
+    await page.mouse.click(image.x + image.width * 0.1, image.y + image.height * 0.3)
+  }
+
+  // Zoomed into the right edge: the pointed place is outside
+  await asPlayer.getByTestId('table-map-surface').focus()
+  for (let index = 0; index < 4; index += 1) await asPlayer.keyboard.press('+')
+  for (let index = 0; index < 20; index += 1) await asPlayer.keyboard.press('ArrowRight')
+  const image = asPlayer.getByTestId('table-map-image')
+  const before = (await image.boundingBox())!
+
+  await pointAtLeft(asMaster)
+  await expect(point(asMaster, 'master')).toHaveAttribute('data-visible', 'true')
+  await expect(asMaster.getByTestId('table-map')).toHaveAttribute('data-pointing', 'false')
+  await expect(point(asPlayer, 'master')).toHaveAttribute('data-visible', 'true')
+  expect((await image.boundingBox())!.x).toBeGreaterThan(before.x + 100)
+  await expect(point(asPlayer, 'master')).toHaveCount(0)
+
+  // The other way round: the master is zoomed in, and the view stays
+  await asMaster.getByTestId('table-map-surface').focus()
+  for (let index = 0; index < 4; index += 1) await asMaster.keyboard.press('+')
+  for (let index = 0; index < 20; index += 1) await asMaster.keyboard.press('ArrowRight')
+  const masterBefore = (await asMaster.getByTestId('table-map-image').boundingBox())!
+  await asPlayer.getByTestId('map-zoom-reset').click()
+  await pointAtLeft(asPlayer)
+  await expect(point(asMaster, PLAYER_ID)).toHaveAttribute('data-visible', 'false')
+  expect((await asMaster.getByTestId('table-map-image').boundingBox())!.x).toBeCloseTo(masterBefore.x, 0)
+
+  await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))
+  await expect(asMaster.getByTestId('map-point-toggle')).toBeDisabled()
+  await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
+})
+
+test('место, указанное сразу после смены карты, видно и тому, у кого карта открылась позже', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
+  await asPlayer.route(/\/rest\/v1\/(scenes|table_state)\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await run(master.from('scenes').update({ selected_map_id: maps[1] }).eq('id', sceneId))
+  await run(master.rpc('point_at_map', { p_map_id: maps[1], p_point_id: crypto.randomUUID(), p_x: 0.5, p_y: 0.5 }))
+  await expect(asPlayer.locator('[data-testid="map-point"][data-profile-id="master"]')).toBeVisible()
+})

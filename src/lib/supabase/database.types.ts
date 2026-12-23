@@ -14,6 +14,139 @@ export type Database = {
   }
   public: {
     Tables: {
+      location_master_notes: {
+        Row: {
+          content: string
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          content?: string
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_master_notes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      location_materials: {
+        Row: {
+          background_path: string | null
+          description: string
+          is_in_materials: boolean
+          is_open_to_players: boolean
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          background_path?: string | null
+          description?: string
+          is_in_materials?: boolean
+          is_open_to_players?: boolean
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          background_path?: string | null
+          description?: string
+          is_in_materials?: boolean
+          is_open_to_players?: boolean
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_materials_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      materials_refresh: {
+        Row: {
+          id: number
+          revision: string
+        }
+        Insert: {
+          id?: number
+          revision?: string
+        }
+        Update: {
+          id?: number
+          revision?: string
+        }
+        Relationships: []
+      }
+      rule_sections: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      world_articles: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          image_path: string | null
+          is_open_to_players: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          is_open_to_players?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          is_open_to_players?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       character_dossiers: {
         Row: {
           id: string
@@ -259,10 +392,33 @@ export type Database = {
           },
         ]
       }
+      hidden_rolls: {
+        Row: {
+          created_at: string
+          id: string
+          label: string | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label?: string | null
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string | null
+          value?: number
+        }
+        Relationships: []
+      }
       location_maps: {
         Row: {
           created_at: string
           id: string
+          is_open_to_players: boolean
           label: string
           location_id: string
           sort_order: number
@@ -270,6 +426,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          is_open_to_players?: boolean
           created_at?: string
           id?: string
           label: string
@@ -278,6 +435,7 @@ export type Database = {
           storage_path: string
         }
         Update: {
+          is_open_to_players?: boolean
           created_at?: string
           id?: string
           label?: string
@@ -313,6 +471,66 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      map_tokens: {
+        Row: {
+          id: string
+          map_id: string
+          npc_id: string | null
+          profile_id: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          map_id: string
+          npc_id?: string | null
+          profile_id?: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+        Update: {
+          id?: string
+          map_id?: string
+          npc_id?: string | null
+          profile_id?: string | null
+          scene_id?: string
+          x?: number
+          y?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_tokens_map_id_fkey"
+            columns: ["map_id"]
+            isOneToOne: false
+            referencedRelation: "location_maps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_tokens_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "map_tokens_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       npc_notes: {
         Row: {
@@ -351,6 +569,7 @@ export type Database = {
           occupation: string
           physical: number
           portrait_path: string | null
+          revealed: boolean
           sleep: number
           updated_at: string
         }
@@ -364,6 +583,7 @@ export type Database = {
           occupation?: string
           physical?: number
           portrait_path?: string | null
+          revealed?: boolean
           sleep?: number
           updated_at?: string
         }
@@ -376,6 +596,7 @@ export type Database = {
           occupation?: string
           physical?: number
           portrait_path?: string | null
+          revealed?: boolean
           sleep?: number
           updated_at?: string
         }
@@ -545,24 +766,63 @@ export type Database = {
         }
         Relationships: []
       }
+      roll_requests: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          profile_id: string
+          stat: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          profile_id: string
+          stat?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          profile_id?: string
+          stat?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roll_requests_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rolls: {
         Row: {
           created_at: string
           id: string
+          label: string | null
           profile_id: string
+          stat_value: number | null
           value: number
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
+          label?: string | null
           profile_id: string
+          stat_value?: number | null
           value: number
         }
         Update: {
           created_at?: string
           id?: string
+          label?: string | null
           profile_id?: string
+          stat_value?: number | null
           value?: number
         }
         Relationships: [
@@ -624,6 +884,37 @@ export type Database = {
             foreignKeyName: "scene_master_notes_scene_id_fkey"
             columns: ["scene_id"]
             isOneToOne: true
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_npc_ambush: {
+        Row: {
+          npc_id: string
+          scene_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          npc_id: string
+          scene_id: string
+        }
+        Update: {
+          npc_id?: string
+          scene_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_npc_ambush_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_npc_ambush_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
             referencedRelation: "scenes"
             referencedColumns: ["id"]
           },
@@ -704,10 +995,12 @@ export type Database = {
           completed_at: string | null
           created_at: string
           id: string
-          location_id: string
+          location_id: string | null
           map_hidden: boolean
           scene_line_text: string
           selected_map_id: string | null
+          shown_photo_at: string | null
+          shown_photo_id: string | null
           status: string
           title: string
           updated_at: string
@@ -717,10 +1010,12 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
-          location_id: string
+          location_id: string | null
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_photo_at?: string | null
+          shown_photo_id?: string | null
           status?: string
           title: string
           updated_at?: string
@@ -729,10 +1024,12 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
-          location_id?: string
+          location_id?: string | null
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_photo_at?: string | null
+          shown_photo_id?: string | null
           status?: string
           title?: string
           updated_at?: string
@@ -751,6 +1048,49 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "location_maps"
             referencedColumns: ["id", "location_id"]
+          },
+          {
+            foreignKeyName: "scenes_shown_photo_id_fkey"
+            columns: ["shown_photo_id"]
+            isOneToOne: false
+            referencedRelation: "scene_photos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stat_changes: {
+        Row: {
+          created_at: string
+          delta: number
+          id: string
+          profile_id: string
+          reason: string
+          stat: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delta: number
+          id?: string
+          profile_id: string
+          reason?: string
+          stat: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          id?: string
+          profile_id?: string
+          reason?: string
+          stat?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stat_changes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -799,7 +1139,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_see_location_map: { Args: { p_map_id: string }; Returns: boolean }
+      copy_scene: {
+        Args: { p_location_id?: string; p_scene_id: string }
+        Returns: Json
+      }
+      is_location_open: { Args: { p_location_id: string }; Returns: boolean }
+      is_questroom_bucket: { Args: { p_bucket_id: string }; Returns: boolean }
+      move_rule_section: {
+        Args: { p_direction: number; p_section_id: string }
+        Returns: undefined
+      }
+      save_location: {
+        Args: {
+          p_description: string
+          p_id: string | null
+          p_notes: string
+          p_title: string
+        }
+        Returns: string
+      }
+      set_location_map_access: {
+        Args: { p_is_open: boolean; p_map_id: string }
+        Returns: undefined
+      }
+      can_see_scene_npc: {
+        Args: { p_npc_id: string; p_scene_id: string }
+        Returns: boolean
+      }
+      can_read_dossier: {
+        Args: { p_dossier_id: string }
+        Returns: boolean
+      }
       list_character_dossiers: { Args: never; Returns: Json }
+      list_scene_npcs: {
+        Args: never
+        Returns: Json
+      }
       read_character_secrets: { Args: { target: string }; Returns: Json }
       save_character_dossier: { Args: { payload: Json }; Returns: string }
       save_scene_editor_npc: {
@@ -825,7 +1201,12 @@ export type Database = {
             Returns: string
           }
       adjust_player_stat: {
-        Args: { p_delta: number; p_profile_ids: string[]; p_stat: string }
+        Args: {
+          p_delta: number
+          p_profile_ids: string[]
+          p_reason?: string
+          p_stat: string
+        }
         Returns: undefined
       }
       can_delete_questroom_asset: {
@@ -864,7 +1245,55 @@ export type Database = {
         }
         Returns: undefined
       }
+      place_map_token: {
+        Args: {
+          p_map_id: string
+          p_npc_id: string | null
+          p_profile_id: string | null
+          p_x: number
+          p_y: number
+        }
+        Returns: {
+          id: string
+          map_id: string
+          npc_id: string | null
+          profile_id: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+      }
+      point_at_map: {
+        Args: { p_map_id: string; p_point_id: string; p_x: number; p_y: number }
+        Returns: undefined
+      }
+      record_roll: {
+        Args: { p_label?: string; p_request_id?: string; p_stat?: string; p_value: number }
+        Returns: {
+          created_at: string
+          id: string
+          label: string | null
+          profile_id: string
+          stat_value: number | null
+          value: number
+        }
+      }
+      request_rolls: {
+        Args: { p_label: string; p_profile_ids: string[]; p_stat?: string }
+        Returns: undefined
+      }
       restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      reveal_hidden_roll: {
+        Args: { p_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          label: string | null
+          profile_id: string
+          stat_value: number | null
+          value: number
+        }
+      }
       save_phone_contact: {
         Args: { p_contact: string; p_label: string }
         Returns: undefined
@@ -873,12 +1302,29 @@ export type Database = {
         Args: { p_body: string; p_recipients: Json; p_self: string }
         Returns: Json
       }
+      set_npc_ambush: {
+        Args: { p_ambush: boolean; p_npc_id: string; p_scene_id: string }
+        Returns: undefined
+      }
       set_npc_stat: {
         Args: { p_npc_id: string; p_stat: string; p_value: number }
         Returns: undefined
       }
       set_phone_contact: {
         Args: { p_in_book: boolean; p_npc_id: string; p_profile_id: string }
+        Returns: undefined
+      }
+      set_player_stat: {
+        Args: {
+          p_profile_id: string
+          p_reason?: string
+          p_stat: string
+          p_value: number
+        }
+        Returns: undefined
+      }
+      show_scene_photo: {
+        Args: { p_photo_id: string | null }
         Returns: undefined
       }
       start_scene: { Args: { p_scene_id: string }; Returns: string }

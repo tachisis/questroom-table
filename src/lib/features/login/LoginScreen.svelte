@@ -5,7 +5,7 @@
   import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
   import type { Profile, ProfileId } from '../../repositories/profiles.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
-  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
+  import { isWindowTooSmall, MIN_H, MIN_W } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -28,6 +28,8 @@
   let input: HTMLInputElement | undefined = $state()
 
   const locked = $derived(['loading', 'ok', 'server'].includes(phase))
+  // A small screen has only the player's view (docs/smartphone.md)
+  const masterBlocked = $derived(isWindowTooSmall() && selected === 'master')
   const bad = $derived(phase === 'error' || phase === 'server')
   const message = $derived.by(() => {
     if (phase === 'error')
@@ -46,6 +48,12 @@
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
     if (phase === 'ok') return { tone: 'info' as const, icon: 'check' as const, text: 'Доступ открыт. Загружаем стол…' }
+    if (masterBlocked)
+      return {
+        tone: 'info' as const,
+        icon: 'screen' as const,
+        text: `Мастеру нужно окно от ${MIN_W} × ${MIN_H} px: компьютер или большой планшет.`,
+      }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
     return { text: '' }
   })
@@ -80,7 +88,7 @@
 
   async function submitPassword(e: SubmitEvent) {
     e.preventDefault()
-    if (isWindowTooSmall()) return
+    if (masterBlocked) return
     if (phase === 'server') return loadProfiles()
     if (!selected || !password || locked) return
 
@@ -120,7 +128,7 @@
 
   // Success: short pause on «Доступ открыт», glitch flash, then the addressed section.
   $effect(() => {
-    if (phase !== 'ok' || isWindowTooSmall()) return
+    if (phase !== 'ok' || masterBlocked) return
     const flash = setTimeout(() => (leaving = true), 900)
     const enter = setTimeout(completeSignInTransition, 1500)
     return () => {
@@ -177,7 +185,7 @@
       {@render emptyTile('is-master')}
     {/if}
 
-    {#if selected}
+    {#if selected && !masterBlocked}
       <div class="password-field">
         <div class="password-label">
           <label for="pwd">Пароль</label>
@@ -237,9 +245,10 @@
     <PrimaryButton
       size="large"
       type="submit"
+      data-testid="login-submit"
       loading={phase === 'loading'}
       ok={phase === 'ok'}
-      disabled={phase !== 'server' && (!selected || !password || locked)}
+      disabled={phase !== 'server' && (!selected || !password || locked || masterBlocked)}
     >
       {#if phase === 'ok'}
         <Icon name="check" /><span>Доступ открыт</span>
@@ -268,7 +277,8 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    width: 404px;
+    width: 100%;
+    max-width: 404px;
     gap: 12px;
   }
 

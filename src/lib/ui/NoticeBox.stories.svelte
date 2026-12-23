@@ -34,7 +34,7 @@
 <Story name="Закрыто">
   {#snippet template()}
     <div style="width: 520px">
-      <NoticeBox icon="lock">Локация в активной сцене «Парк». Подписи и порядок карт закрыты.</NoticeBox>
+      <NoticeBox icon="lock">Локация в активной сцене «Локация 1». Подписи и порядок карт закрыты.</NoticeBox>
     </div>
   {/snippet}
 </Story>

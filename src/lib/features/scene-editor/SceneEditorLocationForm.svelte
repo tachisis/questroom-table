@@ -3,8 +3,9 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import TextInput from '../../ui/TextInput.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import SceneEditorDropTile from './SceneEditorDropTile.svelte'
+  import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import Icon from '../../ui/Icon.svelte'
   import type { MapItem } from './types.ts'
 
@@ -14,6 +15,7 @@
     usageLine: string
     titleError: boolean
     liveSceneTitle: string
+    isInMaterials: boolean
     maps: MapItem[]
     imageBusy: boolean
     imageError: string
@@ -24,6 +26,7 @@
     onSaveMapLabel: (mapId: string, label: string) => Promise<void>
     onMoveMap: (mapId: string, direction: -1 | 1) => void
     onDeleteMap: (mapId: string) => void
+    onReturnToMaterials: () => void
   }
   let {
     title = $bindable(''),
@@ -31,6 +34,7 @@
     usageLine,
     titleError,
     liveSceneTitle,
+    isInMaterials,
     maps,
     imageBusy,
     imageError,
@@ -41,6 +45,7 @@
     onSaveMapLabel,
     onMoveMap,
     onDeleteMap,
+    onReturnToMaterials,
   }: Props = $props()
 </script>
 
@@ -52,12 +57,27 @@
       error={titleError}
       data-testid="scene-editor-title-input"
       bind:value={title}
-      placeholder="Например, «Парк»"
+      placeholder="Например, «Старая башня»"
       oninput={onFieldInput}
       onblur={onFieldBlur}
     />
   </label>
 </div>
+
+{#if !isInMaterials}
+  <NoticeBox tone="info" data-testid="scene-editor-not-in-materials">
+    Локации нет в «Материалах». Она вернётся туда скрытой от игроков.
+    {#snippet actions()}
+      <SecondaryButton
+        data-testid="scene-editor-return-to-materials"
+        disabled={imageBusy}
+        onclick={onReturnToMaterials}
+      >
+        Вернуть в материалы
+      </SecondaryButton>
+    {/snippet}
+  </NoticeBox>
+{/if}
 
 {#if liveSceneTitle}
   <NoticeBox icon="lock" data-testid="scene-editor-live-lock">
@@ -141,11 +161,11 @@
       </div>
     {/each}
     <div class="scene-editor-location-form-card">
-      <SceneEditorDropTile
+      <ImageDropTile
         label="Загрузить карту"
         hint={isPersisted ? 'JPEG, PNG или WebP. Сожмём до 1700 px и 70 КБ' : 'после сохранения локации'}
         testId="scene-editor-map-upload"
-        wide
+        shape="map"
         multiple
         disabled={!isPersisted}
         busy={imageBusy}

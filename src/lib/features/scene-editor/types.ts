@@ -20,6 +20,8 @@ export interface NavigatorEntry {
   status?: string
   imageUrl?: string | null
   showImage: boolean
+  // For the filter by location: its id, or the title of a deleted one
+  locationKey?: string
 }
 
 export interface LocationOption {
@@ -54,6 +56,8 @@ export interface NpcOption {
   occupation: string
   portraitUrl: string | null
   selected: boolean
+  // In the scene, but players do not see it (docs/map.md)
+  ambush?: boolean
 }
 
 export interface UsageItem {
@@ -85,4 +89,10 @@ export interface SummaryAction {
   kind: 'start' | 'restore'
   disabled: boolean
   note: string
+}
+export interface SummaryCopy {
+  disabled: boolean
+  error: string
+  // A completed scene whose location is deleted: the copy needs another one
+  needsLocation: boolean
 }

@@ -9,13 +9,15 @@
     photos: TablePhoto[]
     isMaster: boolean
     openPhotoId: string | null
+    // The photo the master has put on every screen; marked for the master only
+    shownPhotoId: string | null
     uploading: boolean
     assets: TableAssetUrls
     onopen: (photoId: string) => void
     onaddphoto: (file: File) => void
   }
 
-  let { photos, isMaster, openPhotoId, uploading, assets, onopen, onaddphoto }: Props = $props()
+  let { photos, isMaster, openPhotoId, shownPhotoId, uploading, assets, onopen, onaddphoto }: Props = $props()
   let fileInput = $state<HTMLInputElement>()
 
   function pickFile(event: Event) {
@@ -54,6 +56,11 @@
             <Icon name="eye-off" />
             Скрыто
           </span>
+        {:else if isMaster && photo.id === shownPhotoId}
+          <span class="photo-strip-hidden" data-testid="photo-thumb-shown">
+            <Icon name="screen" />
+            У всех
+          </span>
         {/if}
       </button>
     {:else}
@@ -87,7 +94,8 @@
 
 <style>
   .photo-strip {
-    flex: none;
+    min-width: 0;
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 8px;

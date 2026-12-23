@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables } from '../supabase/database.types.ts'
-import { AppError } from '../supabase/errors.ts'
-import { toSceneEditorError } from './scene-editor.ts'
+import { run, setNpcAmbush, toSceneEditorError, unwrap, type SceneEditorAssetBucket } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 
-export type TableScene = Tables<'scenes'>
+// Only a completed scene may have lost its location, and the table shows ready and active ones
+export type TableScene = Tables<'scenes'> & { location_id: string }
 export type TableLocation = Tables<'locations'>
 export type TableMap = Tables<'location_maps'>
 export type TablePhoto = Tables<'scene_photos'>
@@ -13,22 +13,50 @@ export type TablePhoto = Tables<'scene_photos'>
 export type TableNpc = Tables<'npcs'> & { alias: string }
 export type TableCharacter = Tables<'characters'> & { alias: string }
 export type TableRoll = Tables<'rolls'>
-export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
+export type HiddenRoll = Tables<'hidden_rolls'>
+export type RollRequest = Tables<'roll_requests'>
+export interface StatChange extends Tables<'stat_changes'> {
+  stat: StatKey
+}
+// An NPC on the table as everyone sees it. The name of a hidden one reaches only the master.
+export interface SceneNpc {
+  id: string
+  name: string
+  portrait_path: string | null
+  revealed: boolean
+  // Players do not get NPCs in ambush at all, so this is only for the master
+  ambush?: boolean
+}
+export type TableAssetBucket = SceneEditorAssetBucket
 
-// Column names of the four stats, in display order (Сон, Голод, Физика, Менталка)
+// Column names of the four stats, in display order; their names are in src/game/game.ts
 export const STAT_KEYS = ['sleep', 'hunger', 'physical', 'mental'] as const
 export type StatKey = (typeof STAT_KEYS)[number]
 
 export const ROLL_LOG_LIMIT = 30
+export const ROLL_LABEL_MAX_LENGTH = 40
+
+// What a roll is for. With a stat the database also writes down the roller's value of it.
+export interface RollLabel {
+  text: string
+  stat: StatKey | null
+}
+// A player who comes back to the table still sees what has just changed
+const STAT_CHANGES_LIMIT = 50
+export const STAT_REASON_MAX_LENGTH = 120
 
 export interface ActiveSceneData {
   scene: TableScene
   location: TableLocation | null
-  // Master: every map of the location. Player: RLS leaves only the selected one.
+  // Master: every map of the location. Player: RLS leaves the one on the table and maps opened in «Материалы».
   maps: TableMap[]
   // Master: hidden photos too. Player: RLS leaves visible ones.
   photos: TablePhoto[]
   npcIdsOnTable: string[]
+  // Master only: the ones among them that players do not see
+  ambushNpcIds: string[]
+  // Player only: the master has the full rows of npcs
+  playerNpcs: SceneNpc[]
 }
 
 export interface ReadyScene {
@@ -39,31 +67,31 @@ export interface ReadyScene {
   npcCount: number
 }
 
-async function unwrap<T>(result: PromiseLike<{ data: unknown; error: unknown; status: number }>): Promise<T> {
-  const { data, error, status } = await result
-  if (error) throw toSceneEditorError(error, status)
-  if (data === null) throw new AppError('server', 'Сервер вернул пустой ответ.')
-  return data as T
-}
-
-async function run(result: PromiseLike<{ error: unknown; status: number }>): Promise<void> {
-  const { error, status } = await result
-  if (error) throw toSceneEditorError(error, status)
-}
-
 // null when the scene is gone or no longer readable (for a player: no longer active)
-export async function loadActiveScene(client: Client, sceneId: string): Promise<ActiveSceneData | null> {
-  const { data: scene, error, status } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle()
+export async function loadActiveScene(
+  client: Client,
+  sceneId: string,
+  isMaster: boolean,
+): Promise<ActiveSceneData | null> {
+  const {
+    data: scene,
+    error,
+    status,
+  } = await client.from('scenes').select('*').eq('id', sceneId).maybeSingle<TableScene>()
   if (error) throw toSceneEditorError(error, status)
   if (!scene) return null
 
-  const [locations, maps, photos, sceneNpcs] = await Promise.all([
+  const [locations, maps, photos, sceneNpcs, ambushes, playerNpcs] = await Promise.all([
     unwrap<TableLocation[]>(client.from('locations').select('*').eq('id', scene.location_id)),
     unwrap<TableMap[]>(
       client.from('location_maps').select('*').eq('location_id', scene.location_id).order('sort_order'),
     ),
     unwrap<TablePhoto[]>(client.from('scene_photos').select('*').eq('scene_id', scene.id).order('sort_order')),
     unwrap<{ npc_id: string }[]>(client.from('scene_npcs').select('npc_id').eq('scene_id', scene.id)),
+    isMaster
+      ? unwrap<{ npc_id: string }[]>(client.from('scene_npc_ambush').select('npc_id').eq('scene_id', scene.id))
+      : [],
+    isMaster ? [] : unwrap<SceneNpc[]>(client.rpc('list_scene_npcs')),
   ])
 
   return {
@@ -72,10 +100,12 @@ export async function loadActiveScene(client: Client, sceneId: string): Promise<
     maps,
     photos,
     npcIdsOnTable: sceneNpcs.map((row) => row.npc_id),
+    ambushNpcIds: ambushes.map((row) => row.npc_id),
+    playerNpcs,
   }
 }
 
-// Master: all NPCs (the card selector and the panel). Player: RLS leaves the NPCs of the active scene.
+// Master only: RLS gives players no rows, they get SceneNpc with the scene
 export async function listTableNpcs(client: Client): Promise<TableNpc[]> {
   const npcs = await unwrap<TableNpc[]>(client.from('npcs').select('*, alias'))
   // Same key as the catalog: the full name, or the alias when there is none
@@ -125,8 +155,53 @@ export async function listRecentRolls(client: Client): Promise<TableRoll[]> {
   )
 }
 
-export async function createRoll(client: Client, profileId: string, value: number): Promise<TableRoll> {
-  return unwrap<TableRoll>(client.from('rolls').insert({ profile_id: profileId, value }).select('*').single())
+// Closes the request in the same transaction; its own label wins over the given one
+export async function recordRoll(
+  client: Client,
+  value: number,
+  label: RollLabel | null,
+  requestId: string | null,
+): Promise<TableRoll> {
+  return unwrap<TableRoll>(
+    client.rpc('record_roll', {
+      p_value: value,
+      p_label: label?.text,
+      p_stat: label?.stat ?? undefined,
+      p_request_id: requestId ?? undefined,
+    }),
+  )
+}
+
+// Master: every open request. Player: RLS leaves only their own.
+export async function listRollRequests(client: Client): Promise<RollRequest[]> {
+  return unwrap<RollRequest[]>(client.from('roll_requests').select('*').order('created_at'))
+}
+
+export async function requestRolls(client: Client, profileIds: string[], label: RollLabel) {
+  await run(
+    client.rpc('request_rolls', {
+      p_profile_ids: profileIds,
+      p_label: label.text,
+      p_stat: label.stat ?? undefined,
+    }),
+  )
+}
+
+export async function cancelRollRequests(client: Client, requestIds: string[]) {
+  await run(client.from('roll_requests').delete().in('id', requestIds))
+}
+
+// The master's rolls nobody else knows about
+export async function listHiddenRolls(client: Client): Promise<HiddenRoll[]> {
+  return unwrap<HiddenRoll[]>(client.from('hidden_rolls').select('*').order('created_at', { ascending: false }))
+}
+
+export async function createHiddenRoll(client: Client, value: number, label: RollLabel | null): Promise<HiddenRoll> {
+  return unwrap<HiddenRoll>(client.from('hidden_rolls').insert({ value, label: label?.text }).select('*').single())
+}
+
+export async function revealHiddenRoll(client: Client, id: string): Promise<TableRoll> {
+  return unwrap<TableRoll>(client.rpc('reveal_hidden_roll', { p_id: id }))
 }
 
 // Scenes the master can start from the waiting screen, newest first
@@ -178,6 +253,15 @@ export async function addSceneNpc(client: Client, sceneId: string, npcId: string
   )
 }
 
+export async function setSceneNpcAmbush(
+  client: Client,
+  sceneId: string,
+  npcId: string,
+  ambush: boolean,
+): Promise<void> {
+  await setNpcAmbush(client, sceneId, npcId, ambush)
+}
+
 export async function removeSceneNpc(client: Client, sceneId: string, npcId: string): Promise<void> {
   await run(client.from('scene_npcs').delete().eq('scene_id', sceneId).eq('npc_id', npcId))
 }
@@ -222,24 +306,48 @@ export async function createScenePhoto(
   }
 }
 
-export async function setCharacterStat(client: Client, profileId: string, stat: StatKey, value: number) {
-  const changes: Partial<Record<StatKey, number>> = { [stat]: value }
-  const { data, error, status } = await client
-    .from('characters')
-    .update(changes)
-    .eq('profile_id', profileId)
-    .select('profile_id')
-    .maybeSingle()
-  if (error) throw toSceneEditorError(error, status)
-  if (!data) throw new AppError('not-found', 'Карточка персонажа не найдена или недоступна.')
+// null takes the photo off everyone's screen. Showing also opens a hidden photo to players.
+export async function showScenePhoto(client: Client, photoId: string | null): Promise<void> {
+  await run(client.rpc('show_scene_photo', { p_photo_id: photoId }))
+}
+
+export async function setNpcRevealed(client: Client, npcId: string, revealed: boolean): Promise<void> {
+  await run(client.from('npcs').update({ revealed }).eq('id', npcId))
+}
+
+export async function setCharacterStat(
+  client: Client,
+  profileId: string,
+  stat: StatKey,
+  value: number,
+  reason: string,
+): Promise<void> {
+  await run(client.rpc('set_player_stat', { p_profile_id: profileId, p_stat: stat, p_value: value, p_reason: reason }))
+}
+
+// RLS: a player reads only their own changes. The latest ones, oldest first. No time limit in the query:
+// the clock of the device may be wrong, and a fresh change must arrive anyway.
+export async function listRecentStatChanges(client: Client): Promise<StatChange[]> {
+  const latest = await unwrap<StatChange[]>(
+    client.from('stat_changes').select('*').order('created_at', { ascending: false }).limit(STAT_CHANGES_LIMIT),
+  )
+  return latest.reverse()
 }
 
 export async function setNpcStat(client: Client, npcId: string, stat: StatKey, value: number): Promise<void> {
   await run(client.rpc('set_npc_stat', { p_npc_id: npcId, p_stat: stat, p_value: value }))
 }
 
-export async function adjustPlayerStat(client: Client, profileIds: string[], stat: StatKey, delta: 1 | -1) {
-  await run(client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta }))
+export async function adjustPlayerStat(
+  client: Client,
+  profileIds: string[],
+  stat: StatKey,
+  delta: 1 | -1,
+  reason: string,
+): Promise<void> {
+  await run(
+    client.rpc('adjust_player_stat', { p_profile_ids: profileIds, p_stat: stat, p_delta: delta, p_reason: reason }),
+  )
 }
 
 export async function downloadTableAsset(client: Client, bucket: TableAssetBucket, path: string): Promise<Blob> {

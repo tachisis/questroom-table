@@ -40,8 +40,9 @@
   const chat = $derived(phone.chat)
   const peer = $derived(chat?.peerInfo ?? null)
   const self = $derived(chat?.data?.self ?? chat?.selfInfo ?? null)
-  let namingContact = $state(false)
-  let composerHeight = $state(0)
+  // A name typed before the window changed its size is still there
+  let namingContact = $state(phone.contactNameDraft !== undefined)
+  let feedHeight = $state(0)
   const locked = $derived(chat?.data?.locked ?? (phone.isViewing ? 'view' : null))
   const canDelete = $derived(phone.profileId === 'master' && !phone.isViewing)
   const items = $derived<(PhoneMessage | PendingPhoneMessage)[]>([
@@ -117,13 +118,14 @@
   const loaded = $derived(!!chat?.data)
   $effect(() => {
     if (!loaded) return
-    if (input) input.focus({ preventScroll: true })
+    // On a touch screen the focus would bring the keyboard up over the messages before they are read
+    if (input && !window.matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true })
     else feed?.focus({ preventScroll: true })
   })
 
-  // The field grows with its text and takes the height from the feed
+  // The growing field, the on-screen keyboard and a notice above take the height from the feed
   $effect(() => {
-    void composerHeight
+    void feedHeight
     if (atBottom) scrollToEnd()
   })
 
@@ -145,6 +147,7 @@
 
   function closeContactForm() {
     namingContact = false
+    phone.contactNameDraft = undefined
     void tick().then(() => (input ?? feed)?.focus({ preventScroll: true }))
   }
 
@@ -207,6 +210,8 @@
   {#if canNameContact && namingContact}
     <PhoneContactForm
       savedName={peer.name}
+      draft={phone.contactNameDraft}
+      ondraft={(name) => (phone.contactNameDraft = name)}
       onsave={(name) => phone.saveContact(peer.key, name)}
       onclose={closeContactForm}
     />
@@ -230,6 +235,7 @@
       data-testid="phone-feed"
       data-loaded={!!chat.data}
       bind:this={feed}
+      bind:clientHeight={feedHeight}
       onscroll={watchScroll}
     >
       <span class="phone-feed-gap"></span>
@@ -269,7 +275,7 @@
   {#if locked}
     <p class="phone-chat-lock" data-testid="phone-chat-lock" data-reason={locked}>{lockText}</p>
   {:else}
-    <div class="phone-composer" bind:offsetHeight={composerHeight}>
+    <div class="phone-composer">
       {#if phone.profileId === 'master' && self}
         <p class="phone-owner" data-testid="phone-reply-as">Ответ от: <b>{partyName(self)}</b></p>
       {/if}

@@ -1,28 +1,51 @@
 <script lang="ts">
   // Round tag for a person: NPC on the table (red, selected) or a linked character (cyan).
   // avatar adds a 24 px circle with the portrait or a letter; remove adds a × button on the right.
+  // toggle adds an icon button before it for a state of the person, e.g. an NPC in ambush.
   // Goes inside PillList: the root is <li>.
   import type { Snippet } from 'svelte'
   import type { HTMLLiAttributes } from 'svelte/elements'
-  import Icon from './Icon.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
 
   type Props = {
     tone?: 'default' | 'selected'
     avatar?: { url?: string | null; letter?: string }
+    toggle?: {
+      icon: IconName
+      label: string
+      pressed: boolean
+      onclick: () => void
+      disabled?: boolean
+      testId?: string
+    }
     remove?: { label: string; onclick: () => void; disabled?: boolean; testId?: string }
     children?: Snippet
   } & Omit<HTMLLiAttributes, 'class'>
 
-  let { tone = 'default', avatar, remove, children, ...rest }: Props = $props()
+  let { tone = 'default', avatar, toggle, remove, children, ...rest }: Props = $props()
 </script>
 
-<li class="pill" data-tone={tone} class:has-avatar={!!avatar} class:has-remove={!!remove} {...rest}>
+<li class="pill" data-tone={tone} class:has-avatar={!!avatar} class:has-remove={!!remove || !!toggle} {...rest}>
   {#if avatar}
     <span class="pill-avatar" aria-hidden="true">
       {#if avatar.url}<img src={avatar.url} alt="" />{:else}{avatar.letter ?? ''}{/if}
     </span>
   {/if}
   <span class="pill-name">{@render children?.()}</span>
+  {#if toggle}
+    <button
+      class="pill-remove pill-toggle"
+      type="button"
+      aria-label={toggle.label}
+      aria-pressed={toggle.pressed}
+      title={toggle.label}
+      data-testid={toggle.testId}
+      disabled={toggle.disabled}
+      onclick={toggle.onclick}
+    >
+      <Icon name={toggle.icon} />
+    </button>
+  {/if}
   {#if remove}
     <button
       class="pill-remove"
@@ -120,6 +143,20 @@
     position: absolute;
     inset: -4px;
     content: '';
+  }
+
+  .pill-toggle {
+    color: var(--text-muted);
+
+    :global(.icon) {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .pill-toggle[aria-pressed='true'] {
+    background: var(--red-deep);
+    color: var(--text-strong);
   }
 
   .pill-remove:focus-visible {

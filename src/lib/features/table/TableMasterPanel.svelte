@@ -5,11 +5,18 @@
 <script lang="ts">
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
   import { onDestroy } from 'svelte'
+  import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
-  import { STAT_KEYS, type ActiveSceneData, type StatKey } from '../../repositories/game-table.ts'
+  import {
+    STAT_KEYS,
+    STAT_REASON_MAX_LENGTH,
+    type ActiveSceneData,
+    type StatKey,
+  } from '../../repositories/game-table.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
@@ -17,9 +24,10 @@
   import PillList from '../../ui/PillList.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
-  import { STAT_LABELS } from './TableCharacterPane.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
   import { formatClock } from './format.ts'
   import { NoteDraft } from './note-draft.svelte.ts'
+  import { StatReason } from './stat-reason.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -44,6 +52,8 @@
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
   let npcMenuOpen = $state(false)
+  // Off every time the list opens: a forgotten checkbox would hide the next NPC
+  let addToAmbush = $state(false)
   let npcMenu = $state<HTMLElement>()
 
   function closeNpcMenuOutside(event: PointerEvent) {
@@ -55,6 +65,7 @@
   let excluded = $state<ProfileId[]>([])
   const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
   let lastChange = $state('')
+  const reason = new StatReason()
   const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
 
   function toggleRecipient(id: ProfileId) {
@@ -65,7 +76,7 @@
     const ids = [...recipients]
     if (!ids.length) return
     const who = ids.length === profiles.playerIds.length ? 'всем' : ids.map((id) => profiles.nameOf(id)).join(', ')
-    if (await gameTable.adjustPlayers(ids, stat, delta)) {
+    if (await gameTable.adjustPlayers(ids, stat, delta, reason.use())) {
       lastChange = `✓ ${label} ${delta > 0 ? '+1' : '−1'} · ${who} · ${formatClock(new Date())}`
     }
   }
@@ -83,7 +94,10 @@
     notes.sync(sceneId, server?.sceneId === sceneId ? server.content : '')
   })
 
-  onDestroy(() => void notes.dispose())
+  onDestroy(() => {
+    reason.clear()
+    void notes.dispose()
+  })
 </script>
 
 <svelte:window onpointerdown={closeNpcMenuOutside} />
@@ -152,12 +166,22 @@
         {#if npcsOnTable.length}
           <PillList aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
+              {@const ambush = data.ambushNpcIds.includes(npc.id)}
               <Pill
                 tone="selected"
                 data-npc-id={npc.id}
                 avatar={{
                   url: assets.url('portraits', npc.portrait_path),
                   letter: characterDisplayName(npc).slice(0, 1),
+                }}
+                toggle={{
+                  icon: 'mask',
+                  label: ambush
+                    ? `Вывести из засады: ${characterDisplayName(npc)}`
+                    : `Спрятать в засаду: ${characterDisplayName(npc)}`,
+                  pressed: ambush,
+                  testId: 'master-panel-npc-ambush-toggle',
+                  onclick: () => void gameTable.setNpcOnTable(npc.id, true, !ambush),
                 }}
                 remove={{
                   label: `Убрать со стола: ${characterDisplayName(npc)}`,
@@ -177,7 +201,10 @@
             class:is-open={npcMenuOpen}
             aria-haspopup="listbox"
             aria-expanded={npcMenuOpen}
-            onclick={() => (npcMenuOpen = !npcMenuOpen)}
+            onclick={() => {
+              npcMenuOpen = !npcMenuOpen
+              addToAmbush = false
+            }}
             data-testid="master-panel-npc-menu"
           >
             <Icon name="person" />
@@ -185,6 +212,9 @@
             <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
           </button>
           {#if npcMenuOpen}
+            <CheckboxField bind:checked={addToAmbush} data-testid="master-panel-npc-ambush">
+              Ставить в засаду: игроки не увидят
+            </CheckboxField>
             <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
               {#each gameTable.npcs as npc (npc.id)}
                 {@const onTable = data.npcIdsOnTable.includes(npc.id)}
@@ -197,7 +227,7 @@
                   aria-selected={onTable}
                   data-testid="master-panel-npc-option"
                   data-npc-id={npc.id}
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
+                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable, addToAmbush)}
                 >
                   <i class="master-panel-checkbox" aria-hidden="true">
                     <Icon name="check" />
@@ -283,18 +313,18 @@
       <section class="master-panel-section">
         <FieldLabel as="p"><span>Показатели · <b>всем выбранным</b></span></FieldLabel>
         <div class="master-panel-list">
-          {#each STAT_KEYS as stat, index (stat)}
+          {#each STAT_KEYS as stat (stat)}
             <div class="master-panel-stat">
-              <span>{STAT_LABELS[index]}</span>
+              <span>{GAME.statLabels[stat]}</span>
               <button
                 type="button"
                 class="master-panel-step"
                 disabled={!recipients.length}
-                aria-label="{STAT_LABELS[index]} минус 1 выбранным"
+                aria-label="{GAME.statLabels[stat]} минус 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
                 data-delta="-1"
-                onclick={() => void adjustSelected(stat, STAT_LABELS[index], -1)}
+                onclick={() => void adjustSelected(stat, GAME.statLabels[stat], -1)}
               >
                 −1
               </button>
@@ -302,17 +332,26 @@
                 type="button"
                 class="master-panel-step"
                 disabled={!recipients.length}
-                aria-label="{STAT_LABELS[index]} плюс 1 выбранным"
+                aria-label="{GAME.statLabels[stat]} плюс 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
                 data-delta="1"
-                onclick={() => void adjustSelected(stat, STAT_LABELS[index], 1)}
+                onclick={() => void adjustSelected(stat, GAME.statLabels[stat], 1)}
               >
                 +1
               </button>
             </div>
           {/each}
         </div>
+        <TextInput
+          size="small"
+          maxlength={STAT_REASON_MAX_LENGTH}
+          aria-label="Причина изменения показателя для игроков"
+          placeholder="Причина: игроки её увидят"
+          data-testid="master-panel-stat-reason"
+          value={reason.value}
+          oninput={(event) => reason.input(event.currentTarget.value)}
+        />
         <p class="master-panel-done" class:is-empty={!lastChange} aria-live="polite">
           {lastChange || 'Изменения видны игрокам сразу'}
         </p>

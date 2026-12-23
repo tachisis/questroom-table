@@ -21,6 +21,7 @@
   .dialog-panel {
     position: relative;
     width: 468px;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -9,17 +9,20 @@
   interface Props {
     // Empty: the number is not saved yet
     savedName: string
+    // What was typed before the form left the screen with the window
+    draft?: string
+    ondraft?: (name: string) => void
     // An empty name removes the contact; false: not saved, the form stays open
     onsave: (name: string) => Promise<boolean>
     onclose: () => void
   }
 
-  let { savedName, onsave, onclose }: Props = $props()
+  let { savedName, draft, ondraft, onsave, onclose }: Props = $props()
 
   let form = $state<HTMLFormElement>()
   // The form opens with the saved name; a re-read must not overwrite what is being typed
   // svelte-ignore state_referenced_locally
-  let name = $state(savedName)
+  let name = $state(draft ?? savedName)
   let saving = $state(false)
 
   onMount(() => form?.querySelector('input')?.focus({ preventScroll: true }))
@@ -59,6 +62,7 @@
     maxlength={60}
     autocomplete="off"
     bind:value={name}
+    oninput={(event) => ondraft?.(event.currentTarget.value)}
     data-testid="phone-contact-name"
   />
   <div class="phone-contact-form-actions">

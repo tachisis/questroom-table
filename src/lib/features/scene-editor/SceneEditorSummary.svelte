@@ -5,7 +5,16 @@
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import Icon from '../../ui/Icon.svelte'
-  import type { SaveIndicator, SummaryAction, SummaryPreview, SummaryStatus, SummaryUsage } from './types.ts'
+  import SelectField from '../../ui/SelectField.svelte'
+  import type {
+    LocationOption,
+    SaveIndicator,
+    SummaryAction,
+    SummaryCopy,
+    SummaryPreview,
+    SummaryStatus,
+    SummaryUsage,
+  } from './types.ts'
   import { SCENE_STATUS_LABELS } from './format.ts'
 
   interface Props {
@@ -20,13 +29,20 @@
     showDelete: boolean
     deleteBlockedReason: string
     deleteArmed: boolean
+    // What else the deletion breaks, shown with the question
+    deleteWarning: string
     action: SummaryAction | null
+    copy: SummaryCopy | null
+    copyLocationId: string
+    locations: LocationOption[]
     showTableLink: boolean
     discardLabel: string
     onSave: () => void
     onDelete: () => void
     onStart: () => void
     onRestore: () => void
+    onCopy: () => void
+    onOpenLocations: () => void
     onDiscard: () => void
   }
   let {
@@ -41,13 +57,19 @@
     showDelete,
     deleteBlockedReason,
     deleteArmed,
+    deleteWarning,
     action,
+    copy,
+    copyLocationId = $bindable(),
+    locations,
     showTableLink,
     discardLabel,
     onSave,
     onDelete,
     onStart,
     onRestore,
+    onCopy,
+    onOpenLocations,
     onDiscard,
   }: Props = $props()
 
@@ -165,7 +187,7 @@
       </p>
     {:else if deleteArmed}
       <p class="scene-editor-summary-note is-error" data-testid="scene-editor-delete-note">
-        <Icon name="alert" /><span>Удаление окончательное: восстановить не получится.</span>
+        <Icon name="alert" /><span>Удаление окончательное: восстановить не получится. {deleteWarning}</span>
       </p>
     {/if}
 
@@ -191,6 +213,44 @@
           <Icon name="info" /><span>{action.note}</span>
         </p>
       {/if}
+    {/if}
+    {#if copy}
+      <div class="scene-editor-summary-copy">
+        {#if copy.needsLocation}
+          <p class="scene-editor-summary-note" data-testid="scene-editor-deleted-location">
+            <Icon name="lock" /><span>Локация этой сцены удалена, восстановить её нельзя.</span>
+          </p>
+          {#if locations.length}
+            <SelectField
+              aria-label="Локация копии"
+              data-testid="scene-editor-copy-location"
+              disabled={copy.disabled}
+              bind:value={copyLocationId}
+            >
+              <option value="">Выбери локацию для копии</option>
+              {#each locations as location (location.id)}<option value={location.id}>{location.title}</option>{/each}
+            </SelectField>
+          {:else}
+            <SecondaryButton wide data-testid="scene-editor-copy-open-locations" onclick={onOpenLocations}>
+              Для копии нужна локация: создать
+            </SecondaryButton>
+          {/if}
+        {/if}
+        <SecondaryButton
+          wide
+          data-testid="scene-editor-copy-button"
+          data-no-blur-save="true"
+          disabled={copy.disabled || busy || (copy.needsLocation && !copyLocationId)}
+          onclick={onCopy}
+        >
+          <Icon name="copy" />Создать копию
+        </SecondaryButton>
+        {#if copy.error}
+          <StatusMessage tone="error" icon="alert" role="alert" data-testid="scene-editor-copy-error">
+            {copy.error}
+          </StatusMessage>
+        {/if}
+      </div>
     {/if}
     {#if showTableLink}
       <SecondaryButton href="#/table" wide data-testid="scene-editor-open-table">
@@ -490,6 +550,17 @@
       gap: 8px;
       letter-spacing: 0.12em;
       white-space: nowrap;
+    }
+  }
+
+  .scene-editor-summary-copy {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .scene-editor-summary-note {
+      margin: 0;
     }
   }
 

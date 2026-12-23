@@ -1,0 +1,175 @@
+<script lang="ts">
+  // Card of a location or an article: a picture, or the beginning of the text, with the title at the bottom
+  import type { HTMLButtonAttributes } from 'svelte/elements'
+  import Icon from '../../ui/Icon.svelte'
+
+  type Props = {
+    title: string
+    url?: string | null
+    // Shown when there is no picture
+    excerpt?: string
+    selected?: boolean
+    // The master sees that players do not have it
+    concealed?: boolean
+  } & Omit<HTMLButtonAttributes, 'class' | 'title'>
+
+  let { title, url = null, excerpt = '', selected = false, concealed = false, ...rest }: Props = $props()
+</script>
+
+<button
+  class="materials-card"
+  class:is-selected={selected}
+  class:is-concealed={concealed}
+  type="button"
+  aria-pressed={selected}
+  {...rest}
+>
+  {#if url}
+    <img src={url} alt="" />
+  {:else if excerpt}
+    <span class="materials-card-excerpt"><span>{excerpt}</span></span>
+  {:else}
+    <span class="materials-card-empty"><Icon name="place" /></span>
+  {/if}
+  <span class="materials-card-title">{title}</span>
+  {#if concealed}
+    <span class="materials-card-tag"><Icon name="eye-off" />Скрыта от игроков</span>
+  {/if}
+</button>
+
+<style>
+  .materials-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    transition: box-shadow 0.2s;
+
+    img {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .materials-card::after {
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
+    content: '';
+    transition: box-shadow 0.2s;
+  }
+
+  .materials-card:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+  }
+
+  .materials-card.is-selected {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--red-glow) 40%, transparent);
+  }
+
+  .materials-card.is-selected::after {
+    box-shadow: inset 0 0 0 2px var(--red);
+  }
+
+  .materials-card-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: repeating-linear-gradient(135deg, var(--bg) 0 6px, var(--surface-disabled) 6px 12px);
+    color: var(--text-muted);
+
+    :global(.icon) {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 24px;
+      stroke-width: 1.4;
+    }
+  }
+
+  .materials-card-excerpt {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: 16px 16px 0;
+    background: var(--surface-tile);
+    color: var(--text-2);
+    font: 400 13px/1.45 var(--font-text);
+
+    > span {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 5;
+      line-clamp: 5;
+      white-space: pre-line;
+    }
+  }
+
+  .materials-card.is-concealed {
+    img {
+      opacity: 0.5;
+      filter: grayscale(0.7);
+    }
+
+    .materials-card-excerpt {
+      padding-top: 44px;
+      color: var(--text-muted);
+    }
+  }
+
+  .materials-card-title {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 40px 16px 14px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 70%);
+    color: var(--text-strong);
+    font: 500 18px/1.2 var(--font-display);
+    letter-spacing: 0.06em;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .materials-card-tag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    color: var(--text-2);
+    font: 500 11px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    :global(.icon) {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
+  @media (hover: hover) {
+    .materials-card:hover:not(.is-selected) {
+      box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 25%, transparent);
+    }
+
+    .materials-card:hover:not(.is-selected)::after {
+      box-shadow: inset 0 0 0 1px var(--cyan);
+    }
+  }
+</style>

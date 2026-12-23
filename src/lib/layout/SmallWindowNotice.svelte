@@ -1,20 +1,18 @@
 <script lang="ts">
+  // The master has no reduced view: only the full table (docs/smartphone.md)
   import DialogPanel from '../ui/DialogPanel.svelte'
   import Icon from '../ui/Icon.svelte'
   import { viewport, MIN_W, MIN_H } from '../viewport/viewport.svelte.ts'
-
-  let { message = 'Вход недоступен' }: { message?: string } = $props()
 </script>
 
-<DialogPanel class="small-window-panel" aria-labelledby="stub-title">
+<DialogPanel class="small-window-panel" data-testid="small-window-notice" aria-labelledby="stub-title">
   <span class="small-window-icon"><Icon name="screen" /></span>
   <h2 id="stub-title" class="dialog-title">Нужен экран побольше</h2>
   <p class="dialog-text">
-    Questroom Table работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни
-    окно браузера.
+    Сайт работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни окно браузера.
   </p>
   <p class="small-window-size">Сейчас: {viewport.w} × {viewport.h}</p>
-  <p class="small-window-lock">{message}</p>
+  <p class="small-window-lock">Стол недоступен</p>
 </DialogPanel>
 
 <style>

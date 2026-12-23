@@ -136,6 +136,15 @@
   gap: 8px;
 }
 
+/* Whether players see the NPC, with the button to change it */
+.character-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
 .character-dossier-intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 112px;

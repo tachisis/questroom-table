@@ -1,12 +1,9 @@
-<script lang="ts" module>
-  export const STAT_LABELS = ['Сон', 'Голод', 'Физика', 'Менталка']
-</script>
-
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
-  import { onDestroy } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
+  import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
-  import { STAT_KEYS, type StatKey } from '../../repositories/game-table.ts'
+  import { STAT_KEYS, STAT_REASON_MAX_LENGTH, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
@@ -19,7 +16,10 @@
   import StatDots from '../../ui/StatDots.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
+  import TextInput from '../../ui/TextInput.svelte'
   import { NoteDraft } from './note-draft.svelte.ts'
+  import { formatDelta, summarizeStatChanges } from './stat-changes.ts'
+  import { StatReason } from './stat-reason.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -27,9 +27,11 @@
     isMaster: boolean
     profileId: ProfileId
     assets: TableAssetUrls
+    // The player's small screen: no notes and no phone button, it has its own tabs
+    compact?: boolean
   }
 
-  let { isMaster, profileId, assets }: Props = $props()
+  let { isMaster, profileId, assets, compact = false }: Props = $props()
 
   type Selection = { kind: 'player'; profileId: ProfileId } | { kind: 'npc'; npcId: string }
   // null is the first player: the list may arrive later than the table opens
@@ -61,7 +63,7 @@
   const masterPhoneCount = $derived(phone.unreadCount('master'))
   const canEditStats = $derived(isMaster)
   // Players write their own notes, the master writes NPC notes; player notes are read-only for the master
-  const notesEditable = $derived(shown.kind === 'npc' || !isMaster)
+  const notesEditable = $derived(!compact && (shown.kind === 'npc' || !isMaster))
   const notesKey = $derived(shown.kind === 'npc' ? `npc:${shown.npcId}` : `character:${shown.profileId}`)
   const serverNotes = $derived(
     shown.kind === 'npc' ? gameTable.npcNotes(shown.npcId) : gameTable.characterNotes(shown.profileId),
@@ -87,7 +89,20 @@
     if (selection?.kind === 'npc' && gameTable.npcs.length && !npc) selection = null
   })
 
-  onDestroy(() => void notes.dispose())
+  // The master's words about a stat change, for a player's card only
+  const reason = new StatReason()
+  $effect(() => {
+    void notesKey
+    untrack(() => reason.clear())
+  })
+
+  // The player's own changes; the master's store has none
+  const changes = $derived(summarizeStatChanges(gameTable.statChanges))
+
+  onDestroy(() => {
+    reason.clear()
+    void notes.dispose()
+  })
 
   function selectNpc(event: Event) {
     const npcId = (event.currentTarget as HTMLSelectElement).value
@@ -98,9 +113,13 @@
     return count ? `${name}, непрочитанных: ${count}` : name
   }
 
+  function changeStat(stat: StatKey, value: number) {
+    void gameTable.setStat(statTarget, stat, value, shown.kind === 'player' ? reason.use() : '')
+  }
+
   // Clicking dot k sets k; clicking the last filled dot lowers the value by one, but not below 1
   function clickDot(stat: StatKey, dot: number, value: number) {
-    void gameTable.setStat(statTarget, stat, dot === value ? Math.max(1, dot - 1) : dot)
+    changeStat(stat, dot === value ? Math.max(1, dot - 1) : dot)
   }
 </script>
 
@@ -179,86 +198,130 @@
           </FieldLabel>
           {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
         </div>
-        <span class="character-pane-phone">
-          <IconButton
-            icon="phone"
-            title="Телефон персонажа"
-            label={phoneLabel('Телефон персонажа', phoneCount)}
-            data-testid="character-phone-open"
-            onclick={(event: MouseEvent) =>
-              phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
-          />
-          <CountBadge count={phoneCount} data-testid="character-phone-count" />
-        </span>
+        {#if !compact}
+          <span class="character-pane-phone">
+            <IconButton
+              icon="phone"
+              title="Телефон персонажа"
+              label={phoneLabel('Телефон персонажа', phoneCount)}
+              data-testid="character-phone-open"
+              onclick={(event: MouseEvent) =>
+                phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
+            />
+            <CountBadge count={phoneCount} data-testid="character-phone-count" />
+          </span>
+        {/if}
       </div>
 
       <div class="character-stats" role="list" aria-label="Показатели">
-        {#each STAT_KEYS as stat, index (stat)}
+        {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
-          <div class="character-stat" role="listitem" data-testid="character-stat" data-stat={stat} data-value={value}>
-            <span class="character-stat-name">{STAT_LABELS[index]}</span>
-            {#if canEditStats}
-              <StatDots
-                {value}
-                label={STAT_LABELS[index]}
-                size="small"
-                onselect={(dot) => clickDot(stat, dot, value)}
-              />
-              <div class="character-stat-steps">
-                <button
-                  type="button"
-                  class="character-stat-step"
-                  aria-label="Уменьшить: {STAT_LABELS[index]}"
-                  data-testid="character-stat-step"
-                  data-delta="-1"
-                  disabled={value <= 1}
-                  onclick={() => void gameTable.setStat(statTarget, stat, value - 1)}
-                >
-                  <Icon name="minus" />
-                </button>
-                <button
-                  type="button"
-                  class="character-stat-step"
-                  aria-label="Увеличить: {STAT_LABELS[index]}"
-                  data-testid="character-stat-step"
-                  data-delta="1"
-                  disabled={value >= 10}
-                  onclick={() => void gameTable.setStat(statTarget, stat, value + 1)}
-                >
-                  <Icon name="plus" />
-                </button>
-              </div>
-            {:else}
-              <StatDots {value} label={STAT_LABELS[index]} size="small" />
-            {/if}
-          </div>
+          {@const highlight = gameTable.statHighlight(stat)}
+          {@const change = highlight ? changes.find((item) => item.stat === stat) : undefined}
+          <!-- A new change is a new row: its fade starts over -->
+          {#key highlight}
+            <div
+              class="character-stat"
+              class:is-raised={change && change.delta > 0}
+              class:is-lowered={change && change.delta < 0}
+              role="listitem"
+              data-testid="character-stat"
+              data-stat={stat}
+              data-value={value}
+              data-change={change?.delta}
+            >
+              <span class="character-stat-name">{GAME.statLabels[stat]}</span>
+              {#if canEditStats}
+                <StatDots
+                  {value}
+                  label={GAME.statLabels[stat]}
+                  size="small"
+                  onselect={(dot) => clickDot(stat, dot, value)}
+                />
+                <div class="character-stat-steps">
+                  <button
+                    type="button"
+                    class="character-stat-step"
+                    aria-label="Уменьшить: {GAME.statLabels[stat]}"
+                    data-testid="character-stat-step"
+                    data-delta="-1"
+                    disabled={value <= 1}
+                    onclick={() => changeStat(stat, value - 1)}
+                  >
+                    <Icon name="minus" />
+                  </button>
+                  <button
+                    type="button"
+                    class="character-stat-step"
+                    aria-label="Увеличить: {GAME.statLabels[stat]}"
+                    data-testid="character-stat-step"
+                    data-delta="1"
+                    disabled={value >= 10}
+                    onclick={() => changeStat(stat, value + 1)}
+                  >
+                    <Icon name="plus" />
+                  </button>
+                </div>
+              {:else}
+                <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
+                {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
+              {/if}
+            </div>
+          {/key}
         {/each}
-      </div>
-
-      <div class="character-notes">
-        <BlockTitle>
-          {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
-        </BlockTitle>
-        {#if notesEditable}
-          <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
-          <TextArea
-            id="character-notes-field"
-            size="fill"
-            data-testid="character-notes"
-            data-editable="true"
-            readonly={!notesLoaded}
-            aria-busy={!notesLoaded}
-            placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
-            value={notes.value}
-            oninput={(event) => notes.input(event.currentTarget.value)}
-            onblur={() => void notes.flush()}
-          />
-        {:else}
-          <p class="table-notes-box" data-testid="character-notes" data-editable="false">
-            {serverNotes || 'Игрок пока ничего не записал.'}
-          </p>
+        {#if isMaster && shown.kind === 'player'}
+          <div class="character-stat-reason">
+            <TextInput
+              size="small"
+              maxlength={STAT_REASON_MAX_LENGTH}
+              aria-label="Причина изменения показателя для игрока"
+              placeholder="Причина: игрок её увидит"
+              data-testid="character-stat-reason"
+              value={reason.value}
+              oninput={(event) => reason.input(event.currentTarget.value)}
+            />
+          </div>
+        {:else if !isMaster}
+          <div class="character-stat-changes" aria-live="polite" data-testid="character-stat-changes">
+            {#each changes as change (change.stat)}
+              <p data-testid="character-stat-change" data-stat={change.stat}>
+                <b class:is-lowered={change.delta < 0}>
+                  {GAME.statLabels[change.stat]}
+                  {formatDelta(change.delta)}
+                </b>
+                {#if change.reason}{change.reason}{/if}
+              </p>
+            {/each}
+          </div>
         {/if}
       </div>
+
+      {#if !compact}
+        <div class="character-notes">
+          <BlockTitle>
+            {#if shown.kind === 'npc'}Заметки мастера{:else}Заметки · <b>{playerName}</b>{/if}
+          </BlockTitle>
+          {#if notesEditable}
+            <label class="table-visually-hidden" for="character-notes-field">Заметки</label>
+            <TextArea
+              id="character-notes-field"
+              size="fill"
+              data-testid="character-notes"
+              data-editable="true"
+              readonly={!notesLoaded}
+              aria-busy={!notesLoaded}
+              placeholder={notesLoaded ? undefined : 'Загружаю заметки…'}
+              value={notes.value}
+              oninput={(event) => notes.input(event.currentTarget.value)}
+              onblur={() => void notes.flush()}
+            />
+          {:else}
+            <p class="table-notes-box" data-testid="character-notes" data-editable="false">
+              {serverNotes || 'Игрок пока ничего не записал.'}
+            </p>
+          {/if}
+        </div>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -370,6 +433,67 @@
   .character-stat-name {
     color: var(--text-2);
     font: 400 13px/1.2 var(--font-text);
+  }
+
+  /* One slow fade, no blinking */
+  .character-stat.is-raised {
+    animation: stat-raised 5s ease-out both;
+  }
+
+  .character-stat.is-lowered {
+    animation: stat-lowered 5s ease-out both;
+
+    .character-stat-delta {
+      color: var(--text-strong);
+    }
+  }
+
+  .character-stat-delta {
+    color: var(--cyan-text);
+    font: 600 13px/1 var(--font-mono);
+  }
+
+  .character-stat-reason {
+    padding-top: 8px;
+  }
+
+  .character-stat-changes {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    p {
+      margin: 0;
+      color: var(--text-2);
+      font: 400 13px/1.45 var(--font-text);
+      overflow-wrap: anywhere;
+    }
+
+    p:first-child {
+      margin-top: 8px;
+    }
+
+    b {
+      margin-right: 4px;
+      color: var(--cyan-text);
+      font-weight: 500;
+    }
+
+    b.is-lowered {
+      color: var(--red-text);
+    }
+  }
+
+  @keyframes stat-raised {
+    from {
+      background: color-mix(in srgb, var(--cyan) 35%, transparent);
+    }
+  }
+
+  @keyframes stat-lowered {
+    from {
+      background: color-mix(in srgb, var(--red) 40%, transparent);
+    }
   }
 
   .character-stat-steps {

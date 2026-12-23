@@ -1,5 +1,6 @@
 import { createClient, REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js'
 import { test, expect } from './fixtures.ts'
+import { PLAYER_ID } from './test-profiles.ts'
 
 const PRESENCE_CHANNEL = 'questroom-table-presence'
 
@@ -13,7 +14,10 @@ test('гость без входа не попадает в список «За 
 
   try {
     await asPlayer.goto('./#/table')
-    await expect(asPlayer.locator('[data-profile-id="den"][data-status]')).toHaveAttribute('data-status', 'online')
+    await expect(asPlayer.locator(`[data-profile-id="${PLAYER_ID}"][data-status]`)).toHaveAttribute(
+      'data-status',
+      'online',
+    )
 
     const closed = statusOf(true)
     expect(await closed.status).toBe(REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR)
@@ -27,7 +31,7 @@ test('гость без входа не попадает в список «За 
     await asPlayer.waitForTimeout(4000)
     const present = Object.keys(open.channel.presenceState())
     expect(present).toContain('guest')
-    expect(present).not.toContain('den')
+    expect(present).not.toContain(PLAYER_ID)
   } finally {
     await guest.removeAllChannels()
   }

@@ -31,6 +31,11 @@ export function formatRollTime(value: string, now = new Date()): string {
   return day === 'сегодня' ? formatClock(value) : day
 }
 
+// «Менталка 6» for a stat, only the words otherwise, empty without a label
+export function formatRollLabel({ label, stat_value }: { label: string | null; stat_value: number | null }): string {
+  return [label, stat_value].filter((part) => part !== null && part !== undefined).join(' ')
+}
+
 // Newest first, as the log shows them: one group per calendar day
 export function groupByDay<T extends { created_at: string }>(
   items: T[],
@@ -54,7 +59,7 @@ export function pluralize(count: number, [one, few, many]: [string, string, stri
   return `${count} ${word}`
 }
 
-// «Парк · 3 карты · 5 фото · 2 NPC»
+// «Локация 1 · 3 карты · 5 фото · 2 NPC»
 export function formatSceneMeta(location: string, maps: number, photos: number, npcs: number): string {
   return [location, pluralize(maps, ['карта', 'карты', 'карт']), `${photos} фото`, npcs ? `${npcs} NPC` : 'без NPC']
     .filter(Boolean)
