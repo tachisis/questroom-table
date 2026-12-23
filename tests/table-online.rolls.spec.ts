@@ -33,6 +33,23 @@ async function openTables(...pages: Page[]) {
   for (const page of pages) await expect(page.getByTestId('roll-log')).toHaveAttribute('data-loaded', 'true')
 }
 
+test('куб у остальных падает, пока куб бросавшего ещё в воздухе', async ({ asMaster, asPlayer }) => {
+  test.setTimeout(90_000)
+  await openTables(asMaster, asPlayer)
+  const own = asPlayer.getByTestId('die-layer')
+  const seen = asMaster.getByTestId('die-layer')
+  // The channel of the master must be listening before the roll
+  await expect(async () => {
+    await expect(asPlayer.getByTestId('roll-button')).toBeEnabled({ timeout: 15_000 })
+    await asPlayer.getByTestId('roll-button').click()
+    await expect(seen).toHaveAttribute('data-own', 'false', { timeout: 5000 })
+    expect(await own.getAttribute('data-die-value')).toBeNull()
+  }).toPass({ timeout: 40_000 })
+  await expect(own).toHaveAttribute('data-die-value', /\d/, { timeout: 20_000 })
+  const value = (await own.getAttribute('data-die-value'))!
+  await expect(seen).toHaveAttribute('data-die-value', value, { timeout: 20_000 })
+})
+
 test('подпись броска видят все и она не переходит на следующий бросок', async ({ asMaster, asPlayer }) => {
   test.setTimeout(60_000)
   // The player's own value is chosen at once; the master still sees the die fall

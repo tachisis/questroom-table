@@ -1,4 +1,4 @@
-// A fair d20 without the 3D die: for reduced motion, and when WebGL or the physics fail.
+// The value of a roll. It is chosen before the die falls: everyone sees the fall at the same time.
 export function fairD20(): number {
   const values = new Uint32Array(1)
   // Rejection sampling keeps every face equally likely
@@ -24,3 +24,6 @@ export const ROLL_MARK_LABELS: Record<RollMark, string> = {
 export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
+
+// Three.js and the physics: a separate chunk, bigger than the rest of the site
+export const loadD20Die = () => import('./d20-die.ts')

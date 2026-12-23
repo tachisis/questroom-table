@@ -22,6 +22,7 @@
   import IconButton from '../../ui/IconButton.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
+  import PlayerPicker from '../../ui/PlayerPicker.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
@@ -61,16 +62,10 @@
   }
 
   // Stats tab
-  // Everyone is selected at first, also when the list of players arrives later than the panel opens
   let excluded = $state<ProfileId[]>([])
   const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
   let lastChange = $state('')
   const reason = new StatReason()
-  const everyoneSelected = $derived(recipients.length > 0 && recipients.length === profiles.playerIds.length)
-
-  function toggleRecipient(id: ProfileId) {
-    excluded = excluded.includes(id) ? excluded.filter((item) => item !== id) : [...excluded, id]
-  }
 
   async function adjustSelected(stat: StatKey, label: string, delta: 1 | -1) {
     const ids = [...recipients]
@@ -276,39 +271,7 @@
       </section>
     {:else if tab === 'stats'}
       <section class="master-panel-section">
-        <FieldLabel as="p">
-          <span>
-            Кому ·
-            <b>
-              {everyoneSelected ? `все ${recipients.length}` : `${recipients.length} из ${profiles.playerIds.length}`}
-            </b>
-          </span>
-        </FieldLabel>
-        <div class="master-panel-chips" role="group" aria-label="Кому применить">
-          <TabButton
-            selected={everyoneSelected}
-            aria-pressed={everyoneSelected}
-            data-testid="master-panel-recipient"
-            data-profile-id="all"
-            data-selected={everyoneSelected}
-            onclick={() => (excluded = everyoneSelected ? [...profiles.playerIds] : [])}
-          >
-            Все
-          </TabButton>
-          {#each profiles.playerIds as id (id)}
-            <TabButton
-              selected={recipients.includes(id)}
-              aria-pressed={recipients.includes(id)}
-              data-testid="master-panel-recipient"
-              data-profile-id={id}
-              title={profiles.nameOf(id)}
-              data-selected={recipients.includes(id)}
-              onclick={() => toggleRecipient(id)}
-            >
-              {profiles.nameOf(id)}
-            </TabButton>
-          {/each}
-        </div>
+        <PlayerPicker players={profiles.players} bind:excluded itemTestId="master-panel-recipient" />
       </section>
 
       <section class="master-panel-section">
@@ -756,16 +719,6 @@
   .master-panel-eye:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 2px;
-  }
-
-  .master-panel-chips {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-
-    :global(.tab-button) {
-      border-radius: 0;
-    }
   }
 
   .master-panel-stat {

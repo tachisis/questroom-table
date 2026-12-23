@@ -39,6 +39,14 @@
     <div style="width: 72px; display: grid"><TabButton title="Александра">Александра</TabButton></div>
   {/snippet}
 </Story>
+<Story name="С галочкой">
+  {#snippet template()}
+    <div style="width: 268px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px">
+      <TabButton checkable selected aria-pressed={true}>Игрок 1</TabButton>
+      <TabButton checkable aria-pressed={false}>Игрок 2</TabButton>
+    </div>
+  {/snippet}
+</Story>
 <Story name="Неактивна">
   {#snippet template()}
     <div style="width: 120px; display: grid"><TabButton disabled>Игрок 1</TabButton></div>

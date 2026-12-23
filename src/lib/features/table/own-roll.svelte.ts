@@ -2,14 +2,18 @@
 // (docs/rolls.md). One for the page: the table and the smartphone view (docs/smartphone.md) replace each other when the
 // window changes its size, and the typed label and a die in the air must survive that.
 import { GAME } from '../../../game/game.ts'
-import type { RollLabel, StatKey } from '../../repositories/game-table.ts'
-import { gameTable } from '../../stores/game-table.svelte.ts'
+import type { RollLabel, RollRequest, StatKey } from '../../repositories/game-table.ts'
+import { gameTable, type LogRoll } from '../../stores/game-table.svelte.ts'
+import { fairD20 } from './dice.ts'
 
 // What the die is thrown for; fixed at the moment of the throw
 export interface Throw {
   label: RollLabel | null
   requestId: string | null
   hidden: boolean
+  value: number
+  // What the log already had: anything newer from this participant is the result of the die still in the air
+  knownRollIds: ReadonlySet<string>
 }
 
 export const CUSTOM_LABEL = 'custom'
@@ -44,14 +48,21 @@ class OwnRoll {
   // The value is on its way to the server. The next roll waits for the answer even when the die has left the table:
   // until then the master's request is still open, and a second roll would answer it twice.
   #recording = $state(false)
-  // The die has landed: its value goes to the server once, whatever happens to the view
-  #reported = $state(false)
+  #landed = $state(false)
   #views = 0
 
   // The result is not known yet: the die is in the air or its value is being recorded
   get rolling() {
-    return this.#recording || (this.current !== null && !this.#reported)
+    return this.#recording || this.#inTheAir
   }
+
+  get #inTheAir() {
+    return this.current !== null && !this.#landed
+  }
+
+  // The roll is written down before its die lands: until then the log must not give the result away
+  isFalling = (roll: LogRoll, profileId: string) =>
+    this.#inTheAir && roll.profile_id === profileId && !this.current?.knownRollIds.has(roll.id)
 
   // The button waits: the die is still on the table or its value is being recorded
   get busy() {
@@ -72,32 +83,44 @@ class OwnRoll {
     }
   }
 
-  // The die layer mounts while the die is thrown; the log gets the value as soon as the die settles
-  start = (value: Throw) => {
+  // For the master's request, or else with the label the participant has chosen
+  start = (request: RollRequest | undefined, hidden = false) => {
     if (this.busy) return
     gameTable.startThrow()
-    this.#reported = false
-    this.current = value
+    this.#landed = false
+    this.current = {
+      label: request ? { text: request.label, stat: request.stat as RollLabel['stat'] } : this.labelDraft.label,
+      requestId: request?.id ?? null,
+      hidden,
+      value: fairD20(),
+      knownRollIds: new Set(gameTable.rollLog.map((roll) => roll.id)),
+    }
     this.labelDraft.clear()
+    void this.#record(this.current)
   }
 
-  record = async (value: number) => {
-    const thrown = this.current
-    if (!thrown || this.#reported) return
-    this.#reported = true
+  // At once, not when the die lands: the dice of the others fall at the same time as this one
+  #record = async (thrown: Throw) => {
     this.#recording = true
-    const { label, requestId, hidden } = thrown
+    const { value, label, requestId, hidden } = thrown
     try {
-      if (hidden) await gameTable.recordHiddenRoll(value, label)
-      else await gameTable.recordRoll(value, label, requestId)
+      const saved = hidden
+        ? await gameTable.recordHiddenRoll(value, label)
+        : await gameTable.recordRoll(value, label, requestId)
+      // The table shows the error: a die that does not count must not land
+      if (!saved && this.current === thrown) this.remove()
     } finally {
       this.#recording = false
     }
   }
 
+  land = () => {
+    this.#landed = true
+  }
+
   // The die layer has left the page. A die in the air falls again in the view that comes instead, a landed one is done.
   leaveLayer = () => {
-    if (this.current && this.#reported) this.remove()
+    if (this.current && this.#landed) this.remove()
   }
 
   remove = () => {
