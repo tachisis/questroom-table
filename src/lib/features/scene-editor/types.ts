@@ -7,7 +7,7 @@ export type SceneStatus = 'ready' | 'active' | 'completed'
 export interface EditorTabItem {
   id: EditorTab
   label: string
-  count: number
+  count?: number
   createLabel?: string
 }
 

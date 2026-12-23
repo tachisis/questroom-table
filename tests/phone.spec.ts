@@ -769,3 +769,43 @@ test('The NPC of an unfinished message is deleted: the sender becomes the anonym
   await expect(page.getByTestId('phone-compose-text')).toHaveValue('Парк закрыт')
   expect(mock.sent).toHaveLength(0)
 })
+
+test('The notification folds into an icon by itself, waits under the pointer and the focus and opens again for a new message', async ({
+  asPlayer: page,
+}) => {
+  await page.clock.install()
+  const mock = new PhoneMock()
+  const anon = mock.thread(DEN, ANON)
+  mock.add(anon, 'Раз')
+  await mock.install(page)
+  // The clock moves the time limit of real requests too: a session check still on its way would fail and hide the phone
+  const sessionChecked = Promise.all([
+    page.waitForResponse('**/auth/v1/user'),
+    page.waitForResponse('**/rest/v1/profiles?*'),
+  ])
+  await page.goto('./#/characters')
+  await sessionChecked
+  const notification = page.getByTestId('phone-notification')
+  await expect(notification).toHaveAttribute('data-state', 'open')
+  await notification.hover()
+  await page.clock.runFor(20_000)
+  await expect(notification).toHaveAttribute('data-state', 'open')
+  await page.getByTestId('phone-notification-hide').focus()
+  await page.mouse.move(0, 0)
+  await page.clock.runFor(20_000)
+  await expect(notification).toHaveAttribute('data-state', 'open')
+  await page.getByTestId('phone-notification-hide').blur()
+  await page.clock.runFor(9000)
+  await expect(notification).toHaveAttribute('data-state', 'collapsed')
+  await expect(notification).toHaveAttribute('data-count', '1')
+
+  mock.add(anon, 'Два')
+  mock.signal()
+  await expect(notification).toHaveAttribute('data-count', '2')
+  await expect(notification).toHaveAttribute('data-state', 'open')
+  await page.clock.runFor(9000)
+  await expect(notification).toHaveAttribute('data-state', 'collapsed')
+  await page.getByTestId('phone-notification-open').click()
+  await expect(phone(page)).toHaveAttribute('data-screen', 'chat')
+  await expect.poll(() => anon.unread.size).toBe(0)
+})
