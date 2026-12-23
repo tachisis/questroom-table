@@ -16,6 +16,7 @@
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
+  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
@@ -51,6 +52,8 @@
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
   let npcMenuOpen = $state(false)
+  // Off every time the list opens: a forgotten checkbox would hide the next NPC
+  let addToAmbush = $state(false)
   let npcMenu = $state<HTMLElement>()
 
   function closeNpcMenuOutside(event: PointerEvent) {
@@ -163,12 +166,22 @@
         {#if npcsOnTable.length}
           <PillList aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
+              {@const ambush = data.ambushNpcIds.includes(npc.id)}
               <Pill
                 tone="selected"
                 data-npc-id={npc.id}
                 avatar={{
                   url: assets.url('portraits', npc.portrait_path),
                   letter: characterDisplayName(npc).slice(0, 1),
+                }}
+                toggle={{
+                  icon: 'mask',
+                  label: ambush
+                    ? `Вывести из засады: ${characterDisplayName(npc)}`
+                    : `Спрятать в засаду: ${characterDisplayName(npc)}`,
+                  pressed: ambush,
+                  testId: 'master-panel-npc-ambush-toggle',
+                  onclick: () => void gameTable.setNpcOnTable(npc.id, true, !ambush),
                 }}
                 remove={{
                   label: `Убрать со стола: ${characterDisplayName(npc)}`,
@@ -188,7 +201,10 @@
             class:is-open={npcMenuOpen}
             aria-haspopup="listbox"
             aria-expanded={npcMenuOpen}
-            onclick={() => (npcMenuOpen = !npcMenuOpen)}
+            onclick={() => {
+              npcMenuOpen = !npcMenuOpen
+              addToAmbush = false
+            }}
             data-testid="master-panel-npc-menu"
           >
             <Icon name="person" />
@@ -196,6 +212,9 @@
             <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
           </button>
           {#if npcMenuOpen}
+            <CheckboxField bind:checked={addToAmbush} data-testid="master-panel-npc-ambush">
+              Ставить в засаду: игроки не увидят
+            </CheckboxField>
             <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
               {#each gameTable.npcs as npc (npc.id)}
                 {@const onTable = data.npcIdsOnTable.includes(npc.id)}
@@ -208,7 +227,7 @@
                   aria-selected={onTable}
                   data-testid="master-panel-npc-option"
                   data-npc-id={npc.id}
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
+                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable, addToAmbush)}
                 >
                   <i class="master-panel-checkbox" aria-hidden="true">
                     <Icon name="check" />

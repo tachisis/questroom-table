@@ -36,7 +36,9 @@
 | `npcs` | мастер; игрок — только функциями | мастер | мастер | мастер; NPC готовой или активной сцены удалить нельзя (FK и триггер) | да |
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
 | `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
-| `scene_npcs` | мастер; игрок — связи активной сцены | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
+| `scene_npcs` | мастер; игрок — связи активной сцены, кроме NPC в засаде | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
+| `scene_npc_ambush` | мастер | — (RPC `set_npc_ambush`, мастер) | — | — (RPC, триггер) | нет, намеренно |
+| `map_tokens` | мастер; игрок — выбранную карту активной сцены, если она не скрыта, без NPC в засаде | — (RPC `place_map_token`: игрок — свою фишку) | — (та же RPC) | мастер | да |
 | `rolls` | все | свой профиль: `record_roll` (RPC) или напрямую только `profile_id` и `value` | — | — (старые удаляет триггер) | да |
 | `roll_requests` | мастер; игрок — свой запрос | — (RPC `request_rolls`, мастер) | — | мастер; свой закрывает `record_roll` | да |
 | `hidden_rolls` | мастер | мастер, только `value` и `label` | — | — (RPC `reveal_hidden_roll`, старые удаляет триггер) | нет, намеренно |
@@ -76,17 +78,23 @@
 - Фото всем показывает функция `show_scene_photo`: только мастер, только фото активной сцены. Колонки показа клиенту на запись не выданы.
 - `stat_changes` пишет только триггер на `characters`. Функции `set_player_stat` и `adjust_player_stat` работают с правами вызывающего, поэтому игроку изменить показатель не даёт RLS. Причина может быть личной: её видят только сам игрок и мастер.
 
+## Карта
+
+- Фишку двигает функция `place_map_token`: игрок только свою и только на карте, которая сейчас на столе и не скрыта. Координаты вне картинки база не принимает.
+- NPC в засаде закрыт от игрока в четырёх местах: `map_tokens`, `scene_npcs`, `list_scene_npcs` и портрет в Storage. Это проверяет `supabase/tests/map.sql`.
+
 ## Телефон
 
 Игрок не читает `phone_messages` и `phone_contacts` напрямую: по `npc_id` каталог персонажей выдал бы неизвестного отправителя. Функции (`20261222000100_phone.sql`) отдают игроку только `phone_contacts.id` и четыре цифры номера, а имя и портрет — если NPC в его книжке. Имя, под которым игрок сам сохранил номер (`save_phone_contact`, `20261222000150_phone_saved_contacts.sql`), о настоящем NPC ничего не говорит; настоящее имя рядом с ним получает только мастер. Профиль определяется по сессии; чужой телефон, книжку и отправку от имени NPC или анонима функции разрешают только мастеру (`42501`). Удалить можно только сообщение анонима или NPC и только мастеру. В Realtime идёт `phone_refresh` без текста и ID сообщений. Всё это проверяет `supabase/tests/phone.sql`.
 
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots`, `npcs`, чужих `character_notes` и `stat_changes` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id`, `npc_id`, `profile_id` или `id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.
 - ✅ Кто в сети: канал `questroom-table-presence` приватный. Политики на `realtime.messages` пускают в него только вошедших с профилем и только с Presence, рассылать в нём сообщения нельзя. Ключ присутствия выбирает браузер, сервер его с профилем не сверяет. Остальные каналы публичные: через них идут только `postgres_changes`, которые проверяет RLS таблиц. Поэтому «Allow public access» в настройках Realtime остаётся включённым.
+- ✅ Указатель на карте: канал `questroom-table-map` приватный, участник с профилем может только слушать. Рассылает функция `point_at_map`, автора она берёт из сессии.
 - Если строка после изменения стала невидимой (фото скрыли), событие игроку не придёт; клиент перечитывает список ([decisions.md](decisions.md), 2026-12-15).
 
 ## Копия базы

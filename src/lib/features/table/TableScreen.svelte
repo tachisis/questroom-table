@@ -8,6 +8,7 @@
   import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
+  import { initTableMap, syncTableMap, tableMap } from '../../stores/table-map.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -16,6 +17,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
+  import TableMap from './TableMap.svelte'
   import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
@@ -24,6 +26,7 @@
   import TableDie from './TableDie.svelte'
   import { prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
+  import { MapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -34,6 +37,7 @@
   const profileId = $derived(auth.profileId)
   const isMaster = $derived(profileId === 'master')
   const assets = new TableAssetUrls()
+  const mapView = new MapView()
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
@@ -57,6 +61,12 @@
     return untrack(() => initGameTable(id))
   })
 
+  $effect(() => {
+    const id = profileId
+    if (!id) return
+    return untrack(() => initTableMap(id))
+  })
+
   // A new scene, a map switch or a scene line change in table_state: re-read the scene
   $effect(() => {
     const sceneId = tableState.activeSceneId
@@ -78,6 +88,13 @@
   const selectedMap = $derived(
     data?.scene.map_hidden && !isMaster ? undefined : data?.maps.find((map) => map.id === selectedMapId),
   )
+  // After initTableMap, which starts without a map
+  $effect(() => {
+    void profileId
+    const sceneId = data?.scene.id ?? null
+    const mapId = selectedMap?.id ?? null
+    untrack(() => syncTableMap(sceneId, mapId))
+  })
   const selectedMapIndex = $derived(data && selectedMap ? data.maps.indexOf(selectedMap) : -1)
   const mapUrl = $derived(assets.url('location-maps', selectedMap?.storage_path))
   // RLS already hides hidden photos from players; the filter keeps an optimistic hide from flashing
@@ -119,6 +136,13 @@
     seenShowing = { key, photoId }
     if (photoId) openPhotoId = photoId
     else if (untrack(() => openPhotoId) === previousId) openPhotoId = null
+  })
+
+  // «Смотрите сюда» from the master: the map comes back from under a photo
+  $effect(() => {
+    if (profileId !== 'master' && tableMap.points.some((point) => point.profileId === 'master')) {
+      untrack(() => (openPhotoId = null))
+    }
   })
 
   async function showPhotoToEveryone(photoId: string | null) {
@@ -290,8 +314,16 @@
         </div>
       {:else}
         <div class="table-view" data-testid="map-view">
-          {#if mapUrl}
-            <img class="table-view-image" src={mapUrl} alt="Карта: {selectedMap?.label}" />
+          {#if selectedMap && profileId}
+            <TableMap
+              map={selectedMap}
+              url={mapUrl}
+              view={mapView}
+              hiddenFromPlayers={data?.scene.map_hidden ?? false}
+              {isMaster}
+              {profileId}
+              {assets}
+            />
           {:else if data && !selectedMap}
             <p class="table-view-empty">Карта для этой сцены не выбрана</p>
           {/if}
@@ -500,6 +532,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     white-space: nowrap;
+    pointer-events: none;
 
     b {
       width: 6px;

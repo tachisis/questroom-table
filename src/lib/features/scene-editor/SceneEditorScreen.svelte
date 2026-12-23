@@ -40,6 +40,7 @@
     updateSceneEditorMap,
     updateSceneEditorNpc,
     saveSceneEditorNpc,
+    setNpcAmbush,
     updateSceneEditorPhoto,
     updateSceneEditorScene,
     uploadSceneEditorAsset,
@@ -269,6 +270,10 @@
     new Set((data?.sceneNpcs ?? []).filter((row) => row.scene_id === selectedId).map((row) => row.npc_id)),
   )
 
+  const ambushNpcIds = $derived(
+    new Set((data?.ambushes ?? []).filter((row) => row.scene_id === selectedId).map((row) => row.npc_id)),
+  )
+
   const mapItems = $derived<MapItem[]>(
     currentLocationMaps.map((map, index) => {
       const locationIsActive = activeScene?.location_id === map.location_id
@@ -312,6 +317,7 @@
       occupation: npc.occupation,
       portraitUrl: npc.portrait_path ? (assetPreviewUrls[`portraits:${npc.portrait_path}`] ?? null) : null,
       selected: sceneNpcIds.has(npc.id),
+      ambush: ambushNpcIds.has(npc.id),
     })),
   )
   const portraitPreviewUrl = $derived(
@@ -947,26 +953,34 @@
     })
   }
 
-  async function toggleSceneNpc(npcId: string, selected: boolean) {
+  // With ambush players do not see the NPC; for an NPC already in the scene only that changes
+  async function toggleSceneNpc(npcId: string, selected: boolean, ambush: boolean) {
     const sceneId = selectedId
     if (!data || !sceneId || npcBusy || selectedTab !== 'scenes') return
-    if (sceneNpcIds.has(npcId) === selected) return
-    const before = data.sceneNpcs
+    const wasSelected = sceneNpcIds.has(npcId)
+    const wasAmbush = ambushNpcIds.has(npcId)
+    if (wasSelected === selected && wasAmbush === ambush) return
+    const before = { sceneNpcs: data.sceneNpcs, ambushes: data.ambushes }
+    const pair = { scene_id: sceneId, npc_id: npcId }
+    const without = (rows: typeof before.sceneNpcs) =>
+      rows.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId))
     npcBusy = true
     errorMessage = ''
     data = {
       ...data,
-      sceneNpcs: selected
-        ? [...before, { scene_id: sceneId, npc_id: npcId }]
-        : before.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId)),
+      sceneNpcs: selected ? [...without(before.sceneNpcs), pair] : without(before.sceneNpcs),
+      ambushes: selected && ambush ? [...without(before.ambushes), pair] : without(before.ambushes),
     }
     try {
-      if (selected) await addSceneEditorSceneNpc(supabase, sceneId, npcId)
-      else await removeSceneEditorSceneNpc(supabase, sceneId, npcId)
-      markSaved(selected ? 'NPC добавлен на сцену' : 'NPC убран со сцены')
+      if (!selected) await removeSceneEditorSceneNpc(supabase, sceneId, npcId)
+      // Hiding also puts the NPC into the scene
+      else if (ambush || wasSelected) await setNpcAmbush(supabase, sceneId, npcId, ambush)
+      else await addSceneEditorSceneNpc(supabase, sceneId, npcId)
+      if (wasSelected && selected) markSaved(ambush ? 'NPC в засаде' : 'NPC выведен из засады')
+      else markSaved(selected ? 'NPC добавлен на сцену' : 'NPC убран со сцены')
     } catch (error) {
       console.error(error)
-      if (data) data = { ...data, sceneNpcs: before }
+      if (data) data = { ...data, ...before }
       errorMessage = getErrorMessage(error)
     } finally {
       npcBusy = false

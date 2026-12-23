@@ -268,6 +268,8 @@ export async function mockActiveScene(page: Page) {
     location_maps: [],
     scene_photos: [],
     scene_npcs: [{ npc_id: npc.id }],
+    scene_npc_ambush: [],
+    map_tokens: [],
     npcs: [npc],
     npc_notes: [],
     character_notes: [],

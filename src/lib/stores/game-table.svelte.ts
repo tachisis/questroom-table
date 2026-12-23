@@ -31,6 +31,7 @@ import {
   setCharacterStat,
   setNpcRevealed,
   setNpcStat,
+  setSceneNpcAmbush,
   setScenePhotoHidden,
   showScenePhoto,
   startTableScene,
@@ -106,7 +107,7 @@ let pendingStats = $state<Record<string, number>>({})
 // Writes to one stat go one at a time, so an older click can never land after a newer one
 const statQueues = new Map<string, Promise<void>>()
 // NPCs the master has just put on or taken off the table, by scene and NPC, until the server has the change
-const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: boolean }>()
+const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: boolean; ambush: boolean }>()
 // Adding and removing one NPC go one at a time: a parallel insert can overtake the delete before it and be lost
 const npcQueues = new Map<string, Promise<void>>()
 let errorMessage = $state('')
@@ -142,12 +143,15 @@ function statKey(target: StatTarget, stat: StatKey) {
 // A re-read that comes while a change is still on its way must not show the old set of NPCs
 function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
   const ids = new Set(data.npcIdsOnTable)
-  for (const { sceneId, npcId, onTable } of pendingNpcs.values()) {
+  const ambushes = new Set(data.ambushNpcIds)
+  for (const { sceneId, npcId, onTable, ambush } of pendingNpcs.values()) {
     if (sceneId !== data.scene.id) continue
     if (onTable) ids.add(npcId)
     else ids.delete(npcId)
+    if (ambush) ambushes.add(npcId)
+    else ambushes.delete(npcId)
   }
-  return { ...data, npcIdsOnTable: [...ids] }
+  return { ...data, npcIdsOnTable: [...ids], ambushNpcIds: [...ambushes] }
 }
 
 function applyRolls(value: TableRoll[]) {
@@ -415,11 +419,11 @@ export const gameTable = {
   // The unknown go by id, so that the master and the players see the same order and it gives no name away
   get sceneNpcs(): SceneNpc[] {
     if (!sceneData) return []
-    const { npcIdsOnTable, playerNpcs } = sceneData
+    const { npcIdsOnTable, ambushNpcIds, playerNpcs } = sceneData
     const rows = isMaster
       ? npcs
           .filter((npc) => npcIdsOnTable.includes(npc.id))
-          .map((npc) => ({ ...npc, name: npc.name.trim() || npc.alias.trim() }))
+          .map((npc) => ({ ...npc, name: npc.name.trim() || npc.alias.trim(), ambush: ambushNpcIds.includes(npc.id) }))
       : [...playerNpcs]
     return rows.sort(
       (a, b) =>
@@ -576,13 +580,14 @@ export const gameTable = {
     await write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
   },
 
-  async setNpcOnTable(npcId: string, onTable: boolean) {
+  // With ambush the players do not see the NPC (docs/map.md). For an NPC already on the table it changes only that.
+  async setNpcOnTable(npcId: string, onTable: boolean, ambush = false) {
     const data = sceneData
     if (!data) return
     const sceneId = data.scene.id
     const key = `${sceneId}:${npcId}`
     // Compared by identity: a later click with the same value is still a different change
-    const change = { sceneId, npcId, onTable }
+    const change = { sceneId, npcId, onTable, ambush: onTable && ambush }
     pendingNpcs.set(key, change)
     sceneData = withPendingNpcs(data)
     const queued = (npcQueues.get(key) ?? Promise.resolve()).then(async () => {
@@ -590,7 +595,12 @@ export const gameTable = {
       if (pendingNpcs.get(key) !== change) return
       await write(async () => {
         try {
-          await (onTable ? addSceneNpc(supabase, sceneId, npcId) : removeSceneNpc(supabase, sceneId, npcId))
+          if (!onTable) await removeSceneNpc(supabase, sceneId, npcId)
+          else {
+            // Hiding also adds the NPC, in one transaction: players never see it in between
+            await setSceneNpcAmbush(supabase, sceneId, npcId, ambush)
+            if (!ambush) await addSceneNpc(supabase, sceneId, npcId)
+          }
         } finally {
           // Before the re-read, so that it shows the server's version; a newer click keeps its own value
           if (pendingNpcs.get(key) === change) pendingNpcs.delete(key)

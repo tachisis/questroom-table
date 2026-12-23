@@ -336,6 +336,66 @@ export type Database = {
         }
         Relationships: []
       }
+      map_tokens: {
+        Row: {
+          id: string
+          map_id: string
+          npc_id: string | null
+          profile_id: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          map_id: string
+          npc_id?: string | null
+          profile_id?: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+        Update: {
+          id?: string
+          map_id?: string
+          npc_id?: string | null
+          profile_id?: string | null
+          scene_id?: string
+          x?: number
+          y?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_tokens_map_id_fkey"
+            columns: ["map_id"]
+            isOneToOne: false
+            referencedRelation: "location_maps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_tokens_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "map_tokens_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       npc_notes: {
         Row: {
           content: string
@@ -693,6 +753,37 @@ export type Database = {
           },
         ]
       }
+      scene_npc_ambush: {
+        Row: {
+          npc_id: string
+          scene_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          npc_id: string
+          scene_id: string
+        }
+        Update: {
+          npc_id?: string
+          scene_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_npc_ambush_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_npc_ambush_scene_id_fkey"
+            columns: ["scene_id"]
+            isOneToOne: false
+            referencedRelation: "scenes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scene_npcs: {
         Row: {
           npc_id: string
@@ -912,6 +1003,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_see_scene_npc: {
+        Args: { p_npc_id: string; p_scene_id: string }
+        Returns: boolean
+      }
       can_read_dossier: {
         Args: { p_dossier_id: string }
         Returns: boolean
@@ -990,6 +1085,28 @@ export type Database = {
         }
         Returns: undefined
       }
+      place_map_token: {
+        Args: {
+          p_map_id: string
+          p_npc_id: string | null
+          p_profile_id: string | null
+          p_x: number
+          p_y: number
+        }
+        Returns: {
+          id: string
+          map_id: string
+          npc_id: string | null
+          profile_id: string | null
+          scene_id: string
+          x: number
+          y: number
+        }
+      }
+      point_at_map: {
+        Args: { p_map_id: string; p_point_id: string; p_x: number; p_y: number }
+        Returns: undefined
+      }
       record_roll: {
         Args: { p_label?: string; p_request_id?: string; p_stat?: string; p_value: number }
         Returns: {
@@ -1024,6 +1141,10 @@ export type Database = {
       send_phone_message: {
         Args: { p_body: string; p_recipients: Json; p_self: string }
         Returns: Json
+      }
+      set_npc_ambush: {
+        Args: { p_ambush: boolean; p_npc_id: string; p_scene_id: string }
+        Returns: undefined
       }
       set_npc_stat: {
         Args: { p_npc_id: string; p_stat: string; p_value: number }

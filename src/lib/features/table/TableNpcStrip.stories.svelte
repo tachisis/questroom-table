@@ -27,6 +27,7 @@
     npcs: [
       { id: '1', name: 'Имя NPC', portrait_path: null, revealed: true },
       { id: '2', name: 'Длинное имя второго NPC', portrait_path: null, revealed: false },
+      { id: '3', name: 'NPC в засаде', portrait_path: null, revealed: false, ambush: true },
     ],
   }}
 />
