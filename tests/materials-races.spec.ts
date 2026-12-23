@@ -241,3 +241,58 @@ test('Quick moves of a map count from the new order even when a signal replaces 
     )
     .toEqual(['Карта 2', 'Карта 3', 'Карта 1'])
 })
+
+test('A small window hides the form and does not lose its text', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await editLocation(page)
+  await page.getByTestId('materials-description-input').fill('Недописанное')
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expect(page.getByTestId('materials-form')).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
+
+  // A modal dialog is above the page, but not above the notice
+  await card(page, 1).click()
+  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expect(page.getByTestId('materials-leave-dialog')).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+})
+
+test('The browser asks before a reload only when the form has unsaved text', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await editLocation(page)
+  let asked = 0
+  page.on('dialog', (dialog) => {
+    asked += 1
+    void dialog.accept()
+  })
+  await page.getByTestId('materials-description-input').click()
+  await page.reload()
+  expect(asked).toBe(0)
+
+  await card(page, 0).click()
+  await page.getByTestId('materials-edit').click()
+  await page.getByTestId('materials-description-input').pressSequentially('Текст')
+  await page.reload()
+  expect(asked).toBe(1)
+})
+
+test('An old error does not cancel leaving that waits for another save', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await editLocation(page)
+  // Not a picture: the background is refused before it is sent
+  await page
+    .getByTestId('materials-image-upload-input')
+    .setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('broken') })
+  await expect(page.getByTestId('materials-image-error')).toBeVisible()
+  const gate = createGate()
+  state.gates.access = gate.opened
+  await page.getByTestId('materials-map-access').first().click()
+  await expect.poll(() => state.calls).toEqual(['access'])
+  await page.getByTestId('header-characters-link').click()
+  await expect(page.getByTestId('materials-form')).toBeVisible()
+  gate.open()
+  await expect(page.getByTestId('materials-screen')).toHaveCount(0)
+})

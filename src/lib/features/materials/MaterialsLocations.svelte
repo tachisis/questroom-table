@@ -28,7 +28,7 @@
 
   const feed = new MaterialsFeed(async (): Promise<{ locations: MaterialLocation[]; scenes: LocationScene[] }> => {
     const [locations, scenes] = await Promise.all([
-      listMaterialLocations(supabase),
+      listMaterialLocations(supabase, isMaster),
       isMaster ? listLocationScenes(supabase) : [],
     ])
     return { locations, scenes }

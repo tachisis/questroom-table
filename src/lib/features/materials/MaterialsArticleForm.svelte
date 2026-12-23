@@ -46,7 +46,7 @@
     guard.watch({
       isBusy: () => draft.saving || imageBusy,
       isDirty: () => draft.isDirty,
-      hasFailed: () => !!draft.error || !!imageError,
+      errors: () => [draft.error, imageError],
       save: () => draft.save(),
       discard: () => draft.discard(),
     }),

@@ -26,8 +26,13 @@
 
   onMount(() => {
     router.setBeforeLeaveGuard(guard.allows)
+    const askBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (guard.isUnsaved) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', askBeforeUnload)
     return () => {
       router.setBeforeLeaveGuard(null)
+      window.removeEventListener('beforeunload', askBeforeUnload)
       assets.dispose()
     }
   })

@@ -321,3 +321,149 @@ test('сцену копируют с фото, а после удаления л
   await expect.poll(async () => (await copies())[0]?.scene_photos.length).toBe(1)
   expect((await copies())[0]).toMatchObject({ location_id: other.id, status: 'ready' })
 })
+
+// A scene with photos, open in the editor
+async function openSceneWithPhotos(page: Page, client: Client, prefix: string, count: number) {
+  await page.goto('./#/scene-editor')
+  removeLocations(client, prefix)
+  removeScenes(client, prefix)
+  const image = await drawImage(page, 'darkslategray')
+  const location = await addLocation(client, `${prefix}location`)
+  const scene = await must(
+    client
+      .from('scenes')
+      .insert({ location_id: location.id, title: `${prefix}scene` })
+      .select('id')
+      .single(),
+  )
+  for (let index = 0; index < count; index += 1) {
+    const path = `scenes/${scene.id}/${crypto.randomUUID()}.webp`
+    await run(
+      client.storage.from('scene-photos').upload(path, new Uint8Array(image.buffer), { contentType: 'image/webp' }),
+    )
+    await run(
+      client
+        .from('scene_photos')
+        .insert({ scene_id: scene.id, storage_path: path, caption: `Фото ${index + 1}`, sort_order: index }),
+    )
+  }
+  await page.reload()
+  await page.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${scene.id}"]`).click()
+  return scene.id
+}
+
+const copyOf = (client: Client, prefix: string) =>
+  must(client.from('scenes').select('id').eq('title', `${prefix}scene (копия)`).single())
+
+const photosOf = (client: Client, sceneId: string) =>
+  must(client.from('scene_photos').select('id, storage_path').eq('scene_id', sceneId))
+
+test('повтор после потерянного ответа не создаёт второе фото, а удаление копии убирает её файлы', async ({
+  asMaster: page,
+}) => {
+  await page.goto('./#/table')
+  const master = await clientFor(page)
+  const prefix = `e2e-${Date.now()}-`
+  const sourceId = await openSceneWithPhotos(page, master, prefix, 1)
+  let isLost = false
+  await page.route(/\/rest\/v1\/scene_photos\?/, async (route) => {
+    if (route.request().method() !== 'POST' || isLost) return route.continue()
+    isLost = true
+    await route.fetch()
+    await route.abort('connectionreset')
+  })
+  await page.getByTestId('scene-editor-copy-button').click()
+  await page.getByTestId('scene-editor-photo-copy-retry').click()
+  await expect(page.getByTestId('scene-editor-photo-copy')).toHaveCount(0)
+  const copy = await copyOf(master, prefix)
+  const photos = await photosOf(master, copy.id)
+  expect(photos).toHaveLength(1)
+  await run(master.storage.from('scene-photos').download(photos[0].storage_path))
+  await expect(page.getByTestId('scene-editor-photo')).toHaveCount(1)
+
+  await page.getByTestId('scene-editor-delete-button').click()
+  await page.getByTestId('scene-editor-delete-button').click()
+  const filesOf = async (id: string) => (await must(master.storage.from('scene-photos').list(`scenes/${id}`))).length
+  await expect.poll(() => filesOf(copy.id)).toBe(0)
+  expect(await filesOf(sourceId)).toBe(1)
+})
+
+test('фото, которое дописалось после ухода из копии, видно в ней сразу', async ({ asMaster: page }) => {
+  await page.goto('./#/table')
+  const master = await clientFor(page)
+  const prefix = `e2e-${Date.now()}-`
+  const sourceId = await openSceneWithPhotos(page, master, prefix, 2)
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let isSent = false
+  await page.route(/\/rest\/v1\/scene_photos\?/, async (route) => {
+    if (route.request().method() === 'POST') {
+      isSent = true
+      await released
+    }
+    await route.continue()
+  })
+  await page.getByTestId('scene-editor-copy-button').click()
+  await expect.poll(() => isSent).toBe(true)
+  await page.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${sourceId}"]`).click()
+  await page.getByTestId('scene-editor-copy-leave-go').click()
+  release()
+  const copy = await copyOf(master, prefix)
+  await page.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${copy.id}"]`).click()
+  await expect(page.getByTestId('scene-editor-photo')).toHaveCount(1)
+})
+
+test('закрытую карту игрок не видит в «Материалах», даже пока она на столе', async ({ asMaster, asPlayer }) => {
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/materials')])
+  const master = await clientFor(asMaster)
+  const prefix = `e2e-${Date.now()}-`
+  removeLocations(master, prefix)
+  removeScenes(master, prefix)
+  const location = await addLocation(master, `${prefix}location`, await drawImage(asMaster, 'darkslategray'))
+  await run(master.from('location_materials').update({ is_open_to_players: true }).eq('location_id', location.id))
+  await card(asPlayer, prefix).click()
+  await expect(asPlayer.getByTestId('materials-view')).toBeVisible()
+  const scene = await must(
+    master
+      .from('scenes')
+      .insert({ location_id: location.id, selected_map_id: location.mapId, title: `${prefix}scene` })
+      .select('id')
+      .single(),
+  )
+  const reread = asPlayer.waitForResponse(/\/rest\/v1\/location_materials\?/)
+  await run(master.rpc('start_scene', { p_scene_id: scene.id }))
+  expect(JSON.stringify(await (await reread).json())).toContain(location.mapId)
+  await asPlayer.waitForLoadState('networkidle')
+  await expect(asPlayer.getByTestId('materials-map')).toHaveCount(0)
+
+  // The map opened by the master comes by the same signal
+  await run(master.rpc('set_location_map_access', { p_map_id: location.mapId!, p_is_open: true }))
+  await expect(asPlayer.getByTestId('materials-map')).toHaveCount(1)
+})
+
+test('новые название локации и подпись карты доходят до стола игрока', async ({ asMaster, asPlayer }) => {
+  await Promise.all([asMaster.goto('./#/scene-editor'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const prefix = `e2e-${Date.now()}-`
+  removeLocations(master, prefix)
+  removeScenes(master, prefix)
+  const location = await addLocation(master, `${prefix}location`, await drawImage(asMaster, 'darkslategray'))
+  const scene = await must(
+    master
+      .from('scenes')
+      .insert({ location_id: location.id, selected_map_id: location.mapId, title: `${prefix}scene` })
+      .select('id')
+      .single(),
+  )
+  await run(master.rpc('start_scene', { p_scene_id: scene.id }))
+  await expect(asPlayer.getByTestId('table-map-image')).toBeVisible()
+  await asPlayer.waitForLoadState('networkidle')
+  const reread = asPlayer.waitForResponse(/\/rest\/v1\/locations\?/)
+  await run(
+    master
+      .from('locations')
+      .update({ title: `${prefix}renamed` })
+      .eq('id', location.id),
+  )
+  expect(JSON.stringify(await (await reread).json())).toContain(`${prefix}renamed`)
+})

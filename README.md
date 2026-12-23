@@ -44,7 +44,7 @@ npx supabase db push --remote              # применить их по пор
 
 Если часть новых миграций идёт только после деплоя, `db push` не подходит: он применит все сразу. Выполни нужный файл целиком в SQL Editor, отметь его `npx supabase migration repair --remote --status applied 20261223000210`, а `db push` запусти уже после деплоя.
 
-`20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql).
+`20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql). `20261223000500_locations_unpublish.sql` — **после** деплоя, как `20261223000220`; открытые вкладки потом нужно перезагрузить.
 
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 

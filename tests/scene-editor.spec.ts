@@ -342,6 +342,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG_BASE64, 'base64') })
     }
     if (method === 'POST') {
+      if (request.url().includes('/object/list/')) return route.fulfill({ json: [] })
       const objectPath = new URL(request.url()).pathname.replace(/^.*\/storage\/v1\/object\/[^/]+\//, '')
       state.uploadedPaths.push(objectPath)
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: objectPath }) })

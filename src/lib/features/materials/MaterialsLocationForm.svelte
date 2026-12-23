@@ -87,7 +87,7 @@
     guard.watch({
       isBusy: () => saving || backgroundBusy || mapChanges > 0,
       isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0,
-      hasFailed: () => !!error || !!mapError || !!backgroundError,
+      errors: () => [error, mapError, backgroundError],
       save: async () => {
         for (const map of mapsWithEditedLabel) if (!(await saveMapLabel(map))) return false
         return !areTextsDirty || saveTexts()

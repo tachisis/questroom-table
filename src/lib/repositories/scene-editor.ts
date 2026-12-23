@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
-import { AppError, toAppError } from '../supabase/errors.ts'
+import { AppError, isWriteRefused, toAppError } from '../supabase/errors.ts'
 import type { LocationMap, LocationRow } from './locations.ts'
 
 // alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
@@ -309,22 +309,27 @@ export async function copySceneEditorScene(
   return { sceneId: copy.scene_id, missingMap: copy.missing_map, missingNpcs: copy.missing_npcs }
 }
 
-// Each copy has its own file: who may read or delete a photo is decided by the scene in its path
+// Each copy has its own file: who may read or delete a photo is decided by the scene in its path.
+// `id` is the id of the new photo. A retry passes the same one: what an attempt with a lost answer has written is
+// found instead of being written again.
 export async function copySceneEditorPhoto(
   client: SupabaseClient<Database>,
   photo: SceneEditorPhoto,
   sceneId: string,
+  id: string,
 ): Promise<SceneEditorPhoto> {
+  const written = await findSceneEditorPhoto(client, id)
+  if (written) return written
   const blob = await downloadSceneEditorAsset(client, 'scene-photos', photo.storage_path)
-  const id = crypto.randomUUID()
   const extension = photo.storage_path.split('.').at(-1)
   const path = `scenes/${sceneId}/${id}.${extension}`
-  await uploadSceneEditorAsset(
-    client,
-    'scene-photos',
-    path,
-    new File([blob], `photo.${extension}`, { type: blob.type }),
-  )
+  const { error: uploadError } = await client.storage
+    .from('scene-photos')
+    .upload(path, new File([blob], `photo.${extension}`, { type: blob.type }), {
+      contentType: blob.type,
+      upsert: false,
+    })
+  if (uploadError && !isAlreadyUploaded(uploadError)) throw toSceneEditorError(uploadError)
   try {
     return await createSceneEditorPhoto(client, {
       id,
@@ -335,7 +340,64 @@ export async function copySceneEditorPhoto(
       sort_order: photo.sort_order,
     })
   } catch (error) {
-    await removeSceneEditorAsset(client, 'scene-photos', path).catch(console.error)
+    // Without an answer the row may exist, and it needs its file
+    if (isWriteRefused(error)) await removeSceneEditorAsset(client, 'scene-photos', path).catch(console.error)
     throw error
   }
+}
+
+async function findSceneEditorPhoto(client: SupabaseClient<Database>, id: string): Promise<SceneEditorPhoto | null> {
+  const { data, error, status } = await client.from('scene_photos').select('*').eq('id', id).maybeSingle()
+  if (error) throw toSceneEditorError(error, status)
+  return data
+}
+
+function isAlreadyUploaded(error: object): boolean {
+  return 'statusCode' in error && String(error.statusCode) === '409'
+}
+
+// After delete_scene: its photos and the files that only the snapshot of a completed scene still held.
+// The list comes from Storage, not from the editor: a photo may have been added on another device.
+// Returns false when something is left.
+export async function removeDeletedSceneFiles(
+  client: SupabaseClient<Database>,
+  sceneId: string,
+  held: { mapPath: string | null; portraitPaths: string[] },
+): Promise<boolean> {
+  const removeAll = async (bucket: SceneEditorAssetBucket, paths: string[]) => {
+    if (!paths.length) return
+    const { error } = await client.storage.from(bucket).remove(paths)
+    if (error) throw toSceneEditorError(error)
+  }
+  const results = await Promise.allSettled([
+    (async () => {
+      const { data, error } = await client.storage.from('scene-photos').list(`scenes/${sceneId}`, { limit: 1000 })
+      if (error) throw toSceneEditorError(error)
+      await removeAll(
+        'scene-photos',
+        data.map((file) => `scenes/${sceneId}/${file.name}`),
+      )
+    })(),
+    // Storage itself refuses to remove a file that another snapshot holds
+    (async () => {
+      const { mapPath } = held
+      if (!mapPath) return
+      const used = await unwrap<unknown[]>(client.from('location_maps').select('id').eq('storage_path', mapPath))
+      if (!used.length) await removeAll('location-maps', [mapPath])
+    })(),
+    (async () => {
+      const { portraitPaths } = held
+      if (!portraitPaths.length) return
+      const used = await unwrap<{ portrait_path: string | null }[]>(
+        client.from('npcs').select('portrait_path').in('portrait_path', portraitPaths),
+      )
+      const usedPaths = new Set(used.map((npc) => npc.portrait_path))
+      await removeAll(
+        'portraits',
+        portraitPaths.filter((path) => !usedPaths.has(path)),
+      )
+    })(),
+  ])
+  for (const result of results) if (result.status === 'rejected') console.error(result.reason)
+  return results.every((result) => result.status === 'fulfilled')
 }

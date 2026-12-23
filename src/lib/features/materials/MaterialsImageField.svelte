@@ -100,7 +100,9 @@
       onRejected={(message) => (error = message)}
     />
   {/if}
-  {#if error}<StatusMessage tone="error" icon="alert" role="alert">{error}</StatusMessage>{/if}
+  {#if error}<StatusMessage data-testid="materials-image-error" tone="error" icon="alert" role="alert">
+      {error}
+    </StatusMessage>{/if}
 </div>
 
 <style>

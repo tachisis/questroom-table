@@ -29,6 +29,7 @@
     deleteSceneEditorScene,
     downloadSceneEditorAsset,
     loadSceneEditorData,
+    removeDeletedSceneFiles,
     removeSceneEditorAsset,
     removeSceneEditorSceneNpc,
     restoreSceneEditorScene,
@@ -61,7 +62,7 @@
     type LocationMap,
     type LocationRow,
   } from '../../repositories/locations.ts'
-  import { AppError } from '../../supabase/errors.ts'
+  import { AppError, isWriteRefused } from '../../supabase/errors.ts'
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
   import { ImageProcessingError, prepareImage } from './image-processing.ts'
   import { resetSceneEditorTableStatus, sceneEditorTableStatus } from './table-status.svelte.ts'
@@ -814,7 +815,8 @@
           setAssetPreview(bucket, path, preparedFile)
           markSaved('Карта загружена')
         } catch (error) {
-          if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
+          if (isWriteRefused(error) && !(await cleanupUploadedAsset(bucket, path)))
+            uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
         }
       } else if (bucket === 'portraits') {
@@ -829,7 +831,8 @@
           setAssetPreview(bucket, path, preparedFile)
           markSaved('Портрет обновлён')
         } catch (error) {
-          if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
+          if (isWriteRefused(error) && !(await cleanupUploadedAsset(bucket, path)))
+            uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
         }
         if (previousPath) {
@@ -860,7 +863,8 @@
           setAssetPreview(bucket, path, preparedFile)
           markSaved('Фото загружено')
         } catch (error) {
-          if (!(await cleanupUploadedAsset(bucket, path))) uploadWarning = ORPHANED_UPLOAD_WARNING
+          if (isWriteRefused(error) && !(await cleanupUploadedAsset(bucket, path)))
+            uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
         }
       }
@@ -1648,7 +1652,13 @@
     try {
       await metadataQueue
       if (tab === 'scenes' || tab === 'history') {
+        const history = historyViews.get(deletedId)
+        const held = {
+          mapPath: history?.map?.storagePath || null,
+          portraitPaths: (history?.npcs ?? []).flatMap((npc) => npc.portraitPath ?? []),
+        }
         await deleteSceneEditorScene(supabase, deletedId)
+        filesLeft = !(await removeDeletedSceneFiles(supabase, deletedId, held))
         data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
       } else if (tab === 'locations') {
         const maps = data.maps.filter((map) => map.location_id === deletedId)
