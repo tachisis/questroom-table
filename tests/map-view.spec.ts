@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { SITE_PATH } from '../src/game/game.ts'
 
 // The geometry of the map, in the browser: MapView is a rune class, so Vite has to compile it
 type MapViewModule = typeof import('../src/lib/features/table/map-view.svelte.ts')
-const MODULE = '/questroom-table/src/lib/features/table/map-view.svelte.ts'
+const MODULE = `${SITE_PATH}src/lib/features/table/map-view.svelte.ts`
 
 test('карта вписана целиком, приближается к указателю и не уходит за край', async ({ page }) => {
   await page.goto('./')

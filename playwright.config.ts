@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { SITE_PATH } from './src/game/game.ts'
 
 // Test Supabase project and passwords. Also reaches the dev server below: env beats .env files in Vite.
 // In CI there is no file: the workflow passes the same variables from repository secrets.
@@ -9,7 +10,7 @@ if (!process.env.TEST_LOCAL && (!process.env.CI || existsSync(TEST_ENV))) proces
 
 // Own port with strictPort: never reuse a `npm run dev` that talks to the real project.
 // --bypass-lock: Vite refuses a second dev server for the project otherwise
-const URL = 'http://localhost:5174/questroom-table/'
+const URL = `http://localhost:5174${SITE_PATH}`
 
 export default defineConfig({
   testDir: 'tests',

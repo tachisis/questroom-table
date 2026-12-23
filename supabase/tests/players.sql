@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000700_manage_players.sql. Everything is rolled back.
+-- Run in a test database. Everything is rolled back.
 -- Only the master changes the list of players; eight seats, names, icons and places are checked by the database.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$
@@ -60,7 +60,7 @@ begin
     'an icon over 10 KB';
   assert pg_temp.refused(pg_temp.add(4, '  ', null, 'key')) <> 'allowed', 'an empty name';
   assert pg_temp.refused(pg_temp.add(4, 'Одиннадцать', null, 'key')) <> 'allowed', 'a name of more than 10 characters';
-  assert pg_temp.refused('select public.create_player(''den'', ''Проверка 4'', null, ''key'', null)') like '22023%', 'any id';
+  assert pg_temp.refused('select public.create_player(''somebody'', ''Проверка 4'', null, ''key'', null)') like '22023%', 'any id';
   assert pg_temp.refused(pg_temp.add(99, 'Проверка 4', null, 'key')) like '22023%', 'a player without an Auth user';
 
   -- What comes with a player
