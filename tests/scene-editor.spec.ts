@@ -1,3 +1,4 @@
+import { SITE_PATH } from '../src/game/game.ts'
 import { test, expect } from './fixtures.ts'
 import type { Page, Route } from '@playwright/test'
 
@@ -848,8 +849,7 @@ test('если запись карты не создалась и файл не 
 
 test('prepareImage укладывает вытянутое изображение в лимит и не сжимает сторону до нуля', async ({ asMaster }) => {
   await asMaster.goto('./#/table')
-  const result = await asMaster.evaluate(async () => {
-    const modulePath = '/questroom-table/src/lib/features/scene-editor/image-processing.ts'
+  const result = await asMaster.evaluate(async (modulePath) => {
     const { prepareImage } = (await import(
       /* @vite-ignore */ modulePath
     )) as typeof import('../src/lib/features/scene-editor/image-processing.ts')
@@ -868,7 +868,7 @@ test('prepareImage укладывает вытянутое изображени�
     })
     const bitmap = await createImageBitmap(prepared)
     return { size: prepared.size, type: prepared.type, width: bitmap.width, height: bitmap.height }
-  })
+  }, `${SITE_PATH}src/lib/features/scene-editor/image-processing.ts`)
 
   expect(result.size).toBeLessThanOrEqual(1500)
   expect(result.type).toMatch(/^image\/(webp|jpeg)$/)

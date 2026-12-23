@@ -37,3 +37,6 @@ export const GAME: Game = {
     { group: 'Разное', labels: [{ text: 'Инициатива', hint: 'очерёдность ходов' }] },
   ],
 }
+
+// Where the site lives on GitHub Pages: the name of the repository between slashes
+export const SITE_PATH = '/questroom-table/'

@@ -8,8 +8,9 @@
 -- Functions are created before some of the things they mention
 set check_function_bodies = false;
 
--- Supabase may give new tables and functions to guests and players by default. Here every right is given explicitly:
--- a forgotten grant is noticed at once, a forgotten revoke is not. TRUNCATE bypasses RLS and MAINTAIN allows LOCK TABLE.
+-- Supabase may give new tables and functions to guests and players by default. Here a new table is
+-- closed until a migration opens it: a forgotten grant is noticed at once, a forgotten revoke is not.
+-- Functions differ: Postgres lets PUBLIC call every new one, so a migration still has to revoke that itself. TRUNCATE bypasses RLS and MAINTAIN allows LOCK TABLE.
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
