@@ -39,3 +39,8 @@ export function toAppError(error: unknown, status?: number): AppError {
   if (httpStatus !== undefined && httpStatus >= 400) return make('server')
   return make('unknown')
 }
+
+// The server answered that it did not write. Without an answer the write may have happened: do not undo its other half.
+export function isWriteRefused(error: unknown): boolean {
+  return error instanceof AppError && error.kind !== 'network' && error.kind !== 'unknown'
+}

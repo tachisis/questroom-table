@@ -29,6 +29,12 @@
     children?: Snippet
   } = $props()
   let retrying = $state(false)
+  // A section opens in a window of enough size and then stays under the notice: what is typed in it is not lost
+  let hasFitted = $state(false)
+
+  $effect.pre(() => {
+    if (!isWindowTooSmall()) hasFitted = true
+  })
 
   async function retryConnection() {
     retrying = true
@@ -50,8 +56,11 @@
     </div>
   {:else}
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
+  {/if}
+
+  {#if hasFitted}
     <!-- Takes focus back when the phone closes and what opened it is gone -->
-    <div class="inner-layout-content" tabindex="-1">
+    <div class="inner-layout-content" class:is-covered={isWindowTooSmall()} inert={isWindowTooSmall()} tabindex="-1">
       <div class="inner-layout-section" inert={connectionLost}>
         {@render children?.()}
       </div>
@@ -92,6 +101,12 @@
     overflow: auto;
     padding: 16px;
     outline: none;
+  }
+
+  /* Both: a part of the map makes itself visible, and dialogs of the section are above the page */
+  .inner-layout-content.is-covered {
+    visibility: hidden;
+    content-visibility: hidden;
   }
 
   .inner-layout-section {

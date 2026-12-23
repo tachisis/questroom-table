@@ -390,8 +390,9 @@ export function initGameTable(currentProfileId: ProfileId) {
   }
 
   // Scene contents change in many tables; one re-read of the active scene covers them all.
-  // The set of NPCs has no events of its own: it updates the scene.
-  const sceneTables = ['scenes', 'location_maps', 'scene_photos', 'locations'] as const
+  // The set of NPCs has no events of its own: it updates the scene. Titles of locations and maps come
+  // with materials_refresh.
+  const sceneTables = ['scenes', 'scene_photos', 'materials_refresh'] as const
   let channel = supabase.channel(`questroom-game-table-${++channelCount}`)
   for (const table of sceneTables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {

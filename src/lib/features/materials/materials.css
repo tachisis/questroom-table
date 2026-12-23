@@ -1,0 +1,152 @@
+/* «Материалы»: the list pane, the panel on the right and the parts that all tabs share.
+   Panes, labels and fields follow the characters section. Mock-ups: docs/materials.md. */
+
+.materials-screen {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--text);
+  font: 400 13px/1.45 var(--font-text);
+
+  &:has(.materials-panel) {
+    grid-template-columns: minmax(0, 1fr) clamp(480px, 39vw, 560px);
+  }
+}
+
+.materials-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface-panel);
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--cyan) 18%, transparent),
+    0 30px 80px var(--shadow-depth);
+  backdrop-filter: blur(6px) saturate(1.1);
+
+  > .iridescent-border {
+    z-index: 1;
+    opacity: 0.25;
+    animation: none;
+
+    --angle: 200deg;
+  }
+}
+
+.materials-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.materials-tabs {
+  display: flex;
+  gap: 8px;
+
+  .tab-button {
+    padding: 0 14px;
+  }
+}
+
+.materials-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font: 500 18px/1.15 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.materials-tools {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+.materials-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  overflow: hidden auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+
+  > * {
+    flex: none;
+  }
+}
+
+.materials-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.materials-text {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.materials-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.materials-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 49px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+
+  .status-message {
+    flex: 1 1 0;
+  }
+}
+
+.materials-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.materials-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

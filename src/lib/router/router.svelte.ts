@@ -1,9 +1,10 @@
 // Section addresses after `#`: GitHub Pages serves index.html only at the root. Rules: docs/layout.md
-export type Route = 'table' | 'characters' | 'scene-editor'
+export type Route = 'table' | 'materials' | 'characters' | 'scene-editor'
 
 const DEFAULT_ROUTE: Route = 'table'
 // masterOnly: a player on such an address is sent to the table (the data is closed by RLS anyway)
 const ROUTES: Record<string, { route: Route; masterOnly: boolean }> = {
+  '/materials': { route: 'materials', masterOnly: false },
   '/characters': { route: 'characters', masterOnly: false },
   '/table': { route: 'table', masterOnly: false },
   '/scene-editor': { route: 'scene-editor', masterOnly: true },

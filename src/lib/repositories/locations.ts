@@ -1,0 +1,232 @@
+// Locations with their maps: one record for «Материалы», the scene editor and the table (docs/materials.md)
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
+import { isWriteRefused } from '../supabase/errors.ts'
+import { removeSceneEditorAsset, run, unwrap, uploadSceneEditorAsset } from './scene-editor.ts'
+
+type Client = SupabaseClient<Database>
+export type LocationRow = Tables<'locations'>
+export type LocationMap = Tables<'location_maps'>
+
+export interface MaterialLocation {
+  id: string
+  title: string
+  description: string
+  backgroundPath: string | null
+  isOpen: boolean
+  // Only what the participant may see: a player gets no closed maps
+  maps: LocationMap[]
+  // Always empty for a player
+  notes: string
+}
+
+// Ready and active scenes hold the maps of a location; completed ones do not
+export type LocationScene = Pick<Tables<'scenes'>, 'id' | 'title' | 'location_id' | 'selected_map_id'> & {
+  status: 'ready' | 'active'
+}
+
+export interface LocationTexts {
+  title: string
+  description: string
+  notes: string
+}
+
+type MaterialRow = Tables<'location_materials'> & {
+  locations: { title: string; location_maps: LocationMap[]; location_master_notes: { content: string } | null }
+}
+
+// Recently edited first. RLS decides which locations and maps come: closed ones do not reach a player at all.
+// A player can also read the closed map that is on the table now, but «Материалы» lists only the open ones
+export async function listMaterialLocations(client: Client, isMaster: boolean): Promise<MaterialLocation[]> {
+  const rows = await unwrap<MaterialRow[]>(
+    client
+      .from('location_materials')
+      .select('*, locations(title, location_maps(*), location_master_notes(content))')
+      .eq('is_in_materials', true)
+      .order('updated_at', { ascending: false })
+      .order('location_id'),
+  )
+  return rows.map((row) => ({
+    id: row.location_id,
+    title: row.locations.title,
+    description: row.description,
+    backgroundPath: row.background_path,
+    isOpen: row.is_open_to_players,
+    maps: row.locations.location_maps
+      .filter((map) => isMaster || map.is_open_to_players)
+      .sort((a, b) => a.sort_order - b.sort_order),
+    notes: row.locations.location_master_notes?.content ?? '',
+  }))
+}
+
+export async function listLocationScenes(client: Client): Promise<LocationScene[]> {
+  return unwrap<LocationScene[]>(
+    client
+      .from('scenes')
+      .select('id, title, status, location_id, selected_map_id')
+      .in('status', ['ready', 'active'])
+      .order('title'),
+  )
+}
+
+// Creates the location when id is null. Returns its id.
+export async function saveLocation(client: Client, id: string | null, texts: LocationTexts): Promise<string> {
+  return unwrap<string>(
+    client.rpc('save_location', {
+      p_id: id,
+      p_title: texts.title,
+      p_description: texts.description,
+      p_notes: texts.notes,
+    }),
+  )
+}
+
+export async function setLocationOpen(client: Client, id: string, isOpen: boolean): Promise<void> {
+  await updateLocationMaterials(client, id, { is_open_to_players: isOpen })
+}
+
+// In the list of «Материалы», but players do not see it there
+export async function isLocationHiddenInMaterials(client: Client, id: string): Promise<boolean> {
+  const row = await unwrap<Pick<Tables<'location_materials'>, 'is_in_materials' | 'is_open_to_players'>>(
+    client.from('location_materials').select('is_in_materials, is_open_to_players').eq('location_id', id).single(),
+  )
+  return row.is_in_materials && !row.is_open_to_players
+}
+
+// A location that leaves or returns is closed in both cases (docs/materials.md, «Удаление из материалов»)
+export async function setLocationInMaterials(client: Client, id: string, isInMaterials: boolean): Promise<void> {
+  await updateLocationMaterials(client, id, { is_in_materials: isInMaterials, is_open_to_players: false })
+}
+
+export async function setLocationMapOpen(client: Client, mapId: string, isOpen: boolean): Promise<void> {
+  await run(client.rpc('set_location_map_access', { p_map_id: mapId, p_is_open: isOpen }))
+}
+
+async function updateLocationMaterials(client: Client, id: string, changes: TablesUpdate<'location_materials'>) {
+  await unwrap(client.from('location_materials').update(changes).eq('location_id', id).select('location_id').single())
+}
+
+// file is null to remove the background. Resolves to false when only the cleanup of the old file failed.
+export async function replaceLocationBackground(
+  client: Client,
+  id: string,
+  previousPath: string | null,
+  file: File | null,
+): Promise<boolean> {
+  return replaceAsset(client, 'location-backgrounds', `locations/${id}`, previousPath, file, (path) =>
+    updateLocationMaterials(client, id, { background_path: path }),
+  )
+}
+
+// Files are never overwritten: the new file first, then the record, then the old file (docs/decisions.md, 2026-12-15)
+export async function replaceAsset(
+  client: Client,
+  bucket: 'location-backgrounds' | 'world-images',
+  folder: string,
+  previousPath: string | null,
+  file: File | null,
+  saveRecord: (path: string | null) => Promise<void>,
+): Promise<boolean> {
+  const path = file ? `${folder}/${crypto.randomUUID()}.${imageExtension(file)}` : null
+  if (file && path) await uploadSceneEditorAsset(client, bucket, path, file)
+  try {
+    await saveRecord(path)
+  } catch (error) {
+    if (path && isWriteRefused(error)) await removeSceneEditorAsset(client, bucket, path).catch(console.error)
+    throw error
+  }
+  return removeOldAsset(client, bucket, previousPath)
+}
+
+export async function removeOldAsset(
+  client: Client,
+  bucket: 'location-maps' | 'location-backgrounds' | 'world-images',
+  path: string | null,
+): Promise<boolean> {
+  if (!path) return true
+  try {
+    await removeSceneEditorAsset(client, bucket, path)
+    return true
+  } catch (error) {
+    console.error(error)
+    return false
+  }
+}
+
+function imageExtension(file: File): string {
+  return file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg'
+}
+
+// After a deletion the count repeats an existing number, so take the largest «Карта N» instead
+export function nextMapLabel(maps: LocationMap[]): string {
+  return `Карта ${Math.max(0, ...maps.map((map) => Number(/^Карта (\d+)$/.exec(map.label)?.[1] ?? 0))) + 1}`
+}
+
+export function nextMapOrder(maps: LocationMap[]): number {
+  return Math.max(-1, ...maps.map((map) => map.sort_order)) + 1
+}
+
+// The maps whose sort_order changes when one map swaps places with its neighbour.
+// Numbers follow positions, so equal or sparse values become 0, 1, 2…
+export function reorderMaps(maps: LocationMap[], mapId: string, direction: -1 | 1): LocationMap[] {
+  const ordered = [...maps]
+  const index = ordered.findIndex((map) => map.id === mapId)
+  const target = index + direction
+  if (index < 0 || target < 0 || target >= ordered.length) return []
+  ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
+  return ordered
+    .map((map, order) => ({ ...map, sort_order: order }))
+    .filter((map) => map.sort_order !== maps.find((item) => item.id === map.id)?.sort_order)
+}
+
+// The file first, then the record: a map without a file would be an empty frame on the table
+export async function addLocationMap(client: Client, locationId: string, file: File, maps: LocationMap[]) {
+  const id = crypto.randomUUID()
+  const path = `locations/${locationId}/${id}.${imageExtension(file)}`
+  await uploadSceneEditorAsset(client, 'location-maps', path, file)
+  try {
+    return await createLocationMap(client, {
+      id,
+      location_id: locationId,
+      label: nextMapLabel(maps),
+      storage_path: path,
+      sort_order: nextMapOrder(maps),
+    })
+  } catch (error) {
+    if (isWriteRefused(error)) await removeSceneEditorAsset(client, 'location-maps', path).catch(console.error)
+    throw error
+  }
+}
+
+export async function createLocation(client: Client, title: string): Promise<LocationRow> {
+  return unwrap<LocationRow>(client.from('locations').insert({ title }).select('*').single())
+}
+
+export async function updateLocation(
+  client: Client,
+  id: string,
+  changes: TablesUpdate<'locations'>,
+): Promise<LocationRow> {
+  return unwrap<LocationRow>(client.from('locations').update(changes).eq('id', id).select('*').single())
+}
+
+export async function createLocationMap(client: Client, values: TablesInsert<'location_maps'>): Promise<LocationMap> {
+  return unwrap<LocationMap>(client.from('location_maps').insert(values).select('*').single())
+}
+
+export async function updateLocationMap(
+  client: Client,
+  id: string,
+  changes: TablesUpdate<'location_maps'>,
+): Promise<LocationMap> {
+  return unwrap<LocationMap>(client.from('location_maps').update(changes).eq('id', id).select('*').single())
+}
+
+export async function deleteLocationMap(client: Client, id: string): Promise<void> {
+  await run(client.from('location_maps').delete().eq('id', id))
+}
+
+// The location's maps go with it (on delete cascade); a scene that still uses the location blocks the delete
+export async function deleteLocation(client: Client, id: string): Promise<void> {
+  await run(client.from('locations').delete().eq('id', id))
+}

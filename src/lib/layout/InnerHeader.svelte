@@ -14,6 +14,7 @@
   let { profileName, isMaster = false, activeRoute, onlogout }: Props = $props()
   const menuItems = [
     { label: 'Игровой стол', route: 'table', href: '#/table' },
+    { label: 'Материалы', route: 'materials', href: '#/materials' },
     { label: 'Персонажи', route: 'characters', href: '#/characters' },
   ]
 </script>

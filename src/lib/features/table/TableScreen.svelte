@@ -15,11 +15,15 @@
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { isLocationHiddenInMaterials } from '../../repositories/locations.ts'
+  import { supabase } from '../../supabase/client.ts'
+  import RulesDialog from '../materials/RulesDialog.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
   import TableMap from './TableMap.svelte'
   import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
+  import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
   import TableRollsPane, { type Throw } from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
@@ -46,6 +50,9 @@
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
+  let rulesOpen = $state(false)
+  // The location of the scene that has just ended, while the master is asked about it
+  let playedLocation = $state<PlayedLocation | null>(null)
   let uploading = $state(false)
   let showingPhoto = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
@@ -119,6 +126,8 @@
       endConfirm = false
       return
     }
+    // The scene that has just ended may stay here a little longer than its question comes
+    if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
   })
 
@@ -179,9 +188,33 @@
     try {
       // A completed scene no longer accepts the scene line and notes: save what is still being typed first
       if (!(await flushAllDrafts())) return
-      await gameTable.completeScene()
+      const played = data
+      playedLocation = null
+      if (await gameTable.completeScene()) await askToOpenLocation(played)
     } finally {
       ending = false
+    }
+  }
+
+  async function askToOpenLocation(played: typeof data) {
+    const location = played?.location
+    if (!played || !location) return
+    try {
+      if (!(await isLocationHiddenInMaterials(supabase, location.id))) return
+    } catch (error) {
+      // Only a reminder: without it the location is opened in «Материалы»
+      console.error(error)
+      return
+    }
+    // The next scene is already on the table
+    if (sceneActive && data && data.scene.id !== played.scene.id) return
+    const { id: sceneId, selected_map_id: mapId, map_hidden: mapHidden } = played.scene
+    const map = mapHidden ? undefined : played.maps.find((item) => item.id === mapId)
+    playedLocation = {
+      sceneId,
+      id: location.id,
+      title: location.title,
+      map: map && !map.is_open_to_players ? { id: map.id, label: map.label } : null,
     }
   }
 
@@ -248,8 +281,8 @@
           <BlockTitle>{isMaster ? 'Сцена не запущена' : 'Ждём мастера'}</BlockTitle>
         {/if}
       </div>
-      {#if isMaster && sceneActive}
-        <div class="table-scene-actions">
+      <div class="table-scene-actions">
+        {#if isMaster && sceneActive}
           <SecondaryButton
             aria-pressed={panelTab !== null}
             data-pressed={panelTab !== null}
@@ -269,8 +302,9 @@
             <Icon name="stop" filled />
             {ending ? 'Завершаем…' : endConfirm ? 'Точно завершить?' : 'Завершить сцену'}
           </SecondaryButton>
-        </div>
-      {/if}
+        {/if}
+        <IconButton icon="question" label="Правила" data-testid="rules-button" onclick={() => (rulesOpen = true)} />
+      </div>
     </div>
 
     {#if gameTable.errorMessage}
@@ -280,6 +314,9 @@
     <div class="table-stage">
       {#if !sceneActive}
         {#if profileId}<TableWaitingView {isMaster} {profileId} />{/if}
+        {#if isMaster && playedLocation}
+          <TableOpenLocation location={playedLocation} onclose={() => (playedLocation = null)} />
+        {/if}
       {:else if openPhoto}
         <div
           class="table-view is-photo"
@@ -403,6 +440,8 @@
     />
   {/if}
 </section>
+
+{#if rulesOpen}<RulesDialog {isMaster} onclose={() => (rulesOpen = false)} />{/if}
 
 <style>
   .table-screen {

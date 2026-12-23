@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 
 interface MockState {
   locations: { id: string; title: string; created_at: string }[]
+  materials: { location_id: string; is_in_materials: boolean; is_open_to_players: boolean }[]
   maps: {
     id: string
     location_id: string
@@ -69,6 +70,7 @@ function createMockState(): MockState {
       { id: 'loc-1', title: 'Локация 1', created_at: now },
       { id: 'loc-2', title: 'Заброшенный причал', created_at: now },
     ],
+    materials: [],
     maps: [
       {
         id: 'map-2',
@@ -152,8 +154,20 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
     // Let profiles pass through for auth.verifySession()
-    if (path === 'profiles' || path === 'table_state') {
+    if (path === 'profiles') {
       await route.continue()
+      return
+    }
+
+    // Not the real row: a scene that happens to be on the shared table would make the editor load its data twice
+    if (path === 'table_state') {
+      await json({
+        id: 1,
+        active_scene_id: null,
+        active_map_id: null,
+        scene_line_text: '',
+        updated_at: '2026-12-17T12:00:00.000Z',
+      })
       return
     }
 
@@ -165,6 +179,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
 
     if (method === 'GET') {
       if (path === 'locations') return json(state.locations)
+      if (path === 'location_materials') return json(state.materials)
       if (path === 'location_maps') return json(state.maps)
       if (path === 'npcs') return json(state.npcs)
       if (path === 'npc_notes') return json(state.npcNotes)
@@ -327,6 +342,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG_BASE64, 'base64') })
     }
     if (method === 'POST') {
+      if (request.url().includes('/object/list/')) return route.fulfill({ json: [] })
       const objectPath = new URL(request.url()).pathname.replace(/^.*\/storage\/v1\/object\/[^/]+\//, '')
       state.uploadedPaths.push(objectPath)
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: objectPath }) })
@@ -419,6 +435,32 @@ test('повторное сохранение после ошибки запис
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeHidden()
   await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
   expect(state.sceneInserts).toBe(1)
+})
+
+test('ошибка сохранения не пропадает, когда на столе сменилась сцена и список перечитался', async ({ asMaster }) => {
+  const state = createMockState()
+  state.failNextSceneNotes = true
+  await setupSceneEditorMocks(asMaster, state)
+  let sendTableState = () => {}
+  const errorShown = new Promise<void>((resolve) => (sendTableState = resolve))
+  await asMaster.route('**/rest/v1/table_state**', async (route) => {
+    await errorShown
+    const row = { id: 1, active_scene_id: 'scene-1', active_map_id: null, scene_line_text: '' }
+    await route.fulfill({ json: { ...row, updated_at: new Date().toISOString() } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сцена 3')
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.getByTestId('scene-editor-save-button').click()
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
+
+  const reread = asMaster.waitForResponse('**/rest/v1/scenes?**')
+  sendTableState()
+  await reread
+  await asMaster.waitForLoadState('networkidle')
+  await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 })
 
 test('ошибка reloadData после сохранения не скрывается и не пишет «Все изменения сохранены»', async ({ asMaster }) => {
@@ -696,6 +738,32 @@ test('«Назад» на запись из прошлой загрузки ст
   await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   expect(beforeUnloadDialogs).toBe(0)
+})
+
+test('правка, набранная во время копирования, остаётся в исходной сцене, а уход дожидается копии', async ({
+  asMaster,
+}) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let sendCopy = () => {}
+  const released = new Promise<void>((resolve) => (sendCopy = resolve))
+  await asMaster.route('**/rest/v1/rpc/copy_scene', async (route) => {
+    await released
+    const source = state.scenes.find((scene) => scene.id === 'scene-1')!
+    state.scenes.push({ ...source, id: 'scene-copy', title: 'Сцена 1 (копия)' })
+    await route.fulfill({ json: { scene_id: 'scene-copy', missing_map: null, missing_npcs: [] } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-copy-button').click()
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Набрано во время копирования')
+  await asMaster.getByTestId('header-characters-link').click()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toBeVisible()
+  sendCopy()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveCount(0)
+  await expect(asMaster.getByTestId('character-catalog')).toBeVisible()
+  expect(state.sceneNotes.find((note) => note.scene_id === 'scene-1')?.content).toBe('Набрано во время копирования')
 })
 
 test('подпись фото и «Скрыть от игроков» сразу после неё сохраняются обе, без лишних запросов', async ({

@@ -11,6 +11,7 @@
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
+  import MaterialsScreen from './lib/features/materials/MaterialsScreen.svelte'
   import PhoneLayer from './lib/features/phone/PhoneLayer.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
@@ -97,6 +98,10 @@
     {#key `${router.route}-${sectionVersion}`}
       {#if router.route === 'table'}
         <TableScreen />
+      {:else if router.route === 'materials' && auth.profileId}
+        {#key auth.profileId}
+          <MaterialsScreen isMaster={auth.profileId === 'master'} />
+        {/key}
       {:else if router.route === 'characters' && auth.profileId}
         {#key auth.profileId}
           <CharactersScreen profileId={auth.profileId} />
