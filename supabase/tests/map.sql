@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000200_map_tokens.sql, while no scene is active. Everything is rolled back.
+-- Run in a test database, while no scene is active. Everything is rolled back.
 -- The map of the table: who moves tokens, what an ambush hides, who points, and what a restored scene keeps.
 begin;
 select set_config('test.master', auth_user_id::text, true) from public.profiles where id = 'master';

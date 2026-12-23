@@ -15,7 +15,7 @@
 | `questroom-prod` | рабочий сайт и `npm run dev` | `.env` |
 | `questroom-test` | `npm test` и `npm run dev:test` | `.env.test.local` |
 
-Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароль мастера меняется там же, в Authentication → Users. Игроков, их имена, иконки, порядок и пароли ведёт мастер на сайте, в разделе «Игроки» ([docs/players.md](docs/players.md)); после миграций игрок назван своим `id`, пока имя не заполнили. Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/), начиная с таблицы `profiles`.
+Ключи и пароли в репозитории не хранятся. URL и publishable key лежат в панели Supabase: Project Settings → API. Пароль мастера меняется там же, в Authentication → Users. Игроков, их имена, иконки, порядок и пароли ведёт мастер на сайте, в разделе «Игроки» ([docs/players.md](docs/players.md)). Схема базы — SQL-миграции в [supabase/migrations/](supabase/migrations/): первая, `20261223000800_initial_schema.sql`, создаёт всё целиком, без людей и персонажей. Другую игру ставят по разделу «Новый проект для другой игры».
 
 ### Миграции
 
@@ -30,25 +30,9 @@ npx supabase db push --remote              # применить их по пор
 
 `<ref>` — Project Settings → General → Project ID. `db push` смотрит в таблицу `supabase_migrations.schema_migrations`, что уже применено. SQL, запущенный руками в SQL Editor, туда не записывается: такую миграцию нужно отметить `npx supabase migration repair --remote --status applied <версия>`, иначе `db push` запустит её снова.
 
-Для раздела `#/characters` нужна миграция `20261221000100_character_catalog.sql`. После её применения на тестовом проекте запустите [SQL-проверку каталога](supabase/tests/character-catalog.sql) в SQL Editor целиком. Она проверяет права мастера и игроков, взаимные связи, портреты и отзыв доступа к тайне. Тестовые записи откатываются транзакцией.
+Права проверяют SQL-файлы из [supabase/tests/](supabase/tests/): каждый запускают в SQL Editor тестового проекта целиком, его записи откатываются транзакцией.
 
-Телефону нужны миграции `20261222000100_phone.sql` и `20261222000150_phone_saved_contacts.sql`; права проверяет [supabase/tests/phone.sql](supabase/tests/phone.sql) так же, в откатываемой транзакции. На проде `20261222000200_phone_close_direct_insert.sql` применяется только после деплоя нового сайта: `db push` применил бы все сразу, а старая форма мастера ещё пишет в таблицу напрямую.
-
-`20261222000300_require_profile.sql` применяется до деплоя: без неё новый сайт не покажет, кто в сети. Проверка прав — [supabase/tests/require-profile.sql](supabase/tests/require-profile.sql), тоже в откатываемой транзакции.
-
-`20261222000600_npc_reveal.sql`, `20261222000700_photo_for_everyone.sql` и `20261222000800_stat_changes.sql` тоже применяются до деплоя; прежняя версия сайта с ними работает. После первой все NPC скрыты от игроков, пока мастер их не откроет. Права проверяет [supabase/tests/scene-for-players.sql](supabase/tests/scene-for-players.sql).
-
-`20261223000100_roll_labels.sql` (подписи, запросы и скрытые броски) применяется до деплоя. Проверка прав — [supabase/tests/rolls.sql](supabase/tests/rolls.sql), тоже в откатываемой транзакции.
-
-`20261223000200_map_tokens.sql` (фишки, засада и указатель на карте) применяется до деплоя, прежняя версия сайта с ней работает. Проверка прав — [supabase/tests/map.sql](supabase/tests/map.sql), тоже в откатываемой транзакции. `20261223000210_scene_npcs_signal.sql` — тоже до деплоя, а `20261223000220_scene_npcs_unpublish.sql` — **после** него; открытые вкладки потом нужно перезагрузить.
-
-Если часть новых миграций идёт только после деплоя, `db push` не подходит: он применит все сразу. Выполни нужный файл целиком в SQL Editor, отметь его `npx supabase migration repair --remote --status applied 20261223000210`, а `db push` запусти уже после деплоя.
-
-`20261223000300_location_materials.sql` («Материалы», копии сцен) и `20261223000400_world_and_rules.sql` (мир и правила) применяются до деплоя; прежняя версия сайта с ними работает. Права проверяют [supabase/tests/materials.sql](supabase/tests/materials.sql) и [supabase/tests/world-and-rules.sql](supabase/tests/world-and-rules.sql). `20261223000500_locations_unpublish.sql` — **после** деплоя, как `20261223000220`; открытые вкладки потом нужно перезагрузить.
-
-`20261223000600_archived_players.sql` (права игроков, убранных из игры) применяется до деплоя: новый сайт читает новую колонку и без неё не покажет список игроков. Прежняя версия сайта с ней работает. Права проверяет [supabase/tests/archived-players.sql](supabase/tests/archived-players.sql), тоже в откатываемой транзакции.
-
-`20261223000700_manage_players.sql` (раздел «Игроки») применяется до деплоя: новый сайт читает новую колонку. Прежняя версия сайта с ней работает. После миграции и до деплоя выложи функцию, см. ниже. Права проверяет [supabase/tests/players.sql](supabase/tests/players.sql), тоже в откатываемой транзакции.
+В описании PR пиши, когда применять миграцию: до деплоя (прежняя версия сайта должна с ней работать) или после. Таблицу убирают из публикации Realtime только **после** деплоя сайта, который на неё не подписан: иначе Realtime отклонит весь канал. Если часть миграций идёт после деплоя, `db push` не подходит: он применит все сразу. Выполни нужный файл целиком в SQL Editor, отметь его через `migration repair`, а `db push` запусти уже после деплоя.
 
 Перед миграцией рабочей базы сделай копию: `npm run backup` ([docs/backup.md](docs/backup.md)).
 
@@ -63,6 +47,18 @@ npx supabase functions deploy manage-players --project-ref <ref>
 ```
 
 Порядок: миграция, функция, деплой сайта. `npm run test:local` запускает функцию вместе с локальной базой.
+
+### Новый проект для другой игры
+
+Один сайт обслуживает одну игру ([docs/spec.md](docs/spec.md), раздел 5). Для другой нужны свой репозиторий и свой проект Supabase:
+
+1. Скопируй репозиторий и замени данные игры в `src/game/`: название, новости, подписи, фон и иконку. Адрес сайта на GitHub Pages — это имя репозитория, впиши его в `base` в [vite.config.ts](vite.config.ts).
+2. Создай проект Supabase и выключи регистрацию: Authentication → Providers → «Allow new users to sign up».
+3. Создай базу: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push --remote`.
+4. Заведи мастера. В Authentication → Users → Add user создай пользователя `master@questroom.local` с длинным паролем и отметь «Auto Confirm User». Потом выполни в SQL Editor файл [supabase/create-master.sql](supabase/create-master.sql). Адрес можно взять другой, тогда поменяй его и в файле, но не бери личную почту: логины участников видны до входа.
+5. Выложи функцию, см. «Edge Function».
+6. Впиши адрес и publishable key проекта в `.env` и в переменные нового репозитория, включи GitHub Pages (Settings → Pages → Source: GitHub Actions), см. «Деплой». После пуша в `main` сайт откроется.
+7. Войди мастером и добавь игроков в разделе «Игроки».
 
 ## Запуск локально
 
@@ -135,7 +131,7 @@ npm run test:local -- tests/phone.spec.ts             # только выбра�
 npm run test:local -- tests/phone.spec.ts -g "часть названия теста"
 ```
 
-Команда запускает в Docker пустой Supabase, применяет все миграции из текущей ветки, заводит по пользователю на каждый профиль и запускает тесты, а после них удаляет базу. Ctrl+C тоже удаляет её. Первый запуск дольше: скачиваются образы Supabase. На `questroom-test` и на прод она не ходит, даже если их адреса заданы в `.env.test.local` или в переменных окружения.
+Команда запускает в Docker пустой Supabase, применяет все миграции из текущей ветки, заводит мастера и четырёх игроков и запускает тесты, а после них удаляет базу. Ctrl+C тоже удаляет её. Первый запуск дольше: скачиваются образы Supabase. На `questroom-test` и на прод она не ходит, даже если их адреса заданы в `.env.test.local` или в переменных окружения.
 
 - Всё после `--` передаётся Playwright. С любыми параметрами тесты идут по одному, а тесты стола не тянут за собой остальные.
 - Миграцию проверяйте здесь до `questroom-test`. Проверку на `questroom-test` это не заменяет: у настоящего проекта могут отличаться права и настройки.
@@ -294,7 +290,8 @@ src/
 .storybook/              настройки Storybook и обёртки историй с базовыми стилями (StoryFrame, широкая WideStoryFrame)
 supabase/
   config.jsonc           настройки Supabase CLI
-  migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`
+  migrations/            SQL-миграции по порядку, применяются `npx supabase db push --remote`; первая создаёт всю базу
+  create-master.sql      профиль мастера в новом проекте, выполняется один раз
   functions/manage-players/  Edge Function: пользователи Auth и пароли игроков
   tests/                 SQL-проверки прав в откатываемых транзакциях
 scripts/check-secrets.ts проверка собранного dist/ на секреты

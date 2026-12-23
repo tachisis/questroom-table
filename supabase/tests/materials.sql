@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000300_location_materials.sql. All fixture writes are rolled back.
+-- Run in a test database. All fixture writes are rolled back.
 -- Access to locations, completed scenes without a location and copies of scenes (docs/materials.md), called the way
 -- the browser calls them. No scene may be active before the start.
 begin;

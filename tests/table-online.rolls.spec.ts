@@ -3,7 +3,6 @@ import { clientFor, test, expect } from './fixtures.ts'
 import { PLAYER_ID } from './test-profiles.ts'
 
 // Rolls are shared by everyone at the table, so the test runs in the `write` project, one at a time.
-// Needs migrations 20261220000100_game_table.sql and 20261223000100_roll_labels.sql on the test project.
 
 function topRoll(page: Page) {
   return page.getByTestId('roll-log').locator('li').first()

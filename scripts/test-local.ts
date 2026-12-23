@@ -1,4 +1,4 @@
-// Runs the Playwright tests on a temporary local Supabase in Docker: all migrations of this branch, one user per profile.
+// Runs the Playwright tests on a temporary local Supabase in Docker: the migrations of this branch, a master and four players.
 // The database is new in every run and is deleted afterwards. No other Supabase project is ever touched.
 // All tests: npm run test:local. Chosen files: npm run test:local -- tests/phone.spec.ts
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -22,22 +22,27 @@ const EXCLUDED = 'studio,imgproxy,logflare,vector,mailpit,postgres-meta,supaviso
 const workdir = join(tmpdir(), PROJECT)
 const lock = join(tmpdir(), `${PROJECT}.pid`)
 
-// A migration links every profile to its Auth user and fails without them, so they are added right after the profiles.
-// Auth cannot sign in a user whose token columns are null.
-const USERS_MIGRATION = '20261212000001_local_test_users.sql'
+// Neutral participants: the migration leaves the database without people. Auth cannot sign in a user whose token columns
+// are null. The players are added by the same function as on the site, on behalf of the master.
+const PLAYER_IDS = [1, 2, 3, 4].map((number) => `player_00000000000${number}`)
+const PLAYER_ICONS = ['microphone', 'snake', 'dog', 'ferret']
 const USERS_SQL = `
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
   created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new
 )
 select
-  '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', email,
+  '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', id || '@questroom.local',
   extensions.crypt('${PASSWORD}', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}',
   now(), now(), '', '', '', ''
-from public.profiles;
+from unnest(array['master', '${PLAYER_IDS.join("', '")}']) as id;
 `
-// Migrations leave ids in place of names: the names are data of a game
-const SEED_SQL = `update public.profiles set name = 'Игрок ' || position where id <> 'master';\n`
+const PLAYERS_SQL = `
+select set_config('request.jwt.claims', json_build_object('sub', auth_user_id, 'role', 'authenticated')::text, false)
+from public.profiles where id = 'master';
+${PLAYER_IDS.map((id, index) => `select public.create_player('${id}', 'Игрок ${index + 1}', null, '${PLAYER_ICONS[index]}', null);`).join('\n')}
+update public.characters as c set name = 'Персонаж ' || p.position from public.profiles as p where p.id = c.profile_id;
+`
 
 // Settings of the shell must not change what the commands work with: SUPABASE_PROJECT_ID, for one, renames the
 // containers, and VITE_SUPABASE_URL of a hosted project would win over everything and send the tests there
@@ -101,8 +106,7 @@ function writeProject() {
   mkdirSync(target, { recursive: true })
   cpSync('supabase/migrations', join(target, 'migrations'), { recursive: true })
   cpSync('supabase/functions', join(target, 'functions'), { recursive: true })
-  writeFileSync(join(target, 'migrations', USERS_MIGRATION), USERS_SQL)
-  writeFileSync(join(target, 'seed.sql'), SEED_SQL)
+  writeFileSync(join(target, 'seed.sql'), USERS_SQL + readFileSync('supabase/create-master.sql', 'utf8') + PLAYERS_SQL)
 
   const { config, error } = ts.parseConfigFileTextToJson('config.jsonc', readFileSync('supabase/config.jsonc', 'utf8'))
   if (error) throw new Error('Не удалось прочитать supabase/config.jsonc')

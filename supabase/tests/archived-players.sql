@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000600_archived_players.sql. Everything is rolled back.
+-- Run in a test database. Everything is rolled back.
 -- A removed player with a live token reads and does nothing, keeps all the data, and gets everything back on return.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$

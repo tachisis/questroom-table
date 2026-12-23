@@ -1,4 +1,4 @@
--- Run in a test database after 20261222000800_stat_changes.sql, while no scene is active. Everything is rolled back.
+-- Run in a test database, while no scene is active. Everything is rolled back.
 -- What players get from the scene: NPCs without a name until opened, the photo shown to everyone, stat changes.
 begin;
 select set_config('test.master', auth_user_id::text, true) from public.profiles where id = 'master';
