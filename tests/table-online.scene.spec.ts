@@ -166,6 +166,14 @@ test('строка сцены и NPC на столе доходят до игр�
   await asMaster.getByTestId('scene-line-field').fill(line)
   await asMaster.getByTestId('scene-line-field').press('Enter')
   await expect(asPlayer.getByTestId('scene-line-text')).toHaveText(line)
+  // A line that does not fit shows where it goes on
+  const scroller = asPlayer.getByTestId('scene-line')
+  await expect(scroller.getByTestId('scroll-right')).toHaveCount(0)
+  await asMaster.getByTestId('scene-line-field').fill(`${line} `.repeat(12))
+  await expect(asMaster.getByTestId('scene-line').getByTestId(/^scroll-/)).toHaveCount(1)
+  await expect(scroller.getByTestId('scroll-left')).toHaveCount(0)
+  await scroller.getByTestId('scroll-right').click()
+  await expect(scroller.getByTestId('scroll-left')).toBeVisible()
 
   const npcOption = asPlayer.locator(`[data-testid="character-npc-select"] option[value="${npcId}"]`)
   await expect(npcOption).toHaveCount(0)
@@ -531,8 +539,11 @@ test('заметки: игрок пишет свои, мастер читает 
   const playerNotes = asPlayer.getByTestId('character-notes')
   await expect(playerNotes).toHaveAttribute('data-editable', 'true')
   await expect(playerNotes).not.toHaveAttribute('readonly')
+  const savedMark = asPlayer.getByTestId('saved-mark')
+  await expect(savedMark).toHaveAttribute('data-visible', 'false')
   await playerNotes.fill(text)
-  await playerNotes.blur()
+  await expect(savedMark).toHaveAttribute('data-visible', 'true')
+  await expect(savedMark).toHaveAttribute('data-visible', 'false')
 
   await asMaster.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
   const masterNotes = asMaster.getByTestId('character-notes')
@@ -547,6 +558,14 @@ test('заметки: игрок пишет свои, мастер читает 
   await expect
     .poll(async () => (await must(fixture!.master.from('npc_notes').select('content').eq('npc_id', npcId))).length)
     .toBe(1)
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
+  // Of another person: nothing has been saved there
+  await asMaster.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
+  await expect(asMaster.getByTestId('saved-mark')).toHaveCount(0)
+
+  await openPanelTab(asMaster, 'notes')
+  await asMaster.getByTestId('master-panel-scene-notes').fill(text)
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
 })
 
 test('права в базе: игрок не пишет чужой бросок, не меняет показатели и не читает заметки мастера', async ({

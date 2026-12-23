@@ -12,6 +12,7 @@
   import { countLabel } from '../scene-editor/format.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
+  import { SavedNotice } from '../../ui/saved-notice.svelte.ts'
   import MaterialsBrowser from './MaterialsBrowser.svelte'
   import MaterialsImageViewer, { type ViewerImage } from './MaterialsImageViewer.svelte'
   import MaterialsLocationForm from './MaterialsLocationForm.svelte'
@@ -39,6 +40,9 @@
     untrack(() => guard),
     feed.reload,
   )
+  const notesSaved = new SavedNotice()
+  // The mark must not move to another location opened meanwhile
+  let savedNotesId = $state<string | null>(null)
   const locations = $derived(feed.data?.locations ?? [])
   const current = $derived(locations.find((location) => location.id === panel.id))
 
@@ -116,7 +120,13 @@
   {tabs}
 >
   {#snippet view()}
-    {#if current}<MaterialsLocationView location={current} {isMaster} {assets} {panel} />{/if}
+    {#if current}<MaterialsLocationView
+        location={current}
+        {isMaster}
+        {assets}
+        {panel}
+        notesSaved={notesSaved.visible && savedNotesId === current.id}
+      />{/if}
   {/snippet}
   {#snippet form()}
     <MaterialsLocationForm
@@ -128,6 +138,10 @@
       oncreated={(id) => (panel.id = id)}
       reload={feed.reload}
       onzoom={(key) => (panel.zoomed = key)}
+      onnotessaved={() => {
+        savedNotesId = panel.id
+        notesSaved.show()
+      }}
       onclose={panel.finish}
     />
   {/snippet}

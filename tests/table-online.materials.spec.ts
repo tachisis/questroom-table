@@ -130,6 +130,13 @@ test('локацию и карту игрок видит только после
   await expect(card(asPlayer, title)).toHaveCount(0)
   expect(JSON.stringify(await must(player.from('location_materials').select('*')))).not.toContain('Абзац 1')
 
+  // Saved notes are marked on the location itself: the form is closed by then
+  await asMaster.getByTestId('materials-edit').click()
+  await asMaster.getByTestId('materials-notes-input').fill('Секрет мастера, новый')
+  await asMaster.getByTestId('materials-save').click()
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'false')
+
   await asMaster.getByTestId('materials-access-toggle').click()
   await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-open', 'true')
   await card(asPlayer, title).click()

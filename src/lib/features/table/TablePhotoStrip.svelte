@@ -1,6 +1,7 @@
 <script lang="ts">
   // The strip of scene photos under the map. Hidden photos reach only the master and look dimmed there.
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import Icon from '../../ui/Icon.svelte'
   import type { TablePhoto } from '../../repositories/game-table.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
@@ -31,65 +32,66 @@
 <div class="photo-strip" data-testid="photo-strip">
   <FieldLabel as="p">
     <span>Фотографии сцены · <b>{photos.length}</b></span>
-    {#if photos.length > 3}<span>листай →</span>{/if}
   </FieldLabel>
-  <div class="photo-strip-list" aria-label="Фотографии сцены">
-    {#each photos as photo, index (photo.id)}
-      {@const url = assets.url('scene-photos', photo.storage_path)}
-      {@const caption = photo.caption || `Фото ${index + 1}`}
-      <button
-        type="button"
-        class="photo-strip-item"
-        class:is-open={photo.id === openPhotoId}
-        class:is-hidden={photo.hidden}
-        aria-label="Открыть фото: {caption}"
-        aria-pressed={photo.id === openPhotoId}
-        data-testid="photo-thumb"
-        data-photo-id={photo.id}
-        data-hidden={photo.hidden}
-        onclick={() => onopen(photo.id)}
-      >
-        {#if url}<img src={url} alt="" />{/if}
-        <span class="photo-strip-caption">{caption}</span>
-        {#if photo.hidden}
-          <span class="photo-strip-hidden">
-            <Icon name="eye-off" />
-            Скрыто
-          </span>
-        {:else if isMaster && photo.id === shownPhotoId}
-          <span class="photo-strip-hidden" data-testid="photo-thumb-shown">
-            <Icon name="screen" />
-            У всех
-          </span>
+  <HorizontalScroller>
+    <div class="photo-strip-list" aria-label="Фотографии сцены">
+      {#each photos as photo, index (photo.id)}
+        {@const url = assets.url('scene-photos', photo.storage_path)}
+        {@const caption = photo.caption || `Фото ${index + 1}`}
+        <button
+          type="button"
+          class="photo-strip-item"
+          class:is-open={photo.id === openPhotoId}
+          class:is-hidden={photo.hidden}
+          aria-label="Открыть фото: {caption}"
+          aria-pressed={photo.id === openPhotoId}
+          data-testid="photo-thumb"
+          data-photo-id={photo.id}
+          data-hidden={photo.hidden}
+          onclick={() => onopen(photo.id)}
+        >
+          {#if url}<img src={url} alt="" />{/if}
+          <span class="photo-strip-caption">{caption}</span>
+          {#if photo.hidden}
+            <span class="photo-strip-hidden">
+              <Icon name="eye-off" />
+              Скрыто
+            </span>
+          {:else if isMaster && photo.id === shownPhotoId}
+            <span class="photo-strip-hidden" data-testid="photo-thumb-shown">
+              <Icon name="screen" />
+              У всех
+            </span>
+          {/if}
+        </button>
+      {:else}
+        {#if !isMaster}
+          <p class="photo-strip-empty">Фотографий в сцене пока нет.</p>
         {/if}
-      </button>
-    {:else}
-      {#if !isMaster}
-        <p class="photo-strip-empty">Фотографий в сцене пока нет.</p>
+      {/each}
+      {#if isMaster}
+        <button
+          type="button"
+          class="photo-strip-add"
+          disabled={uploading}
+          onclick={() => fileInput?.click()}
+          data-testid="photo-add"
+        >
+          <Icon name="plus" />
+          {uploading ? 'Загружаем…' : 'Добавить фото'}
+        </button>
+        <input
+          bind:this={fileInput}
+          class="table-visually-hidden"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          tabindex="-1"
+          aria-hidden="true"
+          onchange={pickFile}
+        />
       {/if}
-    {/each}
-    {#if isMaster}
-      <button
-        type="button"
-        class="photo-strip-add"
-        disabled={uploading}
-        onclick={() => fileInput?.click()}
-        data-testid="photo-add"
-      >
-        <Icon name="plus" />
-        {uploading ? 'Загружаем…' : 'Добавить фото'}
-      </button>
-      <input
-        bind:this={fileInput}
-        class="table-visually-hidden"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        tabindex="-1"
-        aria-hidden="true"
-        onchange={pickFile}
-      />
-    {/if}
-  </div>
+    </div>
+  </HorizontalScroller>
 </div>
 
 <style>
@@ -105,10 +107,7 @@
     height: 106px;
     display: flex;
     gap: 8px;
-    overflow-x: auto;
     padding-bottom: 6px;
-    scrollbar-color: var(--cyan) var(--surface-disabled);
-    scrollbar-width: thin;
   }
 
   .photo-strip-item {

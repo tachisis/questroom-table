@@ -367,7 +367,7 @@ test('Everything on the map stays inside it in the smallest window', async ({ as
   const last = page.getByTestId('map-tray-token').last()
   await last.scrollIntoViewIfNeeded()
   const label = (await page.getByTestId('map-tray').locator('p > span').boundingBox())!
-  const list = (await page.getByTestId('map-tray').getByRole('group').boundingBox())!
+  const list = (await page.getByTestId('map-tray').getByTestId('horizontal-scroller').boundingBox())!
   expect(label.x + label.width).toBeLessThanOrEqual(list.x)
   await last.click()
   await expect(page.getByTestId('map-token')).toHaveCount(2)

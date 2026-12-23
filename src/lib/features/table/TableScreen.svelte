@@ -22,7 +22,7 @@
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
   import TableMap from './TableMap.svelte'
-  import TableMasterPanel, { type MasterPanelTab } from './TableMasterPanel.svelte'
+  import TableMasterPanel from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
@@ -34,6 +34,7 @@
   import { loadD20Die, prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
   import { tableMapView } from './map-view.svelte.ts'
+  import { MasterPanelState } from './master-panel-state.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
   import { ownRoll } from './own-roll.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
@@ -49,7 +50,8 @@
   const assets = new TableAssetUrls()
 
   let openPhotoId = $state<string | null>(null)
-  let panelTab = $state<MasterPanelTab | null>(null)
+  let panelOpen = $state(false)
+  const masterPanel = new MasterPanelState()
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
@@ -94,6 +96,7 @@
   onDestroy(() => {
     clearTimeout(endConfirmTimer)
     assets.dispose()
+    masterPanel.dispose()
   })
 
   const sceneActive = $derived(tableState.activeSceneId !== null)
@@ -111,7 +114,6 @@
     const mapId = selectedMap?.id ?? null
     untrack(() => syncTableMap(sceneId, mapId))
   })
-  const selectedMapIndex = $derived(data && selectedMap ? data.maps.indexOf(selectedMap) : -1)
   const mapUrl = $derived(assets.url('location-maps', selectedMap?.storage_path))
   // RLS already hides hidden photos from players; the filter keeps an optimistic hide from flashing
   const photos = $derived(data ? data.photos.filter((photo) => isMaster || !photo.hidden) : [])
@@ -120,25 +122,29 @@
   const openPhotoUrl = $derived(assets.url('scene-photos', openPhoto?.storage_path))
   const rollerName = $derived(profileId ? profiles.nameOf(profileId) : '')
 
-  const mapLabel = $derived.by(() => {
-    if (!data) return '…'
-    if (data.scene.map_hidden && !isMaster) return 'карта скрыта мастером'
-    if (!selectedMap) return 'без карты'
-    // A player reads only the selected map, so only the master knows how many there are
-    return isMaster ? `карта ${selectedMapIndex + 1} из ${data.maps.length}` : selectedMap.label || 'карта'
-  })
-
   // The scene ended or the photo went away (deleted, or hidden from players): close what depended on it
   $effect(() => {
     if (!sceneActive) {
       openPhotoId = null
-      panelTab = null
+      panelOpen = false
       endConfirm = false
       return
     }
     // The scene that has just ended may stay here a little longer than its question comes
     if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
+  })
+
+  $effect(() => {
+    const sceneId = tableState.activeSceneId
+    untrack(() => masterPanel.startScene(sceneId))
+  })
+
+  // Also while the panel is closed: a note that was not saved waits in the draft
+  $effect(() => {
+    const sceneId = data?.scene.id ?? null
+    const server = gameTable.sceneNotes
+    masterPanel.notes.sync(sceneId, server && server.sceneId === sceneId ? server.content : '')
   })
 
   // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
@@ -176,14 +182,20 @@
   }
 
   function togglePanel() {
-    panelTab = panelTab ? null : 'scene'
+    panelOpen = !panelOpen
+  }
+
+  // The button that opens the panel closes it by itself
+  function closePanelOutside(event: PointerEvent) {
+    if (!panelOpen || !(event.target instanceof Element)) return
+    if (!event.target.closest('.master-panel, [data-toggles-panel]')) panelOpen = false
   }
 
   function closeOnEscape(event: KeyboardEvent) {
     // Esc under the open phone belongs to the phone
     if (event.key !== 'Escape' || phone.isOpen) return
     if (openPhotoId) openPhotoId = null
-    else if (panelTab) panelTab = null
+    else if (panelOpen) panelOpen = false
   }
 
   async function endScene() {
@@ -255,7 +267,8 @@
   }
 </script>
 
-<svelte:window onkeydown={closeOnEscape} />
+<!-- Capture: a token on the map keeps its press to itself -->
+<svelte:window onkeydown={closeOnEscape} onpointerdowncapture={closePanelOutside} />
 
 <section
   class="table-screen"
@@ -271,7 +284,7 @@
     <div class="table-scene-header">
       <div class="table-scene-name">
         {#if sceneActive}
-          <FieldLabel as="p"><span>Активная сцена · <b>{mapLabel}</b></span></FieldLabel>
+          <FieldLabel as="p"><span>Активная сцена</span></FieldLabel>
           <BlockTitle data-testid="scene-title">{data?.scene.title ?? 'Загружаем сцену…'}</BlockTitle>
         {:else}
           <FieldLabel as="p"><span>Сцена · <b>не начата</b></span></FieldLabel>
@@ -281,8 +294,9 @@
       <div class="table-scene-actions">
         {#if isMaster && sceneActive}
           <SecondaryButton
-            aria-pressed={panelTab !== null}
-            data-pressed={panelTab !== null}
+            aria-pressed={panelOpen}
+            data-pressed={panelOpen}
+            data-toggles-panel
             onclick={togglePanel}
             data-testid="master-panel-toggle"
           >
@@ -359,12 +373,15 @@
               {profileId}
               {assets}
             />
-          {:else if data && !selectedMap}
+          {:else if data && isMaster}
+            <!-- A player sees nothing here: the map may also be hidden, and that is the master's secret -->
             <p class="table-view-empty">Карта для этой сцены не выбрана</p>
           {/if}
           {#if selectedMap}
-            <div class="table-view-tag">
-              <b aria-hidden="true"></b><em>Карта · <span>{selectedMap.label}</span></em>
+            <div class="table-view-tag" data-testid="map-tag" data-hidden={data?.scene.map_hidden}>
+              <b aria-hidden="true"></b><em>
+                Карта · <span>{selectedMap.label}</span>{#if data?.scene.map_hidden}{' · '}скрыта от игроков{/if}
+              </em>
             </div>
           {/if}
         </div>
@@ -415,14 +432,8 @@
       </div>
     {/if}
 
-    {#if isMaster && sceneActive && data && panelTab}
-      <TableMasterPanel
-        tab={panelTab}
-        {data}
-        {assets}
-        ontab={(tab) => (panelTab = tab)}
-        onclose={() => (panelTab = null)}
-      />
+    {#if isMaster && sceneActive && data && panelOpen}
+      <TableMasterPanel panel={masterPanel} {data} {assets} onclose={() => (panelOpen = false)} />
     {/if}
   </section>
 

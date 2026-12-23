@@ -1,12 +1,7 @@
-<script lang="ts" module>
-  export type MasterPanelTab = 'scene' | 'stats' | 'notes'
-</script>
-
 <script lang="ts">
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
-  import { onDestroy } from 'svelte'
+  import { onMount } from 'svelte'
   import { GAME } from '../../../game/game.ts'
-  import type { ProfileId } from '../../repositories/profiles.ts'
   import {
     STAT_KEYS,
     STAT_REASON_MAX_LENGTH,
@@ -16,31 +11,32 @@
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
-  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PlayerPicker from '../../ui/PlayerPicker.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { formatClock } from './format.ts'
-  import { NoteDraft } from './note-draft.svelte.ts'
-  import { StatReason } from './stat-reason.svelte.ts'
+  import type { MasterPanelState, MasterPanelTab } from './master-panel-state.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
   interface Props {
-    tab: MasterPanelTab
+    panel: MasterPanelState
     data: ActiveSceneData
     assets: TableAssetUrls
-    ontab: (tab: MasterPanelTab) => void
     onclose: () => void
   }
 
-  let { tab, data, assets, ontab, onclose }: Props = $props()
+  let { panel, data, assets, onclose }: Props = $props()
+
+  const tab = $derived(panel.tab)
+  const { notes, reason } = $derived(panel)
 
   const TABS: { id: MasterPanelTab; label: string }[] = [
     { id: 'scene', label: 'Сцена' },
@@ -49,12 +45,9 @@
   ]
 
   // Scene tab
-  const selectedMapIndex = $derived(data.maps.findIndex((map) => map.id === data.scene.selected_map_id))
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
   let npcMenuOpen = $state(false)
-  // Off every time the list opens: a forgotten checkbox would hide the next NPC
-  let addToAmbush = $state(false)
   let npcMenu = $state<HTMLElement>()
 
   function closeNpcMenuOutside(event: PointerEvent) {
@@ -62,10 +55,8 @@
   }
 
   // Stats tab
-  let excluded = $state<ProfileId[]>([])
-  const recipients = $derived(profiles.playerIds.filter((id) => !excluded.includes(id)))
+  const recipients = $derived(profiles.playerIds.filter((id) => !panel.excluded.includes(id)))
   let lastChange = $state('')
-  const reason = new StatReason()
 
   async function adjustSelected(stat: StatKey, label: string, delta: 1 | -1) {
     const ids = [...recipients]
@@ -78,20 +69,10 @@
 
   // Notes tab
   const sceneNotesLoaded = $derived(gameTable.sceneNotes?.sceneId === data.scene.id)
-  const notes = new NoteDraft(
-    (sceneId, value) => gameTable.saveSceneNotes(sceneId, value),
-    (error) => gameTable.reportError(error),
-  )
-
-  $effect(() => {
-    const sceneId = data.scene.id
-    const server = gameTable.sceneNotes
-    notes.sync(sceneId, server?.sceneId === sceneId ? server.content : '')
-  })
-
-  onDestroy(() => {
-    reason.clear()
-    void notes.dispose()
+  // Closing saves what is still being typed, opening tries again what was not saved
+  onMount(() => {
+    void notes.flush()
+    return () => void notes.flush()
   })
 </script>
 
@@ -110,7 +91,7 @@
         aria-selected={item.id === tab}
         data-testid="master-panel-tab"
         data-tab={item.id}
-        onclick={() => ontab(item.id)}
+        onclick={() => (panel.tab = item.id)}
       >
         {item.label}
       </TabButton>
@@ -122,10 +103,7 @@
       <section class="master-panel-section">
         <FieldLabel as="p">
           <span>
-            Карта локации ·
-            <b>
-              {data.maps.length ? `карта ${selectedMapIndex + 1 || '—'} из ${data.maps.length}` : 'у локации нет карт'}
-            </b>
+            Карта локации{#if !data.maps.length}{' · '}<b>у локации нет карт</b>{/if}
           </span>
         </FieldLabel>
         {#if data.maps.length}
@@ -161,22 +139,12 @@
         {#if npcsOnTable.length}
           <PillList aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
-              {@const ambush = data.ambushNpcIds.includes(npc.id)}
               <Pill
                 tone="selected"
                 data-npc-id={npc.id}
                 avatar={{
                   url: assets.url('portraits', npc.portrait_path),
                   letter: characterDisplayName(npc).slice(0, 1),
-                }}
-                toggle={{
-                  icon: 'mask',
-                  label: ambush
-                    ? `Вывести из засады: ${characterDisplayName(npc)}`
-                    : `Спрятать в засаду: ${characterDisplayName(npc)}`,
-                  pressed: ambush,
-                  testId: 'master-panel-npc-ambush-toggle',
-                  onclick: () => void gameTable.setNpcOnTable(npc.id, true, !ambush),
                 }}
                 remove={{
                   label: `Убрать со стола: ${characterDisplayName(npc)}`,
@@ -196,10 +164,7 @@
             class:is-open={npcMenuOpen}
             aria-haspopup="listbox"
             aria-expanded={npcMenuOpen}
-            onclick={() => {
-              npcMenuOpen = !npcMenuOpen
-              addToAmbush = false
-            }}
+            onclick={() => (npcMenuOpen = !npcMenuOpen)}
             data-testid="master-panel-npc-menu"
           >
             <Icon name="person" />
@@ -207,9 +172,6 @@
             <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
           </button>
           {#if npcMenuOpen}
-            <CheckboxField bind:checked={addToAmbush} data-testid="master-panel-npc-ambush">
-              Ставить в засаду: игроки не увидят
-            </CheckboxField>
             <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
               {#each gameTable.npcs as npc (npc.id)}
                 {@const onTable = data.npcIdsOnTable.includes(npc.id)}
@@ -222,7 +184,7 @@
                   aria-selected={onTable}
                   data-testid="master-panel-npc-option"
                   data-npc-id={npc.id}
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable, addToAmbush)}
+                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
                 >
                   <i class="master-panel-checkbox" aria-hidden="true">
                     <Icon name="check" />
@@ -271,7 +233,11 @@
       </section>
     {:else if tab === 'stats'}
       <section class="master-panel-section">
-        <PlayerPicker players={profiles.players} bind:excluded itemTestId="master-panel-recipient" />
+        <PlayerPicker
+          players={profiles.players}
+          bind:excluded={() => panel.excluded, (ids) => (panel.excluded = ids)}
+          itemTestId="master-panel-recipient"
+        />
       </section>
 
       <section class="master-panel-section">
@@ -322,7 +288,11 @@
       </section>
     {:else}
       <section class="master-panel-section is-grow">
-        <FieldLabel as="p"><span>Заметки к сцене · <b>{data.scene.title}</b></span></FieldLabel>
+        <FieldLabel as="p">
+          <span class="master-panel-notes-title">Заметки к сцене · <b>{data.scene.title}</b></span><SavedMark
+            visible={notes.saved.visible}
+          />
+        </FieldLabel>
         <label class="table-visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
         <TextArea
           id="master-panel-scene-notes"
@@ -404,6 +374,13 @@
     > :global(.text-area) {
       min-height: 160px;
     }
+  }
+
+  /* a long title leaves room for «Сохранено» */
+  .master-panel-notes-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .master-panel-maps {

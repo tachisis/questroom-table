@@ -296,8 +296,13 @@ test('The message field stays on a low screen under a request and an unknown sen
   await thread(page, 'contact:1').click()
   await expect(page.getByTestId('compact-roll-request')).toBeVisible()
   await page.setViewportSize({ width: 640, height: 190 })
-  const box = await page.getByTestId('phone-input').boundingBox()
-  expect(box!.y + box!.height).toBeLessThanOrEqual(190)
+  // The layout follows the new size a moment later
+  await expect
+    .poll(async () => {
+      const box = await page.getByTestId('phone-input').boundingBox()
+      return box ? box.y + box.height : Infinity
+    })
+    .toBeLessThanOrEqual(190)
 })
 
 test('Seen stat changes are not counted again after a turn, a failed read is not a failed change', async ({

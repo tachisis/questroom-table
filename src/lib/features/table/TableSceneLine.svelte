@@ -4,11 +4,14 @@
   import { auth } from '../../stores/auth.svelte.ts'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { tableState } from '../../stores/table-state.svelte.ts'
+  import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { NoteDraft } from './note-draft.svelte.ts'
 
   const isMaster = $derived(auth.profileId === 'master')
   const sceneId = $derived(tableState.activeSceneId)
+
+  let field = $state<HTMLTextAreaElement | null>(null)
 
   const line = new NoteDraft(
     (id, value) => gameTable.saveSceneLine(id, value),
@@ -38,24 +41,29 @@
     </p>
   {:else if isMaster}
     <label class="scene-line-label" for="scene-line-field">Текст сцены для всех</label>
-    <textarea
-      id="scene-line-field"
-      class="scene-line-field"
-      rows="1"
-      placeholder="Напиши, что происходит в сцене"
-      value={line.value}
-      oninput={(event) => line.input(event.currentTarget.value)}
-      onblur={() => void line.flush()}
-      onkeydown={submitOnEnter}
-      data-testid="scene-line-field"></textarea>
+    <HorizontalScroller {field} content={line.value}>
+      <textarea
+        bind:this={field}
+        id="scene-line-field"
+        class="scene-line-field"
+        rows="1"
+        placeholder="Напиши, что происходит в сцене"
+        value={line.value}
+        oninput={(event) => line.input(event.currentTarget.value)}
+        onblur={() => void line.flush()}
+        onkeydown={submitOnEnter}
+        data-testid="scene-line-field"></textarea>
+    </HorizontalScroller>
     <span class="scene-line-hint">
       <Icon name="pencil" />
       Видят все
     </span>
   {:else}
-    <p class="scene-line-text" class:is-muted={!tableState.sceneLineText} data-testid="scene-line-text">
-      {tableState.sceneLineText || 'Мастер пока ничего не написал.'}
-    </p>
+    <HorizontalScroller>
+      <p class="scene-line-text" class:is-muted={!tableState.sceneLineText} data-testid="scene-line-text">
+        {tableState.sceneLineText || 'Мастер пока ничего не написал.'}
+      </p>
+    </HorizontalScroller>
   {/if}
 </div>
 
@@ -71,6 +79,14 @@
     align-items: stretch;
     border-top: 1px solid var(--red-deep);
     background: color-mix(in srgb, var(--bg) 90%, transparent);
+
+    :global(.horizontal-scroller) {
+      flex: 1;
+    }
+
+    :global(.horizontal-scroller-view) {
+      scrollbar-width: none;
+    }
   }
 
   .scene-line:focus-within {
@@ -98,16 +114,12 @@
   }
 
   .scene-line-text {
-    min-width: 0;
-    flex: 1;
     align-self: center;
-    overflow-x: auto;
     margin: 0;
     padding: 8px 28px;
     color: var(--text);
     font: 400 15px/1.4 var(--font-mono);
     white-space: nowrap;
-    scrollbar-width: none;
   }
 
   .scene-line-text.is-muted {
