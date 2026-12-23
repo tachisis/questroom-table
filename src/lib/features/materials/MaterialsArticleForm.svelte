@@ -110,7 +110,7 @@
       </StatusMessage>
     {:else if justSaved && !draft.isDirty}
       <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
-        Сохранено, игроки её пока не видят. Можно добавить картинку.
+        {article?.is_open_to_players ? 'Сохранено.' : 'Сохранено, игроки её пока не видят.'} Можно добавить картинку.
       </StatusMessage>
     {/if}
     <div class="materials-foot-actions">

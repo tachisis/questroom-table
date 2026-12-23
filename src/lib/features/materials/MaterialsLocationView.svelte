@@ -1,6 +1,11 @@
 <script lang="ts">
   // Sections keep their headings when they are empty, so that it is clear what a location can have
-  import { setLocationInMaterials, setLocationMapOpen, type MaterialLocation } from '../../repositories/locations.ts'
+  import {
+    setLocationInMaterials,
+    setLocationMapOpen,
+    type LocationMap,
+    type MaterialLocation,
+  } from '../../repositories/locations.ts'
   import { supabase } from '../../supabase/client.ts'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -18,6 +23,15 @@
     panel: MaterialsPanel
   }
   let { location, isMaster, assets, panel }: Props = $props()
+
+  function toggleMap({ id, is_open_to_players: isOpen }: LocationMap) {
+    void panel.apply(id, () => setLocationMapOpen(supabase, id, !isOpen))
+  }
+
+  function removeLocation() {
+    const { id } = location
+    void panel.apply(id, () => setLocationInMaterials(supabase, id, false))
+  }
 </script>
 
 <article
@@ -71,9 +85,8 @@
                       lit={map.is_open_to_players}
                       label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
                       data-testid="materials-map-access"
-                      aria-disabled={panel.busy}
-                      onclick={() =>
-                        void panel.apply(() => setLocationMapOpen(supabase, map.id, !map.is_open_to_players))}
+                      aria-disabled={panel.isSaving(map.id)}
+                      onclick={() => toggleMap(map)}
                     />
                   {/if}
                 </div>
@@ -105,8 +118,8 @@
         label="Убрать из материалов"
         question="Точно убрать?"
         data-testid="materials-remove"
-        disabled={panel.busy}
-        onconfirm={() => void panel.apply(() => setLocationInMaterials(supabase, location.id, false))}
+        disabled={panel.isSaving(location.id)}
+        onconfirm={removeLocation}
       />
     </footer>
   {/if}

@@ -13,6 +13,11 @@
     panel: MaterialsPanel
   }
   let { article, imageUrl, isMaster, panel }: Props = $props()
+
+  function removeArticle() {
+    const removed = article
+    void panel.apply(removed.id, () => deleteWorldArticle(supabase, removed))
+  }
 </script>
 
 <article
@@ -48,8 +53,8 @@
       <ConfirmButton
         label="Удалить статью"
         data-testid="materials-article-delete"
-        disabled={panel.busy}
-        onconfirm={() => void panel.apply(() => deleteWorldArticle(supabase, article))}
+        disabled={panel.isSaving(article.id)}
+        onconfirm={removeArticle}
       />
     </footer>
   {/if}

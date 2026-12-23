@@ -24,12 +24,12 @@
     // Stands in for a missing picture
     emptyIcon: IconName
     isMaster: boolean
-    busy: boolean
+    isSaving: (id: string) => boolean
     onselect: (id: string) => void
     onaccess: (item: MaterialsItem) => void
     onadd: () => void
   }
-  let { title, addLabel, items, selectedId, emptyIcon, isMaster, busy, onselect, onaccess, onadd }: Props = $props()
+  let { title, addLabel, items, selectedId, emptyIcon, isMaster, isSaving, onselect, onaccess, onadd }: Props = $props()
   const uid = $props.id()
 
   // The list has just replaced the cards: the opened one must be in sight
@@ -73,7 +73,7 @@
             lit={item.isOpen}
             label="{item.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}: {item.title}"
             title={item.isOpen ? 'Открыта игрокам. Нажми, чтобы скрыть' : 'Скрыта от игроков. Нажми, чтобы открыть'}
-            aria-disabled={busy}
+            aria-disabled={isSaving(item.id)}
             data-testid="materials-list-access"
             onclick={() => onaccess(item)}
           />

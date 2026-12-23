@@ -62,8 +62,8 @@
     if (panel.mode === 'view' && loaded && !current) untrack(panel.close)
   })
 
-  // The pressed card or button is often gone after a change of the main block, and the focus with it:
-  // it goes to the heading, to the first field, or back to the card
+  // The pressed card or button is often gone after a change of the main block, and the focus with it: it goes
+  // to the heading or back to the card. A form always takes it, also from «+» of the list, which stays.
   let shownId: string | null = null
   let hasOpened = false
   $effect(() => {
@@ -74,19 +74,22 @@
     if (!mode && !hasOpened) return
     hasOpened = true
     void tick().then(() => {
-      if (document.activeElement && document.activeElement !== document.body) return
+      if (mode !== 'form' && document.activeElement && document.activeElement !== document.body) return
       const target =
         mode === 'view'
           ? main?.querySelector<HTMLElement>('#materials-view-title')
           : mode === 'form'
             ? main?.querySelector<HTMLElement>('form input')
-            : main?.querySelector<HTMLElement>(`[data-item-id="${previousId}"]`)
+            : // A new one that was not saved has no card: back to the button that adds
+              (main?.querySelector<HTMLElement>(`[data-item-id="${previousId}"]`) ??
+              main?.querySelector<HTMLElement>('.primary-button'))
       target?.focus()
     })
   })
 
   function toggleAccess(item: MaterialsItem) {
-    void panel.apply(() => onaccess(item.id, !item.isOpen))
+    const { id, isOpen } = item
+    void panel.apply(id, () => onaccess(id, !isOpen))
   }
 </script>
 
@@ -106,7 +109,7 @@
           <MaterialsAccess
             isOpen={current.isOpen}
             text={accessText}
-            busy={panel.busy}
+            busy={panel.isSaving(current.id)}
             ontoggle={() => toggleAccess(current)}
           />
           <IconButton
@@ -171,7 +174,7 @@
     selectedId={panel.id}
     {emptyIcon}
     {isMaster}
-    busy={panel.busy}
+    isSaving={panel.isSaving}
     onselect={(id) => {
       if (id !== panel.id) panel.view(id)
     }}

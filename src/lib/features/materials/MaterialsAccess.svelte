@@ -72,7 +72,7 @@
   }
 
   /* Not :focus-within: after a mouse press the tooltip would stay when the pointer leaves */
-  .materials-access:has(:focus-visible) {
+  .materials-access:has(:global(:focus-visible)) {
     .materials-access-tooltip {
       visibility: visible;
     }

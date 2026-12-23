@@ -339,6 +339,7 @@
                 />
                 <IconButton
                   icon={map.is_open_to_players ? 'eye' : 'eye-off'}
+                  lit={map.is_open_to_players}
                   label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
                   data-testid="materials-map-access"
                   disabled={mapsLocked}

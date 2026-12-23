@@ -352,6 +352,11 @@ test('The eye opens a location from the header and from the list', async ({ asMa
   await expect(listItem(page, 0)).toHaveAttribute('data-open', 'true')
   await page.getByTestId('materials-view-title').hover()
   await expect(tooltip).toBeHidden()
+  // From the keyboard too
+  await page.getByTestId('materials-edit').focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByTestId('materials-access-toggle')).toBeFocused()
+  await expect(tooltip).toBeVisible()
 
   // Another location, without leaving this one
   await listItem(page, 1).getByTestId('materials-list-access').click()
@@ -372,4 +377,35 @@ test('The list next to a form does not touch its unsaved text', async ({ asMaste
   await listItem(page, 1).getByTestId('materials-list-access').click()
   await expect(listItem(page, 1)).toHaveAttribute('data-open', 'true')
   await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
+})
+
+test('Quick presses on the eyes of different locations are all saved', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.locations = [1, 2, 3].map((number) => ({
+    ...structuredClone(state.locations[0]),
+    location_id: `location-${number}`,
+  }))
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  const gate = createGate()
+  state.gates.open = gate.opened
+  // The mouse does not wait for a button to be enabled, unlike click()
+  for (const index of [0, 1, 2, 1]) {
+    const box = (await listItem(page, index).getByTestId('materials-list-access').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  expect(state.calls).toEqual(['open'])
+  gate.open()
+  for (const index of [0, 1, 2]) await expect(listItem(page, index)).toHaveAttribute('data-open', 'true')
+  expect(state.calls).toEqual(['open', 'open', 'open'])
+})
+
+test('A new location takes the focus from the list and gives it back', async ({ asMaster: page }) => {
+  await mockMaterials(page)
+  await page.goto('./#/materials')
+  await card(page, 0).click()
+  await page.getByTestId('materials-list-add').click()
+  await expect(page.getByTestId('materials-title-input')).toBeFocused()
+  await page.getByTestId('materials-cancel').click()
+  await expect(page.getByTestId('materials-add')).toBeFocused()
 })
