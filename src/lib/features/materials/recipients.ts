@@ -15,12 +15,12 @@ export function describeReaders({ readers, owner }: Handout): string {
 export const describeOwner = (owner: ProfileId | null) =>
   owner ? `У кого: ${profiles.nameOf(owner)}` : 'Ни у кого не лежит'
 
-// What the master knows of a handout: who reads it, who has it, whom the owner shows it to
+// What the master knows of a handout: who has it, who reads it, whom the owner shows it to
 export function masterTags(handout: Handout): string[] {
   const viewers = activeOnly(handout.viewers)
   return [
-    ...(activeOnly(handout.readers).length ? [describeReaders(handout)] : []),
     ...(handout.owner ? [describeOwner(handout.owner)] : []),
+    ...(activeOnly(handout.readers).length ? [describeReaders(handout)] : []),
     ...(viewers.length ? [`${viewers.length > 1 ? 'Смотрят' : 'Смотрит'}: ${namesOf(viewers)}`] : []),
   ]
 }

@@ -15,8 +15,10 @@
     tag: string
     isMaster: boolean
     panel: MaterialsPanel
+    // A change of this handout is being saved
+    isBusy: boolean
   }
-  let { handout, imageUrl, tag, isMaster, panel }: Props = $props()
+  let { handout, imageUrl, tag, isMaster, panel, isBusy }: Props = $props()
 
   function removeHandout() {
     const removed = handout
@@ -44,6 +46,7 @@
             url={imageUrl}
             label="Картинка: открыть крупно"
             ratio="3 / 2"
+            whole
             data-testid="materials-handout-image"
             onclick={() => (panel.zoomed = 'image')}
           />
@@ -74,7 +77,7 @@
       <ConfirmButton
         label="Удалить находку"
         data-testid="materials-handout-delete"
-        disabled={panel.isSaving(handout.id)}
+        disabled={isBusy}
         onconfirm={removeHandout}
       />
     </footer>

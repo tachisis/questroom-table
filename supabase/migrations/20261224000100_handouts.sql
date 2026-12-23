@@ -83,6 +83,9 @@ alter table public.handout_access enable row level security;
 alter table public.handout_owners enable row level security;
 alter table public.handout_shows enable row level security;
 alter table public.handout_master_notes enable row level security;
+-- Every right is given explicitly, whatever the default privileges of the database are
+revoke all on public.handouts, public.handout_access, public.handout_owners, public.handout_shows,
+  public.handout_master_notes from anon, authenticated;
 grant select on public.handouts, public.handout_access, public.handout_owners, public.handout_shows,
   public.handout_master_notes to authenticated;
 
@@ -136,7 +139,8 @@ language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
   perform from public.handouts where id = p_handout_id for update;
   if not found then
-    raise exception 'The handout is gone' using errcode = 'P0002';
+    -- HTTP 400; P0002 would be a 500, which the client takes for a lost connection
+    raise exception 'The handout is gone' using errcode = '22023';
   end if;
 end;
 $$;
@@ -155,15 +159,20 @@ begin
 end;
 $$;
 
--- The client makes the id: the picture is uploaded to its folder first, and a repeated save makes no second handout
+-- The client makes the id: the picture is uploaded to its folder first, and a repeated save makes no second handout.
+-- p_is_new: only a new one is created. A form that was open while the handout was deleted must not bring it back.
 create function public.save_handout(
-  p_id uuid, p_title text, p_body text, p_image_path text, p_image_caption text, p_notes text
+  p_id uuid, p_title text, p_body text, p_image_path text, p_image_caption text, p_notes text,
+  p_is_new boolean
 ) returns void
 language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
   perform public.require_master();
   if p_image_path is not null and not starts_with(p_image_path, 'handouts/' || p_id || '/') then
     raise exception 'The picture belongs to another handout' using errcode = '22023';
+  end if;
+  if p_is_new is not true then
+    perform public.lock_handout(p_id);
   end if;
   insert into public.handouts as h (id, title, body, image_path, image_caption)
   values (
@@ -345,15 +354,15 @@ $$;
 revoke all on function
   public.is_handout_owner(uuid), public.can_see_handout(uuid), public.require_master(), public.lock_handout(uuid),
   public.check_handout_recipients(text[]), public.move_handout(uuid, text), public.lock_own_handout(uuid),
-  public.save_handout(uuid, text, text, text, text, text), public.delete_handout(uuid),
+  public.save_handout(uuid, text, text, text, text, text, boolean), public.delete_handout(uuid),
   public.set_handout_access(uuid, text[]), public.show_handout_on_table(uuid), public.set_handout_owner(uuid, text),
   public.stop_handout_show(uuid), public.transfer_handout(uuid, text), public.show_own_handout(uuid, text[]),
   public.mark_handout_seen(uuid)
-from public;
+from public, anon, authenticated;
 -- The helpers of the functions above stay closed
 grant execute on function
   public.is_handout_owner(uuid), public.can_see_handout(uuid),
-  public.save_handout(uuid, text, text, text, text, text), public.delete_handout(uuid),
+  public.save_handout(uuid, text, text, text, text, text, boolean), public.delete_handout(uuid),
   public.set_handout_access(uuid, text[]), public.show_handout_on_table(uuid), public.set_handout_owner(uuid, text),
   public.stop_handout_show(uuid), public.transfer_handout(uuid, text), public.show_own_handout(uuid, text[]),
   public.mark_handout_seen(uuid)

@@ -16,7 +16,7 @@
     // The player has not opened it yet
     isNew?: boolean
     // What the eye tells and does, when it is not a plain switch
-    eye?: { label: string; title: string }
+    eye?: { label: string; title: string; busy: boolean }
   }
 
   export const isConcealed = (item: MaterialsItem) => item.isConcealed ?? !item.isOpen
@@ -97,7 +97,7 @@
             label="{item.eye?.label ?? (item.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам')}: {item.title}"
             title={item.eye?.title ??
               (item.isOpen ? 'Открыта игрокам. Нажми, чтобы скрыть' : 'Скрыта от игроков. Нажми, чтобы открыть')}
-            aria-disabled={isSaving(item.id)}
+            aria-disabled={item.eye?.busy ?? isSaving(item.id)}
             data-testid="materials-list-access"
             onclick={() => onaccess(item)}
           />
@@ -194,11 +194,14 @@
   }
 
   .materials-list-note {
+    display: -webkit-box;
     overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     color: var(--text-muted);
     font: 400 12px/1.35 var(--font-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .materials-list-note.is-new {

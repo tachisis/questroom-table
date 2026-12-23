@@ -59,22 +59,22 @@ begin
   assert public.can_insert_questroom_asset('handout-images', v_image), 'the picture comes before the handout';
   assert not public.can_insert_questroom_asset('handout-images', 'handouts/other/picture.webp'), 'a folder without an id';
   select revision into v_revision from public.materials_refresh;
-  perform public.save_handout(v_note, ' Записка ', 'Текст', null, null, 'Секрет');
-  perform public.save_handout(v_key, 'Ключ', null, v_image, ' ', '');
+  perform public.save_handout(v_note, ' Записка ', 'Текст', null, null, 'Секрет', true);
+  perform public.save_handout(v_key, 'Ключ', null, v_image, ' ', '', true);
   assert (select revision from public.materials_refresh) <> v_revision, 'a new handout is a signal';
   assert (select title from public.handouts where id = v_note) = 'Записка';
   assert (select image_caption from public.handouts where id = v_key) is null, 'an empty caption is no caption';
   assert not public.can_delete_questroom_asset('handout-images', v_image), 'a picture in use stays';
   foreach v_call in array array[
-    format('select public.save_handout(gen_random_uuid(), %L, null, null, null, null)', 'Пусто'),
-    format('select public.save_handout(gen_random_uuid(), %L, %L, null, null, null)', 'Пусто', '  '),
-    format('select public.save_handout(gen_random_uuid(), %L, %L, null, null, null)', ' ', 'Текст'),
-    format('select public.save_handout(%L, %L, %L, %L, null, null)', v_key, 'Оба', 'Текст', v_image),
-    format('select public.save_handout(gen_random_uuid(), %L, %L, null, %L, null)', 'Подпись', 'Текст', 'Подпись')
+    format('select public.save_handout(gen_random_uuid(), %L, null, null, null, null, true)', 'Пусто'),
+    format('select public.save_handout(gen_random_uuid(), %L, %L, null, null, null, true)', 'Пусто', '  '),
+    format('select public.save_handout(gen_random_uuid(), %L, %L, null, null, null, true)', ' ', 'Текст'),
+    format('select public.save_handout(%L, %L, %L, %L, null, null, true)', v_key, 'Оба', 'Текст', v_image),
+    format('select public.save_handout(gen_random_uuid(), %L, %L, null, %L, null, true)', 'Подпись', 'Текст', 'Подпись')
   ] loop
     assert pg_temp.refused(v_call) = '23514', 'wrong content: ' || v_call;
   end loop;
-  assert pg_temp.refused(format('select public.save_handout(%L, %L, null, %L, null, null)', v_note, 'x', v_image)) = '22023',
+  assert pg_temp.refused(format('select public.save_handout(%L, %L, null, %L, null, null, true)', v_note, 'x', v_image)) = '22023',
     'a picture of another handout';
   -- Notes are not a change of the handout
   select revision, h.updated_at into v_revision, v_updated from public.materials_refresh, public.handouts h where h.id = v_note;
@@ -95,7 +95,7 @@ begin
   perform public.mark_handout_seen(v_key);
   assert (select revision from public.materials_refresh) = v_revision, 'the second look is not a signal';
   foreach v_call in array array[
-    format('select public.save_handout(%L, %L, %L, null, null, null)', v_note, 'x', 'x'),
+    format('select public.save_handout(%L, %L, %L, null, null, null, true)', v_note, 'x', 'x'),
     format('select public.delete_handout(%L)', v_note),
     format('select public.set_handout_access(%L, array[%L])', v_note, 'player_3'),
     format('select public.show_handout_on_table(%L)', v_note),
@@ -193,7 +193,7 @@ begin
   assert (select shown_handout_id is null and shown_handout_at is null from public.scenes where status = 'active'), 'hidden from everyone';
 
   -- ---------- text instead of the picture, then deleted ----------
-  perform public.save_handout(v_key, 'Ключ', 'Описание', null, null, '');
+  perform public.save_handout(v_key, 'Ключ', 'Описание', null, null, '', false);
   assert public.can_delete_questroom_asset('handout-images', v_image) and public.can_read_questroom_asset('handout-images', v_image),
     'the old picture can be removed';
   perform public.set_handout_owner(v_key, 'player_1');
@@ -202,7 +202,8 @@ begin
   assert not exists (select from public.handout_access where handout_id = v_key)
     and not exists (select from public.handout_owners where handout_id = v_key), 'nothing is left';
   assert (select shown_handout_id from public.scenes where status = 'active') is null, 'not on the table either';
-  assert pg_temp.refused(format('select public.set_handout_access(%L, array[%L])', v_key, 'player_1')) = 'P0002', 'a deleted one';
+  assert pg_temp.refused(format('select public.set_handout_access(%L, array[%L])', v_key, 'player_1')) = '22023', 'a deleted one';
+  assert pg_temp.refused(format('select public.save_handout(%L, %L, %L, null, null, null, false)', v_key, 'x', 'x')) = '22023', 'a deleted one does not come back';
 
   -- ---------- for the checks below ----------
   perform public.set_handout_access(v_note, array['player_1', 'player_2']);
@@ -231,7 +232,7 @@ begin
     'a finished scene shows nothing';
   perform public.set_handout_access(v_note, array['player_2']);
   assert exists (select from public.handout_access where handout_id = v_note and profile_id = 'player_1'), 'the access waits';
-  assert pg_temp.refused(format('select public.set_handout_owner(%L, %L)', gen_random_uuid(), 'player_1')) = 'P0002';
+  assert pg_temp.refused(format('select public.set_handout_owner(%L, %L)', gen_random_uuid(), 'player_1')) = '22023';
   assert pg_temp.refused(format('select public.set_handout_access(%L, array[%L])', v_note, 'player_1')) = '22023', 'to a removed player';
   assert pg_temp.refused(format('select public.show_handout_on_table(%L)', v_note)) = '55000', 'no scene';
   perform public.set_handout_owner(v_note, 'player_2');
@@ -239,4 +240,30 @@ begin
 end;
 $$;
 reset role;
+
+-- Rights are given one by one: nothing for a guest, no helpers and no direct writes for a player
+do $$
+declare
+  v_helpers constant text[] := array['move_handout', 'lock_handout', 'lock_own_handout', 'check_handout_recipients', 'require_master'];
+  v_function record;
+  v_table regclass;
+begin
+  for v_function in
+    select p.oid, p.proname from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and (p.proname ~ 'handout' or p.proname = 'require_master')
+  loop
+    assert not has_function_privilege('anon', v_function.oid, 'execute'), 'a guest calls ' || v_function.proname;
+    assert has_function_privilege('authenticated', v_function.oid, 'execute') = (v_function.proname <> all (v_helpers)),
+      'the wrong right to call ' || v_function.proname;
+  end loop;
+  foreach v_table in array array['public.handouts', 'public.handout_access', 'public.handout_owners',
+    'public.handout_shows', 'public.handout_master_notes']::regclass[]
+  loop
+    assert not has_table_privilege('anon', v_table, 'select, insert, update, delete, truncate, references, trigger, maintain'),
+      'a guest and ' || v_table;
+    assert not has_table_privilege('authenticated', v_table, 'insert, update, delete, truncate, references, trigger, maintain'),
+      'a direct write to ' || v_table;
+  end loop;
+end;
+$$;
 rollback;

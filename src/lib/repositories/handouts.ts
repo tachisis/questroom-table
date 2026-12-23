@@ -97,10 +97,11 @@ function toHandout(row: HandoutRow, self: ProfileId): Handout {
 }
 
 // `picture` is a new file, or the path of the one that stays; null for a text. The caller makes the id of a new handout,
-// so a repeated save does not create a second one. isClean is false when only the cleanup of the old file failed.
+// so a repeated save does not create a second one; isNew is false for one that must still exist. isClean is false when only the cleanup of the old file failed.
 export async function saveHandout(
   client: Client,
   id: string,
+  isNew: boolean,
   content: HandoutContent,
   picture: File | string | null,
   previousPath: string | null,
@@ -115,6 +116,7 @@ export async function saveHandout(
         p_image_path: path,
         p_image_caption: path ? content.caption : null,
         p_notes: content.notes,
+        p_is_new: isNew,
       }),
     )
     savedPath = path

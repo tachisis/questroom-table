@@ -203,3 +203,48 @@ test('неудачное сохранение оставляет находку 
   expect(ids[0]).toBe(ids[1])
   expect((await master.from('handouts').select('id').eq('title', title)).data).toHaveLength(1)
 })
+
+test('находку можно открыть и сразу дать, пока доступ ещё сохраняется', async ({ asMaster }) => {
+  await openTab(asMaster)
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}-queue`
+  removeHandouts(master, title)
+  await addText(asMaster, title, 'Текст')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await asMaster.route('**/rest/v1/rpc/set_handout_access', async (route) => {
+    await held
+    await route.continue()
+  })
+  await asMaster.getByTestId('materials-access-toggle').click()
+  await asMaster.getByTestId('materials-recipient-all').click()
+  await asMaster.getByTestId('materials-recipients-save').click()
+  // The same choice waits for its save, the other one does not
+  await expect(asMaster.getByTestId('materials-access-toggle')).toHaveAttribute('aria-disabled', 'true')
+  await asMaster.getByTestId('materials-access-toggle').click({ force: true })
+  await expect(asMaster.getByTestId('materials-recipients')).toHaveCount(0)
+  await asMaster.getByTestId('materials-owner-toggle').click()
+  await recipient(asMaster, PLAYER_ID).click()
+  await asMaster.getByTestId('materials-recipients-save').click()
+  release()
+  await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-lit', 'true')
+  await expect(asMaster.getByTestId('materials-owner')).toHaveAttribute('data-lit', 'true')
+  const { data } = await master.from('handouts').select('handout_owners(profile_id)').eq('title', title).single()
+  expect(data?.handout_owners?.profile_id).toBe(PLAYER_ID)
+})
+
+test('форма находки, удалённой на другом устройстве, не возвращает её', async ({ asMaster }) => {
+  await openTab(asMaster)
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}-gone`
+  removeHandouts(master, title)
+  await addText(asMaster, title, 'Текст')
+  await asMaster.getByTestId('materials-edit').click()
+  await asMaster.getByTestId('materials-body-input').fill('Новый текст')
+  const { data } = await master.from('handouts').select('id').eq('title', title).single()
+  expect((await master.rpc('delete_handout', { p_id: data!.id })).error).toBeNull()
+  await asMaster.getByTestId('materials-save').click()
+  await expect(asMaster.getByTestId('materials-form-error')).toBeVisible()
+  await expect(asMaster.getByTestId('materials-body-input')).toHaveValue('Новый текст')
+  expect((await master.from('handouts').select('id').eq('title', title)).data).toHaveLength(0)
+})

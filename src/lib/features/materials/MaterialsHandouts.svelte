@@ -63,19 +63,24 @@
 
   const imageUrl = (handout: Handout | undefined) => assets.url('handout-images', handout?.imagePath)
 
+  // Access and owner are saved apart: both can be changed one right after the other. The same choice waits for its save,
+  // otherwise it would start from the old list.
+  const isBusy = (id: string, change: 'readers' | 'owner') => panel.isSaving(id) || panel.isSaving(`${id} ${change}`)
+
   function togglePicker(kind: 'readers' | 'owner' | 'row', id: string) {
+    if (isBusy(id, kind === 'owner' ? 'owner' : 'readers')) return
     picker = picker?.kind === kind && picker.id === id ? null : { kind, id }
   }
   const closePicker = () => (picker = null)
 
   function saveReaders(id: string, profileIds: ProfileId[]) {
     closePicker()
-    void panel.apply(id, () => setHandoutReaders(supabase, id, profileIds))
+    void panel.apply(`${id} readers`, () => setHandoutReaders(supabase, id, profileIds))
   }
 
   function saveOwner(id: string, profileId: ProfileId | null) {
     closePicker()
-    void panel.apply(id, () => setHandoutOwner(supabase, id, profileId))
+    void panel.apply(`${id} owner`, () => setHandoutOwner(supabase, id, profileId))
   }
 
   function toItem(handout: Handout): MaterialsItem {
@@ -90,7 +95,11 @@
       isConcealed: !isOpen && !handout.owner,
       tags: isMaster ? masterTags(handout) : tag ? [tag] : [],
       isNew: !isMaster && handout.isNew,
-      eye: { label: 'Кому открыть', title: `${describeReaders(handout)}. Нажми, чтобы выбрать, кому открыть` },
+      eye: {
+        label: 'Кому открыть',
+        title: `${describeReaders(handout)}. Нажми, чтобы выбрать, кому открыть`,
+        busy: isBusy(handout.id, 'readers'),
+      },
     }
   }
 </script>
@@ -141,7 +150,7 @@
         lit={isOpen}
         title={describeReaders(current)}
         hint="Нажми, чтобы выбрать, кому открыть"
-        busy={panel.isSaving(id)}
+        busy={isBusy(id, 'readers')}
         expanded={picker?.kind === 'readers'}
         testId="materials-access"
         onpress={() => togglePicker('readers', id)}
@@ -152,7 +161,7 @@
         lit={owner !== null}
         title={describeOwner(owner)}
         hint={owner ? 'Нажми, чтобы передать или забрать' : 'Нажми, чтобы дать игроку'}
-        busy={panel.isSaving(id)}
+        busy={isBusy(id, 'owner')}
         expanded={picker?.kind === 'owner'}
         testId="materials-owner"
         onpress={() => togglePicker('owner', id)}
@@ -179,6 +188,7 @@
         tag={playerTag(current, self)}
         {isMaster}
         {panel}
+        isBusy={isBusy(current.id, 'readers') || isBusy(current.id, 'owner')}
       />
     {/if}
   {/snippet}

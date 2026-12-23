@@ -36,9 +36,11 @@ export class HandoutDraft {
   hasLeftover = false
   #saved = $state.raw<Fields>({ title: '', kind: 'text', body: '', picture: null, caption: '', notes: '' })
   #disposed = false
+  #isNew: boolean
 
   constructor(initial: Handout | undefined) {
     this.id = initial?.id ?? crypto.randomUUID()
+    this.#isNew = !initial
     if (!initial) return
     this.#saved = {
       title: initial.title,
@@ -122,10 +124,12 @@ export class HandoutDraft {
       const { isClean, path } = await saveHandout(
         supabase,
         this.id,
+        this.#isNew,
         { title: sent.title.trim(), body: isText ? sent.body : null, caption: sent.caption.trim(), notes: sent.notes },
         isText ? null : sent.picture,
         previousPath,
       )
+      this.#isNew = false
       this.hasLeftover = !isClean
       this.#saved = {
         ...sent,

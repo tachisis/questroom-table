@@ -1368,6 +1368,7 @@ export type Database = {
           p_id: string
           p_image_caption: string | null
           p_image_path: string | null
+          p_is_new: boolean
           p_notes: string
           p_title: string
         }
