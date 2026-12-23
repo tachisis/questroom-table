@@ -10,8 +10,7 @@
   <span class="small-window-icon"><Icon name="screen" /></span>
   <h2 id="stub-title" class="dialog-title">Нужен экран побольше</h2>
   <p class="dialog-text">
-    Questroom Table работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни
-    окно браузера.
+    Сайт работает в окне от {MIN_W} × {MIN_H} px. Открой стол на компьютере или большом планшете либо разверни окно браузера.
   </p>
   <p class="small-window-size">Сейчас: {viewport.w} × {viewport.h}</p>
   <p class="small-window-lock">{message}</p>

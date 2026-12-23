@@ -65,7 +65,7 @@ function createMockState(): MockState {
   const now = '2026-12-17T12:00:00.000Z'
   return {
     locations: [
-      { id: 'loc-1', title: 'Старый парк', created_at: now },
+      { id: 'loc-1', title: 'Локация 1', created_at: now },
       { id: 'loc-2', title: 'Заброшенный причал', created_at: now },
     ],
     maps: [
@@ -100,7 +100,7 @@ function createMockState(): MockState {
         location_id: 'loc-1',
         selected_map_id: null,
         map_hidden: false,
-        title: 'Вход в парк',
+        title: 'Сцена 1',
         status: 'ready',
         scene_line_text: 'Ворота скрипят',
         created_at: now,
@@ -377,10 +377,10 @@ test('NPC сохраняется с одной кличкой, а без ФИО 
   await asMaster.getByTestId('scene-editor-title-input').fill('   ')
   await expect(asMaster.getByTestId('scene-editor-save-button')).toBeDisabled()
 
-  await asMaster.getByTestId('scene-editor-alias-input').fill('Шрам')
+  await asMaster.getByTestId('scene-editor-alias-input').fill('Кличка')
   await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
-  expect(state.npcs.find((npc) => npc.alias === 'Шрам')).toMatchObject({ name: '' })
+  expect(state.npcs.find((npc) => npc.alias === 'Кличка')).toMatchObject({ name: '' })
 })
 
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {

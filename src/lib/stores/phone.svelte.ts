@@ -30,7 +30,7 @@ import { createReloader, type Reloader } from './reloader.ts'
 const PAGE_SIZE = 50
 const MARK_READ_RETRY_MS = 5000
 
-// 'master' (the anonym and all NPCs), 'player:den' or 'npc:<id>'
+// 'master' (the anonym and all NPCs), 'player:<id>' or 'npc:<id>'
 export type PhoneOwner = string
 export type PhoneScreen = 'messages' | 'contacts' | 'add' | 'compose' | 'chat'
 

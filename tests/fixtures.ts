@@ -16,7 +16,7 @@ export const test = base.extend<Fixtures>({
     await context.close()
   },
   asPlayer: async ({ browser }, use) => {
-    const context = await browser.newContext({ storageState: join(process.cwd(), '.auth/den.json') })
+    const context = await browser.newContext({ storageState: join(process.cwd(), '.auth/player.json') })
     const page = await context.newPage()
     await use(page)
     await context.close()

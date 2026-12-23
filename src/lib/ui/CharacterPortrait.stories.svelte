@@ -8,7 +8,7 @@
     component: CharacterPortrait,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,
-    args: { url: null, alt: 'Яков', dead: false },
+    args: { url: null, alt: 'Имя NPC', dead: false },
   })
 </script>
 

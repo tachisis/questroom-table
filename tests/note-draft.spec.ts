@@ -15,7 +15,7 @@ test('сохранения идут по очереди: старый текст
     },
     () => {},
   )
-  draft.sync('den', '')
+  draft.sync('player_1', '')
   draft.input('a')
   const first = draft.flush()
   // Let the first save start with 'a' and hang
@@ -24,7 +24,7 @@ test('сохранения идут по очереди: старый текст
   const second = draft.flush()
   releaseFirst()
   await Promise.all([first, second])
-  expect(saved).toEqual(['den=a', 'den=ab'])
+  expect(saved).toEqual(['player_1=a', 'player_1=ab'])
 })
 
 test('текст записи, с которой ушли, сохраняется повторно после ошибки', async () => {

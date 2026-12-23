@@ -27,7 +27,7 @@
 <Story name="Красная, с переносом" args={{ tone: 'alert', wrap: true }}>
   {#snippet template(args)}
     <div style="width: 200px">
-      <FieldLabel {...args}>Видят: Коля, Костя и Вадим</FieldLabel>
+      <FieldLabel {...args}>Видят: Игрок 1, Игрок 2 и Игрок 3</FieldLabel>
     </div>
   {/snippet}
 </Story>

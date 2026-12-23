@@ -17,8 +17,8 @@
   <div style="width: 280px">
     <SelectField {...args}>
       <option value="">Выбери локацию</option>
-      <option value="park">Парк</option>
-      <option value="wheel">Колесо обозрения</option>
+      <option value="location-1">Локация 1</option>
+      <option value="location-2">Локация 2</option>
     </SelectField>
   </div>
 {/snippet}
