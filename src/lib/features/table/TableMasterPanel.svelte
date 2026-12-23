@@ -5,6 +5,7 @@
 <script lang="ts">
   // The master panel over the right part of the scene. Every action applies at once, without «Сохранить».
   import { onDestroy } from 'svelte'
+  import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import {
     STAT_KEYS,
@@ -23,7 +24,6 @@
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
-  import { STAT_LABELS } from './TableCharacterPane.svelte'
   import { formatClock } from './format.ts'
   import { NoteDraft } from './note-draft.svelte.ts'
   import { StatReason } from './stat-reason.svelte.ts'
@@ -294,18 +294,18 @@
       <section class="master-panel-section">
         <FieldLabel as="p"><span>Показатели · <b>всем выбранным</b></span></FieldLabel>
         <div class="master-panel-list">
-          {#each STAT_KEYS as stat, index (stat)}
+          {#each STAT_KEYS as stat (stat)}
             <div class="master-panel-stat">
-              <span>{STAT_LABELS[index]}</span>
+              <span>{GAME.statLabels[stat]}</span>
               <button
                 type="button"
                 class="master-panel-step"
                 disabled={!recipients.length}
-                aria-label="{STAT_LABELS[index]} минус 1 выбранным"
+                aria-label="{GAME.statLabels[stat]} минус 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
                 data-delta="-1"
-                onclick={() => void adjustSelected(stat, STAT_LABELS[index], -1)}
+                onclick={() => void adjustSelected(stat, GAME.statLabels[stat], -1)}
               >
                 −1
               </button>
@@ -313,11 +313,11 @@
                 type="button"
                 class="master-panel-step"
                 disabled={!recipients.length}
-                aria-label="{STAT_LABELS[index]} плюс 1 выбранным"
+                aria-label="{GAME.statLabels[stat]} плюс 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
                 data-delta="1"
-                onclick={() => void adjustSelected(stat, STAT_LABELS[index], 1)}
+                onclick={() => void adjustSelected(stat, GAME.statLabels[stat], 1)}
               >
                 +1
               </button>

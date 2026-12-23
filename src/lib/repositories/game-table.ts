@@ -25,7 +25,7 @@ export interface SceneNpc {
 }
 export type TableAssetBucket = 'scene-photos' | 'location-maps' | 'portraits'
 
-// Column names of the four stats, in display order (Сон, Голод, Физика, Менталка)
+// Column names of the four stats, in display order; their names are in src/game/game.ts
 export const STAT_KEYS = ['sleep', 'hunger', 'physical', 'mental'] as const
 export type StatKey = (typeof STAT_KEYS)[number]
 

@@ -12,8 +12,8 @@
     args: {
       party: STORY_PARTIES.player,
       assets: STORY_ASSETS,
-      name: 'Борис Ветров',
-      note: 'Ты: Встретимся у касс',
+      name: 'Имя персонажа',
+      note: 'Ты: Встретимся у ворот',
       time: '21:44',
       count: 0,
       pair: false,
@@ -28,14 +28,14 @@
   name="Неизвестный для мастера"
   args={{
     party: STORY_PARTIES.unknown,
-    name: 'Неизвестный [Василиса Ярцева]',
+    name: 'Неизвестный [Имя NPC]',
     pair: true,
-    note: '…4821 · Парк закрыт',
+    note: '…4821 · Ворота закрыты',
   }}
 />
 <Story
   name="Контакт с действием"
-  args={{ party: STORY_PARTIES.npc, name: 'Василиса Ярцева', note: 'Билетёрша', time: undefined, onclick: undefined }}
+  args={{ party: STORY_PARTIES.npc, name: 'Имя NPC', note: 'Сторож', time: undefined, onclick: undefined }}
 >
   <SecondaryButton>Убрать</SecondaryButton>
 </Story>

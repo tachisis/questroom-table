@@ -36,6 +36,6 @@
 </Story>
 <Story name="Неактивна">
   {#snippet template()}
-    <div style="width: 120px; display: grid"><TabButton disabled>Коля</TabButton></div>
+    <div style="width: 120px; display: grid"><TabButton disabled>Игрок 1</TabButton></div>
   {/snippet}
 </Story>

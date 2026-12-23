@@ -17,13 +17,13 @@
 </Story>
 <Story name="С выделением">
   {#snippet template()}
-    <BlockTitle>Заметки · <b>Коля</b></BlockTitle>
+    <BlockTitle>Заметки · <b>Игрок 1</b></BlockTitle>
   {/snippet}
 </Story>
 <Story name="Длинный обрезается">
   {#snippet template()}
     <div style="width: 220px">
-      <BlockTitle>Испытание Вадима в комнате страха</BlockTitle>
+      <BlockTitle>Сцена с очень длинным названием</BlockTitle>
     </div>
   {/snippet}
 </Story>

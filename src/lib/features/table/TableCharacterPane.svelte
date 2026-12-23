@@ -1,10 +1,7 @@
-<script lang="ts" module>
-  export const STAT_LABELS = ['Сон', 'Голод', 'Физика', 'Менталка']
-</script>
-
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
   import { onDestroy, untrack } from 'svelte'
+  import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, STAT_REASON_MAX_LENGTH, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
@@ -213,7 +210,7 @@
       </div>
 
       <div class="character-stats" role="list" aria-label="Показатели">
-        {#each STAT_KEYS as stat, index (stat)}
+        {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
           {@const change = gameTable.highlightedStats.includes(stat)
             ? changes.find((item) => item.stat === stat)
@@ -228,11 +225,11 @@
             data-value={value}
             data-change={change?.delta}
           >
-            <span class="character-stat-name">{STAT_LABELS[index]}</span>
+            <span class="character-stat-name">{GAME.statLabels[stat]}</span>
             {#if canEditStats}
               <StatDots
                 {value}
-                label={STAT_LABELS[index]}
+                label={GAME.statLabels[stat]}
                 size="small"
                 onselect={(dot) => clickDot(stat, dot, value)}
               />
@@ -240,7 +237,7 @@
                 <button
                   type="button"
                   class="character-stat-step"
-                  aria-label="Уменьшить: {STAT_LABELS[index]}"
+                  aria-label="Уменьшить: {GAME.statLabels[stat]}"
                   data-testid="character-stat-step"
                   data-delta="-1"
                   disabled={value <= 1}
@@ -251,7 +248,7 @@
                 <button
                   type="button"
                   class="character-stat-step"
-                  aria-label="Увеличить: {STAT_LABELS[index]}"
+                  aria-label="Увеличить: {GAME.statLabels[stat]}"
                   data-testid="character-stat-step"
                   data-delta="1"
                   disabled={value >= 10}
@@ -261,7 +258,7 @@
                 </button>
               </div>
             {:else}
-              <StatDots {value} label={STAT_LABELS[index]} size="small" />
+              <StatDots {value} label={GAME.statLabels[stat]} size="small" />
               {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
             {/if}
           </div>
@@ -283,7 +280,7 @@
             {#each changes as change (change.stat)}
               <p data-testid="character-stat-change" data-stat={change.stat}>
                 <b class:is-lowered={change.delta < 0}>
-                  {STAT_LABELS[STAT_KEYS.indexOf(change.stat)]}
+                  {GAME.statLabels[change.stat]}
                   {formatDelta(change.delta)}
                 </b>
                 {#if change.reason}{change.reason}{/if}

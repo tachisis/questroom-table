@@ -4,7 +4,7 @@
   import PhoneStoryFrame from '../../../../.storybook/PhoneStoryFrame.svelte'
   import MessageBubble from './MessageBubble.svelte'
 
-  const incoming = { id: '1', body: 'Не ходи к колесу обозрения', created_at: '2026-12-22T18:44:00Z', outgoing: false }
+  const incoming = { id: '1', body: 'Не ходи к воротам', created_at: '2026-12-22T18:44:00Z', outgoing: false }
   const outgoing = { ...incoming, body: 'Кто это?\nОтветь', outgoing: true }
 
   const { Story } = defineMeta({

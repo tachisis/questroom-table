@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { clientFor, test, expect } from './fixtures.ts'
+import { PLAYER_ID } from './test-profiles.ts'
 
 // The catalog against the test database: an open section gets changes without a reload.
 // The e2e NPC is deleted at the end, so the test project stays as it was.
@@ -96,7 +97,7 @@ test('Каталог, открытый по прямой ссылке, сам п
       biography: '',
       relations: [],
       original_secrets: [],
-      secrets: [{ body: secret, visibility: 'selected', readers: ['den'] }],
+      secrets: [{ body: secret, visibility: 'selected', readers: [PLAYER_ID] }],
     },
   })
   if (opened.error) throw opened.error

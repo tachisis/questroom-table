@@ -11,12 +11,12 @@
     title: 'Телефон/PhoneHeader',
     component: PhoneHeader,
     decorators: [() => ({ Component: PhoneStoryFrame })],
-    args: { title: 'Переписки', subtitle: 'Телефон · Дэн' },
+    args: { title: 'Переписки', subtitle: 'Телефон · Игрок 1' },
   })
 </script>
 
 <Story name="Раздел" />
-<Story name="С кнопкой назад" args={{ title: 'Добавить NPC', subtitle: 'Телефонная книжка · Дэн', back }} />
+<Story name="С кнопкой назад" args={{ title: 'Добавить NPC', subtitle: 'Телефонная книжка · Игрок 1', back }} />
 <Story name="Переписка, есть непрочитанные в других" args={{ back: { ...back, count: 2 } }}>
   <PhoneAvatar party={STORY_PARTIES.unknown} assets={STORY_ASSETS} />
   <div class="phone-header-text">

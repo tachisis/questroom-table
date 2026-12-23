@@ -14,20 +14,24 @@
 <Story name="Связи персонажа">
   {#snippet template()}
     <PillList>
-      <Pill>Денис Ярцев</Pill>
-      <Pill>Мышка</Pill>
-      <Pill>Пельмень</Pill>
+      <Pill>Имя персонажа</Pill>
+      <Pill>NPC 1</Pill>
+      <Pill>NPC 2</Pill>
     </PillList>
   {/snippet}
 </Story>
 <Story name="NPC на столе">
   {#snippet template()}
     <PillList>
-      <Pill tone="selected" avatar={{ letter: 'Я' }} remove={{ label: 'Убрать со стола: Яков', onclick: () => {} }}>
-        Яков
+      <Pill tone="selected" avatar={{ letter: 'И' }} remove={{ label: 'Убрать со стола: Имя NPC', onclick: () => {} }}>
+        Имя NPC
       </Pill>
-      <Pill tone="selected" avatar={{ letter: 'Т' }} remove={{ label: 'Убрать со стола: Тимофей', onclick: () => {} }}>
-        Тимофей
+      <Pill
+        tone="selected"
+        avatar={{ letter: 'В' }}
+        remove={{ label: 'Убрать со стола: Второй NPC', onclick: () => {} }}
+      >
+        Второй NPC
       </Pill>
     </PillList>
   {/snippet}
@@ -35,7 +39,7 @@
 <Story name="NPC в истории">
   {#snippet template()}
     <PillList>
-      <Pill tone="selected" avatar={{ letter: 'Р' }}>Рая Дубинская</Pill>
+      <Pill tone="selected" avatar={{ letter: 'И' }}>Имя NPC</Pill>
     </PillList>
   {/snippet}
 </Story>

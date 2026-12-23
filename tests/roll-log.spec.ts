@@ -1,5 +1,6 @@
 import { formatRollTime, groupByDay } from '../src/lib/features/table/format.ts'
 import { test, expect } from './fixtures.ts'
+import { PLAYER_ID } from './test-profiles.ts'
 
 const NOW = new Date(2026, 11, 22, 0, 30)
 const at = (day: number, hours: number, minutes: number) => new Date(2026, 11, day, hours, minutes, 5).toISOString()
@@ -29,7 +30,7 @@ test('Everyone sees the marks of 1 and 20 and the days in the log', async ({ asP
     value,
     created_at: new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo, 12).toISOString(),
   })
-  const rolls = [roll('r1', 'master', 20, 0), roll('r2', 'den', 7, 1), roll('r3', 'den', 1, 3)]
+  const rolls = [roll('r1', 'master', 20, 0), roll('r2', PLAYER_ID, 7, 1), roll('r3', PLAYER_ID, 1, 3)]
   await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: rolls }))
   await page.goto('./#/table')
 

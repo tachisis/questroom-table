@@ -1,17 +1,17 @@
 // Login screen, session entry and route behavior against the test Supabase project.
 import { test, expect } from './fixtures.ts'
 import type { Page } from '@playwright/test'
+import { PLAYER_ID, PLAYER_PASSWORD } from './test-profiles.ts'
 
-const PASSWORD = process.env.TEST_PASSWORD_DEN!
 const HINT = 'Выбери профиль, затем введи пароль.'
 
 const field = (page: Page) => page.getByLabel('Пароль', { exact: true })
 const tile = (page: Page, id: string) => page.locator(`[data-testid="profile-tile"][data-profile-id="${id}"]`)
 const table = (page: Page) => page.getByTestId('table-screen')
 
-async function fillLogin(page: Page, password = PASSWORD) {
+async function fillLogin(page: Page, password = PLAYER_PASSWORD) {
   await page.goto('./')
-  await tile(page, 'den').click()
+  await tile(page, PLAYER_ID).click()
   await field(page).fill(password)
 }
 
@@ -99,7 +99,7 @@ test('сохранённая сессия остаётся открытой бе
   await expect(asPlayer.getByRole('heading', { name: 'Нет связи с сервером' })).toBeHidden()
 })
 
-// No reload or retry here: refreshing would rotate the refresh token that other tests share via .auth/den.json
+// No reload or retry here: refreshing would rotate the refresh token that other tests share via .auth/player.json
 test('истёкший токен без связи: стол открыт, панель «Нет связи с сервером»', async ({ asPlayer }) => {
   test.setTimeout(60_000)
   await editStoredSession(asPlayer, { expires_at: 1 })
@@ -115,8 +115,8 @@ test('сервер отклонил токен: экран выбора проф
   await editStoredSession(asPlayer, { access_token: 'broken' })
   await asPlayer.goto('./#/table')
   await expect(asPlayer.getByText(HINT)).toBeVisible()
-  await tile(asPlayer, 'den').click()
-  await field(asPlayer).fill(PASSWORD)
+  await tile(asPlayer, PLAYER_ID).click()
+  await field(asPlayer).fill(PLAYER_PASSWORD)
   await asPlayer.getByRole('button', { name: 'Войти' }).click()
   await expect(table(asPlayer)).toBeVisible()
   await expect(asPlayer).toHaveURL(/#\/table$/)
@@ -150,7 +150,7 @@ test('маленькое окно: заглушка на входе и на ст
   await expect(field(page)).toBeHidden()
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(field(page)).toHaveValue(PASSWORD)
+  await expect(field(page)).toHaveValue(PLAYER_PASSWORD)
   await page.getByRole('button', { name: 'Войти' }).click()
   await expect(table(page)).toBeVisible()
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { GAME } from '../../../game/game.ts'
+  import { STAT_KEYS, type StatKey } from '../../repositories/game-table.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import ImageUpload from '../../ui/ImageUpload.svelte'
@@ -8,7 +10,6 @@
   import TextInput from '../../ui/TextInput.svelte'
   import type { NpcStats } from './types.ts'
 
-  type StatKey = keyof NpcStats
   interface Props {
     title: string
     alias: string
@@ -49,13 +50,6 @@
     onPortraitSelect,
     onRemovePortrait,
   }: Props = $props()
-
-  const STATS: { key: StatKey; label: string }[] = [
-    { key: 'sleep', label: 'Сон' },
-    { key: 'hunger', label: 'Голод' },
-    { key: 'physical', label: 'Физика' },
-    { key: 'mental', label: 'Менталка' },
-  ]
 
   function setStat(key: StatKey, value: number) {
     if (stats[key] === value) return
@@ -120,16 +114,16 @@
     <div class="scene-editor-field">
       <FieldLabel as="p"><span>Начальные показатели</span><span>1–10 · по умолчанию 10</span></FieldLabel>
       <div class="scene-editor-npc-form-stats" role="list">
-        {#each STATS as stat (stat.key)}
+        {#each STAT_KEYS as stat (stat)}
           <div class="scene-editor-npc-form-stat" role="listitem">
-            <span>{stat.label}</span>
+            <span>{GAME.statLabels[stat]}</span>
             <StatDots
-              value={stats[stat.key]}
-              label={stat.label}
-              data-testid="scene-editor-stat-{stat.key}"
-              onselect={(dot) => setStat(stat.key, dot)}
+              value={stats[stat]}
+              label={GAME.statLabels[stat]}
+              data-testid="scene-editor-stat-{stat}"
+              onselect={(dot) => setStat(stat, dot)}
             />
-            <output>{stats[stat.key]}<i>&nbsp;/ 10</i></output>
+            <output>{stats[stat]}<i>&nbsp;/ 10</i></output>
           </div>
         {/each}
       </div>

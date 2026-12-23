@@ -1,4 +1,5 @@
 import type { Page, WebSocketRoute } from '@playwright/test'
+import { ALL_PLAYER_IDS, OTHER_PLAYER_ID, PLAYER_ID } from './test-profiles.ts'
 
 // In-memory phone of one participant: answers the phone RPCs and Realtime, so the tests need neither the phone
 // migration nor the shared table. What the server allows is checked by supabase/tests/phone.sql.
@@ -39,9 +40,9 @@ export const party = (kind: MockParty['kind'], key: string, name = '', extra: Pa
 })
 
 export const ANON = party('anon', 'anon')
-export const DEN = party('player', 'player:den', 'Борис Ветров')
-export const KOLYA = party('player', 'player:kolya', 'Аркадий Лунин')
-export const NPC = { id: '11111111-1111-4111-8111-111111111111', name: 'Василиса Ярцева', occupation: 'Билетёрша' }
+export const PLAYER = party('player', `player:${PLAYER_ID}`, 'Персонаж игрока')
+export const OTHER_PLAYER = party('player', `player:${OTHER_PLAYER_ID}`, 'Персонаж другого игрока')
+export const NPC = { id: '11111111-1111-4111-8111-111111111111', name: 'Имя NPC', occupation: 'Сторож' }
 
 const stats = { sleep: 5, hunger: 5, physical: 5, mental: 5 }
 const now = () => new Date().toISOString()
@@ -239,7 +240,7 @@ export async function mockActiveScene(page: Page) {
     location_id: 'location-phone',
     selected_map_id: null,
     map_hidden: false,
-    title: 'Колесо обозрения',
+    title: 'Сцена 1',
     status: 'active',
     scene_line_text: '',
     created_at,
@@ -247,12 +248,15 @@ export async function mockActiveScene(page: Page) {
     completed_at: null,
   }
   const npc = { ...NPC, ...stats, alias: '', portrait_path: null, created_at, updated_at: created_at }
-  const characters = [
-    { profile_id: 'den', name: DEN.name },
-    { profile_id: 'kolya', name: KOLYA.name },
-    { profile_id: 'kostya', name: 'Глеб Орлов' },
-    { profile_id: 'vadim', name: 'Марк Зимин' },
-  ].map((item) => ({ ...item, ...stats, alias: '', role: 'игрок', biography: '', portrait_path: null }))
+  const characters = ALL_PLAYER_IDS.map((profile_id) => ({
+    profile_id,
+    name: [PLAYER, OTHER_PLAYER].find((item) => item.key === `player:${profile_id}`)?.name ?? `Персонаж ${profile_id}`,
+    ...stats,
+    alias: '',
+    role: 'игрок',
+    biography: '',
+    portrait_path: null,
+  }))
   const tables: Record<string, unknown> = {
     table_state: {
       active_scene_id: scene.id,
@@ -260,7 +264,7 @@ export async function mockActiveScene(page: Page) {
       scene_line_text: '',
       updated_at: created_at,
     },
-    locations: [{ id: 'location-phone', title: 'Парк', created_at }],
+    locations: [{ id: 'location-phone', title: 'Локация 1', created_at }],
     location_maps: [],
     scene_photos: [],
     scene_npcs: [{ npc_id: npc.id }],

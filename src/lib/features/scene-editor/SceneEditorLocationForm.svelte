@@ -52,7 +52,7 @@
       error={titleError}
       data-testid="scene-editor-title-input"
       bind:value={title}
-      placeholder="Например, «Парк»"
+      placeholder="Например, «Старая башня»"
       oninput={onFieldInput}
       onblur={onFieldBlur}
     />
