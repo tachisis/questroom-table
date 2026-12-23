@@ -26,7 +26,7 @@
   import TableDie from './TableDie.svelte'
   import { prefersReducedMotion } from './dice.ts'
   import { formatRollLabel } from './format.ts'
-  import { MapView } from './map-view.svelte.ts'
+  import { tableMapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -37,7 +37,6 @@
   const profileId = $derived(auth.profileId)
   const isMaster = $derived(profileId === 'master')
   const assets = new TableAssetUrls()
-  const mapView = new MapView()
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
@@ -137,10 +136,14 @@
   })
 
   // «Смотрите сюда» from the master: the map comes back from under a photo
+  let lastMasterPointId: string | undefined
   $effect(() => {
-    if (profileId !== 'master' && tableMap.points.some((point) => point.profileId === 'master')) {
-      untrack(() => (openPhotoId = null))
-    }
+    if (profileId === 'master') return
+    const pointId = tableMap.points.find((point) => point.profileId === 'master')?.id
+    // Once per point: a photo opened while it is still shown stays
+    if (!pointId || pointId === lastMasterPointId) return
+    lastMasterPointId = pointId
+    openPhotoId = null
   })
 
   async function showPhotoToEveryone(photoId: string | null) {
@@ -316,7 +319,7 @@
             <TableMap
               map={selectedMap}
               url={mapUrl}
-              view={mapView}
+              view={tableMapView}
               hiddenFromPlayers={data?.scene.map_hidden ?? false}
               {isMaster}
               {profileId}

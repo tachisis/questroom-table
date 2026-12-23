@@ -134,6 +134,9 @@ export class MapView {
   }
 }
 
+// The table's one. Outlives the screen: a look into another section does not reset the zoom.
+export const tableMapView = new MapView()
+
 // While the picture is smaller than the block it stands in the middle, a bigger one has no empty field at its edges, except the extra one
 function keepInside(center: number, box: number, picture: number, extraAtEnd = 0) {
   if (!picture || picture <= box) return 0.5

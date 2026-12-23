@@ -118,7 +118,11 @@ const statQueues = new Map<string, Promise<void>>()
 // NPCs the master has just put on or taken off the table, by scene and NPC, until the server has the change
 const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: boolean; ambush: boolean }>()
 // Adding and removing one NPC go one at a time: a parallel insert can overtake the delete before it and be lost
-const npcQueues = new Map<string, Promise<void>>()
+// The result: whether the change has reached the server.
+const npcQueues = new Map<string, Promise<boolean>>()
+// Map switches go one at a time as well: with two quick clicks the last one wins
+let mapQueue: Promise<boolean> = Promise.resolve(true)
+let lastMapChange: object | null = null
 // NPCs the master has just opened or hidden, until the server has the choice. One at a time as well: an «open»
 // that lands after a later «hide» would show the players a name they must not know.
 const pendingReveals = new Map<string, { revealed: boolean }>()
@@ -273,8 +277,7 @@ export function initGameTable(currentProfileId: ProfileId) {
   readyScenesLoaded = false
   // statQueues stay: a write still on its way must finish before a new one to the same stat
   pendingStats = {}
-  pendingNpcs.clear()
-  // pendingReveals stay too: a «hide» still waiting for its turn must reach the server
+  // pendingNpcs and pendingReveals stay too: a «hide» still waiting for its turn must reach the server
   errorMessage = ''
 
   reloaders = {
@@ -621,7 +624,23 @@ export const gameTable = {
     const data = sceneData
     if (!data) return
     sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId } }
-    await write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
+    const change = {}
+    lastMapChange = change
+    const queued = mapQueue.then(async () => {
+      // A newer click is already waiting
+      if (lastMapChange !== change) return true
+      return write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
+    })
+    mapQueue = queued
+    await queued
+    // An old failure must not stop what comes after it
+    if (mapQueue === queued) mapQueue = Promise.resolve(true)
+  },
+
+  // The master's own map switch and changes of this NPC made so far have reached the server; false if one has failed
+  async whenTableSaved(npcId: string | null): Promise<boolean> {
+    const changes = [mapQueue, npcQueues.get(`${sceneData?.scene.id}:${npcId}`)]
+    return (await Promise.all(changes)).every((saved) => saved !== false)
   },
 
   // With ambush the players do not see the NPC (docs/map.md). For an NPC already on the table it changes only that.
@@ -634,10 +653,10 @@ export const gameTable = {
     const change = { sceneId, npcId, onTable, ambush: onTable && ambush }
     pendingNpcs.set(key, change)
     sceneData = withPendingNpcs(data)
-    const queued = (npcQueues.get(key) ?? Promise.resolve()).then(async () => {
+    const queued = (npcQueues.get(key) ?? Promise.resolve(true)).then(async () => {
       // A newer click is already waiting: only the latest choice needs to reach the server
-      if (pendingNpcs.get(key) !== change) return
-      await write(async () => {
+      if (pendingNpcs.get(key) !== change) return true
+      return write(async () => {
         try {
           if (!onTable) await removeSceneNpc(supabase, sceneId, npcId)
           else {
