@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:local": "node scripts/test-local.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "git config core.hooksPath .githooks",

@@ -124,18 +124,16 @@
   })
 
   // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
-  // or look at another one. A table opened later joins the showing.
-  let seenShowing: { key: string; photoId: string | null } | null = null
+  // or look at another one. A table opened later joins the showing; coming back from another section does not
+  // open the photo again.
   $effect(() => {
     const scene = data?.scene
     if (!scene) return
     const photoId = scene.shown_photo_id
-    const key = photoId ? `${photoId}:${scene.shown_photo_at}` : ''
-    if (key === (seenShowing?.key ?? '')) return
-    const previousId = seenShowing?.photoId ?? null
-    seenShowing = { key, photoId }
+    const change = gameTable.notePhotoShowing(photoId, scene.shown_photo_at)
+    if (!change) return
     if (photoId) openPhotoId = photoId
-    else if (untrack(() => openPhotoId) === previousId) openPhotoId = null
+    else if (untrack(() => openPhotoId) === change.previousPhotoId) openPhotoId = null
   })
 
   // «Смотрите сюда» from the master: the map comes back from under a photo

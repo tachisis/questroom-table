@@ -295,6 +295,32 @@ test('NPC на столе: игрок видит «Неизвестного», �
   await expect(itemOf(asPlayer)).toHaveCount(0)
 })
 
+test('NPC, которого открыли и сразу скрыли, остаётся скрытым: второй запрос ждёт первого', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, npcId } = await startScene(asMaster, asPlayer)
+  const { held, methods } = await holdWrites(asMaster, '**/rest/v1/npcs*')
+  const item = asMaster.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
+  const reveal = item.getByTestId('npc-strip-reveal')
+
+  await reveal.click()
+  await expect(item).toHaveAttribute('data-revealed', 'true')
+  await reveal.click()
+  await expect(item).toHaveAttribute('data-revealed', 'false')
+  expect(methods()).toEqual(['PATCH'])
+
+  await held[0].route.continue()
+  await expect.poll(methods).toEqual(['PATCH', 'PATCH'])
+  // The NPCs were re-read between the two writes, and the table still shows the last choice
+  await expect(item).toHaveAttribute('data-revealed', 'false')
+  const hidden = asMaster.waitForResponse((response) => response.request() === held[1].route.request())
+  await held[1].route.continue()
+  await hidden
+  expect(await must(master.from('npcs').select('revealed').eq('id', npcId).single())).toEqual({ revealed: false })
+  await expect(item).toHaveAttribute('data-revealed', 'false')
+})
+
 test('«Показать всем» открывает фото у игрока, даже скрытое, а «Убрать у всех» закрывает', async ({
   asMaster,
   asPlayer,
@@ -315,6 +341,12 @@ test('«Показать всем» открывает фото у игрока,
   // The player may close the photo; a table opened during the showing joins it
   await asPlayer.keyboard.press('Escape')
   await expect(viewer).toHaveCount(0)
+  // Closed means closed: coming back from another section does not open it again
+  await asPlayer.getByTestId('header-characters-link').click()
+  await expect(asPlayer.getByTestId('table-screen')).toHaveCount(0)
+  await asPlayer.getByTestId('header-table-link').click()
+  await expect(playerThumb).toBeVisible()
+  await expect(viewer).toHaveCount(0)
   await asPlayer.reload()
   await expect(viewer).toBeVisible()
 
@@ -323,7 +355,12 @@ test('«Показать всем» открывает фото у игрока,
   await expect(playerThumb).toBeVisible()
 })
 
-test('Игрок видит, насколько изменился показатель и почему', async ({ asMaster, asPlayer }) => {
+test('игрок видит, насколько изменился показатель и почему', async ({ asMaster, asPlayer }) => {
+  // The clock of the player's device is 11 minutes fast: the changes must arrive anyway
+  await asPlayer.addInitScript(() => {
+    const now = Date.now
+    Date.now = () => now() + 11 * 60_000
+  })
   const { master } = await startScene(asMaster, asPlayer)
   await run(master.from('characters').update({ mental: 8, sleep: 5 }).eq('profile_id', PLAYER_ID))
   await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-value', '8')
@@ -337,8 +374,13 @@ test('Игрок видит, насколько изменился показа�
   const minus = stat(asMaster, 'mental').locator('[data-testid="character-stat-step"][data-delta="-1"]')
   await minus.click()
   await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-change', '-1')
+  // The second change starts the fade over
+  await asPlayer.waitForTimeout(2500)
+  const fadeTime = () => stat(asPlayer, 'mental').evaluate((row) => Number(row.getAnimations()[0]?.currentTime))
+  expect(await fadeTime()).toBeGreaterThan(2000)
   await minus.click()
   await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-change', '-2')
+  expect(await fadeTime()).toBeLessThan(2000)
   const change = asPlayer.locator('[data-testid="character-stat-change"][data-stat="mental"]')
   await expect(change).toContainText(reason)
   // The highlight fades, the line stays, and the reason does not stick to the next change
