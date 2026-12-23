@@ -39,12 +39,14 @@
     },
   )
   let imageBusy = $state(false)
+  let imageError = $state('')
   let justSaved = $state(false)
 
   $effect(() =>
     guard.watch({
       isBusy: () => draft.saving || imageBusy,
       isDirty: () => draft.isDirty,
+      errors: () => [draft.error, imageError],
       save: () => draft.save(),
       discard: () => draft.discard(),
     }),
@@ -88,6 +90,7 @@
         url={imageUrl}
         disabled={draft.saving}
         bind:busy={imageBusy}
+        bind:error={imageError}
         onreplace={async (file) => {
           const isClean = await replaceWorldArticleImage(supabase, article.id, article.image_path, file)
           await reload()

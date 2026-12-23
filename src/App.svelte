@@ -96,33 +96,34 @@
         <CompactPlayerScreen profileId={compactProfileId} onlogout={logout} />
       {/key}
     </CompactLayout>
-  {:else}
-    <InnerLayout
-      profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
-      isMaster={auth.profileId === 'master'}
-      activeRoute={router.route}
-      connectionLost={auth.connectionError !== null}
-      onlogout={logout}
-      onretry={retrySession}
-      footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
-    >
-      {#key `${router.route}-${sectionVersion}`}
-        {#if router.route === 'table'}
-          <TableScreen />
-        {:else if router.route === 'materials' && auth.profileId}
-          {#key auth.profileId}
-            <MaterialsScreen isMaster={auth.profileId === 'master'} />
-          {/key}
-        {:else if router.route === 'characters' && auth.profileId}
-          {#key auth.profileId}
-            <CharactersScreen profileId={auth.profileId} />
-          {/key}
-        {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
-          <SceneEditorScreen />
-        {/if}
-      {/key}
-    </InnerLayout>
   {/if}
+  <!-- Stays under the compact view: a turned tablet loses neither the typed text nor the place in the section -->
+  <InnerLayout
+    isReplaced={compactProfileId !== null}
+    profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
+    isMaster={auth.profileId === 'master'}
+    activeRoute={router.route}
+    connectionLost={auth.connectionError !== null}
+    onlogout={logout}
+    onretry={retrySession}
+    footer={router.route === 'table' ? tableFooter : isSceneEditor ? sceneEditorFooter : undefined}
+  >
+    {#key `${router.route}-${sectionVersion}`}
+      {#if router.route === 'table'}
+        <TableScreen />
+      {:else if router.route === 'materials' && auth.profileId}
+        {#key auth.profileId}
+          <MaterialsScreen isMaster={auth.profileId === 'master'} />
+        {/key}
+      {:else if router.route === 'characters' && auth.profileId}
+        {#key auth.profileId}
+          <CharactersScreen profileId={auth.profileId} />
+        {/key}
+      {:else if router.route === 'scene-editor' && auth.profileId === 'master'}
+        <SceneEditorScreen />
+      {/if}
+    {/key}
+  </InnerLayout>
   <PhoneLayer available={phoneAvailable} />
 {/if}
 

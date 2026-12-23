@@ -40,7 +40,8 @@
   const chat = $derived(phone.chat)
   const peer = $derived(chat?.peerInfo ?? null)
   const self = $derived(chat?.data?.self ?? chat?.selfInfo ?? null)
-  let namingContact = $state(false)
+  // A name typed before the window changed its size is still there
+  let namingContact = $state(phone.contactNameDraft !== undefined)
   let feedHeight = $state(0)
   const locked = $derived(chat?.data?.locked ?? (phone.isViewing ? 'view' : null))
   const canDelete = $derived(phone.profileId === 'master' && !phone.isViewing)
@@ -146,6 +147,7 @@
 
   function closeContactForm() {
     namingContact = false
+    phone.contactNameDraft = undefined
     void tick().then(() => (input ?? feed)?.focus({ preventScroll: true }))
   }
 
@@ -208,6 +210,8 @@
   {#if canNameContact && namingContact}
     <PhoneContactForm
       savedName={peer.name}
+      draft={phone.contactNameDraft}
+      ondraft={(name) => (phone.contactNameDraft = name)}
       onsave={(name) => phone.saveContact(peer.key, name)}
       onclose={closeContactForm}
     />

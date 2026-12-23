@@ -87,6 +87,7 @@
 
 - **Элементы в тестах ищем только по data-атрибутам:** `getByTestId('table-screen')` (`data-testid`) для самого элемента, `[data-profile-id="…"]`, `data-status`, `data-scene-state` — для данных и состояния. Не по тексту, роли, подписи или CSS-классу: тексты и классы меняются при правке дизайна. Имя `data-testid` — как у CSS-класса блока: `online-players`, `online-players-title`.
 - Тесты, которые зависят от общей строки `table_state` или Presence-канала стола, называются `table-online.*.spec.ts`: Playwright запускает их по одному после остальных (проект `write`).
+- **Тесты запускаем на временной локальной базе:** `npm run test:local`, а не на общей `questroom-test` ([README](README.md), «Тесты»). Во время работы — только файлы, связанные с изменённым кодом: `npm run test:local -- tests/phone.spec.ts`. Весь набор — один раз, перед слиянием.
 
 ## Память проекта
 

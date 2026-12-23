@@ -11,12 +11,20 @@ export class ScenePhotoCopy {
   running = $state(false)
   failed = $state.raw<SceneEditorPhoto[]>([])
   #run = 0
+  // Ids of the new photos by id of the source: a retry repeats the same write
+  #newIds = new Map<string, string>()
 
   get isUnfinished() {
     return this.running || this.failed.length > 0
   }
 
-  async start(sceneId: string, photos: SceneEditorPhoto[], oncopied: (photo: SceneEditorPhoto) => void) {
+  start(sceneId: string, photos: SceneEditorPhoto[], oncopied: (photo: SceneEditorPhoto) => void) {
+    this.#newIds = new Map(photos.map((photo) => [photo.id, crypto.randomUUID()]))
+    return this.#copy(sceneId, photos, oncopied)
+  }
+
+  async #copy(sceneId: string, photos: SceneEditorPhoto[], oncopied: (photo: SceneEditorPhoto) => void) {
+    const newIds = this.#newIds
     const run = ++this.#run
     this.sceneId = sceneId
     this.done = 0
@@ -26,10 +34,11 @@ export class ScenePhotoCopy {
     const failed: SceneEditorPhoto[] = []
     for (const photo of photos) {
       try {
-        const copy = await copySceneEditorPhoto(supabase, photo, sceneId)
+        const copy = await copySceneEditorPhoto(supabase, photo, sceneId, newIds.get(photo.id)!)
+        // Also after abandon(): the photo is in the copy, and the editor must show it
+        oncopied(copy)
         if (run !== this.#run) return
         this.done += 1
-        oncopied(copy)
       } catch (error) {
         console.error(error)
         if (run !== this.#run) return
@@ -42,7 +51,7 @@ export class ScenePhotoCopy {
 
   // Only the ones that are missing
   retry(oncopied: (photo: SceneEditorPhoto) => void) {
-    if (this.sceneId && !this.running) return this.start(this.sceneId, this.failed, oncopied)
+    if (this.sceneId && !this.running) return this.#copy(this.sceneId, this.failed, oncopied)
   }
 
   // The master left: the photo in progress is finished, the rest are not started

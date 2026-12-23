@@ -266,3 +266,17 @@ test('указатель мастера сдвигает карту игрока
   await expect(asMaster.getByTestId('map-point-toggle')).toBeDisabled()
   await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
 })
+
+test('место, указанное сразу после смены карты, видно и тому, у кого карта открылась позже', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
+  await asPlayer.route(/\/rest\/v1\/(scenes|table_state)\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await run(master.from('scenes').update({ selected_map_id: maps[1] }).eq('id', sceneId))
+  await run(master.rpc('point_at_map', { p_map_id: maps[1], p_point_id: crypto.randomUUID(), p_x: 0.5, p_y: 0.5 }))
+  await expect(asPlayer.locator('[data-testid="map-point"][data-profile-id="master"]')).toBeVisible()
+})

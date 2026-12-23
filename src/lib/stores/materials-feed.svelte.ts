@@ -11,6 +11,7 @@ export class MaterialsFeed<T> {
   data = $state.raw<T | null>(null)
   failed = $state(false)
   #reloader: Reloader
+  #latestRead: Promise<void> = Promise.resolve()
   #stopped = false
   #channel = supabase.channel(`questroom-materials-${++channelCount}`)
 
@@ -30,7 +31,7 @@ export class MaterialsFeed<T> {
 
   // Returns the cleanup for $effect or onMount
   start(): () => void {
-    const refresh = () => void this.#reloader.reload()
+    const refresh = () => void this.#read()
     refresh()
     this.#channel
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'materials_refresh' }, refresh)
@@ -51,10 +52,23 @@ export class MaterialsFeed<T> {
     }
   }
 
-  reload = () => this.#reloader.reload()
+  #read() {
+    this.#latestRead = this.#reloader.reload()
+    return this.#latestRead
+  }
+
+  // Resolves when the newest read is done: a signal may start one that replaces this one, and the caller needs its data
+  reload = async () => {
+    let read = this.#read()
+    await read
+    while (read !== this.#latestRead) {
+      read = this.#latestRead
+      await read
+    }
+  }
 
   retry = () => {
     this.failed = false
-    return this.#reloader.reload()
+    void this.#read()
   }
 }

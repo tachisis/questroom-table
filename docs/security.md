@@ -1,8 +1,8 @@
 # Безопасность данных
 
-22 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
+23 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
 
-Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-test` и `questroom-prod` применены миграции по `20261222000400` включительно, политики, гранты и функции обеих баз совпадают. Документ описывает состояние после миграций `20261222000600`–`20261223000400`: они применяются до деплоя. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
+Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. На `questroom-prod` применены миграции по `20261223000500` включительно, документ описывает это состояние. На `questroom-test` нет `20261223000210`, `20261223000220` и `20261223000500`. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
 
 Обозначения: ✅ — выполнено по SQL; ⚠️ — известный недочёт; — — нет политики, операция запрещена.
 
@@ -27,7 +27,7 @@
 | `profiles` | любой, и до входа, только `id`, `name`, `icon`, `position`, `email` | — | — | — | нет |
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
-| `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | да |
+| `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | нет |
 | `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `background_path`, `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
 | `location_master_notes` | мастер | — (RPC `save_location`) | — (та же RPC) | — (каскад) | нет |
 | `materials_refresh` | все | — | — (триггеры) | — | да |
@@ -37,11 +37,11 @@
 | `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
 | `table_state` | все | — (RPC) | — (RPC) | — | да |
 | `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
-| `location_maps` | мастер; игрок — выбранную карту активной сцены, если мастер её не скрыл, и открытые карты открытых локаций | мастер | мастер, если локация не в активной сцене; доступ игроков — RPC `set_location_map_access` в любой момент | мастер; карту активной сцены не даёт удалить триггер | да |
+| `location_maps` | мастер; игрок — выбранную карту активной сцены, если мастер её не скрыл, и открытые карты открытых локаций | мастер | мастер, если локация не в активной сцене; доступ игроков — RPC `set_location_map_access` в любой момент | мастер; карту активной сцены не даёт удалить триггер | нет |
 | `npcs` | мастер; игрок — только функциями | мастер | мастер | мастер; NPC готовой или активной сцены удалить нельзя (FK и триггер) | да |
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
 | `scene_photos` | мастер; игрок — не скрытые фото активной сцены | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active`; колонки `storage_path`, `caption`, `hidden`, `sort_order` | мастер, сцена `ready`; фото активной сцены — триггер | да |
-| `scene_npcs` | мастер; игрок — связи активной сцены, кроме NPC в засаде | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | да |
+| `scene_npcs` | мастер; игрок — связи активной сцены, кроме NPC в засаде | мастер, сцена `ready`/`active` | — (грант отозван) | мастер, сцена `ready`/`active` | нет, сигнал — `scenes.updated_at` |
 | `scene_npc_ambush` | мастер | — (RPC `set_npc_ambush`, мастер) | — | — (RPC, триггер) | нет, намеренно |
 | `map_tokens` | мастер; игрок — выбранную карту активной сцены, если она не скрыта, без NPC в засаде | — (RPC `place_map_token`: игрок — свою фишку) | — (та же RPC) | мастер | да |
 | `rolls` | все | свой профиль: `record_roll` (RPC) или напрямую только `profile_id` и `value` | — | — (старые удаляет триггер) | да |
@@ -105,7 +105,7 @@
 
 ## Realtime
 
-В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `materials_refresh`, `characters`, `locations`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `location_maps`, `npcs`, `npc_notes`, `scene_photos`, `scene_npcs`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `location_materials`, `location_master_notes`, `world_articles`, `rule_sections`, `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
+В публикации `supabase_realtime`: `character_refresh` и `phone_refresh` (только свой сигнал), `materials_refresh`, `characters`, `scenes`, `scene_master_notes`, `table_state`, `scene_history_snapshots`, `npcs`, `npc_notes`, `scene_photos`, `map_tokens`, `rolls`, `roll_requests`, `character_notes`, `stat_changes`. Не в публикации: `hidden_rolls` (события удаления выдали бы скрытый бросок мастера), `scene_npc_ambush` (выдали бы засаду), `scene_npcs` (о её изменении сообщает `scenes.updated_at`), `locations`, `location_maps`, `location_materials`, `location_master_notes`, `world_articles`, `rule_sections` (о них сообщает `materials_refresh`), `profiles`, `phone_messages`, `phone_contacts`, `character_dossiers`, `character_relations`, `character_secrets`, `character_secret_readers`.
 
 - `postgres_changes` проверяет `select`-политику для каждого подписчика: игрок не получит изменения `scene_master_notes`, `npc_notes`, `scene_history_snapshots`, `npcs`, чужих `character_notes` и `stat_changes` и строк, которые ему не видны.
 - ⚠️ События `DELETE` Realtime по RLS не фильтрует и шлёт всем подписчикам таблицы, но только первичный ключ строки. Для приватных таблиц это `scene_id`, `npc_id`, `profile_id` или `id` без содержимого. Утечки текста нет; если это станет важно — убрать приватные таблицы из публикации и уведомлять мастера иначе.

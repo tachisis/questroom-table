@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 
 // Test Supabase project and passwords. Also reaches the dev server below: env beats .env files in Vite.
 // In CI there is no file: the workflow passes the same variables from repository secrets.
+// `npm run test:local` passes the variables of its own database, and nothing of the test project may mix in.
 const TEST_ENV = '.env.test.local'
-if (!process.env.CI || existsSync(TEST_ENV)) process.loadEnvFile(TEST_ENV)
+if (!process.env.TEST_LOCAL && (!process.env.CI || existsSync(TEST_ENV))) process.loadEnvFile(TEST_ENV)
 
 // Own port with strictPort: never reuse a `npm run dev` that talks to the real project.
 // --bypass-lock: Vite refuses a second dev server for the project otherwise

@@ -59,7 +59,8 @@
 
   async function submitSection(event: SubmitEvent) {
     event.preventDefault()
-    if (await draft?.save()) draft = null
+    // Typed during the save: the form stays
+    if ((await draft?.save()) && !draft?.isDirty) draft = null
   }
 
   async function apply(change: () => Promise<void>) {

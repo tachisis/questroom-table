@@ -1,5 +1,6 @@
 <script lang="ts" module>
   export interface PlayedLocation {
+    sceneId: string
     id: string
     title: string
     // The map that players saw on the table and that is still closed in «Материалы»

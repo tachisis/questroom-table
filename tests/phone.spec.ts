@@ -377,7 +377,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   await to.selectOption(OTHER_PLAYER_ID)
   await expect(hint).toHaveAttribute('data-unknown', '0')
   await to.selectOption('all')
-  await expect(hint).toHaveAttribute('data-unknown', '3')
+  await expect(hint).toHaveAttribute('data-unknown', String(ALL_PLAYER_IDS.length - 1))
 
   // An unfinished message waits with its sender and recipient
   await page.getByTestId('phone-back').click()
@@ -393,7 +393,7 @@ test('The master writes a new message as an NPC, sees who does not know them, an
   mock.loseSend = null
   await send.click()
   await expect(phone(page)).toHaveAttribute('data-screen', 'messages')
-  await expect(page.getByTestId('phone-thread')).toHaveCount(4)
+  await expect(page.getByTestId('phone-thread')).toHaveCount(ALL_PLAYER_IDS.length)
   expect(mock.sent).toHaveLength(2)
   expect(mock.sent[1]).toEqual(mock.sent[0])
   expect(mock.sent[0].self).toBe(`npc:${NPC.id}`)
@@ -436,7 +436,7 @@ test('Until the phone books are read, the new message does not claim that the se
   const hint = page.getByTestId('phone-compose-hint')
   await expect(hint).toHaveAttribute('data-unknown', '0')
   releaseBooks()
-  await expect(hint).toHaveAttribute('data-unknown', '3')
+  await expect(hint).toHaveAttribute('data-unknown', String(ALL_PLAYER_IDS.length - 1))
 })
 
 test('The master deletes an own message by a second press; a player’s message has no delete', async ({
@@ -481,10 +481,7 @@ test('In a player’s phone the master sees the player’s names and who is behi
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page
-    .getByTestId('character-pane')
-    .locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`)
-    .click()
+  await page.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
   await expect(thread(page, key).getByTestId('phone-row-name')).toHaveText(`Неизвестный [${NPC.name}]`)
 
@@ -510,10 +507,7 @@ test('The master only looks into a player’s phone and edits the book there', a
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page
-    .getByTestId('character-pane')
-    .locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`)
-    .click()
+  await page.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
   await expect(phone(page)).toHaveAttribute('data-owner', PLAYER.key)
   await thread(page, OTHER_PLAYER.key).click()

@@ -1,6 +1,7 @@
 // Locations with their maps: one record for «Материалы», the scene editor and the table (docs/materials.md)
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
+import { isWriteRefused } from '../supabase/errors.ts'
 import { removeSceneEditorAsset, run, unwrap, uploadSceneEditorAsset } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
@@ -35,7 +36,8 @@ type MaterialRow = Tables<'location_materials'> & {
 }
 
 // Recently edited first. RLS decides which locations and maps come: closed ones do not reach a player at all.
-export async function listMaterialLocations(client: Client): Promise<MaterialLocation[]> {
+// A player can also read the closed map that is on the table now, but «Материалы» lists only the open ones
+export async function listMaterialLocations(client: Client, isMaster: boolean): Promise<MaterialLocation[]> {
   const rows = await unwrap<MaterialRow[]>(
     client
       .from('location_materials')
@@ -50,7 +52,9 @@ export async function listMaterialLocations(client: Client): Promise<MaterialLoc
     description: row.description,
     backgroundPath: row.background_path,
     isOpen: row.is_open_to_players,
-    maps: row.locations.location_maps.sort((a, b) => a.sort_order - b.sort_order),
+    maps: row.locations.location_maps
+      .filter((map) => isMaster || map.is_open_to_players)
+      .sort((a, b) => a.sort_order - b.sort_order),
     notes: row.locations.location_master_notes?.content ?? '',
   }))
 }
@@ -128,7 +132,7 @@ export async function replaceAsset(
   try {
     await saveRecord(path)
   } catch (error) {
-    if (path) await removeSceneEditorAsset(client, bucket, path).catch(console.error)
+    if (path && isWriteRefused(error)) await removeSceneEditorAsset(client, bucket, path).catch(console.error)
     throw error
   }
   return removeOldAsset(client, bucket, previousPath)
@@ -189,7 +193,7 @@ export async function addLocationMap(client: Client, locationId: string, file: F
       sort_order: nextMapOrder(maps),
     })
   } catch (error) {
-    await removeSceneEditorAsset(client, 'location-maps', path).catch(console.error)
+    if (isWriteRefused(error)) await removeSceneEditorAsset(client, 'location-maps', path).catch(console.error)
     throw error
   }
 }

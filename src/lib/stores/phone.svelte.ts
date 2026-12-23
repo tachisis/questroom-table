@@ -82,6 +82,8 @@ let loadingOlder = $state(false)
 let connectionLost = $state(false)
 let notice = $state('')
 let drafts = $state<Record<string, string>>({})
+// Names being typed for contacts, by conversation
+let nameDrafts: Record<string, string> = {}
 let pending = $state<PendingPhoneMessage[]>([])
 let newMessage = $state<NewPhoneMessage>(emptyNewMessage())
 let sendingNewMessage = $state(false)
@@ -212,6 +214,7 @@ export function initPhone(currentProfileId: ProfileId) {
     dismissedIds = []
     books = null
     drafts = {}
+    nameDrafts = {}
     pending = []
     newMessage = emptyNewMessage()
     sendingNewMessage = false
@@ -596,6 +599,16 @@ export const phone = {
   set draft(value: string) {
     if (chat) drafts[threadKeyOf(chat.self, chat.peer)] = value
   },
+  // undefined: nobody is naming this contact
+  get contactNameDraft(): string | undefined {
+    return chat ? nameDrafts[threadKeyOf(chat.self, chat.peer)] : undefined
+  },
+  set contactNameDraft(value: string | undefined) {
+    if (!chat) return
+    const key = threadKeyOf(chat.self, chat.peer)
+    if (value === undefined) delete nameDrafts[key]
+    else nameDrafts[key] = value
+  },
   get newMessage() {
     return newMessage
   },
@@ -636,8 +649,15 @@ export const phone = {
     return runAction(() => deletePhoneMessage(supabase, id), 'Не удалось удалить сообщение. Попробуй ещё раз.')
   },
   // A player's own phone. An empty name removes the contact
-  saveContact(contact: PhonePartyKey, name: string) {
-    return runAction(() => savePhoneContact(supabase, contact, name), 'Не удалось изменить контакт. Попробуй ещё раз.')
+  async saveContact(contact: PhonePartyKey, name: string) {
+    const key = chat && threadKeyOf(chat.self, chat.peer)
+    const saved = await runAction(
+      () => savePhoneContact(supabase, contact, name),
+      'Не удалось изменить контакт. Попробуй ещё раз.',
+    )
+    // The conversation may have been closed by then
+    if (saved && key) delete nameDrafts[key]
+    return saved
   },
   setContact(playerId: string, npcId: string, inBook: boolean) {
     return runAction(

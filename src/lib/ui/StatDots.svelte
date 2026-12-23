@@ -12,7 +12,7 @@
 
   type Props = {
     value: number
-    // stat name for screen readers: «Сон»
+    // stat name for screen readers
     label: string
     size?: 'medium' | 'small'
     disabled?: boolean

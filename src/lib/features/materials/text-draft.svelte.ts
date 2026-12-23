@@ -40,11 +40,13 @@ export class TextDraft {
     this.titleMissing = !this.title.trim()
     if (this.titleMissing) return false
     this.saving = true
-    const texts = { title: this.title.trim(), body: this.body }
+    const sentTitle = this.title
+    const texts = { title: sentTitle.trim(), body: this.body }
     try {
       this.id = await this.#write(this.id, texts)
       this.#saved = texts
-      this.discard()
+      // Whatever has been typed since then stays and is still unsaved
+      if (this.title === sentTitle) this.title = texts.title
       return true
     } catch (cause) {
       this.error = describeError(cause)

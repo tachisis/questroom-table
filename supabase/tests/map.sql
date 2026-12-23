@@ -145,6 +145,11 @@ begin
   assert (select count(*) from public.map_tokens where scene_id = v_scene) = 2, 'places after restoring';
   assert exists (select from public.scene_npc_ambush where scene_id = v_scene), 'ambush after restoring';
 
+  assert not exists (
+    select from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename in ('scene_npcs', 'scene_npc_ambush')
+  ), 'the set of NPCs has events of its own';
+
   -- An NPC taken off the scene is forgotten
   delete from public.scene_npcs where scene_id = v_scene and npc_id = v_npc;
   assert not exists (select from public.map_tokens where npc_id = v_npc), 'token of a removed NPC';

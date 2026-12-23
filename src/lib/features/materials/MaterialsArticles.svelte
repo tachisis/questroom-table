@@ -110,15 +110,18 @@
     />
   {/key}
 {:else if viewed}
-  <MaterialsArticleView
-    article={viewed}
-    imageUrl={imageUrl(viewed)}
-    {isMaster}
-    reload={feed.reload}
-    onzoom={() => (zoomed = true)}
-    onedit={() => openPanel({ mode: 'form', id: viewed.id })}
-    onclose={() => openPanel(null)}
-  />
+  <!-- Errors and the armed «Точно удалить?» belong to one article -->
+  {#key viewed.id}
+    <MaterialsArticleView
+      article={viewed}
+      imageUrl={imageUrl(viewed)}
+      {isMaster}
+      reload={feed.reload}
+      onzoom={() => (zoomed = true)}
+      onedit={() => openPanel({ mode: 'form', id: viewed.id })}
+      onclose={() => openPanel(null)}
+    />
+  {/key}
 {/if}
 
 {#if viewerOpen && current}

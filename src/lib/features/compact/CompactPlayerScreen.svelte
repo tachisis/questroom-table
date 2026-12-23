@@ -15,9 +15,9 @@
   import { MIN_H, MIN_W } from '../../viewport/viewport.svelte.ts'
   import PhoneScreens from '../phone/PhoneScreens.svelte'
   import TableCharacterPane from '../table/TableCharacterPane.svelte'
-  import TableDie from '../table/TableDie.svelte'
+  import TableOwnDie from '../table/TableOwnDie.svelte'
   import TableRollsPane from '../table/TableRollsPane.svelte'
-  import { DieThrow } from '../table/die-throw.svelte.ts'
+  import { ownRoll } from '../table/own-roll.svelte.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
 
   interface Props {
@@ -31,7 +31,6 @@
 
   let section = $state<'phone' | 'stats' | 'roll'>('phone')
   const assets = new TableAssetUrls()
-  const dieThrow = new DieThrow()
 
   const playerName = $derived(profiles.nameOf(profileId))
   const request = $derived(gameTable.rollRequests[0])
@@ -60,6 +59,13 @@
     return untrack(() => initGameTable(id))
   })
 
+  $effect(ownRoll.open)
+
+  // Dice of others do not fall here, and must not fall later on the table either
+  $effect(() => {
+    if (gameTable.arrivedRoll) gameTable.dismissArrivedRoll()
+  })
+
   // The phone is open for as long as its tabs are. App may close it from outside: after a window that has just
   // become small, for example
   $effect(() => {
@@ -67,20 +73,39 @@
     else if (!phone.isOpen && phone.profileId === profileId) untrack(() => phone.open({ owner: `player:${profileId}` }))
   })
 
-  // The system «Back» leaves a conversation for the list, not the site
-  $effect(() => {
-    if (!chatOpen) return
-    window.history.pushState({ compactChat: true }, '')
-    const leaveChat = () => phone.showScreen('messages')
-    window.addEventListener('popstate', leaveChat)
-    return () => {
-      window.removeEventListener('popstate', leaveChat)
-      // Left with a button: the extra entry must go too
-      if (window.history.state?.compactChat) window.history.back()
+  // The system «Back» leaves a conversation for the list, not the site: an open conversation has an entry of its own.
+  // Left with a button, it takes the entry away. history.back() is not immediate, and a conversation opened meanwhile
+  // gets its entry only after that.
+  let hasChatEntry = false
+  let removingChatEntry = false
+
+  function syncChatEntry() {
+    if (removingChatEntry || chatOpen === hasChatEntry) return
+    if (chatOpen) {
+      window.history.pushState({ compactChat: true }, '')
+      hasChatEntry = true
+    } else {
+      removingChatEntry = true
+      window.history.back()
     }
+  }
+
+  function handleHistoryStep() {
+    if (!hasChatEntry) return
+    hasChatEntry = false
+    if (removingChatEntry) {
+      removingChatEntry = false
+      syncChatEntry()
+    } else if (chatOpen) phone.showScreen('messages')
+  }
+
+  $effect(() => {
+    void chatOpen
+    untrack(syncChatEntry)
   })
 
   onDestroy(() => {
+    if (hasChatEntry && !removingChatEntry) window.history.back()
     phone.close()
     assets.dispose()
   })
@@ -102,6 +127,7 @@
   }
 </script>
 
+<svelte:window onpopstate={handleHistoryStep} />
 <svelte:document onvisibilitychange={refreshWhenVisible} />
 
 <div class="compact-player" data-testid="compact-player" data-tab={currentTab}>
@@ -144,16 +170,11 @@
   <!-- Always mounted: a die thrown here lands and is recorded while the player looks at another tab -->
   <section class="compact-section compact-roll" aria-label="Бросок" hidden={section !== 'roll'}>
     <div class="compact-roll-scroll table-scroll">
-      <TableRollsPane {profileId} rolling={dieThrow.rolling} busy={dieThrow.current !== null} onroll={dieThrow.start} />
+      <TableRollsPane {profileId} />
     </div>
-    {#if dieThrow.current}
+    {#if ownRoll.current}
       <div class="compact-die">
-        <TableDie
-          rollerName={playerName}
-          label={dieThrow.current.label?.text}
-          onsettle={dieThrow.record}
-          ondone={dieThrow.remove}
-        />
+        <TableOwnDie rollerName={playerName} />
       </div>
     {/if}
   </section>

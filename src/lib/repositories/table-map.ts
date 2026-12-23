@@ -50,8 +50,17 @@ export async function placeMapToken(
   return data
 }
 
-export async function removeMapToken(client: Client, tokenId: string): Promise<void> {
-  const { error, status } = await client.from('map_tokens').delete().eq('id', tokenId)
+export async function removeMapToken(
+  client: Client,
+  { sceneId, mapId }: { sceneId: string; mapId: string },
+  owner: TokenOwner,
+): Promise<void> {
+  const { error, status } = await client
+    .from('map_tokens')
+    .delete()
+    .eq('scene_id', sceneId)
+    .eq('map_id', mapId)
+    .eq(owner.kind === 'npc' ? 'npc_id' : 'profile_id', owner.id)
   if (error) throw toSceneEditorError(error, status)
 }
 

@@ -155,6 +155,7 @@ test('маленькое окно: игрок входит, ввод и сесс
   await expect(page.getByTestId('compact-player')).toHaveCount(0)
   await page.setViewportSize({ width: 1279, height: 800 })
   await expect(page.getByTestId('compact-player')).toBeVisible()
+  await expect(table(page)).toBeHidden()
 })
 
 test('маленькое окно: мастер не входит, а на столе видит заглушку', async ({ page, asMaster }) => {

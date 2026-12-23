@@ -126,6 +126,9 @@
     min-height: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+
+    /* Without it many cards share the height of the list and are squeezed: their content is positioned */
+    grid-auto-rows: max-content;
     align-content: start;
     gap: 16px;
     margin: -4px;

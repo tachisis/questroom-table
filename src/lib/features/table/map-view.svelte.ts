@@ -103,6 +103,17 @@ export class MapView {
     return left >= 0 && top >= 0 && left <= this.#box.width && top <= this.#box.height
   }
 
+  // For a token reached with the keyboard: brings it out from behind the edge or from under the buttons
+  reveal(point: MapPoint, margin: number) {
+    const { left, top } = this.toScreen(point)
+    const isClear =
+      left >= margin &&
+      top >= margin &&
+      left <= this.#box.width - margin &&
+      top <= this.#box.height - CONTROLS_HEIGHT_PX - margin
+    if (!isClear) this.centerOn(point)
+  }
+
   // The same place, moved to the edge of the block when it is behind it
   toEdge(point: MapPoint, margin: number) {
     const { left, top } = this.toScreen(point)
@@ -133,6 +144,9 @@ export class MapView {
     return clampPoint(this.toMap(middle.left, middle.top))
   }
 }
+
+// The table's one. Outlives the screen: a look into another section does not reset the zoom.
+export const tableMapView = new MapView()
 
 // While the picture is smaller than the block it stands in the middle, a bigger one has no empty field at its edges, except the extra one
 function keepInside(center: number, box: number, picture: number, extraAtEnd = 0) {

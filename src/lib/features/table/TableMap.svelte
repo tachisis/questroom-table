@@ -37,6 +37,7 @@
   const DRAG_THRESHOLD_PX = 5
   const HOLD_TO_POINT_MS = 500
   const TOKEN_GAP_PX = 64
+  const TOKEN_RADIUS_PX = 22
   const POINT_EDGE_PX = 36
   const ARROWS: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
@@ -157,9 +158,30 @@
     if (hiddenFromPlayers) pointing = false
   })
 
-  // The NPC was taken off the table while its token was in the air
+  // Its element is gone while the token was in the air: the NPC left the table, or somebody else placed or removed
+  // the token. The browser then reports no end of the drag.
   $effect(() => {
-    if (drag && !people.some((person) => person.key === drag?.person.key)) drag = null
+    if (!drag) return
+    const { key } = drag.person
+    const isThere = drag.fromTray
+      ? missing.some((person) => person.key === key)
+      : placed.some(({ person }) => person.key === key)
+    if (!isThere) drag = null
+  })
+
+  // The master switched the map under the hand: nothing lands on the new one.
+  // Derived: every re-read of the scene brings a new object of the same map.
+  const mapId = $derived(map.id)
+  $effect(() => {
+    void mapId
+    return () => {
+      drag = null
+      selectedKey = null
+      clearTimeout(holdTimer)
+      pressStart = null
+      pointers.clear()
+      panning = false
+    }
   })
 
   function toLocal(event: { clientX: number; clientY: number }) {
@@ -177,8 +199,6 @@
   const pointers = new Map<number, { x: number; y: number }>()
   let pressStart: { x: number; y: number } | null = null
   let holdTimer: ReturnType<typeof setTimeout> | undefined
-
-  $effect(() => () => clearTimeout(holdTimer))
 
   function isOnMap(point: MapPoint) {
     return point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1
@@ -344,7 +364,9 @@
     if (arrow && canMove(person)) {
       const step = event.shiftKey ? FINE_NUDGE_PX : NUDGE_PX
       const { left, top } = view.toScreen(at)
-      void tableMap.place(person.owner, clampPoint(view.toMap(left + arrow[0] * step, top + arrow[1] * step)))
+      const point = clampPoint(view.toMap(left + arrow[0] * step, top + arrow[1] * step))
+      void tableMap.place(person.owner, point)
+      view.reveal(point, TOKEN_RADIUS_PX)
     } else if (event.key === 'Delete' && isMaster) void tableMap.remove(person.owner)
     else return
     event.preventDefault()
@@ -426,6 +448,9 @@
             onpointerup={releaseToken}
             onlostpointercapture={() => (drag = null)}
             onclick={(event) => clickToken(event, person, false)}
+            onfocus={(event) => {
+              if (event.currentTarget.matches(':focus-visible')) view.reveal({ x, y }, TOKEN_RADIUS_PX)
+            }}
             onkeydown={(event) => controlToken(event, person, { x, y })}
           />
         </div>
@@ -561,13 +586,15 @@
   .table-map {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .table-map-surface {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+
+    /* clip, not hidden: the browser would scroll a hidden one to a focused token, past the view */
+    overflow: clip;
     touch-action: none;
     user-select: none;
   }
@@ -765,6 +792,10 @@
   .table-map-tray {
     min-width: 0;
     padding: 4px 6px 4px 10px;
+
+    :global(.field-label) {
+      flex: none;
+    }
   }
 
   .table-map-tray-list {
@@ -773,7 +804,14 @@
     gap: 8px;
     overflow-x: auto;
     padding: 4px 6px 4px 2px;
-    scrollbar-width: none;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
+
+    /* a finger scrolls the row sideways and pulls a token up onto the map */
+    :global(.map-token) {
+      flex: none;
+      touch-action: pan-x;
+    }
   }
 
   @keyframes map-point-ring {

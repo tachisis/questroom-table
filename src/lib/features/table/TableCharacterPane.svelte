@@ -216,56 +216,58 @@
       <div class="character-stats" role="list" aria-label="Показатели">
         {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
-          {@const change = gameTable.highlightedStats.includes(stat)
-            ? changes.find((item) => item.stat === stat)
-            : undefined}
-          <div
-            class="character-stat"
-            class:is-raised={change && change.delta > 0}
-            class:is-lowered={change && change.delta < 0}
-            role="listitem"
-            data-testid="character-stat"
-            data-stat={stat}
-            data-value={value}
-            data-change={change?.delta}
-          >
-            <span class="character-stat-name">{GAME.statLabels[stat]}</span>
-            {#if canEditStats}
-              <StatDots
-                {value}
-                label={GAME.statLabels[stat]}
-                size="small"
-                onselect={(dot) => clickDot(stat, dot, value)}
-              />
-              <div class="character-stat-steps">
-                <button
-                  type="button"
-                  class="character-stat-step"
-                  aria-label="Уменьшить: {GAME.statLabels[stat]}"
-                  data-testid="character-stat-step"
-                  data-delta="-1"
-                  disabled={value <= 1}
-                  onclick={() => changeStat(stat, value - 1)}
-                >
-                  <Icon name="minus" />
-                </button>
-                <button
-                  type="button"
-                  class="character-stat-step"
-                  aria-label="Увеличить: {GAME.statLabels[stat]}"
-                  data-testid="character-stat-step"
-                  data-delta="1"
-                  disabled={value >= 10}
-                  onclick={() => changeStat(stat, value + 1)}
-                >
-                  <Icon name="plus" />
-                </button>
-              </div>
-            {:else}
-              <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
-              {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
-            {/if}
-          </div>
+          {@const highlight = gameTable.statHighlight(stat)}
+          {@const change = highlight ? changes.find((item) => item.stat === stat) : undefined}
+          <!-- A new change is a new row: its fade starts over -->
+          {#key highlight}
+            <div
+              class="character-stat"
+              class:is-raised={change && change.delta > 0}
+              class:is-lowered={change && change.delta < 0}
+              role="listitem"
+              data-testid="character-stat"
+              data-stat={stat}
+              data-value={value}
+              data-change={change?.delta}
+            >
+              <span class="character-stat-name">{GAME.statLabels[stat]}</span>
+              {#if canEditStats}
+                <StatDots
+                  {value}
+                  label={GAME.statLabels[stat]}
+                  size="small"
+                  onselect={(dot) => clickDot(stat, dot, value)}
+                />
+                <div class="character-stat-steps">
+                  <button
+                    type="button"
+                    class="character-stat-step"
+                    aria-label="Уменьшить: {GAME.statLabels[stat]}"
+                    data-testid="character-stat-step"
+                    data-delta="-1"
+                    disabled={value <= 1}
+                    onclick={() => changeStat(stat, value - 1)}
+                  >
+                    <Icon name="minus" />
+                  </button>
+                  <button
+                    type="button"
+                    class="character-stat-step"
+                    aria-label="Увеличить: {GAME.statLabels[stat]}"
+                    data-testid="character-stat-step"
+                    data-delta="1"
+                    disabled={value >= 10}
+                    onclick={() => changeStat(stat, value + 1)}
+                  >
+                    <Icon name="plus" />
+                  </button>
+                </div>
+              {:else}
+                <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
+                {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
+              {/if}
+            </div>
+          {/key}
         {/each}
         {#if isMaster && shown.kind === 'player'}
           <div class="character-stat-reason">

@@ -17,6 +17,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { isLocationHiddenInMaterials } from '../../repositories/locations.ts'
   import { supabase } from '../../supabase/client.ts'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import RulesDialog from '../materials/RulesDialog.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
@@ -28,11 +29,12 @@
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
   import TableDie from './TableDie.svelte'
+  import TableOwnDie from './TableOwnDie.svelte'
   import { prefersReducedMotion } from './dice.ts'
-  import { DieThrow } from './die-throw.svelte.ts'
   import { formatRollLabel } from './format.ts'
-  import { MapView } from './map-view.svelte.ts'
+  import { tableMapView } from './map-view.svelte.ts'
   import { flushAllDrafts } from './note-draft.svelte.ts'
+  import { ownRoll } from './own-roll.svelte.ts'
   import { TableAssetUrls } from './table-assets.svelte.ts'
 
   // Same limits as in the scene editor (docs/decisions.md, 2026-12-15)
@@ -41,12 +43,12 @@
 
   const profileId = $derived(auth.profileId)
   const isMaster = $derived(profileId === 'master')
+  // A player's small window shows the smartphone view: the dice fall there
+  const onScreen = $derived(isMaster || !isWindowTooSmall())
   const assets = new TableAssetUrls()
-  const mapView = new MapView()
 
   let openPhotoId = $state<string | null>(null)
   let panelTab = $state<MasterPanelTab | null>(null)
-  const dieThrow = new DieThrow()
   let settledRollId = $state<string | null>(null)
   let endConfirm = $state(false)
   let ending = $state(false)
@@ -80,6 +82,8 @@
     void profileId
     untrack(() => syncActiveScene(sceneId))
   })
+
+  $effect(ownRoll.open)
 
   onDestroy(() => {
     clearTimeout(endConfirmTimer)
@@ -126,30 +130,33 @@
       endConfirm = false
       return
     }
-    playedLocation = null
+    // The scene that has just ended may stay here a little longer than its question comes
+    if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
   })
 
   // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
-  // or look at another one. A table opened later joins the showing.
-  let seenShowing: { key: string; photoId: string | null } | null = null
+  // or look at another one. A table opened later joins the showing; coming back from another section does not
+  // open the photo again.
   $effect(() => {
     const scene = data?.scene
     if (!scene) return
     const photoId = scene.shown_photo_id
-    const key = photoId ? `${photoId}:${scene.shown_photo_at}` : ''
-    if (key === (seenShowing?.key ?? '')) return
-    const previousId = seenShowing?.photoId ?? null
-    seenShowing = { key, photoId }
+    const change = gameTable.notePhotoShowing(photoId, scene.shown_photo_at)
+    if (!change) return
     if (photoId) openPhotoId = photoId
-    else if (untrack(() => openPhotoId) === previousId) openPhotoId = null
+    else if (untrack(() => openPhotoId) === change.previousPhotoId) openPhotoId = null
   })
 
   // «Смотрите сюда» from the master: the map comes back from under a photo
+  let lastMasterPointId: string | undefined
   $effect(() => {
-    if (profileId !== 'master' && tableMap.points.some((point) => point.profileId === 'master')) {
-      untrack(() => (openPhotoId = null))
-    }
+    if (profileId === 'master') return
+    const pointId = tableMap.points.find((point) => point.profileId === 'master')?.id
+    // Once per point: a photo opened while it is still shown stays
+    if (!pointId || pointId === lastMasterPointId) return
+    lastMasterPointId = pointId
+    openPhotoId = null
   })
 
   async function showPhotoToEveryone(photoId: string | null) {
@@ -186,6 +193,7 @@
       // A completed scene no longer accepts the scene line and notes: save what is still being typed first
       if (!(await flushAllDrafts())) return
       const played = data
+      playedLocation = null
       if (await gameTable.completeScene()) await askToOpenLocation(played)
     } finally {
       ending = false
@@ -202,9 +210,12 @@
       console.error(error)
       return
     }
-    const { selected_map_id: mapId, map_hidden: mapHidden } = played.scene
+    // The next scene is already on the table
+    if (sceneActive && data && data.scene.id !== played.scene.id) return
+    const { id: sceneId, selected_map_id: mapId, map_hidden: mapHidden } = played.scene
     const map = mapHidden ? undefined : played.maps.find((item) => item.id === mapId)
     playedLocation = {
+      sceneId,
       id: location.id,
       title: location.title,
       map: map && !map.is_open_to_players ? { id: map.id, label: map.label } : null,
@@ -212,7 +223,7 @@
   }
 
   // Somebody else's roll: its die falls here too, unless motion is reduced
-  const arrivedRoll = $derived(prefersReducedMotion() ? null : gameTable.arrivedRoll)
+  const arrivedRoll = $derived(prefersReducedMotion() || !onScreen ? null : gameTable.arrivedRoll)
   // Until that die lies still, the pane must not give the result away
   const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
 
@@ -328,7 +339,7 @@
             <TableMap
               map={selectedMap}
               url={mapUrl}
-              view={mapView}
+              view={tableMapView}
               hiddenFromPlayers={data?.scene.map_hidden ?? false}
               {isMaster}
               {profileId}
@@ -345,14 +356,8 @@
         </div>
       {/if}
 
-      {#if dieThrow.current}
-        <TableDie
-          {rollerName}
-          label={dieThrow.current.label?.text}
-          hidden={dieThrow.current.hidden}
-          onsettle={dieThrow.record}
-          ondone={dieThrow.remove}
-        />
+      {#if ownRoll.current && onScreen}
+        <TableOwnDie {rollerName} />
       {:else if arrivedRoll}
         {#key arrivedRoll.id}
           <TableDie
@@ -403,13 +408,7 @@
   </section>
 
   {#if profileId}
-    <TableRollsPane
-      {profileId}
-      rolling={dieThrow.rolling}
-      busy={dieThrow.current !== null}
-      {fallingRollId}
-      onroll={dieThrow.start}
-    />
+    <TableRollsPane {profileId} {fallingRollId} />
   {/if}
 </section>
 

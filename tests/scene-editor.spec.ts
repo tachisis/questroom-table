@@ -342,6 +342,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG_BASE64, 'base64') })
     }
     if (method === 'POST') {
+      if (request.url().includes('/object/list/')) return route.fulfill({ json: [] })
       const objectPath = new URL(request.url()).pathname.replace(/^.*\/storage\/v1\/object\/[^/]+\//, '')
       state.uploadedPaths.push(objectPath)
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: objectPath }) })
@@ -737,6 +738,32 @@ test('«Назад» на запись из прошлой загрузки ст
   await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   expect(beforeUnloadDialogs).toBe(0)
+})
+
+test('правка, набранная во время копирования, остаётся в исходной сцене, а уход дожидается копии', async ({
+  asMaster,
+}) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let sendCopy = () => {}
+  const released = new Promise<void>((resolve) => (sendCopy = resolve))
+  await asMaster.route('**/rest/v1/rpc/copy_scene', async (route) => {
+    await released
+    const source = state.scenes.find((scene) => scene.id === 'scene-1')!
+    state.scenes.push({ ...source, id: 'scene-copy', title: 'Сцена 1 (копия)' })
+    await route.fulfill({ json: { scene_id: 'scene-copy', missing_map: null, missing_npcs: [] } })
+  })
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-copy-button').click()
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Набрано во время копирования')
+  await asMaster.getByTestId('header-characters-link').click()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toBeVisible()
+  sendCopy()
+  await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveCount(0)
+  await expect(asMaster.getByTestId('character-catalog')).toBeVisible()
+  expect(state.sceneNotes.find((note) => note.scene_id === 'scene-1')?.content).toBe('Набрано во время копирования')
 })
 
 test('подпись фото и «Скрыть от игроков» сразу после неё сохраняются обе, без лишних запросов', async ({

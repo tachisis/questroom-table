@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures.ts'
-import { ANON, PLAYER, PhoneMock, party } from './phone-mock.ts'
+import { ANON, NPC, PLAYER, PhoneMock, party } from './phone-mock.ts'
+import { mockRealtime } from './realtime-mock.ts'
+import { PLAYER_ID } from './test-profiles.ts'
 
 // The player's view for a smartphone (docs/smartphone.md). The phone answers from memory, like in phone.spec.ts
+const TABLET = { width: 1280, height: 800 }
 const PHONE = { width: 390, height: 844 }
 const view = (page: Page) => page.getByTestId('compact-player')
 const tab = (page: Page, id: string) => page.getByTestId(`compact-tab-${id}`)
@@ -126,4 +129,115 @@ test('«Нет связи с сервером» covers the view and fits the scr
   const panel = (await overlay.locator('> *').boundingBox())!
   expect(panel.x).toBeGreaterThanOrEqual(0)
   expect(panel.x + panel.width).toBeLessThanOrEqual(PHONE.width)
+})
+
+// A tablet turned from landscape to portrait and back: the section stays under the view
+const table = (page: Page) => page.getByTestId('table-screen')
+
+test('A roll label typed on the table goes to the view and back, open rules do not block it', async ({
+  asPlayer: page,
+}) => {
+  await page.goto('./#/table')
+  await table(page).getByTestId('roll-label-select').selectOption('custom')
+  await table(page).getByTestId('roll-label-text').fill('прыжок')
+  await table(page).getByTestId('rules-button').click()
+  await expect(page.getByTestId('rules-dialog')).toBeVisible()
+
+  await page.setViewportSize(PHONE)
+  await expect(page.getByTestId('rules-dialog')).toHaveCount(0)
+  await tab(page, 'roll').click()
+  await expect(view(page).getByTestId('roll-label-text')).toHaveValue('прыжок')
+  await view(page).getByTestId('roll-label-text').fill('прыжок через забор')
+
+  await page.setViewportSize(TABLET)
+  await expect(table(page).getByTestId('roll-label-text')).toHaveValue('прыжок через забор')
+})
+
+test('A section opened before keeps its place under the view', async ({ asPlayer: page }) => {
+  await page.goto('./#/characters')
+  const search = page.getByTestId('character-search')
+  await search.fill('Персонаж')
+  await page.setViewportSize(PHONE)
+  await expect(view(page)).toBeVisible()
+  await expect(search).toBeHidden()
+  await page.setViewportSize(TABLET)
+  await expect(search).toHaveValue('Персонаж')
+})
+
+test('A die in the air survives a change of the window and is recorded once', async ({ asPlayer: page }) => {
+  await mockRealtime(page)
+  let sent = 0
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  const saved = {
+    id: 'r1',
+    created_at: new Date().toISOString(),
+    profile_id: PLAYER_ID,
+    value: 7,
+    label: null,
+    stat_value: null,
+  }
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/rest/v1/roll_requests*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/rest/v1/rpc/record_roll', async (route) => {
+    sent += 1
+    await answered
+    await route.fulfill({ json: saved })
+  })
+  await page.goto('./#/table')
+  await expect(table(page).getByTestId('roll-log')).toHaveAttribute('data-loaded', 'true')
+  await table(page).getByTestId('roll-button').click()
+  await expect(table(page).getByTestId('die-layer')).toBeVisible()
+
+  await page.setViewportSize(PHONE)
+  await expect(table(page).getByTestId('die-layer')).toHaveCount(0)
+  await tab(page, 'roll').click()
+  await expect(view(page).getByTestId('die-layer')).toBeVisible()
+  await expect.poll(() => sent, { timeout: 30_000 }).toBe(1)
+
+  // The value is on its way: the table does not throw the same die again
+  await page.setViewportSize(TABLET)
+  await expect(page.getByTestId('die-layer')).toHaveCount(0)
+  answer()
+  await expect(table(page).locator('[data-roll-id="r1"]')).toBeVisible()
+  await expect(table(page).getByTestId('roll-button')).toBeEnabled()
+  expect(sent).toBe(1)
+})
+
+test('A conversation opened right after leaving another one stays open', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(PLAYER, ANON), 'Раз', { unread: false })
+  await openCompact(page, mock)
+  await thread(page, 'anon').click()
+  await expect(page.getByTestId('phone-input')).toBeVisible()
+
+  // Both taps before the browser has gone back in its history
+  await page.evaluate(async () => {
+    const press = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click()
+    press('phone-back')
+    await Promise.resolve()
+    press('phone-thread')
+  })
+  await expect.poll(() => page.evaluate(() => window.history.state?.compactChat ?? false)).toBe(true)
+  await expect(page.getByTestId('phone-input')).toBeVisible()
+  await page.goBack()
+  await expect(thread(page, 'anon')).toBeVisible()
+  await expect(view(page)).toBeVisible()
+})
+
+test('A name typed for a contact survives a change of the window', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(PLAYER, party('unknown', 'contact:1', '', { number: '1234' })), 'Раз', { unread: false })
+  await openCompact(page, mock)
+  await thread(page, 'contact:1').click()
+  await page.getByTestId('phone-contact-save-open').click()
+  await page.getByTestId('phone-contact-name').fill(NPC.name)
+
+  await page.setViewportSize(TABLET)
+  await expect(view(page)).toHaveCount(0)
+  await page.setViewportSize(PHONE)
+  await thread(page, 'contact:1').click()
+  await expect(page.getByTestId('phone-contact-name')).toHaveValue(NPC.name)
+  await page.getByTestId('phone-contact-save').click()
+  await expect(page.getByTestId('phone-contact-form')).toHaveCount(0)
 })
