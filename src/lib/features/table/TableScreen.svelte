@@ -85,6 +85,11 @@
 
   $effect(ownRoll.open)
 
+  // The smartphone view does not count what the player has seen here
+  $effect(() => {
+    if (!isMaster && onScreen) gameTable.markStatChangesSeen()
+  })
+
   onDestroy(() => {
     clearTimeout(endConfirmTimer)
     assets.dispose()

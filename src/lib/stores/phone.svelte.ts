@@ -239,7 +239,8 @@ function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElem
 
   const phoneOwner = target.owner
   const handleError = (error: unknown) => {
-    if (isGone(error)) closePhone()
+    // Only an NPC's phone can disappear; the own one stays and the reloader tries again after a pause
+    if (isGone(error) && phoneOwner.startsWith('npc:')) closePhone()
     else reportReadError(error)
   }
   threadsReloader = createReloader(

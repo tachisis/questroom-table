@@ -93,6 +93,13 @@ body {
   background: var(--bg);
 }
 
+html {
+  /* Safari enlarges some texts on a smartphone turned on its side */
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari on iPhone knows only this name */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 .app {
   position: relative;
   width: 100%;

@@ -83,6 +83,8 @@ let statChanges = $state<StatChange[]>([])
 // The number grows with every change, so that the fade starts over even when the direction is the same
 let statHighlights = $state<Partial<Record<StatKey, number>>>({})
 let statHighlightCount = 0
+// Changes the player has seen on the stats. Outlives the views, which replace each other when the window changes
+let seenStatChangeIds = $state<string[]>([])
 const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
@@ -137,7 +139,7 @@ let errorTimer: ReturnType<typeof setTimeout> | undefined
 function createReloader<T>(read: () => Promise<T>, apply: (value: T) => void, onError?: () => void): Reloader {
   return createStoreReloader(read, apply, (error) => {
     onError?.()
-    showError(error)
+    showError(error, describeReadError(error))
   })
 }
 
@@ -238,9 +240,16 @@ function describeError(error: unknown): string {
   return 'Что-то пошло не так. Изменение не сохранилось.'
 }
 
-function showError(error: unknown) {
+// Nothing the participant did has failed: after a pause the reloader reads again
+function describeReadError(error: unknown): string {
+  return toAppError(error).kind === 'network'
+    ? 'Нет связи с сервером. Пробую ещё раз…'
+    : 'Не удалось обновить данные стола. Пробую ещё раз…'
+}
+
+function showError(error: unknown, message = describeError(error)) {
   console.error(error)
-  errorMessage = describeError(error)
+  errorMessage = message
   clearTimeout(errorTimer)
   errorTimer = setTimeout(() => (errorMessage = ''), ERROR_VISIBLE_MS)
 }
@@ -526,6 +535,12 @@ export const gameTable = {
   },
   get statChanges() {
     return statChanges
+  },
+  get unseenStatChanges() {
+    return statChanges.filter((change) => !seenStatChangeIds.includes(change.id))
+  },
+  markStatChangesSeen() {
+    if (gameTable.unseenStatChanges.length) seenStatChangeIds = statChanges.map((change) => change.id)
   },
   // Set while the stat is highlighted; another number means another change
   statHighlight(stat: StatKey): number | undefined {

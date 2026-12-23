@@ -19,6 +19,7 @@
   import TableRollsPane from '../table/TableRollsPane.svelte'
   import { ownRoll } from '../table/own-roll.svelte.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import { openChatHistory, syncChatHistory } from './chat-history-entry.ts'
 
   interface Props {
     profileId: ProfileId
@@ -39,17 +40,14 @@
     section !== 'phone' ? section : phone.screen === 'contacts' ? 'contacts' : 'messages',
   )
 
-  // Stat changes the player has already seen on the tab
-  let seenChangeIds = $state<string[]>([])
-  const unseenChanges = $derived(gameTable.statChanges.filter((change) => !seenChangeIds.includes(change.id)))
   $effect(() => {
-    if (section === 'stats' && unseenChanges.length) seenChangeIds = gameTable.statChanges.map((change) => change.id)
+    if (section === 'stats') gameTable.markStatChangesSeen()
   })
 
   const tabs = $derived<BottomTab<Tab>[]>([
     { id: 'messages', icon: 'message', label: 'Переписки', count: phone.unreadCount(`player:${profileId}`) },
     { id: 'contacts', icon: 'person', label: 'Контакты' },
-    { id: 'stats', icon: 'sliders', label: 'Показатели', count: unseenChanges.length },
+    { id: 'stats', icon: 'sliders', label: 'Показатели', count: gameTable.unseenStatChanges.length },
     { id: 'roll', icon: 'd20', label: 'Бросок', count: request ? 1 : 0 },
   ])
 
@@ -73,39 +71,15 @@
     else if (!phone.isOpen && phone.profileId === profileId) untrack(() => phone.open({ owner: `player:${profileId}` }))
   })
 
-  // The system «Back» leaves a conversation for the list, not the site: an open conversation has an entry of its own.
-  // Left with a button, it takes the entry away. history.back() is not immediate, and a conversation opened meanwhile
-  // gets its entry only after that.
-  let hasChatEntry = false
-  let removingChatEntry = false
-
-  function syncChatEntry() {
-    if (removingChatEntry || chatOpen === hasChatEntry) return
-    if (chatOpen) {
-      window.history.pushState({ compactChat: true }, '')
-      hasChatEntry = true
-    } else {
-      removingChatEntry = true
-      window.history.back()
-    }
-  }
-
-  function handleHistoryStep() {
-    if (!hasChatEntry) return
-    hasChatEntry = false
-    if (removingChatEntry) {
-      removingChatEntry = false
-      syncChatEntry()
-    } else if (chatOpen) phone.showScreen('messages')
-  }
-
+  $effect(() =>
+    untrack(() => openChatHistory({ isChatOpen: () => chatOpen, leaveChat: () => phone.showScreen('messages') })),
+  )
   $effect(() => {
     void chatOpen
-    untrack(syncChatEntry)
+    untrack(syncChatHistory)
   })
 
   onDestroy(() => {
-    if (hasChatEntry && !removingChatEntry) window.history.back()
     phone.close()
     assets.dispose()
   })
@@ -127,7 +101,6 @@
   }
 </script>
 
-<svelte:window onpopstate={handleHistoryStep} />
 <svelte:document onvisibilitychange={refreshWhenVisible} />
 
 <div class="compact-player" data-testid="compact-player" data-tab={currentTab}>
@@ -273,5 +246,34 @@
     z-index: 2;
     inset: 0;
     background: color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+
+  /* A smartphone on its side with the keyboard up: the message field matters most */
+  @container compact-view (max-height: 280px) {
+    .compact-error {
+      padding: 4px 14px;
+    }
+
+    .compact-request {
+      padding: 4px 14px;
+    }
+
+    .compact-request-text {
+      > :global(.field-label) {
+        display: none;
+      }
+
+      > p:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .compact-phone {
+      :global(.phone-contact-offer) {
+        display: none;
+      }
+    }
   }
 </style>

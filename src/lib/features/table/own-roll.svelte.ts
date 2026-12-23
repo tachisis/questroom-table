@@ -41,14 +41,21 @@ class OwnRoll {
   readonly labelDraft = new RollLabelDraft()
   // null: no own die on the table
   current = $state.raw<Throw | null>(null)
-  #settled = $state(false)
+  // The value is on its way to the server. The next roll waits for the answer even when the die has left the table:
+  // until then the master's request is still open, and a second roll would answer it twice.
+  #recording = $state(false)
   // The die has landed: its value goes to the server once, whatever happens to the view
-  #reported = false
+  #reported = $state(false)
   #views = 0
 
-  // The die is in the air: the result is not known yet
+  // The result is not known yet: the die is in the air or its value is being recorded
   get rolling() {
-    return this.current !== null && !this.#settled
+    return this.#recording || (this.current !== null && !this.#reported)
+  }
+
+  // The button waits: the die is still on the table or its value is being recorded
+  get busy() {
+    return this.#recording || this.current !== null
   }
 
   // Every view with the roll button calls it while it is open. When none is left, the die and the label are gone.
@@ -67,9 +74,8 @@ class OwnRoll {
 
   // The die layer mounts while the die is thrown; the log gets the value as soon as the die settles
   start = (value: Throw) => {
-    if (this.current) return
+    if (this.busy) return
     gameTable.startThrow()
-    this.#settled = false
     this.#reported = false
     this.current = value
     this.labelDraft.clear()
@@ -79,11 +85,14 @@ class OwnRoll {
     const thrown = this.current
     if (!thrown || this.#reported) return
     this.#reported = true
+    this.#recording = true
     const { label, requestId, hidden } = thrown
-    if (hidden) await gameTable.recordHiddenRoll(value, label)
-    else await gameTable.recordRoll(value, label, requestId)
-    // By then the next die may be in the air
-    if (this.current === thrown) this.#settled = true
+    try {
+      if (hidden) await gameTable.recordHiddenRoll(value, label)
+      else await gameTable.recordRoll(value, label, requestId)
+    } finally {
+      this.#recording = false
+    }
   }
 
   // The die layer has left the page. A die in the air falls again in the view that comes instead, a landed one is done.

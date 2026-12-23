@@ -69,5 +69,11 @@
     max-width: 560px;
     height: 100%;
     margin: 0 auto;
+    container: compact-view / size;
+  }
+
+  /* «Pull to refresh» would reload the page together with a draft and a die in the air */
+  :global(html:has(.compact-layout)) {
+    overscroll-behavior: none;
   }
 </style>

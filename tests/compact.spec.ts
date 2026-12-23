@@ -177,11 +177,14 @@ test('A die in the air survives a change of the window and is recorded once', as
     label: null,
     stat_value: null,
   }
-  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: [] }))
-  await page.route('**/rest/v1/roll_requests*', (route) => route.fulfill({ json: [] }))
+  const request = { id: 'q1', created_at: saved.created_at, profile_id: PLAYER_ID, label: 'Прыжок', stat: null }
+  let recorded = false
+  await page.route('**/rest/v1/rolls*', (route) => route.fulfill({ json: recorded ? [saved] : [] }))
+  await page.route('**/rest/v1/roll_requests*', (route) => route.fulfill({ json: recorded ? [] : [request] }))
   await page.route('**/rest/v1/rpc/record_roll', async (route) => {
     sent += 1
     await answered
+    recorded = true
     await route.fulfill({ json: saved })
   })
   await page.goto('./#/table')
@@ -198,6 +201,13 @@ test('A die in the air survives a change of the window and is recorded once', as
   // The value is on its way: the table does not throw the same die again
   await page.setViewportSize(TABLET)
   await expect(page.getByTestId('die-layer')).toHaveCount(0)
+  // And its request, still open, does not take a second roll
+  await expect(table(page).getByTestId('roll-request')).toBeVisible()
+  await expect(table(page).getByTestId('roll-button')).toBeDisabled()
+  await page.setViewportSize(PHONE)
+  await tab(page, 'roll').click()
+  await expect(view(page).getByTestId('roll-button')).toBeDisabled()
+  await page.setViewportSize(TABLET)
   answer()
   await expect(table(page).locator('[data-roll-id="r1"]')).toBeVisible()
   await expect(table(page).getByTestId('roll-button')).toBeEnabled()
@@ -240,4 +250,84 @@ test('A name typed for a contact survives a change of the window', async ({ asPl
   await expect(page.getByTestId('phone-contact-name')).toHaveValue(NPC.name)
   await page.getByTestId('phone-contact-save').click()
   await expect(page.getByTestId('phone-contact-form')).toHaveCount(0)
+})
+
+test('A refused phone is asked again after a pause, not in a loop', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  await openCompact(page, mock)
+  let asked = 0
+  await page.route('**/rest/v1/rpc/list_phone_threads', (route) => {
+    asked += 1
+    return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Not found' } })
+  })
+  await tab(page, 'contacts').click()
+  await tab(page, 'messages').click()
+  await expect(page.getByTestId('phone-connection')).toBeVisible()
+  await page.waitForTimeout(2000)
+  expect(asked).toBeLessThan(5)
+})
+
+test('After a reload inside a conversation one «Back» leaves the next one', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(PLAYER, ANON), 'Раз', { unread: false })
+  await openCompact(page, mock)
+  const inChat = () => page.evaluate(() => window.history.state?.compactChat ?? false)
+  await thread(page, 'anon').click()
+  await expect.poll(inChat).toBe(true)
+  await page.reload()
+  await expect(thread(page, 'anon')).toBeVisible()
+  await expect.poll(inChat).toBe(false)
+  await thread(page, 'anon').click()
+  await expect.poll(inChat).toBe(true)
+  await page.goBack()
+  await expect(thread(page, 'anon')).toBeVisible()
+  expect(await inChat()).toBe(false)
+})
+
+test('The message field stays on a low screen under a request and an unknown sender', async ({ asPlayer: page }) => {
+  const mock = new PhoneMock()
+  mock.add(mock.thread(PLAYER, party('unknown', 'contact:1', '', { number: '1234' })), 'Раз', { unread: false })
+  await page.route('**/rest/v1/roll_requests*', (route) =>
+    route.fulfill({
+      json: [{ id: 'q1', created_at: new Date().toISOString(), profile_id: PLAYER_ID, label: 'Прыжок', stat: null }],
+    }),
+  )
+  await openCompact(page, mock)
+  await thread(page, 'contact:1').click()
+  await expect(page.getByTestId('compact-roll-request')).toBeVisible()
+  await page.setViewportSize({ width: 640, height: 190 })
+  const box = await page.getByTestId('phone-input').boundingBox()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(190)
+})
+
+test('Seen stat changes are not counted again after a turn, a failed read is not a failed change', async ({
+  asPlayer: page,
+}) => {
+  await mockRealtime(page)
+  let offline = false
+  const change = {
+    id: 'c1',
+    created_at: new Date().toISOString(),
+    profile_id: PLAYER_ID,
+    stat: 'sleep',
+    old_value: 5,
+    new_value: 4,
+    reason: null,
+  }
+  await page.route('**/rest/v1/stat_changes*', (route) => (offline ? route.abort() : route.fulfill({ json: [change] })))
+  await openCompact(page, new PhoneMock())
+  const count = tab(page, 'stats').getByTestId('compact-tab-stats-count')
+  await expect(count).toBeVisible()
+  await tab(page, 'stats').click()
+  await expect(count).toHaveCount(0)
+  await page.setViewportSize(TABLET)
+  await expect(view(page)).toHaveCount(0)
+  await page.setViewportSize(PHONE)
+  await expect(view(page)).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(count).toHaveCount(0)
+
+  offline = true
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(view(page).getByTestId('table-error')).toHaveText('Нет связи с сервером. Пробую ещё раз…')
 })

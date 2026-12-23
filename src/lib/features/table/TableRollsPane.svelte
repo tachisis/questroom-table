@@ -27,10 +27,9 @@
   }
 
   let { profileId, fallingRollId }: Props = $props()
-  // The own die is in the air: the result shows a dash
+  // The own result is not known yet: a dash stands for it
   const rolling = $derived(ownRoll.rolling)
-  // The own die is on the table: the button waits until it disappears
-  const busy = $derived(ownRoll.current !== null)
+  const busy = $derived(ownRoll.busy)
   const isMaster = $derived(profileId === 'master')
   const rolls = $derived(gameTable.rollLog.filter((roll) => roll.id !== fallingRollId))
   const last = $derived(rolls[0])
