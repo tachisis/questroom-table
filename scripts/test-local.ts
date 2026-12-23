@@ -9,6 +9,7 @@ import ts from 'typescript'
 
 const PROJECT = 'questroom-table-test-local'
 const PASSWORD = 'local-test-password'
+const INTERRUPTED = 130
 // Not the default 5432x: a local Supabase of another project may be running on this computer
 const API_PORT = 54421
 const DB_PORT = 54422
@@ -38,6 +39,17 @@ from public.profiles;
 // Migrations leave ids in place of names: the names are data of a game
 const SEED_SQL = `update public.profiles set name = 'Игрок ' || position where id <> 'master';\n`
 
+// Settings of the shell must not change what the commands work with: SUPABASE_PROJECT_ID, for one, renames the
+// containers, and VITE_SUPABASE_URL of a hosted project would win over everything and send the tests there
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !/^(SUPABASE_|VITE_SUPABASE_|TEST_PASSWORD_)/.test(name)),
+)
+const cliEnvironment = {
+  ...environment,
+  // Docker Hub has the same images as the default registry, which some networks block
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: process.env.SUPABASE_INTERNAL_IMAGE_REGISTRY ?? 'docker.io',
+}
+
 let child: ChildProcess | undefined
 let interrupted = false
 // Ctrl+C reaches the child by itself; this process stays to delete the database
@@ -48,14 +60,30 @@ for (const signal of ['SIGTERM', 'SIGHUP'] as const)
     child?.kill(signal)
   })
 
-function run(command: string, args: string[], env = process.env, detached = false): Promise<number> {
-  // The CLI reports its progress to stderr; its stdout is only a table of local keys
-  const stdout = command === 'supabase' ? 'ignore' : 'inherit'
+function waitForExit(started: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
-    child = spawn(command, args, { stdio: ['inherit', stdout, 'inherit'], env, detached })
-    child.on('error', reject)
-    child.on('exit', (code) => resolve(code ?? 1))
+    started.on('error', reject)
+    // `close`, not `exit`: all output has been read by then
+    started.on('close', (code) => resolve(code ?? 1))
   })
+}
+
+// The CLI reports its progress to stderr. Its stdout is a table of local keys, but for an AI agent also the error,
+// so it is shown only after a failure
+async function runSupabase(command: string, args: string[], isCleanup = false): Promise<string> {
+  const started = spawn('supabase', [command, '--workdir', workdir, ...args], {
+    stdio: ['inherit', 'pipe', 'inherit'],
+    env: cliEnvironment,
+    detached: isCleanup,
+  })
+  // No signal may stop the cleanup halfway: neither Ctrl+C (detached) nor one passed on from this process
+  child = isCleanup ? undefined : started
+  let output = ''
+  started.stdout.setEncoding('utf8').on('data', (text: string) => (output += text))
+  const code = await waitForExit(started)
+  if (code === 0) return output
+  if (!interrupted || isCleanup) console.error(output)
+  throw new Error(`Не вышло: supabase ${command}, причина выше.`)
 }
 
 function isRunning(pid: number): boolean {
@@ -88,9 +116,8 @@ function writeProject() {
   writeFileSync(join(target, 'config.jsonc'), JSON.stringify(config, null, 2))
 }
 
-function readPublishableKey(): string {
-  const { stdout } = spawnSync('supabase', ['status', '--workdir', workdir, '-o', 'json'], { encoding: 'utf8' })
-  const key: unknown = JSON.parse(stdout).PUBLISHABLE_KEY
+async function readPublishableKey(): Promise<string> {
+  const key: unknown = JSON.parse(await runSupabase('status', ['-o', 'json'])).PUBLISHABLE_KEY
   if (typeof key !== 'string') throw new Error('Локальный Supabase не вернул publishable key')
   return key
 }
@@ -103,10 +130,8 @@ async function readProfileIds(key: string): Promise<string[]> {
 }
 
 function testEnvironment(key: string, profileIds: string[]): NodeJS.ProcessEnv {
-  // Settings of a hosted project in the shell would win over everything and send the tests there
-  const inherited = Object.entries(process.env).filter(([name]) => !/^(VITE_SUPABASE_|TEST_PASSWORD_)/.test(name))
   return {
-    ...Object.fromEntries(inherited),
+    ...environment,
     ...Object.fromEntries(profileIds.map((id) => [`TEST_PASSWORD_${id.toUpperCase()}`, PASSWORD])),
     VITE_SUPABASE_URL: API_URL,
     VITE_SUPABASE_PUBLISHABLE_KEY: key,
@@ -115,26 +140,24 @@ function testEnvironment(key: string, profileIds: string[]): NodeJS.ProcessEnv {
   }
 }
 
-// Detached: Ctrl+C must not stop the cleanup halfway
-const stopDatabase = () =>
-  run('supabase', ['stop', '--workdir', workdir, '--project-id', PROJECT, '--no-backup'], process.env, true)
+const stopDatabase = () => runSupabase('stop', ['--project-id', PROJECT, '--no-backup'], true)
 
 async function testOnLocalDatabase(args: string[]): Promise<number> {
   writeProject()
   // Left over from a run that was killed
   await stopDatabase()
-  if (interrupted) return 130
-  // Docker Hub has the same images as the default registry, which some networks block
-  const env = { SUPABASE_INTERNAL_IMAGE_REGISTRY: 'docker.io', ...process.env }
-  const started = await run('supabase', ['start', '--workdir', workdir, '-x', EXCLUDED], env)
-  if (interrupted) return 130
-  if (started !== 0) throw new Error('Локальный Supabase не запустился, причина выше.')
+  if (interrupted) return INTERRUPTED
+  await runSupabase('start', ['-x', EXCLUDED])
+  if (interrupted) return INTERRUPTED
+  const key = await readPublishableKey()
+  const profileIds = await readProfileIds(key)
+  if (interrupted) return INTERRUPTED
 
-  const key = readPublishableKey()
   // Table tests depend on the project `read`: without --no-deps one chosen file would bring all of `read` along.
   // One worker then keeps the table tests apart from the others.
   const chosen = args.length ? ['--no-deps', '--workers=1', ...args] : []
-  return run('playwright', ['test', ...chosen], testEnvironment(key, await readProfileIds(key)))
+  child = spawn('playwright', ['test', ...chosen], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
+  return waitForExit(child)
 }
 
 if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
@@ -150,10 +173,16 @@ writeFileSync(lock, String(process.pid))
 try {
   process.exitCode = await testOnLocalDatabase(process.argv.slice(2))
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error)
-  process.exitCode = 1
+  if (!interrupted) console.error(error instanceof Error ? error.message : error)
+  process.exitCode = interrupted ? INTERRUPTED : 1
 } finally {
-  await stopDatabase()
+  try {
+    await stopDatabase()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    console.error('Временная база осталась в Docker. Её удалит следующий запуск этой команды.')
+    process.exitCode = 1
+  }
   rmSync(workdir, { recursive: true, force: true })
   rmSync(lock, { force: true })
 }
