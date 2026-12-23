@@ -6,6 +6,7 @@
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import SelectField from '../../ui/SelectField.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
@@ -20,6 +21,7 @@
     mapHidden: boolean
     sceneLineText: string
     masterNotes: string
+    notesSaved: boolean
     locations: LocationOption[]
     locationTitle: string
     maps: MapItem[]
@@ -50,6 +52,7 @@
     mapHidden = $bindable(),
     sceneLineText = $bindable(''),
     masterNotes = $bindable(''),
+    notesSaved,
     locations,
     locationTitle,
     maps,
@@ -400,6 +403,7 @@
     <div class="scene-editor-block-heading">
       <BlockTitle as="h3" id="scene-editor-notes-title">Заметки мастера</BlockTitle>
       <FieldLabel>
+        <SavedMark visible={notesSaved} />
         <span class="scene-editor-private"><Icon name="lock" />видишь только ты</span>
       </FieldLabel>
     </div>

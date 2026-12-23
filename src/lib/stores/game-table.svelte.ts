@@ -701,7 +701,7 @@ export const gameTable = {
   async selectMap(mapId: string) {
     const data = sceneData
     if (!data) return
-    sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId } }
+    sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId, map_hidden: false } }
     const change = {}
     lastMapChange = change
     const queued = (mapQueue ?? Promise.resolve(true)).then(async () => {

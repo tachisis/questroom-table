@@ -16,13 +16,13 @@
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
-  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PlayerPicker from '../../ui/PlayerPicker.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
@@ -49,12 +49,9 @@
   ]
 
   // Scene tab
-  const selectedMapIndex = $derived(data.maps.findIndex((map) => map.id === data.scene.selected_map_id))
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
   let npcMenuOpen = $state(false)
-  // Off every time the list opens: a forgotten checkbox would hide the next NPC
-  let addToAmbush = $state(false)
   let npcMenu = $state<HTMLElement>()
 
   function closeNpcMenuOutside(event: PointerEvent) {
@@ -122,10 +119,7 @@
       <section class="master-panel-section">
         <FieldLabel as="p">
           <span>
-            Карта локации ·
-            <b>
-              {data.maps.length ? `карта ${selectedMapIndex + 1 || '—'} из ${data.maps.length}` : 'у локации нет карт'}
-            </b>
+            Карта локации{#if !data.maps.length}{' · '}<b>у локации нет карт</b>{/if}
           </span>
         </FieldLabel>
         {#if data.maps.length}
@@ -161,22 +155,12 @@
         {#if npcsOnTable.length}
           <PillList aria-label="NPC на столе">
             {#each npcsOnTable as npc (npc.id)}
-              {@const ambush = data.ambushNpcIds.includes(npc.id)}
               <Pill
                 tone="selected"
                 data-npc-id={npc.id}
                 avatar={{
                   url: assets.url('portraits', npc.portrait_path),
                   letter: characterDisplayName(npc).slice(0, 1),
-                }}
-                toggle={{
-                  icon: 'mask',
-                  label: ambush
-                    ? `Вывести из засады: ${characterDisplayName(npc)}`
-                    : `Спрятать в засаду: ${characterDisplayName(npc)}`,
-                  pressed: ambush,
-                  testId: 'master-panel-npc-ambush-toggle',
-                  onclick: () => void gameTable.setNpcOnTable(npc.id, true, !ambush),
                 }}
                 remove={{
                   label: `Убрать со стола: ${characterDisplayName(npc)}`,
@@ -196,10 +180,7 @@
             class:is-open={npcMenuOpen}
             aria-haspopup="listbox"
             aria-expanded={npcMenuOpen}
-            onclick={() => {
-              npcMenuOpen = !npcMenuOpen
-              addToAmbush = false
-            }}
+            onclick={() => (npcMenuOpen = !npcMenuOpen)}
             data-testid="master-panel-npc-menu"
           >
             <Icon name="person" />
@@ -207,9 +188,6 @@
             <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
           </button>
           {#if npcMenuOpen}
-            <CheckboxField bind:checked={addToAmbush} data-testid="master-panel-npc-ambush">
-              Ставить в засаду: игроки не увидят
-            </CheckboxField>
             <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
               {#each gameTable.npcs as npc (npc.id)}
                 {@const onTable = data.npcIdsOnTable.includes(npc.id)}
@@ -222,7 +200,7 @@
                   aria-selected={onTable}
                   data-testid="master-panel-npc-option"
                   data-npc-id={npc.id}
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable, addToAmbush)}
+                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
                 >
                   <i class="master-panel-checkbox" aria-hidden="true">
                     <Icon name="check" />
@@ -322,7 +300,11 @@
       </section>
     {:else}
       <section class="master-panel-section is-grow">
-        <FieldLabel as="p"><span>Заметки к сцене · <b>{data.scene.title}</b></span></FieldLabel>
+        <FieldLabel as="p">
+          <span class="master-panel-notes-title">Заметки к сцене · <b>{data.scene.title}</b></span><SavedMark
+            visible={notes.saved.visible}
+          />
+        </FieldLabel>
         <label class="table-visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
         <TextArea
           id="master-panel-scene-notes"
@@ -404,6 +386,13 @@
     > :global(.text-area) {
       min-height: 160px;
     }
+  }
+
+  /* a long title leaves room for «Сохранено» */
+  .master-panel-notes-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .master-panel-maps {

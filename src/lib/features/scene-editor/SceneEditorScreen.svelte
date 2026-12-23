@@ -17,6 +17,7 @@
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { SavedNotice } from '../../ui/saved-notice.svelte.ts'
   import { router } from '../../router/router.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import {
@@ -139,6 +140,7 @@
   let occupation = $state('')
   let sceneLineText = $state('')
   let masterNotes = $state('')
+  const notesSaved = new SavedNotice()
   let locationId = $state('')
   let selectedMapId = $state('')
   let mapHidden = $state(false)
@@ -1143,6 +1145,7 @@
   }
 
   function resetEditingState() {
+    notesSaved.hide()
     clearAutosaveTimer()
     clearImageUploadState()
     disarmDelete()
@@ -1317,6 +1320,7 @@
           data = { ...data, npcNotes: nextNotes }
         }
         savedSnapshot = { ...(savedSnapshot ?? snapshot), masterNotes: snapshot.masterNotes }
+        if (masterNotes === snapshot.masterNotes) notesSaved.show()
       }
       return
     }
@@ -1368,6 +1372,7 @@
           data = { ...data, sceneNotes: nextNotes }
         }
         savedSnapshot = { ...(savedSnapshot ?? snapshot), masterNotes: snapshot.masterNotes }
+        if (masterNotes === snapshot.masterNotes) notesSaved.show()
       }
     }
   }
@@ -1435,6 +1440,7 @@
 
   function handleFieldInput() {
     clearAutosaveTimer()
+    if (masterNotes !== savedSnapshot?.masterNotes) notesSaved.hide()
     saveError = false
     if (hasTitle) titleError = false
     errorMessage = ''
@@ -1465,6 +1471,8 @@
   function selectSceneMap(mapId: string) {
     if (selectedMapId === mapId) return
     selectedMapId = mapId
+    // On the table the hidden map is behind: the new one is chosen to be seen. A scene in preparation keeps the choice.
+    if (selectedScene?.status === 'active') mapHidden = false
     handleDiscreteChange()
   }
 
@@ -1754,6 +1762,7 @@
         bind:mapHidden
         bind:sceneLineText
         bind:masterNotes
+        notesSaved={notesSaved.visible}
         locations={locationOptions}
         locationTitle={locationTitles.get(locationId) ?? ''}
         maps={mapItems}
@@ -1803,6 +1812,7 @@
         bind:alias
         bind:occupation
         bind:masterNotes
+        notesSaved={notesSaved.visible}
         bind:stats
         isPersisted={selectedId !== null}
         usageLine={currentNpc && !currentNpc.revealed ? `${usageLine} · скрыт от игроков` : usageLine}

@@ -6,6 +6,7 @@
   import ImageUpload from '../../ui/ImageUpload.svelte'
   import Icon from '../../ui/Icon.svelte'
   import StatDots from '../../ui/StatDots.svelte'
+  import SavedMark from '../../ui/SavedMark.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import type { NpcStats } from './types.ts'
@@ -15,6 +16,7 @@
     alias: string
     occupation: string
     masterNotes: string
+    notesSaved: boolean
     stats: NpcStats
     isPersisted: boolean
     usageLine: string
@@ -35,6 +37,7 @@
     alias = $bindable(''),
     occupation = $bindable(''),
     masterNotes = $bindable(''),
+    notesSaved,
     stats = $bindable<NpcStats>(),
     isPersisted,
     usageLine,
@@ -135,6 +138,7 @@
   <div class="scene-editor-block-heading">
     <BlockTitle as="h3" id="scene-editor-npc-notes-title">Заметки мастера</BlockTitle>
     <FieldLabel>
+      <SavedMark visible={notesSaved} />
       <span class="scene-editor-private"><Icon name="lock" />видишь только ты</span>
     </FieldLabel>
   </div>

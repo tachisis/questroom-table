@@ -1,5 +1,7 @@
 // A text field that saves itself: about 500 ms after the last keystroke, on blur and when it switches to
 // another record. While a record has unsaved text, values from the server do not overwrite it.
+import { SavedNotice } from '../../ui/saved-notice.svelte.ts'
+
 const SAVE_DELAY_MS = 500
 
 // Every draft on screen, so an action that freezes the records (ending a scene) can save them all first
@@ -13,6 +15,8 @@ export async function flushAllDrafts(): Promise<boolean> {
 
 export class NoteDraft {
   value = $state('')
+  // For SavedMark: the text on the screen has just reached the server
+  readonly saved = new SavedNotice()
   #key: string | null = null
   // Unsaved text per record. An entry leaves only after its save succeeds, so a failed save of a record
   // the user already left is retried by the next flush.
@@ -42,6 +46,7 @@ export class NoteDraft {
     if (key !== this.#key) {
       void this.flush()
       this.#key = key
+      this.saved.hide()
     }
     const pending = key === null ? undefined : this.#pending.get(key)
     this.value = pending ?? serverValue
@@ -51,6 +56,7 @@ export class NoteDraft {
     this.value = value
     if (this.#key === null) return
     this.#pending.set(this.#key, value)
+    this.saved.hide()
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS)
   }
@@ -71,7 +77,9 @@ export class NoteDraft {
         return false
       }
       // Typing during the save left a newer text: it stays for the next save
-      if (this.#pending.get(key) === value) this.#pending.delete(key)
+      if (this.#pending.get(key) !== value) continue
+      this.#pending.delete(key)
+      if (key === this.#key) this.saved.show()
     }
     return true
   }

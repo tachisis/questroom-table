@@ -221,12 +221,59 @@ test('NPC в засаде виден только мастеру, пока он 
   await expect(token(asPlayer, owner)).toBeVisible()
   await expect(strip(asPlayer)).toBeVisible()
 
-  // And back, from the panel
-  await asMaster.getByTestId('master-panel-toggle').click()
-  await asMaster.getByTestId('master-panel-npc-ambush-toggle').click()
+  // And back, from the same row
+  await asMaster.getByTestId('map-token-ambush').click()
   await expect(token(asPlayer, owner)).toHaveCount(0)
   await expect(strip(asPlayer)).toHaveCount(0)
   await expect(token(asMaster, owner)).toBeVisible()
+})
+
+test('NPC, поставленный с отметкой «В засаду», у игрока не появляется', async ({ asMaster, asPlayer }) => {
+  const { player, npcId } = await startScene(asMaster, asPlayer)
+  const owner = `npc:${npcId}`
+  const strip = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
+  await expect(strip(asPlayer)).toBeVisible()
+  // Every token the player gets, however briefly
+  const received: string[] = []
+  asPlayer.on('response', async (response) => {
+    if (response.url().includes('/rest/v1/map_tokens')) received.push(await response.text().catch(() => ''))
+  })
+
+  await asMaster.getByTestId('map-tray-ambush').click()
+  await trayToken(asMaster, owner).click()
+  await expect(token(asMaster, owner)).toBeVisible()
+  await expect(strip(asMaster)).toHaveAttribute('data-ambush', 'true')
+  await expect(strip(asPlayer)).toHaveCount(0)
+  // Nobody is left to hide
+  await expect(asMaster.getByTestId('map-tray-ambush')).toHaveCount(0)
+
+  // A player's token ignores the choice and shows that the player's table is up to date
+  const playerOwner = `profile:${PLAYER_ID}`
+  await trayToken(asMaster, playerOwner).click()
+  await expect(token(asPlayer, playerOwner)).toBeVisible()
+  await expect(token(asPlayer, owner)).toHaveCount(0)
+  expect(await placeOf(player, 'npc_id', npcId)).toBeNull()
+  expect(received.join()).not.toContain(npcId)
+})
+
+test('после скрытой карты мастер выбирает другую, и игрок её видит', async ({ asMaster, asPlayer }) => {
+  const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
+  await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))
+  await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('map-view')).toHaveText('')
+  await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
+
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await asMaster.locator(`[data-testid="master-panel-map"][data-map-id="${maps[1]}"]`).click()
+  await expect(asPlayer.getByTestId('table-map-image')).toBeVisible()
+  await expect(asPlayer.getByTestId('map-zoom-value')).toBeVisible()
+  await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'false')
+
+  // A press on the map closes the panel, a press inside it does not
+  await expect(asMaster.getByTestId('master-panel')).toBeVisible()
+  const surface = (await asMaster.getByTestId('table-map-surface').boundingBox())!
+  await asMaster.mouse.click(surface.x + 20, surface.y + surface.height / 2)
+  await expect(asMaster.getByTestId('master-panel')).toHaveCount(0)
 })
 
 test('указатель мастера сдвигает карту игрока, указатель игрока ждёт у края', async ({ asMaster, asPlayer }) => {

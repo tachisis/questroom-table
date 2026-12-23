@@ -432,8 +432,10 @@ test('повторное сохранение после ошибки запис
   // Newly created scene is selected and actions are visible even though notes failed
   await expect(asMaster.getByTestId('scene-editor-start-button')).toBeVisible()
 
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'false')
   await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeHidden()
+  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
   await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
   expect(state.sceneInserts).toBe(1)
 })
@@ -618,6 +620,10 @@ test('карта скрывается от игроков в настройка�
   await asMaster.getByTestId('scene-editor-map-visibility').check()
 
   await expect.poll(() => state.scenes.find((scene) => scene.id === 'scene-1')?.map_hidden).toBe(true)
+
+  // Hiding a scene in preparation is kept with another map
+  await asMaster.getByTestId('scene-editor-map-option').first().click()
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toBeChecked()
 })
 
 test('удаление сцены срабатывает только со второго нажатия', async ({ asMaster }) => {

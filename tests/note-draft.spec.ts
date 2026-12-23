@@ -51,3 +51,22 @@ test('текст записи, с которой ушли, сохраняетс�
   await draft.flush()
   expect(saved).toEqual(['npc:1=заметка'])
 })
+
+test('отметка «Сохранено» только у записи на экране и до следующей правки', async () => {
+  const draft = new NoteDraft(
+    async () => {},
+    () => {},
+  )
+  draft.sync('npc:1', '')
+  draft.input('заметка')
+  expect(draft.saved.visible).toBe(false)
+  await draft.flush()
+  expect(draft.saved.visible).toBe(true)
+  draft.input('заметка дальше')
+  expect(draft.saved.visible).toBe(false)
+
+  // The text of the first record is saved after its field has gone
+  draft.sync('npc:2', '')
+  await draft.flush()
+  expect(draft.saved.visible).toBe(false)
+})

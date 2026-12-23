@@ -7,7 +7,9 @@
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import { ownerKey, tableMap } from '../../stores/table-map.svelte.ts'
+  import CheckboxField from '../../ui/CheckboxField.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -139,6 +141,13 @@
     people.filter((person) => (isMaster || person.own) && !placed.some((item) => item.person.key === person.key)),
   )
   const selected = $derived(isMaster ? placed.find((item) => item.person.key === selectedKey)?.person : undefined)
+  // The master puts NPCs on the map hidden from the players. Off when there is nobody left to hide:
+  // a forgotten choice would hide an NPC added later.
+  let placeInAmbush = $state(false)
+  const canPlaceInAmbush = $derived(isMaster && missing.some((person) => person.kind === 'npc' && !person.ambush))
+  $effect(() => {
+    if (!canPlaceInAmbush) placeInAmbush = false
+  })
   const canMove = (person: Person) => isMaster || person.own
 
   // «Look here» from the master moves the view, from a player it waits at the edge
@@ -343,14 +352,20 @@
     if (!drag || drag.pointerId !== event.pointerId) return
     const { person, fromTray, moved, point } = drag
     // Placed first: the token must not jump back for a moment
-    if (moved && point) void tableMap.place(person.owner, { ...point })
+    if (moved && point) placeToken(person, { ...point }, fromTray)
     drag = null
     if (!moved) pickToken(person, fromTray)
   }
 
+  function placeToken(person: Person, point: MapPoint, fromTray: boolean) {
+    // Hidden first: the token waits for it, and the players never see the place
+    if (fromTray && placeInAmbush && person.kind === 'npc' && !person.ambush) toggleAmbush(person)
+    void tableMap.place(person.owner, point)
+  }
+
   function pickToken(person: Person, fromTray: boolean) {
     if (fromTray) {
-      if (view.ready) void tableMap.place(person.owner, view.freePlace(placed, TOKEN_GAP_PX))
+      if (view.ready) placeToken(person, view.freePlace(placed, TOKEN_GAP_PX), fromTray)
     } else if (isMaster) selectedKey = person.key
   }
 
@@ -554,28 +569,39 @@
       {#if missing.length && view.ready}
         <div class="table-map-tray" data-testid="map-tray" bind:this={tray}>
           <FieldLabel as="p"><span>{isMaster ? 'Не на карте' : 'Поставь свою фишку'}</span></FieldLabel>
-          <div class="table-map-tray-list" role="group" aria-label="Кого нет на карте">
-            {#each missing as person (person.key)}
-              <TableMapToken
-                compact
-                name={person.name}
-                kind={person.kind}
-                portraitUrl={person.portraitUrl}
-                own={person.own}
-                unknown={person.unknown}
-                ambush={person.ambush}
-                title="Поставить на карту: {person.name}"
-                aria-label="Поставить на карту: {person.name}{person.ambush ? ', в засаде' : ''}"
-                data-testid="map-tray-token"
-                data-owner={person.key}
-                onpointerdown={(event) => pressToken(event, person, null)}
-                onpointermove={moveToken}
-                onpointerup={releaseToken}
-                onlostpointercapture={() => (drag = null)}
-                onclick={(event) => clickToken(event, person, true)}
-              />
-            {/each}
-          </div>
+          {#if canPlaceInAmbush}
+            <CheckboxField
+              bind:checked={placeInAmbush}
+              title="NPC с этой отметкой встанет на карту скрытым: игроки не увидят его, пока ты не выведешь его из засады"
+              data-testid="map-tray-ambush"
+            >
+              В засаду
+            </CheckboxField>
+          {/if}
+          <HorizontalScroller>
+            <div class="table-map-tray-list" role="group" aria-label="Кого нет на карте">
+              {#each missing as person (person.key)}
+                <TableMapToken
+                  compact
+                  name={person.name}
+                  kind={person.kind}
+                  portraitUrl={person.portraitUrl}
+                  own={person.own}
+                  unknown={person.unknown}
+                  ambush={person.ambush}
+                  title="Поставить на карту: {person.name}"
+                  aria-label="Поставить на карту: {person.name}{person.ambush ? ', в засаде' : ''}"
+                  data-testid="map-tray-token"
+                  data-owner={person.key}
+                  onpointerdown={(event) => pressToken(event, person, null)}
+                  onpointermove={moveToken}
+                  onpointerup={releaseToken}
+                  onlostpointercapture={() => (drag = null)}
+                  onclick={(event) => clickToken(event, person, true)}
+                />
+              {/each}
+            </div>
+          </HorizontalScroller>
         </div>
       {/if}
     </div>
@@ -793,19 +819,16 @@
     min-width: 0;
     padding: 4px 6px 4px 10px;
 
-    :global(.field-label) {
+    :global(.field-label),
+    :global(.checkbox-field) {
       flex: none;
     }
   }
 
   .table-map-tray-list {
-    min-width: 0;
     display: flex;
     gap: 8px;
-    overflow-x: auto;
     padding: 4px 6px 4px 2px;
-    scrollbar-color: var(--line) transparent;
-    scrollbar-width: thin;
 
     /* a finger scrolls the row sideways and pulls a token up onto the map */
     :global(.map-token) {

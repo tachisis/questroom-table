@@ -747,6 +747,7 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
   await expect(page.getByTestId('master-phone-count')).toHaveAttribute('data-count', '3')
 
   await page.getByTestId('character-phone-open').click()
+  await expect(page.getByTestId('master-panel')).toHaveCount(0)
   await expect(phone(page)).toHaveAttribute('data-owner', npc.key)
   await expect(page.getByTestId('phone-thread')).toHaveCount(1)
   await thread(page, PLAYER.key).click()
@@ -759,7 +760,6 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
 
   await page.keyboard.press('Escape')
   await expect(phone(page)).toHaveCount(0)
-  await expect(page.getByTestId('master-panel')).toBeVisible()
 })
 
 test('The NPC of an unfinished message is deleted: the sender becomes the anonym and nothing is sent', async ({
