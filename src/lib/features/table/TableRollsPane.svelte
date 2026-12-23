@@ -84,6 +84,7 @@
       data-testid="roll-log"
       data-loaded={gameTable.rollsLoaded}
     >
+      <!-- No key: rolls out of order would give two groups of one day, and a repeated key breaks the page -->
       {#each days as group}
         <section aria-label={group.day}>
           <h4 class="rolls-log-day" data-testid="roll-log-day">{group.day}</h4>

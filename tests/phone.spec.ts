@@ -770,7 +770,7 @@ test('The NPC of an unfinished message is deleted: the sender becomes the anonym
   expect(mock.sent).toHaveLength(0)
 })
 
-test('The notification folds into an icon by itself, waits under the pointer and opens again for a new message', async ({
+test('The notification folds into an icon by itself, waits under the pointer and the focus and opens again for a new message', async ({
   asPlayer: page,
 }) => {
   await page.clock.install()
@@ -784,7 +784,11 @@ test('The notification folds into an icon by itself, waits under the pointer and
   await notification.hover()
   await page.clock.runFor(20_000)
   await expect(notification).toHaveAttribute('data-state', 'open')
+  await page.getByTestId('phone-notification-hide').focus()
   await page.mouse.move(0, 0)
+  await page.clock.runFor(20_000)
+  await expect(notification).toHaveAttribute('data-state', 'open')
+  await page.getByTestId('phone-notification-hide').blur()
   await page.clock.runFor(9000)
   await expect(notification).toHaveAttribute('data-state', 'collapsed')
   await expect(notification).toHaveAttribute('data-count', '1')
