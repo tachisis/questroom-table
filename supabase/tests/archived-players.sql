@@ -101,7 +101,70 @@ begin
   return v_result;
 end;
 $$;
+-- What the caller can write directly, in every table. Without reading a column only the rights and policies of writing
+-- decide, so a write policy that lets the caller through is not hidden behind the closed reading
+create function pg_temp.writable() returns text[] language plpgsql as $$
+declare
+  v_table regclass;
+  v_column text;
+  v_call text;
+  v_rows bigint;
+  v_result text[] := '{}';
+begin
+  -- Otherwise a trigger of Storage refuses every direct delete and hides what the policies say
+  perform set_config('storage.allow_delete_query', 'true', true);
+  for v_table in
+    select format('%I.%I', schemaname, tablename)::regclass from pg_tables
+    where schemaname = 'public' or (schemaname, tablename) = ('storage', 'objects')
+  loop
+    select quote_ident(attname) into v_column from pg_attribute
+      where attrelid = v_table and attnum > 0 and not attisdropped and attgenerated = '' and attidentity = ''
+        and has_column_privilege(v_table, attnum, 'update')
+      order by attnum limit 1;
+    foreach v_call in array array[
+      format('insert into %s default values', v_table),
+      format('delete from %s', v_table),
+      'update ' || v_table || ' set ' || v_column || ' = null'
+    ] loop
+      continue when v_call is null;
+      begin
+        execute v_call;
+        get diagnostics v_rows = row_count;
+        if v_rows > 0 then raise exception 'written'; end if;
+      exception
+        when insufficient_privilege then null;
+        -- Any other error comes after the policies have let the row through
+        when others then v_result := v_result || v_call;
+      end;
+    end loop;
+  end loop;
+  return v_result;
+end;
+$$;
 grant execute on all functions in schema pg_temp to anon, authenticated;
+
+-- Functions that bypass the policies and are open to players. A new one must refuse a removed player:
+-- check that it asks current_profile_id() or is_master(), then add it here
+do $$
+declare
+  v_unknown text;
+begin
+  select string_agg(oid::regprocedure::text, ', ') into v_unknown from pg_proc
+  where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('authenticated', oid, 'execute')
+    and proname not in (
+      'alias', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
+      'can_read_questroom_asset', 'can_see_location_map', 'can_see_scene_npc', 'complete_active_scene',
+      'copy_scene', 'current_profile_id', 'delete_phone_message', 'delete_scene', 'is_character_secret_reader',
+      'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
+      'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_phone_thread_read',
+      'move_rule_section', 'place_map_token', 'point_at_map', 'read_character_secrets', 'record_roll',
+      'request_rolls', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_location',
+      'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_location_map_access',
+      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_scene_photo', 'start_scene'
+    );
+  assert v_unknown is null, 'functions not checked for a removed player: ' || v_unknown;
+end;
+$$;
 
 set local role authenticated;
 do $$
@@ -137,6 +200,7 @@ begin
     )
   ), 'a table without a fixture: ' || v_seen::text;
   assert jsonb_array_length(public.read_character_secrets(dossier_2)) = 2;
+  assert cardinality(pg_temp.writable()) > 0, 'the check of writing finds nothing even for an active player';
 
   select revision into v_phone from public.phone_refresh where recipient = 'player_1';
   select revision into v_catalog from public.character_refresh where recipient = 'player_1';
@@ -179,6 +243,7 @@ begin
   v_seen := pg_temp.visible() - 'public.profiles' - 'public.profile_list_refresh';
   assert not exists (select from jsonb_each_text(v_seen) where value <> '0'), 'removed player reads: ' || v_seen::text;
   assert not exists (select from public.profiles where archived_at is not null), 'removed player reads the removed';
+  assert pg_temp.writable() = '{}', 'removed player writes: ' || pg_temp.writable()::text;
   assert exists (select from public.profile_list_refresh), 'removed player gets no signal';
   assert jsonb_array_length(public.list_character_dossiers()) = 0;
   assert jsonb_array_length(public.list_scene_npcs()) = 0;
