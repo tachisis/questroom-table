@@ -154,8 +154,20 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
     // Let profiles pass through for auth.verifySession()
-    if (path === 'profiles' || path === 'table_state') {
+    if (path === 'profiles') {
       await route.continue()
+      return
+    }
+
+    // Not the real row: a scene that happens to be on the shared table would make the editor load its data twice
+    if (path === 'table_state') {
+      await json({
+        id: 1,
+        active_scene_id: null,
+        active_map_id: null,
+        scene_line_text: '',
+        updated_at: '2026-12-17T12:00:00.000Z',
+      })
       return
     }
 
