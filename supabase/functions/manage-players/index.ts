@@ -32,6 +32,7 @@ class Refusal extends Error {
 
 type Fields = Record<string, unknown>
 type CallDatabase = (name: string, parameters: Fields) => Promise<unknown>
+type Database = { call: CallDatabase; isArchived: (id: string) => Promise<boolean> }
 
 async function send(path: string, init: RequestInit): Promise<unknown> {
   const response = await fetch(SUPABASE_URL + path, init)
@@ -74,8 +75,21 @@ async function findAuthUser(callDatabase: CallDatabase, id: string): Promise<str
   return user
 }
 
-const ACTIONS: Record<string, (fields: Fields, callDatabase: CallDatabase) => Promise<Fields>> = {
-  async create(fields, callDatabase) {
+// Makes the block in Auth match the database. The state is read again after the change: the same player may be removed
+// and returned at once from two windows, and then whoever changes Auth last sees the final state.
+async function syncBlock({ isArchived }: Database, id: string, user: string): Promise<void> {
+  let archived = await isArchived(id)
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await callAuth('PUT', `/${user}`, { ban_duration: archived ? BAN_DURATION : 'none' })
+    const now = await isArchived(id)
+    if (now === archived) return
+    archived = now
+  }
+  throw new Error('The player is being removed and returned over and over')
+}
+
+const ACTIONS: Record<string, (fields: Fields, database: Database) => Promise<Fields>> = {
+  async create(fields, { call: callDatabase }) {
     const id = readText(fields, 'id')
     // The database checks the id too, but only after the user exists
     if (!/^player_[a-z0-9]{12}$/.test(id)) throw new Refusal(400, 'Unexpected player id')
@@ -101,21 +115,26 @@ const ACTIONS: Record<string, (fields: Fields, callDatabase: CallDatabase) => Pr
     return {}
   },
 
-  async 'set-password'(fields, callDatabase) {
+  async 'set-password'(fields, { call: callDatabase }) {
     const id = readText(fields, 'id')
     const password = readPassword(fields)
     await callAuth('PUT', `/${await findAuthUser(callDatabase, id)}`, { password })
-    await callDatabase('end_player_sessions', { p_id: id })
+    try {
+      await callDatabase('end_player_sessions', { p_id: id })
+    } catch (error) {
+      console.error('The password is new, but the old sessions are still open', error)
+      throw new Refusal(502, 'PLAYER_SESSIONS_OPEN')
+    }
     return {}
   },
 
   // The data closes first. If Auth fails after that, the same action finishes the block when repeated.
-  async archive(fields, callDatabase) {
+  async archive(fields, database) {
     const id = readText(fields, 'id')
-    const user = await findAuthUser(callDatabase, id)
-    await callDatabase('archive_player', { p_id: id })
+    const user = await findAuthUser(database.call, id)
+    await database.call('archive_player', { p_id: id })
     try {
-      await callAuth('PUT', `/${user}`, { ban_duration: BAN_DURATION })
+      await syncBlock(database, id, user)
     } catch (error) {
       console.error('The player is removed but not blocked in Auth', error)
       throw new Refusal(502, 'PLAYER_NOT_BLOCKED')
@@ -123,36 +142,44 @@ const ACTIONS: Record<string, (fields: Fields, callDatabase: CallDatabase) => Pr
     return {}
   },
 
-  async restore(fields, callDatabase) {
+  // The login opens first, so a player at the table is never left without it. A login without a seat is harmless:
+  // the database gives a removed player nothing.
+  async restore(fields, database) {
     const id = readText(fields, 'id')
-    const user = await findAuthUser(callDatabase, id)
+    const user = await findAuthUser(database.call, id)
     await callAuth('PUT', `/${user}`, { ban_duration: 'none' })
+    let icon: unknown
     try {
-      return { icon: await callDatabase('restore_player', { p_id: id, p_icons: fields.icons ?? [] }) }
+      icon = await database.call('restore_player', { p_id: id, p_icons: fields.icons ?? [] })
     } catch (error) {
-      // Still removed, so the block comes back
-      await callAuth('PUT', `/${user}`, { ban_duration: BAN_DURATION }).catch(console.error)
+      // Only a refusal says that the player is still removed. Without an answer they may be back, now or a moment later
+      if (error instanceof Refusal && error.status < 500) await syncBlock(database, id, user).catch(console.error)
       throw error
     }
+    await syncBlock(database, id, user)
+    return { icon }
   },
 }
 
 async function handle(request: Request): Promise<Fields> {
   const authorization = request.headers.get('Authorization') ?? ''
-  const callDatabase: CallDatabase = (name, parameters) =>
-    send(`/rest/v1/rpc/${name}`, {
-      method: 'POST',
-      headers: { apikey: PUBLISHABLE_KEY, Authorization: authorization, 'Content-Type': 'application/json' },
-      body: JSON.stringify(parameters),
-    })
+  const headers = { apikey: PUBLISHABLE_KEY, Authorization: authorization, 'Content-Type': 'application/json' }
+  const database: Database = {
+    call: (name, parameters) =>
+      send(`/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify(parameters) }),
+    async isArchived(id) {
+      const rows = await send(`/rest/v1/profiles?select=archived_at&id=eq.${encodeURIComponent(id)}`, { headers })
+      return (rows as { archived_at: string | null }[])[0].archived_at !== null
+    },
+  }
   // Before anything is done with the secret key
-  if ((await callDatabase('is_master', {})) !== true) throw new Refusal(403, 'Only the master manages players')
+  if ((await database.call('is_master', {})) !== true) throw new Refusal(403, 'Only the master manages players')
 
   const fields: unknown = await request.json().catch(() => null)
   if (typeof fields !== 'object' || fields === null) throw new Refusal(400, 'Missing body')
   const action = (fields as Fields).action
   if (typeof action !== 'string' || !Object.hasOwn(ACTIONS, action)) throw new Refusal(400, 'Unknown action')
-  return ACTIONS[action](fields as Fields, callDatabase)
+  return ACTIONS[action](fields as Fields, database)
 }
 
 Deno.serve(async (request) => {

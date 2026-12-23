@@ -192,6 +192,18 @@ test('имя сохранилось, а пароль нет: повтор отп
   expect(mock.current.calls[0]).toMatchObject({ p_name: 'Другой', p_after: '', p_icon: 'moon' })
 })
 
+test('пароль новый, но сеансы не закрылись: форма говорит об этом и даёт повторить', async ({ asMaster: page }) => {
+  await cardOf(page, 'player_2').click()
+  await page.getByTestId('players-password-input').fill('длинный пароль')
+  mock.current.answer = refuse('PLAYER_SESSIONS_OPEN', 502)
+  await page.getByTestId('players-save').click()
+  await expect(page.getByTestId('players-form-error')).toContainText('Пароль уже новый')
+
+  await page.getByTestId('players-save').click()
+  await expect(page.getByTestId('players-form')).toHaveCount(0)
+  expect(mock.current.calls.map(({ action }) => action)).toEqual(['set-password', 'set-password'])
+})
+
 test('своя иконка: не SVG и большой файл не меняют выбор', async ({ asMaster: page }) => {
   await cardOf(page, 'player_1').click()
   const input = page.getByTestId('players-icon-upload-input')

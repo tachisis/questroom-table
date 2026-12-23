@@ -167,7 +167,8 @@
     } catch (cause) {
       console.error(cause)
       error = describePlayerError(cause)
-      if (isProfileSaved) error = `Профиль сохранён, а пароль сменить не удалось. ${error}`
+      const isPasswordSaved = cause instanceof AppError && cause.message === 'PLAYER_SESSIONS_OPEN'
+      if (isProfileSaved && !isPasswordSaved) error = `Профиль сохранён, а пароль сменить не удалось. ${error}`
       void reload()
       return false
     } finally {

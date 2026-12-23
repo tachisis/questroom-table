@@ -77,7 +77,8 @@ async function invokeManagePlayers(client: Client, body: Record<string, unknown>
   const answer: { error?: unknown } | null = await (error.context as Response).json().catch(() => null)
   const message = typeof answer?.error === 'string' ? answer.error : error.message
   // The server did its part and says what is left, although the status is 502
-  if (message === 'PLAYER_NOT_BLOCKED') throw new AppError('server', message, { cause: error })
+  if (message === 'PLAYER_NOT_BLOCKED' || message === 'PLAYER_SESSIONS_OPEN')
+    throw new AppError('server', message, { cause: error })
   throw toAppError(Object.assign(new Error(message, { cause: error }), { status }))
 }
 
