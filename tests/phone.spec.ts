@@ -481,7 +481,7 @@ test('In a player’s phone the master sees the player’s names and who is behi
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page.getByTestId('character-pane').locator(`[data-profile-id="${PLAYER_ID}"]`).click()
+  await page.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
   await expect(thread(page, key).getByTestId('phone-row-name')).toHaveText(`Неизвестный [${NPC.name}]`)
 
@@ -507,7 +507,7 @@ test('The master only looks into a player’s phone and edits the book there', a
   await mock.install(page)
   await mockActiveScene(page)
   await page.goto('./#/table')
-  await page.getByTestId('character-pane').locator(`[data-profile-id="${PLAYER_ID}"]`).click()
+  await page.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
   await page.getByTestId('character-phone-open').click()
   await expect(phone(page)).toHaveAttribute('data-owner', PLAYER.key)
   await thread(page, OTHER_PLAYER.key).click()
