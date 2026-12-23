@@ -15,6 +15,7 @@
 - [Вид игрока для смартфона](docs/smartphone.md)
 - [Раздел «Игроки»](docs/players.md)
 - [Материалы: локации](docs/materials.md)
+- [Материалы: находки и вещи](docs/finds.md)
 - [Материалы: мир и правила](docs/world-and-rules.md)
 - [Архитектура фронтенда](docs/architecture.md)
 - [Безопасность данных](docs/security.md)

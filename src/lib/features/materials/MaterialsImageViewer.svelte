@@ -4,6 +4,8 @@
     key: string
     url: string | null
     caption: string
+    // Stands under the picture
+    note?: string
   }
 </script>
 
@@ -81,6 +83,7 @@
       />
     {/if}
   </div>
+  {#if image?.note}<p class="materials-viewer-note" data-testid="materials-viewer-note">{image.note}</p>{/if}
 </dialog>
 
 <style>
@@ -113,6 +116,17 @@
     b {
       color: var(--text);
       font-weight: 500;
+    }
+
+    p.materials-viewer-note {
+      flex: none;
+      max-height: 20%;
+      overflow: hidden auto;
+      color: var(--text);
+      font: 400 14px/1.45 var(--font-text);
+      overflow-wrap: anywhere;
+      text-align: center;
+      white-space: pre-line;
     }
   }
 

@@ -116,7 +116,7 @@
         <TableScreen />
       {:else if router.route === 'materials' && auth.profileId}
         {#key auth.profileId}
-          <MaterialsScreen isMaster={auth.profileId === 'master'} />
+          <MaterialsScreen profileId={auth.profileId} />
         {/key}
       {:else if router.route === 'characters' && auth.profileId}
         {#key auth.profileId}

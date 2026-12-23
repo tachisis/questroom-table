@@ -14,7 +14,7 @@ export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
 export type SceneEditorSceneNpc = Tables<'scene_npcs'>
 export type SceneEditorAssetBucket =
-  'scene-photos' | 'location-maps' | 'portraits' | 'location-backgrounds' | 'world-images'
+  'scene-photos' | 'location-maps' | 'portraits' | 'location-backgrounds' | 'world-images' | 'handout-images'
 
 export interface SceneEditorData {
   locations: LocationRow[]
@@ -45,6 +45,8 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['Location not found', 'Локация не найдена: её уже удалили.'],
   ['Missing location title', 'У локации должно быть название.'],
   ['Map not found', 'Карта не найдена: её уже удалили.'],
+  ['The handout is gone', 'Находка не найдена: её уже удалили.'],
+  ['Only players in the game can get a handout', 'Кого-то из выбранных игроков уже нет в игре. Выбери ещё раз.'],
   ['Section not found', 'Раздел не найден: его уже удалили.'],
   ['This map is not on the table', 'Карта на столе уже другая. Фишка осталась на прежнем месте.'],
   ['Players do not see this map', 'Игроки не видят эту карту, указать на ней нельзя.'],

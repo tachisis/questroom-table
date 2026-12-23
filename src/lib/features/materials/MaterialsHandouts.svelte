@@ -1,0 +1,207 @@
+<script lang="ts">
+  // «Находки»: notes and things that the master hands out (docs/finds.md)
+  import { untrack, type Snippet } from 'svelte'
+  import { markHandoutSeen, setHandoutOwner, setHandoutReaders, type Handout } from '../../repositories/handouts.ts'
+  import type { ProfileId } from '../../repositories/profiles.ts'
+  import type { MaterialsFeed } from '../../stores/materials-feed.svelte.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
+  import { supabase } from '../../supabase/client.ts'
+  import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import { OLD_FILE_WARNING } from './describe-error.ts'
+  import type { LeaveGuard } from './leave-guard.svelte.ts'
+  import MaterialsBrowser from './MaterialsBrowser.svelte'
+  import MaterialsHandoutForm from './MaterialsHandoutForm.svelte'
+  import MaterialsHandoutView from './MaterialsHandoutView.svelte'
+  import MaterialsImageViewer from './MaterialsImageViewer.svelte'
+  import type { MaterialsItem } from './MaterialsList.svelte'
+  import MaterialsRecipients from './MaterialsRecipients.svelte'
+  import MaterialsTool from './MaterialsTool.svelte'
+  import { MaterialsPanel } from './panel.svelte.ts'
+  import { activeOnly, describeOwner, describeReaders, masterTags, playerTag } from './recipients.ts'
+
+  interface Props {
+    self: ProfileId
+    feed: MaterialsFeed<Handout[]>
+    guard: LeaveGuard
+    assets: TableAssetUrls
+    tabs: Snippet
+  }
+  let { self, feed, guard, assets, tabs }: Props = $props()
+  const isMaster = $derived(self === 'master')
+
+  const panel = new MaterialsPanel(
+    untrack(() => guard),
+    untrack(() => feed.reload),
+  )
+  const handouts = $derived(feed.data ?? [])
+  const current = $derived(handouts.find((handout) => handout.id === panel.id))
+  const viewerOpen = $derived(panel.zoomed !== null && !!current?.imagePath)
+
+  // The open choice of players: of the readers or of the owner, under the header or in the list
+  let picker = $state.raw<{ kind: 'readers' | 'owner' | 'row'; id: string } | null>(null)
+
+  $effect(() => {
+    if (panel.zoomed !== null && !viewerOpen) panel.zoomed = null
+  })
+
+  // Another handout or the form takes the place of the one the choice was about
+  $effect(() => {
+    void panel.openings
+    picker = null
+  })
+
+  // What the player has opened is no longer new. A failure is not repeated until something changes.
+  let lastSeen = ''
+  $effect(() => {
+    if (isMaster || panel.mode !== 'view' || !current?.isNew) return
+    const { id, receivedAt } = current
+    const key = `${id} ${receivedAt} ${panel.openings}`
+    if (key === lastSeen) return
+    lastSeen = key
+    void markHandoutSeen(supabase, id).then(feed.reload, console.error)
+  })
+
+  const imageUrl = (handout: Handout | undefined) => assets.url('handout-images', handout?.imagePath)
+
+  function togglePicker(kind: 'readers' | 'owner' | 'row', id: string) {
+    picker = picker?.kind === kind && picker.id === id ? null : { kind, id }
+  }
+  const closePicker = () => (picker = null)
+
+  function saveReaders(id: string, profileIds: ProfileId[]) {
+    closePicker()
+    void panel.apply(id, () => setHandoutReaders(supabase, id, profileIds))
+  }
+
+  function saveOwner(id: string, profileId: ProfileId | null) {
+    closePicker()
+    void panel.apply(id, () => setHandoutOwner(supabase, id, profileId))
+  }
+
+  function toItem(handout: Handout): MaterialsItem {
+    const isOpen = activeOnly(handout.readers).length > 0
+    const tag = playerTag(handout, self)
+    return {
+      id: handout.id,
+      title: handout.title,
+      url: imageUrl(handout),
+      excerpt: handout.body ?? '',
+      isOpen,
+      isConcealed: !isOpen && !handout.owner,
+      tags: isMaster ? masterTags(handout) : tag ? [tag] : [],
+      isNew: !isMaster && handout.isNew,
+      eye: { label: 'Кому открыть', title: `${describeReaders(handout)}. Нажми, чтобы выбрать, кому открыть` },
+    }
+  }
+</script>
+
+{#snippet readersPicker(handout: Handout, inline: boolean)}
+  <MaterialsRecipients
+    title="Кому открыть"
+    {inline}
+    initial={activeOnly(handout.readers)}
+    submitLabel={() => 'Сохранить доступ'}
+    onsubmit={(ids) => saveReaders(handout.id, ids)}
+    onclose={closePicker}
+  />
+{/snippet}
+
+<MaterialsBrowser
+  {isMaster}
+  {panel}
+  items={handouts.map(toItem)}
+  loaded={feed.data !== null}
+  failed={feed.failed}
+  texts={{
+    loading: 'Загружаем находки…',
+    error: 'Находки не загрузились',
+    empty: isMaster ? 'Находок пока нет' : 'Здесь появится то, что ты найдёшь',
+    emptyHint: isMaster
+      ? 'Добавь первую: записку, фотографию или ключ. Игроки не увидят её, пока ты её не откроешь.'
+      : undefined,
+    add: 'Добавить находку',
+    list: 'Все находки',
+  }}
+  emptyIcon="document"
+  onpick={(id) => togglePicker('row', id)}
+  onretry={feed.retry}
+  {tabs}
+>
+  {#snippet row(item)}
+    {@const handout = picker?.kind === 'row' && picker.id === item.id && handouts.find(({ id }) => id === item.id)}
+    {#if handout}{@render readersPicker(handout, true)}{/if}
+  {/snippet}
+  {#snippet tools()}
+    {#if isMaster && current}
+      {@const { id, owner } = current}
+      {@const isOpen = activeOnly(current.readers).length > 0}
+      <MaterialsTool
+        icon={isOpen ? 'eye' : 'eye-off'}
+        label="Кому открыть"
+        lit={isOpen}
+        title={describeReaders(current)}
+        hint="Нажми, чтобы выбрать, кому открыть"
+        busy={panel.isSaving(id)}
+        expanded={picker?.kind === 'readers'}
+        testId="materials-access"
+        onpress={() => togglePicker('readers', id)}
+      />
+      <MaterialsTool
+        icon="backpack"
+        label={owner ? 'У кого лежит' : 'Кому дать'}
+        lit={owner !== null}
+        title={describeOwner(owner)}
+        hint={owner ? 'Нажми, чтобы передать или забрать' : 'Нажми, чтобы дать игроку'}
+        busy={panel.isSaving(id)}
+        expanded={picker?.kind === 'owner'}
+        testId="materials-owner"
+        onpress={() => togglePicker('owner', id)}
+      />
+      {#if picker?.kind === 'readers'}
+        {@render readersPicker(current, false)}
+      {:else if picker?.kind === 'owner'}
+        <MaterialsRecipients
+          title={owner ? 'У кого лежит' : 'Кому дать'}
+          single
+          initial={owner ? [owner] : []}
+          submitLabel={([chosen]) => (owner && !chosen ? 'Забрать' : 'Дать')}
+          onsubmit={([chosen]) => saveOwner(id, chosen ?? null)}
+          onclose={closePicker}
+        />
+      {/if}
+    {/if}
+  {/snippet}
+  {#snippet view()}
+    {#if current}
+      <MaterialsHandoutView
+        handout={current}
+        imageUrl={imageUrl(current)}
+        tag={playerTag(current, self)}
+        {isMaster}
+        {panel}
+      />
+    {/if}
+  {/snippet}
+  {#snippet form()}
+    <MaterialsHandoutForm
+      initial={current}
+      {guard}
+      {assets}
+      onsaved={async (id, hasLeftover) => {
+        await feed.reload()
+        panel.id = id
+        if (hasLeftover) panel.warnAfterForm(OLD_FILE_WARNING)
+      }}
+      onclose={panel.finish}
+    />
+  {/snippet}
+</MaterialsBrowser>
+
+{#if viewerOpen && current}
+  <MaterialsImageViewer
+    title="Находки"
+    images={[{ key: current.id, url: imageUrl(current), caption: current.title, note: current.caption }]}
+    current={current.id}
+    onclose={() => (panel.zoomed = null)}
+  />
+{/if}

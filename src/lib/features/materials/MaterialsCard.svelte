@@ -12,15 +12,29 @@
     emptyIcon?: IconName
     // The master sees that players do not have it
     concealed?: boolean
+    // Who sees it, whose it is
+    tags?: string[]
+    isNew?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'title'>
 
-  let { title, url = null, excerpt = '', emptyIcon = 'place', concealed = false, ...rest }: Props = $props()
+  let {
+    title,
+    url = null,
+    excerpt = '',
+    emptyIcon = 'place',
+    concealed = false,
+    tags = [],
+    isNew = false,
+    ...rest
+  }: Props = $props()
+  const badgeCount = $derived(tags.length + Number(concealed) + Number(isNew))
 </script>
 
 <button
   class="materials-card"
   class:has-excerpt={!url && !!excerpt}
   class:is-concealed={concealed}
+  data-badges={badgeCount || undefined}
   type="button"
   {...rest}
 >
@@ -32,8 +46,14 @@
     <span class="materials-card-empty"><Icon name={emptyIcon} /></span>
   {/if}
   <span class="materials-card-title">{title}</span>
-  {#if concealed}
-    <span class="materials-card-tag"><Icon name="eye-off" />Скрыта от игроков</span>
+  {#if badgeCount}
+    <span class="materials-card-tags">
+      {#if concealed}<span class="materials-card-tag"><Icon name="eye-off" />Скрыта от игроков</span>{/if}
+      {#if isNew}<span class="materials-card-tag is-new" data-testid="materials-card-new">Новое</span>{/if}
+      {#each tags as tag (tag)}<span class="materials-card-tag" data-testid="materials-card-tag">
+          <span>{tag}</span>
+        </span>{/each}
+    </span>
   {/if}
 </button>
 
@@ -139,8 +159,20 @@
     }
 
     .materials-card-excerpt {
-      padding-top: 44px;
       color: var(--text-muted);
+    }
+  }
+
+  /* The text starts under the badges */
+  .materials-card[data-badges] {
+    .materials-card-excerpt {
+      padding-top: 44px;
+    }
+  }
+
+  .materials-card:is([data-badges='2'], [data-badges='3'], [data-badges='4']) {
+    .materials-card-excerpt {
+      padding-top: 72px;
     }
   }
 
@@ -156,10 +188,17 @@
     text-transform: uppercase;
   }
 
-  .materials-card-tag {
+  .materials-card-tags {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    inset: 8px 8px auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .materials-card-tag {
+    max-width: 100%;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -171,10 +210,20 @@
     text-transform: uppercase;
     white-space: nowrap;
 
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     :global(.icon) {
       width: 12px;
       height: 12px;
     }
+  }
+
+  .materials-card-tag.is-new {
+    background: var(--cyan);
+    color: var(--bg);
   }
 
   @media (hover: hover) {

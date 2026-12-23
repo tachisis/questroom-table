@@ -1,0 +1,146 @@
+// «Находки»: what the master hands out to players (docs/finds.md)
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../supabase/database.types.ts'
+import { removeOldAsset, replaceAsset } from './locations.ts'
+import type { ProfileId } from './profiles.ts'
+import { run, unwrap } from './scene-editor.ts'
+
+type Client = SupabaseClient<Database>
+
+export interface Handout {
+  id: string
+  title: string
+  // Exactly one of the two is filled
+  body: string | null
+  imagePath: string | null
+  caption: string
+  // Empty for a player
+  notes: string
+  // Whom the master opened it to. A player finds only themselves here.
+  readers: ProfileId[]
+  // Whose character has it. A player knows this of their own things and of those shown to them.
+  owner: ProfileId | null
+  // Whom the owner shows it to: complete for the master and the owner, others find only themselves
+  viewers: ProfileId[]
+  // When this player got it last, null for the master
+  receivedAt: string | null
+  // This player has not opened it yet
+  isNew: boolean
+}
+
+export interface HandoutContent {
+  title: string
+  body: string | null
+  caption: string
+  notes: string
+}
+
+interface Grant {
+  profile_id: string
+  seen_at: string | null
+}
+
+interface HandoutRow {
+  id: string
+  title: string
+  body: string | null
+  image_path: string | null
+  image_caption: string | null
+  handout_access: (Grant & { granted_at: string })[]
+  handout_owners: (Grant & { received_at: string }) | null
+  handout_shows: (Grant & { shown_at: string })[]
+  handout_master_notes: { content: string } | null
+}
+
+const COLUMNS = `id, title, body, image_path, image_caption,
+  handout_access(profile_id, granted_at, seen_at),
+  handout_owners(profile_id, received_at, seen_at),
+  handout_shows(profile_id, shown_at, seen_at),
+  handout_master_notes(content)`
+
+// The master gets the recently saved first, a player the recently received
+export async function listHandouts(client: Client, self: ProfileId): Promise<Handout[]> {
+  const rows = await unwrap<HandoutRow[]>(
+    client.from('handouts').select(COLUMNS).order('updated_at', { ascending: false }).order('id'),
+  )
+  const handouts = rows.map((row) => toHandout(row, self))
+  // Both dates come from Postgres in one format, so they compare as texts
+  return self === 'master'
+    ? handouts
+    : handouts.sort((a, b) => (b.receivedAt ?? '').localeCompare(a.receivedAt ?? '') || a.id.localeCompare(b.id))
+}
+
+function toHandout(row: HandoutRow, self: ProfileId): Handout {
+  const { handout_access: access, handout_owners: owner, handout_shows: shows } = row
+  const received = [
+    ...access.map((grant) => ({ ...grant, at: grant.granted_at })),
+    ...(owner ? [{ ...owner, at: owner.received_at }] : []),
+    ...shows.map((grant) => ({ ...grant, at: grant.shown_at })),
+  ].filter((grant) => grant.profile_id === self)
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    imagePath: row.image_path,
+    caption: row.image_caption ?? '',
+    notes: row.handout_master_notes?.content ?? '',
+    readers: access.map((grant) => grant.profile_id),
+    owner: owner?.profile_id ?? null,
+    viewers: shows.map((grant) => grant.profile_id),
+    receivedAt:
+      received
+        .map((grant) => grant.at)
+        .sort()
+        .at(-1) ?? null,
+    isNew: received.some((grant) => !grant.seen_at),
+  }
+}
+
+// `picture` is a new file, or the path of the one that stays; null for a text. The caller makes the id of a new handout,
+// so a repeated save does not create a second one. isClean is false when only the cleanup of the old file failed.
+export async function saveHandout(
+  client: Client,
+  id: string,
+  content: HandoutContent,
+  picture: File | string | null,
+  previousPath: string | null,
+): Promise<{ isClean: boolean; path: string | null }> {
+  let savedPath: string | null = null
+  const saveRecord = async (path: string | null) => {
+    await run(
+      client.rpc('save_handout', {
+        p_id: id,
+        p_title: content.title,
+        p_body: content.body,
+        p_image_path: path,
+        p_image_caption: path ? content.caption : null,
+        p_notes: content.notes,
+      }),
+    )
+    savedPath = path
+  }
+  if (typeof picture === 'string') {
+    await saveRecord(picture)
+    return { isClean: true, path: savedPath }
+  }
+  const isClean = await replaceAsset(client, 'handout-images', `handouts/${id}`, previousPath, picture, saveRecord)
+  return { isClean, path: savedPath }
+}
+
+export async function deleteHandout(client: Client, handout: Handout): Promise<boolean> {
+  await run(client.rpc('delete_handout', { p_id: handout.id }))
+  return removeOldAsset(client, 'handout-images', handout.imagePath)
+}
+
+export async function setHandoutReaders(client: Client, id: string, profileIds: ProfileId[]): Promise<void> {
+  await run(client.rpc('set_handout_access', { p_handout_id: id, p_profile_ids: profileIds }))
+}
+
+// null takes it back from the player
+export async function setHandoutOwner(client: Client, id: string, profileId: ProfileId | null): Promise<void> {
+  await run(client.rpc('set_handout_owner', { p_handout_id: id, p_profile_id: profileId }))
+}
+
+export async function markHandoutSeen(client: Client, id: string): Promise<void> {
+  await run(client.rpc('mark_handout_seen', { p_handout_id: id }))
+}

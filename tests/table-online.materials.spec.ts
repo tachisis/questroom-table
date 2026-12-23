@@ -131,7 +131,7 @@ test('локацию и карту игрок видит только после
   expect(JSON.stringify(await must(player.from('location_materials').select('*')))).not.toContain('Абзац 1')
 
   await asMaster.getByTestId('materials-access-toggle').click()
-  await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-open', 'true')
+  await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-lit', 'true')
   await card(asPlayer, title).click()
   await expect(asPlayer.getByTestId('materials-view')).toContainText('Абзац 2')
   await expect(asPlayer.getByTestId('materials-view')).not.toContainText('Секрет мастера')

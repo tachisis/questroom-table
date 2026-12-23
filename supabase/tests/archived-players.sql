@@ -49,6 +49,7 @@ declare
   v_location uuid;
   v_map uuid;
   v_scene uuid;
+  v_handout uuid;
   v_npc uuid;
 begin
   set local session_replication_role = replica;
@@ -68,6 +69,10 @@ begin
   insert into public.world_articles (title, is_open_to_players, image_path)
     values ('Archived check', true, 'archived-check/article.webp');
   insert into public.rule_sections (title, sort_order) values ('Archived check', 1000000);
+  insert into public.handouts (title, image_path) values ('Archived check', 'archived-check/handout.webp') returning id into v_handout;
+  insert into public.handout_access (handout_id, profile_id) values (v_handout, 'player_1');
+  insert into public.handout_owners (handout_id, profile_id) values (v_handout, 'player_1');
+  insert into public.handout_shows (handout_id, profile_id) values (v_handout, 'player_2');
   insert into public.rolls (profile_id, value, label) values ('player_1', 7, 'Archived check');
   insert into public.roll_requests (profile_id, label) values ('player_1', 'Archived check');
   insert into public.stat_changes (profile_id, stat, delta, reason) values ('player_1', 'sleep', -1, '');
@@ -75,9 +80,10 @@ begin
   insert into storage.objects (bucket_id, name) values
     ('scene-photos', 'archived-check/photo.webp'), ('location-maps', 'archived-check/map.webp'),
     ('location-backgrounds', 'archived-check/background.webp'), ('world-images', 'archived-check/article.webp'),
+    ('handout-images', 'archived-check/handout.webp'),
     ('portraits', 'archived-check/player-1.webp'), ('portraits', 'archived-check/player-2.webp');
   set local session_replication_role = origin;
-  perform set_config('test.npc', v_npc::text, true), set_config('test.map', v_map::text, true);
+  perform set_config('test.handout', v_handout::text, true), set_config('test.npc', v_npc::text, true), set_config('test.map', v_map::text, true);
 end;
 $$;
 
@@ -153,14 +159,15 @@ begin
   where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('authenticated', oid, 'execute')
     and proname not in (
       'alias', 'archive_player', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
-      'can_read_questroom_asset', 'can_see_location_map', 'can_see_scene_npc', 'complete_active_scene',
-      'copy_scene', 'create_player', 'current_profile_id', 'delete_phone_message', 'delete_scene', 'end_player_sessions', 'is_character_secret_reader',
-      'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
-      'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_phone_thread_read',
+      'can_read_questroom_asset', 'can_see_handout', 'can_see_location_map', 'can_see_scene_npc', 'complete_active_scene',
+      'copy_scene', 'create_player', 'current_profile_id', 'delete_handout', 'delete_phone_message', 'delete_scene',
+      'end_player_sessions', 'is_character_secret_reader', 'is_handout_owner', 'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
+      'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_handout_seen', 'mark_phone_thread_read',
       'move_rule_section', 'place_map_token', 'player_auth_user', 'point_at_map', 'read_character_secrets', 'record_roll',
-      'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_location',
-      'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_location_map_access',
-      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_scene_photo', 'start_scene', 'update_player'
+      'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_handout', 'save_location',
+      'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_handout_access', 'set_handout_owner', 'set_location_map_access',
+      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_handout_on_table', 'show_own_handout', 'show_scene_photo',
+      'start_scene', 'stop_handout_show', 'transfer_handout', 'update_player'
     );
   assert v_unknown is null, 'functions not checked for a removed player: ' || v_unknown;
 end;
@@ -195,7 +202,7 @@ begin
   assert not exists (
     select from jsonb_each_text(v_seen) where value = '0' and key not in (
       'public.character_secret_readers', 'public.hidden_rolls', 'public.location_master_notes', 'public.npc_notes',
-      'public.npcs', 'public.phone_contacts', 'public.phone_messages', 'public.scene_history_snapshots',
+      'public.handout_master_notes', 'public.npcs', 'public.phone_contacts', 'public.phone_messages', 'public.scene_history_snapshots',
       'public.scene_master_notes', 'public.scene_npc_ambush'
     )
   ), 'a table without a fixture: ' || v_seen::text;
@@ -259,6 +266,9 @@ begin
     $q$select public.record_roll(5)$q$,
     $q$insert into public.rolls (profile_id, value) values ('player_1', 5)$q$,
     $q$insert into public.character_notes (profile_id, content) values ('player_1', 'x')$q$,
+    format('select public.mark_handout_seen(%L)', current_setting('test.handout')),
+    format('select public.transfer_handout(%L, ''player_2'')', current_setting('test.handout')),
+    format('select public.show_own_handout(%L, array[''player_2''])', current_setting('test.handout')),
     format('select public.point_at_map(%L, gen_random_uuid(), 0.5, 0.5)', map),
     format('select public.place_map_token(%L, ''player_1'', null, 0.5, 0.5)', map),
     $q$insert into realtime.messages (topic, extension) values ('questroom-table-presence', 'presence')$q$
@@ -325,6 +335,8 @@ begin
   ), 'the relation is lost';
   assert exists (select from public.character_notes where profile_id = 'player_1');
   assert exists (select from public.map_tokens where profile_id = 'player_1');
+  assert exists (select from public.handout_owners where profile_id = 'player_1');
+  assert not exists (select from public.handout_shows), 'the showing came back';
   assert public.list_phone_messages('player:player_1', 'player:player_2') -> 'locked' = 'null'::jsonb;
   perform pg_temp.act_as('player_2');
   assert pg_temp.has_contact('player:player_2', 'player:player_1') and pg_temp.in_catalog(dossier_1);
