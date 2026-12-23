@@ -1,4 +1,4 @@
--- Run in a test database after 20261222000600_npc_reveal.sql. Everything is rolled back.
+-- Run in a test database. Everything is rolled back.
 -- A signed-in account without a profile reads nothing; a player still reads the shared data and the active scene.
 begin;
 select set_config('test.player', auth_user_id::text, true) from public.profiles where id <> 'master' order by id limit 1;

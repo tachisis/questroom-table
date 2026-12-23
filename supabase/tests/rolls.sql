@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000100_roll_labels.sql. All fixture writes are rolled back.
+-- Run in a test database. All fixture writes are rolled back.
 -- Rights of rolls, roll requests and hidden rolls (docs/rolls.md), called the way the browser calls them.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$

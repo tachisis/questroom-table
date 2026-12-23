@@ -2,7 +2,7 @@
 // the game, so these tests need the temporary database of `npm run test:local`.
 import type { Browser, Page } from '@playwright/test'
 import { clientFor, expect, test } from './fixtures.ts'
-import { ALL_PLAYER_IDS } from './test-profiles.ts'
+import { ALL_PLAYER_IDS, PROFILE_IDS } from './test-profiles.ts'
 
 test.skip(!process.env.TEST_LOCAL, 'Игроки остаются в базе навсегда: нужна временная')
 
@@ -58,8 +58,9 @@ async function removePlayer(page: Page, id: string) {
 test.afterEach(async ({ asMaster }) => {
   await asMaster.goto('./#/table')
   const client = await clientFor(asMaster)
-  const { data } = await client.from('profiles').select('id').is('archived_at', null).like('id', 'player_%')
-  for (const { id } of data ?? []) await client.functions.invoke('manage-players', { body: { action: 'archive', id } })
+  const { data } = await client.from('profiles').select('id').is('archived_at', null)
+  const added = (data ?? []).filter(({ id }) => !PROFILE_IDS.includes(id))
+  for (const { id } of added) await client.functions.invoke('manage-players', { body: { action: 'archive', id } })
 })
 
 test('мастер добавляет игрока, меняет пароль, убирает и возвращает', async ({ asMaster, browser }) => {

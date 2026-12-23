@@ -1,4 +1,4 @@
--- Run in a test database after 20261223000400_world_and_rules.sql. All fixture writes are rolled back.
+-- Run in a test database. All fixture writes are rolled back.
 -- Rights of articles and rules (docs/world-and-rules.md), called the way the browser calls them.
 begin;
 create function pg_temp.act_as(p_profile text) returns void language sql as $$
