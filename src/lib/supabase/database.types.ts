@@ -259,6 +259,28 @@ export type Database = {
           },
         ]
       }
+      hidden_rolls: {
+        Row: {
+          created_at: string
+          id: string
+          label: string | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label?: string | null
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string | null
+          value?: number
+        }
+        Relationships: []
+      }
       location_maps: {
         Row: {
           created_at: string
@@ -545,24 +567,63 @@ export type Database = {
         }
         Relationships: []
       }
+      roll_requests: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          profile_id: string
+          stat: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          profile_id: string
+          stat?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          profile_id?: string
+          stat?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roll_requests_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rolls: {
         Row: {
           created_at: string
           id: string
+          label: string | null
           profile_id: string
+          stat_value: number | null
           value: number
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
+          label?: string | null
           profile_id: string
+          stat_value?: number | null
           value: number
         }
         Update: {
           created_at?: string
           id?: string
+          label?: string | null
           profile_id?: string
+          stat_value?: number | null
           value?: number
         }
         Relationships: [
@@ -864,7 +925,33 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_roll: {
+        Args: { p_label?: string; p_request_id?: string; p_stat?: string; p_value: number }
+        Returns: {
+          created_at: string
+          id: string
+          label: string | null
+          profile_id: string
+          stat_value: number | null
+          value: number
+        }
+      }
+      request_rolls: {
+        Args: { p_label: string; p_profile_ids: string[]; p_stat?: string }
+        Returns: undefined
+      }
       restore_scene: { Args: { p_scene_id: string }; Returns: string }
+      reveal_hidden_roll: {
+        Args: { p_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          label: string | null
+          profile_id: string
+          stat_value: number | null
+          value: number
+        }
+      }
       save_phone_contact: {
         Args: { p_contact: string; p_label: string }
         Returns: undefined

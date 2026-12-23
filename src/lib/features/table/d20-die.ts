@@ -9,9 +9,13 @@ const SLOW_DOWN_AFTER_MS = 7_000
 const PHYSICS_STEP = 1 / 60
 const MAX_PHYSICS_STEPS_PER_FRAME = 2
 const DIE_SCALE = 1.08
+// A known result is shown with a short fall: longer ones are thrown again, unseen
+const REPLAY_MAX_STEPS = 4 / PHYSICS_STEP
+const REPLAY_ATTEMPTS = 8
 
 const BASE_EMISSIVE = 0x260306
-const HIGHLIGHT_EMISSIVE = 0x520008
+// Multiplied by the texture: the numeral itself glows. Without it the metal facing the viewer was plain red
+const HIGHLIGHT_EMISSIVE = 0xffffff
 
 const PHI = (1 + Math.sqrt(5)) / 2
 const VERTICES = [
@@ -54,6 +58,11 @@ const FACES = [
 
 // Index i belongs to FACES[i] in both Three.js and cannon-es; opposite faces add up to 21, as on a real d20
 const FACE_NUMBERS = [1, 19, 3, 17, 5, 15, 7, 13, 9, 11, 4, 18, 2, 20, 16, 12, 10, 6, 14, 8]
+
+// How long the die lies still before it counts as settled
+const SETTLE_SECONDS = 0.65
+
+type Pose = Pick<CANNON.Body, 'position' | 'quaternion'>
 
 export class DieRollError extends Error {}
 
@@ -201,20 +210,7 @@ export class D20Die {
   roll(): Promise<number> {
     if (this.settle) return Promise.reject(new DieRollError('A roll is already in progress'))
     this.clearHighlight()
-    const body = new CANNON.Body({
-      mass: 1.35,
-      material: this.dieMaterial,
-      shape: this.shape,
-      linearDamping: 0.18,
-      angularDamping: 0.24,
-      // A sleeping body loses its contacts with the static tabletop in cannon-es, and the settle check needs them
-      allowSleep: false,
-    })
-    body.position.set(random(1.3), 3.8, random(1.0))
-    body.quaternion.setFromEuler(Math.random() * 2, Math.random() * 2, Math.random() * 2)
-    body.velocity.set(random(2.4), -0.5, random(2.4))
-    body.angularVelocity.set(random(12), random(12), random(12))
-    this.world.addBody(body)
+    const body = this.dropBody()
     this.body = body
     this.dieMesh.visible = true
     this.edges.visible = true
@@ -232,6 +228,94 @@ export class D20Die {
     return new Promise((resolve, reject) => {
       this.settle = { resolve, reject }
     })
+  }
+
+  // Drops the die so that it lands on a result that is already known. The fall is computed in advance, then the number
+  // goes on the face that will end up on top, and the recorded fall is played.
+  replay(value: number): Promise<void> {
+    if (this.settle) return Promise.reject(new DieRollError('A roll is already in progress'))
+    const fall = this.simulateFall()
+    if (!fall) return Promise.reject(new DieRollError('No short fall found'))
+    const knownFace = FACE_NUMBERS.indexOf(value)
+    const { materials } = this
+    ;[materials[fall.face], materials[knownFace]] = [materials[knownFace], materials[fall.face]]
+    this.dieMesh.visible = true
+    this.edges.visible = true
+    const start = performance.now()
+    return new Promise((resolve, reject) => {
+      this.settle = { resolve: () => resolve(), reject }
+      const play = (now: number) => {
+        const step = Math.min(Math.floor(Math.max(0, now - start) / 1000 / PHYSICS_STEP), fall.poses.length - 1)
+        this.place(fall.poses[step])
+        const landed = step === fall.poses.length - 1
+        if (landed) this.highlightFace(fall.face)
+        this.renderer.render(this.scene, this.camera)
+        this.frame = landed ? 0 : requestAnimationFrame(play)
+        if (!landed) return
+        this.settle?.resolve(value)
+        this.settle = null
+      }
+      this.frame = requestAnimationFrame(play)
+    })
+  }
+
+  private simulateFall(): { poses: Pose[]; face: number } | null {
+    for (let attempt = 0; attempt < REPLAY_ATTEMPTS; attempt += 1) {
+      const body = this.dropBody()
+      const poses: Pose[] = []
+      let stillSteps = 0
+      while (poses.length < REPLAY_MAX_STEPS && stillSteps * PHYSICS_STEP < SETTLE_SECONDS) {
+        this.world.step(PHYSICS_STEP)
+        poses.push({ position: body.position.clone(), quaternion: body.quaternion.clone() })
+        stillSteps = this.isLyingStill(body) ? stillSteps + 1 : 0
+      }
+      const face = this.topFace(body)
+      this.world.removeBody(body)
+      if (stillSteps * PHYSICS_STEP >= SETTLE_SECONDS) return { poses, face }
+    }
+    return null
+  }
+
+  private dropBody(): CANNON.Body {
+    const body = new CANNON.Body({
+      mass: 1.35,
+      material: this.dieMaterial,
+      shape: this.shape,
+      linearDamping: 0.18,
+      angularDamping: 0.24,
+      // A sleeping body loses its contacts with the static tabletop in cannon-es, and the settle check needs them
+      allowSleep: false,
+    })
+    body.position.set(random(1.3), 3.8, random(1.0))
+    body.quaternion.setFromEuler(Math.random() * 2, Math.random() * 2, Math.random() * 2)
+    body.velocity.set(random(2.4), -0.5, random(2.4))
+    body.angularVelocity.set(random(12), random(12), random(12))
+    this.world.addBody(body)
+    return body
+  }
+
+  private place({ position, quaternion }: Pose) {
+    this.dieMesh.position.set(position.x, position.y, position.z)
+    this.dieMesh.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+    this.edges.position.copy(this.dieMesh.position)
+    this.edges.quaternion.copy(this.dieMesh.quaternion)
+  }
+
+  private isTouchingTable(body: CANNON.Body): boolean {
+    return this.world.contacts.some(
+      (contact) =>
+        (contact.bi === body && contact.bj === this.floor) || (contact.bj === body && contact.bi === this.floor),
+    )
+  }
+
+  // Only in contact with the tabletop, so an airborne pause is not mistaken for rest
+  private isLyingStill(body: CANNON.Body): boolean {
+    return (
+      this.isTouchingTable(body) &&
+      body.position.y < 1.55 &&
+      body.velocity.length() < 0.24 &&
+      body.angularVelocity.length() < 0.38
+    )
   }
 
   hide() {
@@ -287,22 +371,13 @@ export class D20Die {
       this.accumulator -= PHYSICS_STEP
       physicsSteps += 1
     }
-    this.dieMesh.position.set(body.position.x, body.position.y, body.position.z)
-    this.dieMesh.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
-    this.edges.position.copy(this.dieMesh.position)
-    this.edges.quaternion.copy(this.dieMesh.quaternion)
+    this.place(body)
 
-    // Finish only while the die is in contact with the tabletop, so an airborne pause is not mistaken for rest
-    const touchingTable = this.world.contacts.some(
-      (contact) =>
-        (contact.bi === body && contact.bj === this.floor) || (contact.bj === body && contact.bi === this.floor),
-    )
-    const nearTable = body.position.y < 1.55
-    const nearlyStill = body.velocity.length() < 0.24 && body.angularVelocity.length() < 0.38
-    if (touchingTable && nearTable && nearlyStill && now - this.rollStart > 1100) this.settleTime += delta
+    const touchingTable = this.isTouchingTable(body)
+    if (this.isLyingStill(body) && now - this.rollStart > 1100) this.settleTime += delta
     else this.settleTime = 0
 
-    if (this.settleTime > 0.65 && touchingTable) this.finish(body)
+    if (this.settleTime > SETTLE_SECONDS && touchingTable) this.finish(body)
     else if (now - this.rollStart > NO_CONTACT_LIMIT_MS && !touchingTable) this.fail(body)
     this.renderer.render(this.scene, this.camera)
   }
@@ -322,6 +397,14 @@ export class D20Die {
 
   private finish(body: CANNON.Body) {
     // The result is the face already turned most directly to the viewer; the die is never rotated to fit
+    const faceIndex = this.topFace(body)
+    this.stop(body)
+    this.highlightFace(faceIndex)
+    this.settle?.resolve(FACE_NUMBERS[faceIndex])
+    this.settle = null
+  }
+
+  private topFace(body: CANNON.Body): number {
     const settled = new THREE.Quaternion(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
     const viewerDirection = new THREE.Vector3()
       .subVectors(this.camera.position, new THREE.Vector3(body.position.x, body.position.y, body.position.z))
@@ -345,17 +428,16 @@ export class D20Die {
         faceIndex = index
       }
     })
-    this.stop(body)
-    this.highlightFace(faceIndex)
-    this.settle?.resolve(FACE_NUMBERS[faceIndex])
-    this.settle = null
+    return faceIndex
   }
 
   private highlightFace(faceIndex: number) {
     this.highlightedFace = faceIndex
     const material = this.materials[faceIndex]
     material.emissive.setHex(HIGHLIGHT_EMISSIVE)
-    material.emissiveIntensity = 0.78
+    material.emissiveMap = material.map
+    material.emissiveIntensity = 2.4
+    material.needsUpdate = true
     material.roughness = 0.22
 
     // A translucent red wash plus a bright outline, keeping the numeral and the metal visible
@@ -405,7 +487,9 @@ export class D20Die {
     if (this.highlightedFace >= 0) {
       const material = this.materials[this.highlightedFace]
       material.emissive.setHex(BASE_EMISSIVE)
+      material.emissiveMap = null
       material.emissiveIntensity = 0.42
+      material.needsUpdate = true
       material.roughness = 0.24
     }
     this.highlightedFace = -1

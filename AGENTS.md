@@ -9,6 +9,7 @@
 - [Стартовая страница](docs/login.md)
 - [Общий лэйаут](docs/layout.md)
 - [Игровой стол](docs/game-table.md)
+- [Броски](docs/rolls.md)
 - [Телефон персонажа](docs/phone.md)
 - [Раздел «Игроки»](docs/players.md)
 - [Архитектура фронтенда](docs/architecture.md)

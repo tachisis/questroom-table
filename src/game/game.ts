@@ -10,6 +10,9 @@ interface Game {
   news: string[]
   // The columns of the database are the same for every game, only their names differ
   statLabels: Record<StatKey, string>
+  // «На что бросаешь?», after the stats. Only words: the master decides the outcome. Up to 40 characters each;
+  // the hint is shown in the list, but not in the roll log.
+  rollLabels: { group: string; labels: (string | { text: string; hint: string })[] }[]
 }
 
 export const GAME: Game = {
@@ -24,4 +27,13 @@ export const GAME: Game = {
     'Победитель прошлогоднего квеста так и не вышел на связь с родными. Организаторы заверяют: «Он счастлив».',
   ],
   statLabels: { sleep: 'Сон', hunger: 'Голод', physical: 'Физика', mental: 'Менталка' },
+  rollLabels: [
+    { group: 'Тело', labels: ['Сила', 'Ловкость', 'Скрытность', 'Погоня'] },
+    { group: 'Внимание', labels: ['Заметить', 'Обыскать', 'Интуиция'] },
+    { group: 'Общение', labels: ['Убедить', 'Соврать', 'Запугать'] },
+    { group: 'Знания и руки', labels: ['Вспомнить', 'Починить', 'Взломать'] },
+    { group: 'Опасность', labels: ['Атака', 'Защита', 'Сдержать страх'] },
+    { group: 'Случай', labels: ['Удача'] },
+    { group: 'Разное', labels: [{ text: 'Инициатива', hint: 'очерёдность ходов' }] },
+  ],
 }

@@ -775,7 +775,7 @@ test('The notification folds into an icon by itself, waits under the pointer and
 }) => {
   await page.clock.install()
   const mock = new PhoneMock()
-  const anon = mock.thread(DEN, ANON)
+  const anon = mock.thread(PLAYER, ANON)
   mock.add(anon, 'Раз')
   await mock.install(page)
   await page.goto('./#/characters')

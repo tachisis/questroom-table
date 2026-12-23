@@ -1,19 +1,24 @@
 <script lang="ts">
   // The 3D d20 over the centre of the table. It drops on mount, reports the face it landed on,
   // stays on the table for a moment and then asks to be removed.
+  // With knownValue it is somebody else's roll: the die falls on that number, and nothing falls when it cannot.
   import { onMount } from 'svelte'
   import { fairD20, prefersReducedMotion, ROLL_MARK_LABELS, rollMark } from './dice.ts'
 
   interface Props {
     rollerName: string
+    label?: string
+    hidden?: boolean
+    knownValue?: number
     onsettle: (value: number) => Promise<unknown> | void
     ondone: () => void
   }
 
-  let { rollerName, onsettle, ondone }: Props = $props()
+  let { rollerName, label, hidden = false, knownValue, onsettle, ondone }: Props = $props()
 
   // How long the settled die stays visible, as in the mockup
   const SHOW_RESULT_MS = 2600
+  const SHOW_KNOWN_RESULT_MS = 1600
 
   let host: HTMLDivElement
   let value = $state<number | null>(null)
@@ -36,20 +41,24 @@
         const { D20Die } = await import('./d20-die.ts')
         if (removed) return
         die = new D20Die(host)
-        result = await die.roll()
+        if (knownValue === undefined) result = await die.roll()
+        else {
+          await die.replay(knownValue)
+          result = knownValue
+        }
         shown = true
       } catch (error) {
         if (removed) return
         if (die) console.warn(error)
         die?.dispose()
         die = null
-        result = fairD20()
+        result = knownValue ?? fairD20()
       }
       if (removed) return
       value = result
       await onsettle(result)
       if (removed) return
-      if (shown) hideTimer = window.setTimeout(ondone, SHOW_RESULT_MS)
+      if (shown) hideTimer = window.setTimeout(ondone, knownValue === undefined ? SHOW_RESULT_MS : SHOW_KNOWN_RESULT_MS)
       else ondone()
     }
 
@@ -62,9 +71,18 @@
   })
 </script>
 
-<div class="table-die" bind:this={host} data-testid="die-layer" data-die-value={value ?? undefined}>
+<div
+  class="table-die"
+  bind:this={host}
+  data-testid="die-layer"
+  data-die-value={value ?? undefined}
+  data-own={knownValue === undefined}
+>
   <div class="table-die-tag">
-    <b aria-hidden="true"></b><em>Бросок d20 · <span>{rollerName}</span></em>
+    <b aria-hidden="true"></b><em>
+      {#if hidden}Скрытый бросок · <span>видишь только ты</span>{:else}Бросок d20 · <span>{rollerName}</span>{/if}
+      {#if label}· {label}{/if}
+    </em>
   </div>
   <p class="table-die-note" aria-live="polite">
     {note}
@@ -92,6 +110,7 @@
     z-index: 1;
     top: 12px;
     left: 50%;
+    max-width: calc(100% - 24px);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -115,7 +134,9 @@
     }
 
     em {
+      overflow: hidden;
       font-style: normal;
+      text-overflow: ellipsis;
     }
 
     span {
