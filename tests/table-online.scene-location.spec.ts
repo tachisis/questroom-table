@@ -218,6 +218,91 @@ test('локацию удаляют в «Материалах», если её �
   expect(await locationOf(client, ready)).toBe(otherId)
 })
 
+// Reads of the scenes take a while, so the editor is still loading when the test acts.
+async function slowScenes(page: Page) {
+  await page.route('**/rest/v1/scenes?*', async (route) => {
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue().catch(() => {})
+  })
+}
+
+async function leaveDraftForLocation(page: Page, title: string) {
+  await page.getByTestId('scene-editor-create-button').click()
+  await page.getByTestId('scene-editor-title-input').fill(title)
+  await page.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await page.getByTestId('scene-editor-new-location').click()
+  await expect(page.getByTestId('materials-title-input')).toBeVisible()
+}
+
+test('сцена не теряется, если уйти из редактора, пока он загружается', async ({ asMaster: page }) => {
+  const { prefix } = await start(page)
+  await leaveDraftForLocation(page, `${prefix}scene`)
+  await slowScenes(page)
+  const read = page.waitForResponse(/\/rest\/v1\/scenes\?/)
+  await page.getByTestId('materials-back-to-scene').click()
+  await expect(page.getByTestId('scene-editor-screen')).toBeVisible()
+  await page.getByTestId('header-table-link').click()
+  await expect(page.getByTestId('table-screen')).toBeVisible()
+  // The editor that is closed gets its data now
+  await read
+  await page.unroute('**/rest/v1/scenes?*')
+  await page.getByTestId('header-scene-editor-link').click()
+  await expect(page.getByTestId('scene-editor-title-input')).toHaveValue(`${prefix}scene`)
+  await expect(page.getByTestId('scene-editor-notes-input')).toHaveValue('Заметка')
+})
+
+test('вкладка, нажатая во время загрузки, не мешает вернуться к сцене', async ({ asMaster: page }) => {
+  const { client, prefix } = await start(page)
+  await leaveDraftForLocation(page, `${prefix}scene`)
+  await slowScenes(page)
+  await page.getByTestId('materials-back-to-scene').click()
+  await page.getByTestId('scene-editor-tab-npcs').click()
+  await expect(page.getByTestId('scene-editor-title-input')).toHaveValue(`${prefix}scene`)
+  await expect(page.getByTestId('scene-editor-tab-scenes')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('scene-editor-notes-input')).toHaveValue('Заметка')
+  await page.unroute('**/rest/v1/scenes?*')
+
+  // The same for a saved scene with what could not be saved
+  const id = await addScene(client, `${prefix}saved`, await addLocation(client, `${prefix}location`))
+  await page.getByTestId('scene-editor-discard-button').click()
+  await page.getByTestId('scene-editor-confirm-discard').click()
+  await page.reload()
+  await openScene(page, id)
+  await page.getByTestId('scene-editor-title-input').fill('')
+  await page.getByTestId('scene-editor-line-input').fill('Набранная строка')
+  await page.getByTestId('scene-editor-new-location').click()
+  await slowScenes(page)
+  await page.getByTestId('materials-back-to-scene').click()
+  await page.getByTestId('scene-editor-tab-history').click()
+  await expect(page.getByTestId('scene-editor-line-input')).toHaveValue('Набранная строка')
+})
+
+test('отказ в удалении обновляет сцены локации, а удалённую локацию сцена больше не ждёт', async ({
+  asMaster: page,
+}) => {
+  const { client, prefix } = await start(page)
+  await leaveDraftForLocation(page, `${prefix}scene`)
+  await saveNewLocation(page, `${prefix}location`)
+  await page.getByTestId('materials-cancel').click()
+  const { id } = await must(client.from('locations').select('id').eq('title', `${prefix}location`).single())
+  // A scene made on another device takes the location
+  const sceneId = await addScene(client, `${prefix}other`, id)
+  await page.getByTestId('materials-delete').click()
+  await page.getByTestId('materials-delete').click()
+  await expect(page.getByTestId('materials-view-message')).toBeVisible()
+  await expect(page.getByTestId('materials-delete-note')).toContainText(`${prefix}other`)
+  await expect(page.getByTestId('materials-delete')).toBeDisabled()
+
+  const { error } = await client.rpc('delete_scene', { p_scene_id: sceneId })
+  expect(error).toBeNull()
+  await page.getByTestId('materials-tab-world').click()
+  await page.getByTestId('materials-tab-locations').click()
+  await openCard(page, `${prefix}location`)
+  await page.getByTestId('materials-delete').click()
+  await page.getByTestId('materials-delete').click()
+  await expect(page.getByTestId('materials-errand')).toHaveAttribute('data-has-location', 'false')
+})
+
 test('игрок не видит ни сцен локации, ни удаления', async ({ asMaster, asPlayer }) => {
   const { client, prefix } = await start(asMaster, './#/materials')
   const locationId = await addLocation(client, `${prefix}location`)

@@ -53,4 +53,7 @@ export const editorPlace = {
   locationCreated(id: string) {
     if (place?.errand?.wantsLocation) setPlace({ ...place, errand: { ...place.errand, location: { id } } })
   },
+  locationDeleted(id: string) {
+    if (place?.errand?.location?.id === id) setPlace({ ...place, errand: { ...place.errand, location: null } })
+  },
 }

@@ -900,7 +900,8 @@
     if (!saveError) errorMessage = ''
     try {
       const loaded = await loadSceneEditorData(supabase)
-      if (currentLoad !== loadVersion) return true
+      // A closed editor must not take the waiting scene from the next one
+      if (isDestroyed || currentLoad !== loadVersion) return true
       data = loaded
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
@@ -1079,7 +1080,10 @@
   // «Назад» from the dossier returns to this NPC
   async function openDossier() {
     const id = currentNpc?.id
-    if (!id || (isDirty && !(await saveChanges())) || selectedId !== id) return
+    if (!id) return
+    // An autosave may be under way: its fields are saved already, but the lists are still being read again
+    if ((activeSavePromise || isDirty) && !(await saveChanges())) return
+    if (isDestroyed || selectedId !== id) return
     editorPlace.remember({ tab: 'npcs', id, unsaved: null })
     openNpcCharacter(id)
   }
@@ -1127,6 +1131,8 @@
 
   function restorePlace({ id, tab, unsaved, errand }: EditorPlace) {
     if (!data) return
+    // Another tab could be pressed while the data was loading
+    if (selectedTab !== tab) applySelectTab(tab)
     if (id) {
       if (!allEntries.some((entry) => entry.id === id)) return
       applySelectEntry(id)

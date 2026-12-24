@@ -8,6 +8,7 @@
     type LocationScene,
     type MaterialLocation,
   } from '../../repositories/locations.ts'
+  import { editorPlace } from '../scene-editor/editor-place.svelte.ts'
   import { countLabel, SCENE_STATUS_LABELS } from '../scene-editor/format.ts'
   import { supabase } from '../../supabase/client.ts'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
@@ -53,7 +54,9 @@
   function removeLocation() {
     const removed = location
     void panel.apply(removed.id, async () => {
-      if (!(await deleteLocation(supabase, removed))) panel.warnAfterForm(FILES_LEFT_WARNING)
+      const filesRemoved = await deleteLocation(supabase, removed)
+      editorPlace.locationDeleted(removed.id)
+      if (!filesRemoved) panel.warnAfterForm(FILES_LEFT_WARNING)
     })
   }
 </script>

@@ -536,6 +536,28 @@ test('несохранённые правки защищены вопросом 
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
 })
 
+test('«Открыть досье» дожидается начатого сохранения и ни о чём не спрашивает', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-1"]').click()
+  // The save itself is quick, reading the lists again after it is not
+  let reading = () => {}
+  const readStarted = new Promise<void>((resolve) => (reading = resolve))
+  await asMaster.route('**/rest/v1/scenes?*', async (route) => {
+    reading()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fallback()
+  })
+  await asMaster.locator('[data-testid="scene-editor-stat-sleep"] [data-dot="3"]').click()
+  await readStarted
+  await asMaster.getByTestId('scene-editor-open-dossier').click()
+  await expect(asMaster).toHaveURL(/#\/characters$/)
+  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toHaveCount(0)
+  expect(state.npcPatches).toHaveLength(1)
+})
+
 test('NPC из завершённой сцены правится, а история показывает его снимок', async ({ asMaster }) => {
   const state = createMockState()
   state.sceneNpcs.push({ scene_id: 'scene-2', npc_id: 'npc-1' })
