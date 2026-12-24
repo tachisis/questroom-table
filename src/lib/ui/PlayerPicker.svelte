@@ -33,6 +33,7 @@
   <div class="player-picker-list">
     {#if !single}
       <CheckboxField
+        size="small"
         checked={isEveryone}
         indeterminate={chosenCount > 0 && !isEveryone}
         disabled={!players.length}
@@ -44,12 +45,14 @@
         Все
       </CheckboxField>
     {:else if noneLabel}
+      <!-- By `chosen`, not by the count: a chosen player who left the game is not in the list, and is still somebody -->
       <CheckboxField
+        size="small"
         name={uid}
-        checked={!chosenCount}
+        checked={!chosen.length}
         data-testid={itemTestId}
         data-profile-id="none"
-        data-selected={!chosenCount}
+        data-selected={!chosen.length}
         onchange={() => onchange([])}
       >
         {noneLabel}
@@ -58,6 +61,7 @@
     {#each players as { id, name } (id)}
       {@const selected = chosen.includes(id)}
       <CheckboxField
+        size="small"
         name={single ? uid : undefined}
         checked={selected}
         data-testid={itemTestId}
@@ -84,13 +88,5 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 8px;
     margin: 0 -8px;
-
-    :global(.checkbox-field) {
-      min-height: 32px;
-    }
-
-    :global(.checkbox-field-label) {
-      overflow-wrap: anywhere;
-    }
   }
 </style>

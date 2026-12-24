@@ -37,8 +37,10 @@ test('Reasons stand above their rows one at a time and stay closed in another se
   await expect(reason).toHaveAttribute('data-stat', 'mental')
   await expect(stat('physical')).toHaveAttribute('data-delta', '1')
 
-  await reason.getByTestId('stat-reason-close').click()
+  // From the keyboard the focus goes on to the next reason, and after the last one to the stats
+  await reason.getByTestId('stat-reason-close').press('Enter')
   await expect(reason).toHaveAttribute('data-stat', 'sleep')
+  await expect(reason.getByTestId('stat-reason-close')).toBeFocused()
   // The longest one above the first row is not cut off by the pane
   const box = (await reason.boundingBox())!
   const pane = (await page.getByTestId('character-pane').boundingBox())!
@@ -50,8 +52,9 @@ test('Reasons stand above their rows one at a time and stay closed in another se
     .evaluateAll((rows) => rows.map((row) => row.lastElementChild!.getBoundingClientRect().left))
   expect(new Set(scaleEnds).size).toBe(1)
 
-  await reason.getByTestId('stat-reason-close').click()
+  await reason.getByTestId('stat-reason-close').press('Enter')
   await expect(reason).toHaveCount(0)
+  await expect(page.getByTestId('character-stats')).toBeFocused()
   await page.getByTestId('header-characters-link').click()
   await expect(page.getByTestId('table-screen')).toHaveCount(0)
   await page.getByTestId('header-table-link').click()

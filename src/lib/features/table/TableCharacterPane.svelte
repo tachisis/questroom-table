@@ -1,6 +1,6 @@
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
-  import { onDestroy, untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, STAT_REASON_MAX_LENGTH, type StatKey } from '../../repositories/game-table.ts'
@@ -106,6 +106,16 @@
   const changes = $derived(summarizeStatChanges(gameTable.statChanges))
   // One reason at a time, the latest first: two would cover each other's rows. Closing it uncovers the previous one.
   const openReason = $derived(changes.find((change) => change.reason && !gameTable.isStatReasonClosed(change.reasonId)))
+
+  let statsList = $state<HTMLElement>()
+
+  // The cross that had the focus is gone: the next reason takes it, or the stats
+  async function closeReason(changeId: string) {
+    gameTable.closeStatReason(changeId)
+    await tick()
+    const nextClose = statsList?.querySelector<HTMLElement>('.stat-reason button')
+    ;(nextClose ?? statsList)?.focus({ preventScroll: true })
+  }
 
   onDestroy(() => {
     reason.clear()
@@ -241,7 +251,14 @@
         {/if}
       </div>
 
-      <div class="character-stats" role="list" aria-label="Показатели">
+      <div
+        class="character-stats"
+        role="list"
+        aria-label="Показатели"
+        tabindex="-1"
+        data-testid="character-stats"
+        bind:this={statsList}
+      >
         {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
           {@const highlight = gameTable.statHighlight(stat)}
@@ -252,7 +269,7 @@
                 <TableStatReason
                   {stat}
                   text={openReason.reason}
-                  onclose={() => gameTable.closeStatReason(openReason.reasonId)}
+                  onclose={() => void closeReason(openReason.reasonId)}
                 />
               {/key}
             {/if}
@@ -469,6 +486,11 @@
     display: flex;
     flex-direction: column;
     border-top: 1px solid var(--line);
+  }
+
+  .character-stats:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
   }
 
   .character-stat-place {
