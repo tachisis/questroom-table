@@ -330,7 +330,7 @@ src/
       profiles.ts        чтение списка участников из таблицы profiles
       table-state.ts     чтение единственной строки table_state
       characters.ts      досье, доступ к тайнам и обновления каталога
-      scene-editor.ts    данные и операции редактора сцен, локаций и NPC
+      scene-editor.ts    данные и операции редактора сцен и NPC
       locations.ts       локации, их карты и доступ игроков
       location-photos.ts фото локаций и перенос фото из сцены
       world.ts           статьи о мире и правила
@@ -418,7 +418,7 @@ src/
         PlayersCreated.svelte, PlayersRemoved.svelte  панели после добавления и убранного игрока
         player-form.ts            проверка имени, пароль, чтение SVG и тексты ошибок
       map-editor/
-        MapEditor.svelte          редактор карт: окно поверх «Материалов» и редактора сцен
+        MapEditor.svelte          редактор карт: окно поверх «Материалов»
         MapElementPanel.svelte    свойства выбранного элемента
         MapDrawing.svelte         рисунок карты в SVG, общий для редактора и картинки
         drawing.ts                элементы карты и их геометрия
@@ -429,12 +429,12 @@ src/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
         SceneEditorSceneForm.svelte  сцена: карта, NPC, фото, строка сцены, заметки
-        SceneEditorLocationForm.svelte локация и её карты
-        SceneEditorNpcForm.svelte    карточка NPC: портрет, показатели, заметки
+        SceneEditorNpcForm.svelte    настройки NPC: показатели, заметки, ссылка на досье
         SceneEditorHistoryView.svelte завершённая сцена в режиме чтения
         SceneEditorSummary.svelte    сводка, сохранение и действия
         SceneEditorTableBar.svelte   нижняя плашка: что сейчас на столе
         scene-photo-copy.svelte.ts   копирование фото в копию сцены по одному, с повтором
+        editor-place.svelte.ts       что было открыто, пока мастер ушёл за локацией или в досье
         table-status.svelte.ts       состояние стола для шапки и нижней плашки
         format.ts                    склонения, даты и названия статусов
         types.ts                     общие типы раздела

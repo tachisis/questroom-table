@@ -184,7 +184,9 @@
       catalog = data
       const requested = takeRequestedCharacter()
       if (requested) {
-        const id = data.find((c) => c.profile_id === requested)?.id
+        const id = data.find((c) =>
+          'npcId' in requested ? c.npc_id === requested.npcId : c.profile_id === requested.profileId,
+        )?.id
         if (id) selectCharacter(id)
       }
       if (!current && !draft) selected = ''
@@ -489,7 +491,7 @@
                 </div>
                 <ImageUpload
                   label="Фото"
-                  helperText="Перетащи сюда"
+                  testId="character-portrait-upload"
                   aspectRatio="3 / 4"
                   width="140px"
                   disabled={busy}

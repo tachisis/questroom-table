@@ -1,7 +1,12 @@
 <script lang="ts">
+  // One picture: preview, drag and drop, choosing and removing. The parent uploads and saves the file.
+  import IconButton from './IconButton.svelte'
+  import SecondaryButton from './SecondaryButton.svelte'
+
   interface Props {
     label: string
-    helperText: string
+    // Limits or why the upload is off; empty when there is nothing to explain
+    helperText?: string
     testId?: string
     imageSrc?: string | null
     imageAlt?: string
@@ -18,7 +23,7 @@
 
   let {
     label,
-    helperText,
+    helperText = '',
     testId = 'image-upload',
     imageSrc = null,
     imageAlt = label,
@@ -36,6 +41,9 @@
   let isDragging = $state(false)
   let localErrorMessage = $state('')
   let localPreview = $state<string | null>(null)
+  let input = $state<HTMLInputElement>()
+  const hasPicture = $derived(!!localPreview || !!imageSrc || hasImage)
+  const selectText = $derived(hasPicture ? 'Заменить' : 'Выбрать')
   const inputId = $props.id()
   const helperId = `${inputId}-helper`
   const errorId = `${inputId}-error`
@@ -106,40 +114,42 @@
     {:else}
       <span class="image-upload-mark" aria-hidden="true">▧</span>
       <span class="image-upload-label">{label}</span>
-      <span class="image-upload-helper">{helperText}</span>
+      {#if helperText}<span class="image-upload-helper">{helperText}</span>{/if}
     {/if}
   </div>
 
   <div class="image-upload-actions">
-    <label
-      class="image-upload-select"
-      for={inputId}
+    <input
+      bind:this={input}
+      type="file"
+      hidden
+      data-testid={`${testId}-input`}
+      accept="image/jpeg,image/png,image/webp"
+      disabled={disabled || isLoading}
+      onchange={handleInputChange}
+      aria-label={label}
+    />
+    <SecondaryButton
+      aria-label={`${selectText}: ${label}`}
       aria-describedby={errorMessage || localErrorMessage ? errorId : helperId}
+      data-testid={`${testId}-select`}
+      disabled={disabled || isLoading}
+      onclick={() => input?.click()}
     >
-      {localPreview || imageSrc || hasImage ? 'Заменить изображение' : 'Выбрать изображение'}
-      <input
-        id={inputId}
-        class="image-upload-input"
-        data-testid={`${testId}-input`}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        disabled={disabled || isLoading}
-        onchange={handleInputChange}
-        aria-label={label}
-      />
-    </label>
-    {#if (localPreview || imageSrc || hasImage) && (file || onRemove)}
-      <button
-        class="image-upload-remove"
-        type="button"
+      {selectText}
+    </SecondaryButton>
+    {#if hasPicture && (file || onRemove)}
+      <IconButton
+        icon="trash"
+        tone="danger"
+        label={`Удалить: ${label}`}
+        data-testid={`${testId}-remove`}
         disabled={disabled || isLoading}
         onclick={() => {
           if (file) file = null
           else onRemove?.()
         }}
-      >
-        Удалить
-      </button>
+      />
     {/if}
   </div>
   <p
@@ -237,53 +247,7 @@
   .image-upload-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .image-upload-select,
-  .image-upload-remove {
-    min-height: 36px;
-    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    padding: 0 10px;
-    border: 1px solid var(--line);
-    background: var(--surface-input);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 500 11px/1.2 var(--font-text);
-  }
-
-  .image-upload-select:focus-within,
-  .image-upload-remove:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
-  }
-
-  .image-upload-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .image-upload-remove {
-    border-color: color-mix(in srgb, var(--red) 34%, var(--line));
-    color: var(--red-text);
-  }
-
-  .image-upload-select:disabled,
-  .image-upload-remove:disabled {
-    cursor: not-allowed;
-  }
-
-  @media (hover: hover) {
-    .image-upload-select:not(:disabled):hover,
-    .image-upload-remove:not(:disabled):hover {
-      border-color: var(--cyan-deep);
-      color: var(--text-strong);
-    }
+    gap: 8px;
   }
 </style>

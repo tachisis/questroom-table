@@ -10,6 +10,7 @@
   import { MaterialsFeed } from '../../stores/materials-feed.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import { countLabel } from '../scene-editor/format.ts'
+  import { editorPlace } from '../scene-editor/editor-place.svelte.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import { SavedNotice } from '../../ui/saved-notice.svelte.ts'
@@ -40,10 +41,22 @@
     untrack(() => guard),
     feed.reload,
   )
+  // The scene editor sends the master here for a new location or for one it knows
+  let locationRequest = untrack(() => (isMaster ? editorPlace.takeLocationRequest() : null))
+  $effect(() => {
+    if (!feed.data || !locationRequest) return
+    const request = locationRequest
+    locationRequest = null
+    untrack(() => {
+      if (request === 'new') panel.add()
+      else if (locations.some((location) => location.id === request.id)) panel.edit(request.id)
+    })
+  })
   const notesSaved = new SavedNotice()
   // The mark must not move to another location opened meanwhile
   let savedNotesId = $state<string | null>(null)
   const locations = $derived(feed.data?.locations ?? [])
+  const scenes = $derived(feed.data?.scenes ?? [])
   const current = $derived(locations.find((location) => location.id === panel.id))
 
   const images = $derived<ViewerImage[]>(
@@ -129,6 +142,7 @@
         {isMaster}
         {assets}
         {panel}
+        scenes={scenes.filter((scene) => scene.location_id === current.id)}
         notesSaved={notesSaved.visible && savedNotesId === current.id}
       />{/if}
   {/snippet}
@@ -136,10 +150,13 @@
     <MaterialsLocationForm
       initial={current}
       location={current}
-      scenes={feed.data?.scenes ?? []}
+      {scenes}
       {guard}
       {assets}
-      oncreated={(id) => (panel.id = id)}
+      oncreated={(id) => {
+        panel.id = id
+        editorPlace.locationCreated(id)
+      }}
       reload={feed.reload}
       onzoom={(key) => (panel.zoomed = key)}
       onnotessaved={() => {

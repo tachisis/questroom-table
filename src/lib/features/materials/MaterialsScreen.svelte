@@ -8,6 +8,7 @@
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsArticles from './MaterialsArticles.svelte'
+  import MaterialsErrand from './MaterialsErrand.svelte'
   import MaterialsHandouts from './MaterialsHandouts.svelte'
   import MaterialsLeaveDialog from './MaterialsLeaveDialog.svelte'
   import MaterialsLocations from './MaterialsLocations.svelte'
@@ -64,6 +65,7 @@
 
 <section class="materials-screen" aria-labelledby="materials-heading" data-testid="materials-screen" data-tab={tab}>
   <h1 class="materials-visually-hidden" id="materials-heading">Материалы</h1>
+  {#if isMaster}<MaterialsErrand />{/if}
   {#if tab === 'locations'}
     <MaterialsLocations {isMaster} {guard} {assets} {tabs} />
   {:else if tab === 'handouts'}
