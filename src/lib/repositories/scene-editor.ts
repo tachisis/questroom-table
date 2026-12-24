@@ -222,7 +222,9 @@ export async function updateSceneEditorNpc(
   id: string,
   changes: TablesUpdate<'npcs'>,
 ): Promise<SceneEditorNpc> {
-  return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*, alias').single())
+  // The computed alias can be read only by a select of its own: PostgREST does not find it in the answer to an update
+  await unwrap(client.from('npcs').update(changes).eq('id', id).select('id').single())
+  return unwrap<SceneEditorNpc>(client.from('npcs').select('*, alias').eq('id', id).single())
 }
 
 // A scene that still lists the NPC blocks the delete (scene_npcs restricts it)
