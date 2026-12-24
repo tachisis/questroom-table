@@ -142,7 +142,8 @@
   })
 
   $effect(() => {
-    if (openHandout && !openPhoto && onScreen) handouts.markSeen(openHandout)
+    // The table does not tell whose it is: a new thing stays new until the player opens it themselves
+    if (openHandout && !openPhoto && onScreen && openHandout.news?.kind !== 'given') handouts.markSeen(openHandout)
   })
 
   function closeView() {

@@ -22,7 +22,8 @@ interface HandoutsData {
 let isMaster = $state(false)
 let feed = $state.raw<MaterialsFeed<HandoutsData> | null>(null)
 // Receipts of the player: a handout given once more is news again
-const keyOf = (handout: Handout) => `${handout.id} ${handout.receivedAt}`
+export const receiptKeyOf = (handout: Handout) => `${handout.id} ${handout.news?.at ?? handout.receivedAt}`
+let isPageVisible = $state(document.visibilityState === 'visible')
 // Opened here; the server may not know yet
 const seenKeys = new SvelteSet<string>()
 const dismissedKeys = new SvelteSet<string>()
@@ -36,7 +37,11 @@ let viewer = $state.raw<Viewer | null>(null)
 let materialsTabRequested = false
 
 const all = $derived(feed?.data?.handouts ?? null)
-const fresh = $derived((isMaster ? [] : (all ?? [])).filter((item) => item.isNew && !seenKeys.has(keyOf(item))))
+const fresh = $derived(
+  (isMaster ? [] : (all ?? []))
+    .filter((item) => item.news && !seenKeys.has(receiptKeyOf(item)))
+    .sort((a, b) => b.news!.at.localeCompare(a.news!.at)),
+)
 
 export function initHandouts(profileId: ProfileId) {
   isMaster = profileId === 'master'
@@ -56,7 +61,15 @@ export function initHandouts(profileId: ProfileId) {
   )
   feed = current
   const stop = current.start()
+  const handleVisibility = () => {
+    isPageVisible = document.visibilityState === 'visible'
+    // Events do not reach a page that has been asleep
+    if (isPageVisible) void current.reload()
+  }
+  isPageVisible = document.visibilityState === 'visible'
+  document.addEventListener('visibilitychange', handleVisibility)
   return () => {
+    document.removeEventListener('visibilitychange', handleVisibility)
     stop()
     if (feed === current) feed = null
     viewer = null
@@ -86,17 +99,18 @@ export const handouts = {
     return fresh
   },
   get isNotificationHidden() {
-    return fresh.every((handout) => dismissedKeys.has(keyOf(handout)))
+    return fresh.every((handout) => dismissedKeys.has(receiptKeyOf(handout)))
   },
   hideNotification() {
-    for (const handout of fresh) dismissedKeys.add(keyOf(handout))
+    for (const handout of fresh) dismissedKeys.add(receiptKeyOf(handout))
   },
 
-  // The player has it before their eyes
+  // The player has it before their eyes. Called from an effect: in a tab behind the others it waits for the return.
   markSeen(handout: Handout) {
-    const key = keyOf(handout)
+    if (!isPageVisible) return
+    const key = receiptKeyOf(handout)
     // Untracked: a failed save makes it new again and must not repeat itself at once
-    if (untrack(() => isMaster || !handout.isNew || seenKeys.has(key))) return
+    if (untrack(() => isMaster || !handout.isUnseen || seenKeys.has(key))) return
     seenKeys.add(key)
     markHandoutSeen(supabase, handout.id).then(handouts.reload, (error) => {
       // New again; the next opening repeats it

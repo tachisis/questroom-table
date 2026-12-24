@@ -51,6 +51,41 @@ async function addHandout(master: Client, name: string) {
   return id
 }
 
+async function addPicture(page: Page, master: Client, name: string) {
+  const id = crypto.randomUUID()
+  const path = `handouts/${id}/${crypto.randomUUID()}.webp`
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 600
+    canvas.height = 900
+    canvas.getContext('2d')!.fillRect(0, 0, 600, 900)
+    return canvas.toDataURL('image/webp', 0.6).split(',')[1]!
+  })
+  await must(
+    master.storage.from('handout-images').upload(path, Buffer.from(base64, 'base64'), { contentType: 'image/webp' }),
+  )
+  cleanup.push(() => run(master.storage.from('handout-images').remove([path])))
+  await run(
+    master.rpc('save_handout', {
+      p_id: id,
+      p_title: `e2e-${Date.now()}-${name}`,
+      p_body: null,
+      p_image_path: path,
+      p_image_caption: 'Подпись',
+      p_notes: '',
+      p_is_new: true,
+    }),
+  )
+  cleanup.push(() => run(master.rpc('delete_handout', { p_id: id })))
+  return id
+}
+
+const setVisibility = (page: Page, state: DocumentVisibilityState) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+
 const openTo = (master: Client, id: string, profileIds: string[]) =>
   run(master.rpc('set_handout_access', { p_handout_id: id, p_profile_ids: profileIds }))
 
@@ -325,7 +360,7 @@ test('вещь игрок показывает другому, скрывает 
   await expect(notification(other)).toHaveCount(0)
   await save.click()
   await expect(notification(other)).toBeVisible()
-  await expect(asPlayer.getByTestId('handout-dialog-empty')).toBeVisible()
+  await expect(asPlayer.getByTestId('materials-empty')).toBeVisible()
   await asPlayer.keyboard.press('Escape')
   await expect(asPlayer.getByTestId('handout-dialog')).toHaveCount(0)
 
@@ -334,7 +369,7 @@ test('вещь игрок показывает другому, скрывает 
   await cardOf(asMaster, key).click()
   await expect(asMaster.getByTestId('handout-show')).toHaveCount(0)
   await asMaster.getByTestId('handout-take').click()
-  await expect(asMaster.getByTestId('handout-dialog-empty')).toBeVisible()
+  await expect(asMaster.getByTestId('materials-empty')).toBeVisible()
   await expect(notification(other)).toHaveCount(0)
 })
 
@@ -354,4 +389,94 @@ test('Esc в вещах закрывает выбор, потом вещь, по
   await expect(cardOf(asPlayer, key)).toBeVisible()
   await asPlayer.keyboard.press('Escape')
   await expect(asPlayer.getByTestId('handout-dialog')).toHaveCount(0)
+})
+
+test('картинка на столе стоит ниже полосы с названием', async ({ asMaster, asPlayer }) => {
+  await asPlayer.setViewportSize({ width: 1280, height: 720 })
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const id = await addPicture(asMaster, master, 'picture')
+  await startScene(master)
+  await run(master.rpc('show_handout_on_table', { p_handout_id: id }))
+  const image = viewerOf(asPlayer, id).locator('img')
+  await expect(image).toBeVisible()
+  const bar = await asPlayer.getByTestId('handout-viewer-title').boundingBox()
+  await expect.poll(async () => (await image.boundingBox())?.height ?? 0).toBeGreaterThan(100)
+  const picture = await image.boundingBox()
+  expect(picture!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
+})
+
+test('открытый доступ к своей вещи — не новость, а новая вещь остаётся новой и после показа на столе', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  await Promise.all([asMaster.goto('./#/materials'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const thing = await addHandout(master, 'thing')
+  const marker = await addHandout(master, 'marker')
+  await startScene(master)
+  const count = asPlayer.getByTestId('character-things-count')
+
+  // Given and shown at once: the table does not say whose it is, so the notification stays
+  await run(master.rpc('set_handout_owner', { p_handout_id: thing, p_profile_id: PLAYER_ID }))
+  await run(master.rpc('show_handout_on_table', { p_handout_id: thing }))
+  await expect(viewerOf(asPlayer, thing)).toBeVisible()
+  await expect(notification(asPlayer)).toHaveAttribute('data-count', '1')
+  await expect(count).toHaveText('1')
+  await asPlayer.getByTestId('handout-notification-open').click()
+  await expect(asPlayer.getByTestId('handout-dialog').getByTestId('materials-handout-body')).toBeVisible()
+  await expect(notification(asPlayer)).toHaveCount(0)
+  await asPlayer.keyboard.press('Escape')
+  await asPlayer.getByTestId('handout-viewer-close').click()
+
+  // Access to a thing that was seen long ago; the other find proves that the page has read the change
+  await openTo(master, thing, [])
+  await openTo(master, thing, [PLAYER_ID])
+  await openTo(master, marker, [PLAYER_ID])
+  await expect(notification(asPlayer)).toHaveAttribute('data-count', '1')
+  await asPlayer.getByTestId('handout-notification-open').click()
+  await expect(asPlayer.getByTestId('handout-dialog').getByTestId('materials-handout-body')).toHaveText('Текст marker')
+  await expect(count).toHaveCount(0)
+})
+
+test('находка в невидимой вкладке остаётся новой до возвращения', async ({ asMaster, asPlayer }) => {
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const note = await addHandout(master, 'letter')
+  await startScene(master)
+  await expect(asPlayer.getByTestId('map-view')).toBeVisible()
+  await setVisibility(asPlayer, 'hidden')
+  await run(master.rpc('show_handout_on_table', { p_handout_id: note }))
+  await expect(viewerOf(asPlayer, note)).toBeVisible()
+  await expect(notification(asPlayer)).toHaveAttribute('data-count', '1')
+  await setVisibility(asPlayer, 'visible')
+  await expect(notification(asPlayer)).toHaveCount(0)
+})
+
+test('Esc закрывает выбор игроков, даже если фокус ушёл из него', async ({ asMaster, asPlayer }) => {
+  await Promise.all([asMaster.goto('./#/materials'), asPlayer.goto('./#/table')])
+  const master = await clientFor(asMaster)
+  const thing = await addHandout(master, 'thing')
+  await run(master.rpc('set_handout_owner', { p_handout_id: thing, p_profile_id: PLAYER_ID }))
+  await asPlayer.getByTestId('character-things-open').click()
+  await cardOf(asPlayer, thing).click()
+  await asPlayer.getByTestId('handout-pass').click()
+  const picker = asPlayer.getByTestId('materials-recipients')
+  await expect(picker).toBeVisible()
+  await asPlayer.getByTestId('handout-dialog-title').click()
+  await asPlayer.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(asPlayer.getByTestId('materials-handout-body')).toBeVisible()
+})
+
+test('если вещи не загрузились, окно предлагает повторить', async ({ asPlayer }) => {
+  await asPlayer.route('**/rest/v1/handouts*', (route) => route.fulfill({ status: 500, json: { message: 'e2e' } }))
+  await asPlayer.goto('./#/table')
+  await asPlayer.getByTestId('character-things-open').click()
+  const dialog = asPlayer.getByTestId('handout-dialog')
+  await expect(dialog.getByTestId('materials-error')).toBeVisible()
+  await asPlayer.unroute('**/rest/v1/handouts*')
+  await dialog.getByTestId('materials-retry').click()
+  await expect(dialog.getByTestId('materials-error')).toHaveCount(0)
+  await expect(dialog.getByTestId('materials-empty')).toBeVisible()
 })

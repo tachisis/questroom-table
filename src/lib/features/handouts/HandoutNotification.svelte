@@ -2,19 +2,15 @@
   // The corner notification of a player: what they have got and not opened yet. Folds as the phone's one, without a
   // sound. Always mounted: a screen reader announces only what changes inside a live region that is already on the page.
   import type { Handout } from '../../repositories/handouts.ts'
-  import type { ProfileId } from '../../repositories/profiles.ts'
-  import { handouts } from '../../stores/handouts.svelte.ts'
+  import { handouts, receiptKeyOf } from '../../stores/handouts.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import CornerNotification from '../../ui/CornerNotification.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { NotificationFold } from '../../ui/notification-fold.svelte.ts'
 
-  let { profileId }: { profileId: ProfileId } = $props()
-
   // What the master shows on the table is seen there at once: the card must not flash before that
   const SETTLE_MS = 600
-  const keyOf = (handout: Handout) => `${handout.id} ${handout.receivedAt}`
-  const freshKeys = $derived(handouts.fresh.map(keyOf).join())
+  const freshKeys = $derived(handouts.fresh.map(receiptKeyOf).join())
   let settledKeys = $state('')
   $effect(() => {
     const keys = freshKeys
@@ -22,17 +18,16 @@
     return () => clearTimeout(timer)
   })
 
-  const items = $derived(handouts.fresh.filter((handout) => settledKeys.includes(keyOf(handout))))
+  const items = $derived(handouts.fresh.filter((handout) => settledKeys.includes(receiptKeyOf(handout))))
   const visible = $derived(items.length > 0 && !handouts.isNotificationHidden && !handouts.viewer)
   const fold = new NotificationFold(
-    () => items.map(keyOf).reverse(),
+    () => items.map(receiptKeyOf).reverse(),
     () => visible,
   )
 
   function describe(handout: Handout) {
-    if (handout.owner === profileId) return 'У тебя новая вещь'
-    if (handout.owner && handout.viewers.includes(profileId) && !handout.readers.includes(profileId))
-      return `${profiles.nameOf(handout.owner)} показывает тебе вещь`
+    if (handout.news?.kind === 'given') return 'У тебя новая вещь'
+    if (handout.news?.kind === 'shown' && handout.owner) return `${profiles.nameOf(handout.owner)} показывает тебе вещь`
     return 'Новая находка'
   }
   const title = $derived(items.length > 1 ? `Новые находки · ${items.length}` : items[0] ? describe(items[0]) : '')
@@ -44,8 +39,8 @@
   $effect(() => {
     const newest = items[0]
     if (!visible || !newest) announcement = ''
-    else if (keyOf(newest) !== announcedKey) {
-      announcedKey = keyOf(newest)
+    else if (receiptKeyOf(newest) !== announcedKey) {
+      announcedKey = receiptKeyOf(newest)
       announcement = `${title}. ${text}`
     }
   })

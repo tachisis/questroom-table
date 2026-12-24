@@ -9,6 +9,7 @@
   import OverlayDialog from '../../ui/OverlayDialog.svelte'
   import MaterialsCard from '../materials/MaterialsCard.svelte'
   import MaterialsImageViewer from '../materials/MaterialsImageViewer.svelte'
+  import MaterialsListState from '../materials/MaterialsListState.svelte'
   import { activeOnly, describeViewers, playerTag } from '../materials/recipients.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
@@ -44,6 +45,14 @@
   })
   const tag = $derived(current ? playerTag(current, profileId) : '')
   let zoomed = $state(false)
+  let picker = $state<'show' | 'pass' | null>(null)
+
+  // Each handout opens without a choice of players; a reload of the same one keeps the choice
+  const currentId = $derived(current?.id)
+  $effect(() => {
+    void currentId
+    picker = null
+  })
 
   // The master has closed it, or its owner no longer shows it
   $effect(() => {
@@ -66,10 +75,15 @@
     width={current ? 640 : 920}
     testId="handout-dialog"
     onback={viewer.list && viewer.id ? handouts.back : undefined}
+    onescape={() => {
+      const isOpen = picker !== null
+      picker = null
+      return isOpen
+    }}
     onclose={handouts.closeViewer}
   >
-    <div class="handout-dialog-scroll" class:is-list={!current}>
-      {#if current}
+    {#if current}
+      <div class="handout-dialog-scroll">
         {#if tag}<FieldLabel as="p" tone="info" data-testid="handout-dialog-tag">{tag}</FieldLabel>{/if}
         <HandoutContent
           handout={current}
@@ -77,28 +91,36 @@
           onzoom={() => (zoomed = true)}
         />
         {#if current.owner && (isMaster || current.owner === profileId)}
-          {#key current.id}<HandoutOwnerActions handout={current} {isMaster} />{/key}
+          {#key current.id}<HandoutOwnerActions handout={current} {isMaster} bind:picker />{/key}
         {/if}
-      {:else}
-        {#each listed as handout (handout.id)}
-          <MaterialsCard
-            title={handout.title}
-            url={assets.url('handout-images', handout.imagePath)}
-            excerpt={handout.body ?? ''}
-            emptyIcon="document"
-            isNew={handouts.fresh.includes(handout)}
-            tags={things && activeOnly(handout.viewers).length ? [describeViewers(handout)] : []}
-            data-testid="handout-dialog-card"
-            data-handout-id={handout.id}
-            onclick={() => handouts.openFromList(handout.id)}
-          />
-        {:else}
-          <p class="handout-dialog-empty" data-testid="handout-dialog-empty">
-            {handouts.data ? 'Вещей пока нет' : 'Загружаем вещи…'}
-          </p>
-        {/each}
-      {/if}
-    </div>
+      </div>
+    {:else}
+      <MaterialsListState
+        loadingText="Загружаем вещи…"
+        errorTitle="Вещи не загрузились"
+        emptyTitle="Вещей пока нет"
+        loaded={handouts.data !== null}
+        failed={handouts.failed}
+        empty={!listed.length}
+        onretry={handouts.retry}
+      >
+        <div class="handout-dialog-scroll is-list">
+          {#each listed as handout (handout.id)}
+            <MaterialsCard
+              title={handout.title}
+              url={assets.url('handout-images', handout.imagePath)}
+              excerpt={handout.body ?? ''}
+              emptyIcon="document"
+              isNew={handouts.fresh.includes(handout)}
+              tags={things && activeOnly(handout.viewers).length ? [describeViewers(handout)] : []}
+              data-testid="handout-dialog-card"
+              data-handout-id={handout.id}
+              onclick={() => handouts.openFromList(handout.id)}
+            />
+          {/each}
+        </div>
+      </MaterialsListState>
+    {/if}
   </OverlayDialog>
 {/if}
 
@@ -133,13 +155,6 @@
     > :global(*) {
       flex: none;
     }
-  }
-
-  .handout-dialog-empty {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--text-muted);
-    font: 400 14px/1.45 var(--font-text);
   }
 
   .handout-dialog-scroll.is-list {

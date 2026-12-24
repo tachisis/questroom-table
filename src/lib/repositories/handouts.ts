@@ -7,6 +7,12 @@ import { run, unwrap } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 
+// Why a handout is new to a player: the master opened it to them or gave it to their character, or its owner shows it
+export interface HandoutNews {
+  kind: 'opened' | 'given' | 'shown'
+  at: string
+}
+
 export interface Handout {
   id: string
   title: string
@@ -26,8 +32,10 @@ export interface Handout {
   viewers: ProfileId[]
   // When this player got it last, null for the master
   receivedAt: string | null
-  // This player has not opened it yet
-  isNew: boolean
+  // What this player has not looked at yet; null when there is nothing of the kind
+  news: HandoutNews | null
+  // The server still has something to mark as seen, even if it is no news
+  isUnseen: boolean
   // Somebody among those who have it has opened it. A player knows only of themselves.
   isSeen: boolean
 }
@@ -83,11 +91,14 @@ export async function listHandouts(client: Client, self: ProfileId): Promise<Han
 function toHandout(row: HandoutRow, self: ProfileId): Handout {
   const { handout_access: access, handout_owners: owner, handout_shows: shows } = row
   const grants = [
-    ...access.map((grant) => ({ ...grant, at: grant.granted_at })),
-    ...(owner ? [{ ...owner, at: owner.received_at }] : []),
-    ...shows.map((grant) => ({ ...grant, at: grant.shown_at })),
+    ...access.map((grant) => ({ ...grant, kind: 'opened' as const, at: grant.granted_at })),
+    ...(owner ? [{ ...owner, kind: 'given' as const, at: owner.received_at }] : []),
+    ...shows.map((grant) => ({ ...grant, kind: 'shown' as const, at: grant.shown_at })),
   ]
-  const received = grants.filter((grant) => grant.profile_id === self)
+  const received = grants.filter((grant) => grant.profile_id === self).sort((a, b) => a.at.localeCompare(b.at))
+  const unseen = received.filter((grant) => !grant.seen_at)
+  // Opening a thing to the one who has it gives them nothing
+  const news = unseen.filter(({ kind }) => kind !== 'opened' || owner?.profile_id !== self).at(-1)
   return {
     id: row.id,
     title: row.title,
@@ -99,12 +110,9 @@ function toHandout(row: HandoutRow, self: ProfileId): Handout {
     owner: owner?.profile_id ?? null,
     ownedAt: owner?.received_at ?? null,
     viewers: shows.map((grant) => grant.profile_id),
-    receivedAt:
-      received
-        .map((grant) => grant.at)
-        .sort()
-        .at(-1) ?? null,
-    isNew: received.some((grant) => !grant.seen_at),
+    receivedAt: received.at(-1)?.at ?? null,
+    news: news ? { kind: news.kind, at: news.at } : null,
+    isUnseen: unseen.length > 0,
     isSeen: grants.some((grant) => grant.seen_at),
   }
 }

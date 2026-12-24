@@ -17,12 +17,17 @@
   import MaterialsRecipients from '../materials/MaterialsRecipients.svelte'
   import { activeOnly, describeViewers } from '../materials/recipients.ts'
 
-  let { handout, isMaster }: { handout: Handout; isMaster: boolean } = $props()
+  interface Props {
+    handout: Handout
+    isMaster: boolean
+    // The open choice of players; the window around closes it on Esc
+    picker?: 'show' | 'pass' | null
+  }
+  let { handout, isMaster, picker = $bindable(null) }: Props = $props()
 
   const changes = new ChangeQueue(handouts.reload)
   const busy = $derived(changes.isSaving(handout.id))
   const viewers = $derived(activeOnly(handout.viewers))
-  let picker = $state<'show' | 'pass' | null>(null)
 
   function save(change: (id: string) => Promise<void>) {
     const { id } = handout

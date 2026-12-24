@@ -118,7 +118,6 @@
     if (document.visibilityState !== 'visible') return
     gameTable.refresh()
     phone.refresh()
-    void handouts.reload()
   }
 </script>
 

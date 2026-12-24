@@ -21,7 +21,9 @@
 <style>
   .table-handout-picture {
     position: absolute;
-    inset: 0;
+
+    /* below the bar with the title */
+    inset: 56px 0 0;
     display: flex;
     flex-direction: column;
     margin: 0;

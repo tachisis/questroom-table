@@ -138,7 +138,7 @@
     {/key}
   </InnerLayout>
   <PhoneLayer available={phoneAvailable}>
-    {#if auth.profileId && auth.profileId !== 'master'}<HandoutNotification profileId={auth.profileId} />{/if}
+    {#if auth.profileId && auth.profileId !== 'master'}<HandoutNotification />{/if}
   </PhoneLayer>
   {#if auth.profileId && handouts.viewer}<HandoutDialog profileId={auth.profileId} />{/if}
 {/if}

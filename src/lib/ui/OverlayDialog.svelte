@@ -15,11 +15,23 @@
     // The beginning of data-testid
     testId: string
     onback?: () => void
+    // Something open inside the window closes first: true when Esc has done that, wherever the focus is
+    onescape?: () => boolean
     onclose: () => void
     children: Snippet
   }
 
-  let { title, closeLabel = 'Закрыть', width = 1040, tall = false, testId, onback, onclose, children }: Props = $props()
+  let {
+    title,
+    closeLabel = 'Закрыть',
+    width = 1040,
+    tall = false,
+    testId,
+    onback,
+    onescape,
+    onclose,
+    children,
+  }: Props = $props()
   const uid = $props.id()
 
   let dialog = $state<HTMLDialogElement>()
@@ -39,9 +51,10 @@
     if (event.key !== 'Escape') return
     // Sections close their own panels on Esc: the key must not reach them from under the window
     event.stopPropagation()
-    if (!onback) return
+    const isHandled = onescape?.() ?? false
+    if (!isHandled && !onback) return
     event.preventDefault()
-    onback()
+    if (!isHandled) onback?.()
   }
 </script>
 
@@ -71,7 +84,7 @@
     <span class="iridescent-border" aria-hidden="true"></span>
     <header>
       {#if onback}<IconButton icon="left" label="Назад" data-testid="{testId}-back" onclick={onback} />{/if}
-      <BlockTitle id="{uid}-title" data-testid="{testId}-title">{title}</BlockTitle>
+      <BlockTitle wrap id="{uid}-title" data-testid="{testId}-title">{title}</BlockTitle>
       <IconButton icon="close" label={closeLabel} data-testid="{testId}-close" onclick={onclose} />
     </header>
     {@render children()}
