@@ -12,6 +12,7 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import { CaptionDrafts } from './caption-drafts.svelte.ts'
   import type { LocationOption, MapItem, NpcOption, PhotoItem } from './types.ts'
 
   interface Props {
@@ -81,6 +82,8 @@
     onMovePhoto,
     onToggleNpc,
   }: Props = $props()
+
+  const captionDrafts = new CaptionDrafts()
 
   let npcMenuOpen = $state(false)
   // Off every time the list opens: a forgotten checkbox would hide the next NPC
@@ -365,17 +368,15 @@
             class="scene-editor-scene-form-caption"
             id="scene-editor-caption-{photo.id}"
             data-testid="scene-editor-photo-caption"
-            value={photo.caption}
+            bind:value={() => captionDrafts.read(photo.id, photo.caption), (text) => captionDrafts.edit(photo.id, text)}
             placeholder="Подпись"
             onkeydown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
-            onblur={async (event) => {
-              const input = event.currentTarget
-              await onSavePhotoCaption(photo.id, input.value)
-              // A trimmed or failed caption leaves the stored value unchanged, so Svelte would not reset the field
-              if (document.activeElement !== input) input.value = photo.caption
-            }}
+            onblur={(event) =>
+              void captionDrafts.saveOnBlur(photo.id, event.currentTarget, (text) =>
+                onSavePhotoCaption(photo.id, text),
+              )}
           />
         </div>
       {/each}

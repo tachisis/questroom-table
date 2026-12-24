@@ -54,6 +54,7 @@ interface MockState {
   snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
   photoPatches: number
   photoPatchDelayMs: number
+  mapPatchDelayMs: number
   uploadedPaths: string[]
   removedPaths: string[]
   failNextMapInsert: boolean
@@ -131,6 +132,7 @@ function createMockState(): MockState {
     snapshots: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
+    mapPatchDelayMs: 0,
     uploadedPaths: [],
     removedPaths: [],
     failNextMapInsert: false,
@@ -282,6 +284,16 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       const created = { ...body, created_at: new Date().toISOString() }
       state.maps.push(created)
       return json(created, 201)
+    }
+
+    if (path === 'location_maps' && method === 'PATCH') {
+      const id = url.searchParams.get('id')?.replace('eq.', '')
+      const body = request.postDataJSON() as Partial<MockState['maps'][number]>
+      await new Promise((resolve) => setTimeout(resolve, state.mapPatchDelayMs))
+      const updated = state.maps.find((map) => map.id === id)
+      if (!updated) return json({ code: 'PGRST116', message: 'Not found' }, 406)
+      Object.assign(updated, body)
+      return json(updated)
     }
 
     if (path === 'scene_npcs' && method === 'POST') {
@@ -823,6 +835,95 @@ test('подпись фото и «Скрыть от игроков» сразу
   await expect(photo).toHaveAttribute('data-hidden', 'true')
   expect(state.photos[0]).toMatchObject({ caption: 'Пустой зал', hidden: true })
   expect(state.photoPatches).toBe(2)
+})
+
+const PHOTO_1 = {
+  id: 'photo-1',
+  scene_id: 'scene-1',
+  storage_path: 'scenes/scene-1/photo-1.webp',
+  caption: 'Фото 1',
+  hidden: false,
+  sort_order: 0,
+  created_at: '2026-12-17T12:00:00.000Z',
+}
+
+// The thumbnail arrives only when the returned function is called
+async function holdThumbnails(page: Page) {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`${process.env.VITE_SUPABASE_URL!}/storage/v1/object/**`, async (route) => {
+    if (route.request().method() === 'GET') await released
+    await route.fallback()
+  })
+  return release
+}
+
+for (const field of [
+  { name: 'карты', tab: 'locations', entry: 'loc-2', card: 'scene-editor-map', input: 'scene-editor-map-label' },
+  { name: 'фото', tab: 'scenes', entry: 'scene-1', card: 'scene-editor-photo', input: 'scene-editor-photo-caption' },
+]) {
+  async function openCaption(page: Page) {
+    await page.goto('./#/scene-editor')
+    await page.getByTestId(`scene-editor-tab-${field.tab}`).click()
+    await page.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${field.entry}"]`).click()
+    const card = page.getByTestId(field.card)
+    return { card, input: card.getByTestId(field.input) }
+  }
+
+  const savedText = (state: MockState) => (field.tab === 'locations' ? state.maps[0].label : state.photos[0].caption)
+
+  test(`набранная подпись ${field.name} не сбрасывается, когда догружается миниатюра`, async ({ asMaster }) => {
+    const state = createMockState()
+    state.photos = [{ ...PHOTO_1 }]
+    await setupSceneEditorMocks(asMaster, state)
+    const releaseThumbnails = await holdThumbnails(asMaster)
+
+    const { card, input } = await openCaption(asMaster)
+    await input.fill('Новая подпись')
+    await expect(card.locator('img')).toHaveCount(0)
+    releaseThumbnails()
+    await expect(card.locator('img')).toHaveCount(1)
+    await expect(input).toHaveValue('Новая подпись')
+
+    await input.blur()
+    await expect.poll(() => savedText(state)).toBe('Новая подпись')
+    await expect(input).toHaveValue('Новая подпись')
+  })
+
+  test(`подпись ${field.name}, которую правят во время сохранения, не сбрасывается`, async ({ asMaster }) => {
+    const state = createMockState()
+    state.photos = [{ ...PHOTO_1 }]
+    state.photoPatchDelayMs = 400
+    state.mapPatchDelayMs = 400
+    await setupSceneEditorMocks(asMaster, state)
+
+    const { card, input } = await openCaption(asMaster)
+    await input.fill('Первая')
+    await input.blur()
+    await input.fill('Вторая')
+    await expect.poll(() => savedText(state)).toBe('Первая')
+    // The delete button names the stored caption: the saved row has reached the form
+    await expect(card.getByTestId(`${field.card}-delete`)).toHaveAttribute('aria-label', /Первая/)
+    await expect(input).toHaveValue('Вторая')
+
+    // Spaces around the text are not kept, in the base or in the field
+    await input.fill('  Вторая ')
+    await input.blur()
+    await expect(input).toHaveValue('Вторая')
+    expect(savedText(state)).toBe('Вторая')
+  })
+}
+
+test('пустая подпись карты возвращается к сохранённой', async ({ asMaster }) => {
+  await setupSceneEditorMocks(asMaster, createMockState())
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-locations').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="loc-2"]').click()
+  const input = asMaster.getByTestId('scene-editor-map-label')
+  await input.fill('')
+  await input.blur()
+  await expect(input).toHaveValue('Пирс')
+  await expect(asMaster.getByTestId('scene-editor-map-upload-message')).toBeVisible()
 })
 
 test('карта загружается в хранилище и удаляется вместе с файлом', async ({ asMaster }) => {
