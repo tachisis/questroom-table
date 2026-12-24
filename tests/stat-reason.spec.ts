@@ -41,6 +41,11 @@ test('Reasons stand above their rows one at a time and stay closed in another se
   await reason.getByTestId('stat-reason-close').press('Enter')
   await expect(reason).toHaveAttribute('data-stat', 'sleep')
   await expect(reason.getByTestId('stat-reason-close')).toBeFocused()
+  // Narrow, at the right end of the row, above the difference
+  const sleepRow = (await stat('sleep').boundingBox())!
+  const tooltip = (await reason.boundingBox())!
+  expect(tooltip.width).toBeLessThanOrEqual(120)
+  expect(tooltip.x + tooltip.width).toBeCloseTo(sleepRow.x + sleepRow.width, 0)
   // The longest one above the first row is not cut off by the pane
   const box = (await reason.boundingBox())!
   const pane = (await page.getByTestId('character-pane').boundingBox())!

@@ -30,6 +30,24 @@ test('показатель, который вернулся к прежнему 
   expect(summarizeStatChanges([])).toEqual([])
 })
 
+test('шаг в другую сторону с новой причиной считается заново, а исправление промаха — нет', () => {
+  // Added without words, then taken away with them: the player reads the taking away
+  expect(summarizeStatChanges([at(0, 'sleep', 4), at(12, 'sleep', -2, 'причина')])).toEqual([
+    { stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-12' },
+  ])
+  expect(
+    summarizeStatChanges([at(0, 'sleep', 2), at(3, 'sleep', -1, 'причина'), at(4, 'sleep', -1, 'причина')]),
+  ).toEqual([{ stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-4' }])
+  // The same words: one click too many, taken back
+  expect(summarizeStatChanges([at(0, 'sleep', -3, 'причина'), at(2, 'sleep', 1, 'причина')])).toEqual([
+    { stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-2' },
+  ])
+  // The same direction goes on adding up
+  expect(summarizeStatChanges([at(0, 'mental', -1), at(2, 'mental', -1, 'причина')])).toEqual([
+    { stat: 'mental', delta: -2, reason: 'причина', reasonId: 'mental-2' },
+  ])
+})
+
 test('минус в изменении типографский', () => {
   expect([formatDelta(2), formatDelta(-2)]).toEqual(['+2', '−2'])
 })
