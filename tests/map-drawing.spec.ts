@@ -58,6 +58,8 @@ test('новый элемент встаёт по клеткам, протяну
     height: 100,
   })
   expect(createElement('sofa', { x: 500, y: 500 }, null, 'a')).toMatchObject({ type: 'object', text: 'Диван' })
+  // At the edge of the map it is as large as there is room
+  expect(createElement('tree', { x: 1500, y: 100 }, { x: 1590, y: 500 }, 'a')).toMatchObject({ x: 1550, width: 100 })
   // In the corner of the map it still fits whole
   expect(createElement('room', { x: 3, y: 996 }, null, 'a')).toMatchObject({ x: 100, y: 925, width: 200, height: 150 })
   expect(createElement('wall', { x: 100, y: 100 }, { x: 110, y: 104 }, 'a')).toMatchObject({
@@ -141,6 +143,43 @@ test('точка стены добавляется посередине, а на
   // Two points are the least a wall can have
   const short = movePoint(wall, 1, { x: 100, y: 100 })
   expect(dropRepeatedPoint(short, 1)).toBe(short)
+})
+
+test('точка, добавленная в стену или убранная из неё, не переставляет двери', () => {
+  const wall: WallElement = {
+    id: 'wall',
+    type: 'wall',
+    points: [
+      { x: 200, y: 200 },
+      { x: 600, y: 200 },
+      { x: 600, y: 800 },
+    ],
+  }
+  const first = { ...doorAt(300, 200, [wall]), id: 'first' }
+  const secondHalf = { ...doorAt(500, 200, [wall]), id: 'second-half' }
+  const middle = { ...doorAt(400, 200, [wall]), id: 'middle' }
+  const next = { ...doorAt(600, 500, [wall]), id: 'next' }
+  const elements: MapElement[] = [wall, first, secondHalf, middle, next]
+  const split = insertPoint(wall, 1, { x: 400, y: 200 })
+  const withPoint = replaceElement(elements, split)
+  expect(withPoint.slice(1, 3)).toEqual([first, secondHalf])
+  expect(withPoint[4]).toEqual(next)
+  // A door across the new point moves over to one side of it
+  expect(withPoint[3]).toMatchObject({ x: 362.5, y: 200, width: 75 })
+
+  // The new point goes down: every door follows its own part
+  const bent = replaceElement(withPoint, movePoint(split, 1, { x: 400, y: 400 }))
+  expect(bent.find((item) => item.id === 'first')).toMatchObject({ x: 300, y: 300 })
+  expect(bent.find((item) => item.id === 'second-half')).toMatchObject({ x: 500, y: 300 })
+  expect(bent.find((item) => item.id === 'next')).toEqual(next)
+
+  // The point is brought to the end and goes away; the door of the vanished part stays in the wall
+  const shut = replaceElement(withPoint, movePoint(split, 1, { x: 600, y: 200 }))
+  const shorter = replaceElement(shut, dropRepeatedPoint(shut[0] as WallElement, 1))
+  expect(shorter[0]).toEqual(wall)
+  expect(shorter.find((item) => item.id === 'first')).toMatchObject({ x: 400, y: 200, width: 75 })
+  expect(shorter.find((item) => item.id === 'second-half')).toMatchObject({ width: 75 })
+  expect(shorter.find((item) => item.id === 'next')).toEqual(next)
 })
 
 test('повёрнутый предмет тянется за угол, противоположный стоит на месте', () => {

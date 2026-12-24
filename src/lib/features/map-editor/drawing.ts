@@ -151,7 +151,12 @@ export function createElement(
   if (isDrawn) {
     width = Math.abs(end.x - start.x)
     height = Math.abs(end.y - start.y)
-    if (isRoundShape(kind)) width = height = Math.max(width, height)
+    if (isRoundShape(kind)) {
+      // The longer side may not fit where the shorter one was drawn
+      const roomX = end.x < start.x ? start.x : MAP_WIDTH - start.x
+      const roomY = end.y < start.y ? start.y : MAP_HEIGHT - start.y
+      width = height = Math.min(Math.max(width, height), roomX, roomY)
+    }
   }
   // With one press the middle is there, and the corners still keep to the cells
   const left = isDrawn
@@ -260,7 +265,8 @@ function wallOfDoor(door: DoorElement, elements: MapElement[]): Segment | undefi
 
 function fitDoor(door: DoorElement, elements: MapElement[]): DoorElement {
   const wall = wallOfDoor(door, elements)
-  if (!wall) return door
+  // Its part of the wall is gone: to the nearest one
+  if (!wall) return { ...door, ...placeInWall(door, elements, door.width) }
   return { ...door, ...fitInto(wall, shareOn(wall, door) * lengthOf(wall), door.width), angle: door.angle }
 }
 
@@ -303,12 +309,17 @@ export function replaceElement(elements: MapElement[], changed: MapElement): Map
   const oldWalls = wallsOf(before)
   const newWalls = wallsOf(changed)
   const doors = new Set(ownDoors(before, elements))
+  // With a point more or less the parts of a wall have other numbers, but the doors still stand where they stood
+  const isSplit = oldWalls.length !== newWalls.length
   return elements.map((element) => {
     if (element === before) return changed.type === 'door' ? fitDoor(changed, elements) : changed
     if (element.type !== 'door' || !doors.has(element)) return element
+    if (isSplit) return fitDoor(element, [changed])
     const index = oldWalls.findIndex((segment) => distanceTo(segment, element) <= DOOR_TOLERANCE)
     const wall = newWalls[index]
     if (!wall) return element
+    // A point pulled onto its neighbour: the door waits there with its width for a wall it fits into
+    if (!lengthOf(wall)) return { ...element, ...wall[0] }
     return { ...element, ...fitInto(wall, shareOn(oldWalls[index], element) * lengthOf(wall), element.width) }
   })
 }
