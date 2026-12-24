@@ -7,11 +7,13 @@ export interface StatChangeSummary {
   stat: StatKey
   delta: number
   reason: string
+  // The change that brought the reason: closing the reason closes it until another one comes
+  reasonId: string
 }
 
 // The latest change of every stat that moved in the last series. changes: oldest first, as the server returns them.
 export function summarizeStatChanges(
-  changes: Pick<StatChange, 'stat' | 'delta' | 'reason' | 'created_at'>[],
+  changes: Pick<StatChange, 'id' | 'stat' | 'delta' | 'reason' | 'created_at'>[],
 ): StatChangeSummary[] {
   const summary = new Map<StatKey, StatChangeSummary>()
   let next: number | null = null
@@ -23,8 +25,14 @@ export function summarizeStatChanges(
     // Going back in time: the first reason met is the latest one
     if (entry) {
       entry.delta += change.delta
-      entry.reason ||= change.reason
-    } else summary.set(change.stat, { stat: change.stat, delta: change.delta, reason: change.reason })
+      if (!entry.reason && change.reason) {
+        entry.reason = change.reason
+        entry.reasonId = change.id
+      }
+    } else {
+      const { id, stat, delta, reason } = change
+      summary.set(stat, { stat, delta, reason, reasonId: id })
+    }
   }
   // 5 → 3 → 5 is not a change
   return [...summary.values()].filter((entry) => entry.delta !== 0)

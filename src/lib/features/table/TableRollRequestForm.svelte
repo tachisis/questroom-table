@@ -62,7 +62,13 @@
 >
   <BlockTitle>Запрос броска</BlockTitle>
   <div class="roll-request-fields table-scroll" data-testid="roll-request-fields">
-    <PlayerPicker players={profiles.players} bind:excluded itemTestId="roll-request-recipient" />
+    <PlayerPicker
+      players={profiles.players}
+      title="Кому"
+      chosen={recipients}
+      onchange={(ids) => (excluded = profiles.playerIds.filter((id) => !ids.includes(id)))}
+      itemTestId="roll-request-recipient"
+    />
     <FieldLabel as="p"><span>На что</span></FieldLabel>
     <TableRollLabelField emptyLabel="Выбери подпись…" draft={labelDraft} disabled={sending} />
   </div>
@@ -97,9 +103,9 @@
     flex-direction: column;
     gap: 12px;
 
-    /* room for the focus outline, which the scroll box would cut */
-    margin: -4px;
-    padding: 4px;
+    /* room for the focus outline and the hover of a checkbox row, which the scroll box would cut */
+    margin: -4px -8px;
+    padding: 4px 8px;
 
     > :global(*) {
       flex: none;

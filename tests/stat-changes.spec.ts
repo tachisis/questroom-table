@@ -3,6 +3,7 @@ import { formatDelta, summarizeStatChanges } from '../src/lib/features/table/sta
 
 // No browser: how single changes add up to what the player reads
 const at = (seconds: number, stat: 'sleep' | 'mental', delta: number, reason = '') => ({
+  id: `${stat}-${seconds}`,
   stat,
   delta,
   reason,
@@ -19,8 +20,8 @@ test('клики подряд складываются, причина берё�
       at(72, 'mental', -1),
     ]),
   ).toEqual([
-    { stat: 'mental', delta: -3, reason: 'вторая' },
-    { stat: 'sleep', delta: 1, reason: '' },
+    { stat: 'mental', delta: -3, reason: 'вторая', reasonId: 'mental-70' },
+    { stat: 'sleep', delta: 1, reason: '', reasonId: 'sleep-62' },
   ])
 })
 

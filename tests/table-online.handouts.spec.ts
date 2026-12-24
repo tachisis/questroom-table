@@ -79,7 +79,9 @@ test('записку игрок видит как новую после откр
   expect((await player.from('handouts').select('id').eq('title', title)).data).toEqual([])
 
   await asMaster.getByTestId('materials-access-toggle').click()
-  await expect(asMaster.getByTestId('materials-recipient-all').locator('input')).toBeFocused()
+  await expect(
+    asMaster.locator('[data-testid=\"materials-recipient\"][data-profile-id=\"all\"]').locator('input'),
+  ).toBeFocused()
   await recipient(asMaster, PLAYER_ID).click()
   await asMaster.getByTestId('materials-recipients-save').click()
   await expect(asMaster.getByTestId('materials-recipients')).toHaveCount(0)
@@ -121,7 +123,7 @@ test('вещь с картинкой мастер даёт игроку, мен�
   const path = saved.data!.image_path!
 
   await asMaster.getByTestId('materials-owner-toggle').click()
-  await expect(asMaster.getByTestId('materials-recipient-none')).toHaveCount(0)
+  await expect(recipient(asMaster, 'none')).toHaveCount(0)
   await expect(asMaster.getByTestId('materials-recipients-save')).toBeDisabled()
   await recipient(asMaster, PLAYER_ID).click()
   await asMaster.getByTestId('materials-recipients-save').click()
@@ -147,7 +149,7 @@ test('вещь с картинкой мастер даёт игроку, мен�
   expect((await master.storage.from('handout-images').download(path)).error).not.toBeNull()
 
   await asMaster.getByTestId('materials-owner-toggle').click()
-  await asMaster.getByTestId('materials-recipient-none').click()
+  await recipient(asMaster, 'none').click()
   await asMaster.getByTestId('materials-recipients-save').click()
   await expect(asPlayer.getByTestId('materials-view')).toHaveCount(0)
 
@@ -170,7 +172,7 @@ test('глаз в списке открывает выбор игроков по
   await expect(row.getByTestId('materials-recipients')).toHaveCount(0)
   await expect(row.getByTestId('materials-list-access')).toBeFocused()
   await row.getByTestId('materials-list-access').click()
-  await row.getByTestId('materials-recipient-all').click()
+  await row.locator('[data-testid=\"materials-recipient\"][data-profile-id=\"all\"]').click()
   await row.getByTestId('materials-recipients-save').click()
   await expect(row).toHaveAttribute('data-open', 'true')
   await expect(row.getByTestId('materials-list-note')).toBeVisible()
@@ -217,7 +219,7 @@ test('находку можно открыть и сразу дать, пока 
     await route.continue()
   })
   await asMaster.getByTestId('materials-access-toggle').click()
-  await asMaster.getByTestId('materials-recipient-all').click()
+  await asMaster.locator('[data-testid=\"materials-recipient\"][data-profile-id=\"all\"]').click()
   await asMaster.getByTestId('materials-recipients-save').click()
   // The same choice waits for its save, the other one does not
   await expect(asMaster.getByTestId('materials-access-toggle')).toHaveAttribute('aria-disabled', 'true')

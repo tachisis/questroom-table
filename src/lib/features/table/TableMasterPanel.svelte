@@ -244,7 +244,9 @@
       <section class="master-panel-section">
         <PlayerPicker
           players={profiles.players}
-          bind:excluded={() => panel.excluded, (ids) => (panel.excluded = ids)}
+          title="Кому"
+          chosen={recipients}
+          onchange={(ids) => (panel.excluded = profiles.playerIds.filter((id) => !ids.includes(id)))}
           itemTestId="master-panel-recipient"
         />
       </section>
@@ -286,7 +288,7 @@
           size="small"
           maxlength={STAT_REASON_MAX_LENGTH}
           aria-label="Причина изменения показателя для игроков"
-          placeholder="Причина: игроки её увидят"
+          placeholder="Впиши причину перед изменением"
           data-testid="master-panel-stat-reason"
           value={reason.value}
           oninput={(event) => reason.input(event.currentTarget.value)}
@@ -300,9 +302,9 @@
     {:else}
       <section class="master-panel-section is-grow">
         <FieldLabel as="p">
-          <span class="master-panel-notes-title">Заметки к сцене · <b>{data.scene.title}</b></span><SavedMark
-            visible={notes.saved.visible}
-          />
+          <span class="master-panel-notes-title" data-testid="master-panel-notes-title" title={data.scene.title}>
+            Заметки к сцене · <b>{data.scene.title}</b>
+          </span><SavedMark visible={notes.saved.visible} />
         </FieldLabel>
         <label class="table-visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
         <TextArea
@@ -389,8 +391,9 @@
     }
   }
 
-  /* a long title leaves room for «Сохранено» */
+  /* a long title always leaves room for «Сохранено»: it must not get shorter when the mark appears */
   .master-panel-notes-title {
+    max-width: calc(100% - 104px);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
