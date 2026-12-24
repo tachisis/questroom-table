@@ -29,7 +29,6 @@ async function mockMaterials(page: Page) {
     locations: [1, 2].map((number) => ({
       location_id: `location-${number}`,
       description: '',
-      is_in_materials: true,
       is_open_to_players: false,
       updated_at: at,
       locations: {

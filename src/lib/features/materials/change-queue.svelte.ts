@@ -28,6 +28,8 @@ export class ChangeQueue {
         await this.#reload()
       } catch (cause) {
         this.error = describeError(cause)
+        // A refusal usually means that the list is out of date: a scene took the location meanwhile
+        await this.#reload()
       }
       this.#saving.delete(key)
     })

@@ -113,7 +113,9 @@
       onRejected={(message) => (draft.error = message)}
     />
   </div>
-  <StatusMessage>Новое фото скрыто от игроков.</StatusMessage>
+  <StatusMessage>
+    Загруженное фото сначала видишь только ты. Чтобы открыть его игрокам, нажми глаз рядом с фото.
+  </StatusMessage>
   {#if draft.error}
     <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-photo-error">
       {draft.error}

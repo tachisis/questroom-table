@@ -6,10 +6,7 @@ import type { LocationMap, LocationRow } from './locations.ts'
 
 // alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
 export type SceneEditorNpc = Tables<'npcs'> & { alias: string }
-export type SceneEditorNpcValues = Pick<
-  SceneEditorNpc,
-  'name' | 'alias' | 'occupation' | 'sleep' | 'hunger' | 'physical' | 'mental'
->
+export type SceneEditorNpcValues = Pick<SceneEditorNpc, 'name' | 'alias' | 'sleep' | 'hunger' | 'physical' | 'mental'>
 export type SceneEditorScene = Tables<'scenes'>
 export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
@@ -20,8 +17,6 @@ export type SceneEditorAssetBucket =
 export interface SceneEditorData {
   locations: LocationRow[]
   maps: LocationMap[]
-  // By location id: whether «Материалы» list it
-  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>
   scenes: SceneEditorScene[]
@@ -131,7 +126,6 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     [photos, locationPhotos],
     sceneNpcs,
     ambushes,
-    materials,
   ] = await Promise.all([
     unwrap<LocationRow[]>(client.from('locations').select('*').order('title')),
     unwrap<LocationMap[]>(client.from('location_maps').select('*').order('sort_order')),
@@ -147,13 +141,11 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     loadPhotos(client),
     unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
     unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
-    unwrap<Tables<'location_materials'>[]>(client.from('location_materials').select('*')),
   ])
 
   return {
     locations,
     maps,
-    materials: new Map(materials.map((row) => [row.location_id, row])),
     npcs,
     npcNotes: new Map(npcNotes.map((note) => [note.npc_id, note.content])),
     scenes,
@@ -207,17 +199,16 @@ export async function removeSceneEditorAsset(
 }
 
 // Name and alias are saved in one transaction: the server requires one of them
-export async function saveSceneEditorNpc(
+export async function createSceneEditorNpc(
   client: SupabaseClient<Database>,
-  id: string | null,
   values: SceneEditorNpcValues,
 ): Promise<SceneEditorNpc> {
   return unwrap<SceneEditorNpc>(
     client.rpc('save_scene_editor_npc', {
-      p_id: id,
+      p_id: null,
       p_name: values.name,
       p_alias: values.alias,
-      p_occupation: values.occupation,
+      p_occupation: '',
       p_sleep: values.sleep,
       p_hunger: values.hunger,
       p_physical: values.physical,
@@ -231,7 +222,9 @@ export async function updateSceneEditorNpc(
   id: string,
   changes: TablesUpdate<'npcs'>,
 ): Promise<SceneEditorNpc> {
-  return unwrap<SceneEditorNpc>(client.from('npcs').update(changes).eq('id', id).select('*, alias').single())
+  // The computed alias can be read only by a select of its own: PostgREST does not find it in the answer to an update
+  await unwrap(client.from('npcs').update(changes).eq('id', id).select('id').single())
+  return unwrap<SceneEditorNpc>(client.from('npcs').select('*, alias').eq('id', id).single())
 }
 
 // A scene that still lists the NPC blocks the delete (scene_npcs restricts it)
