@@ -296,6 +296,14 @@ test('скрыть фото, пока оно переносится в лока�
     await held
     await route.fulfill({ response })
   })
+  // Realtime may tell about the move before the master presses «hide»: the table learns of it only after the press
+  await asMaster.route(
+    (url) => url.pathname.endsWith('/rest/v1/scenes') && url.search.includes('scene_photos'),
+    async (route) => {
+      await held
+      await route.continue()
+    },
+  )
   await thumb(asMaster, id).click()
   const move = asMaster.getByTestId('photo-move-to-location')
   await move.click()

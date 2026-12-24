@@ -20,7 +20,7 @@ export type SceneEditorAssetBucket =
 export interface SceneEditorData {
   locations: LocationRow[]
   maps: LocationMap[]
-  // By location id: whether «Материалы» list it, and the background to remove with it
+  // By location id: whether «Материалы» list it
   materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>

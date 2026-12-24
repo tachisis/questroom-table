@@ -429,7 +429,7 @@
       <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">{error}</StatusMessage>
     {:else if justSaved && !areTextsDirty}
       <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
-        Сохранено. Теперь можно добавить фон, карты и фото.
+        Сохранено. Теперь можно добавить карты и фото.
       </StatusMessage>
     {/if}
     <div class="materials-foot-actions">
