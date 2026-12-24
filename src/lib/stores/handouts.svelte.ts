@@ -26,8 +26,13 @@ const keyOf = (handout: Handout) => `${handout.id} ${handout.receivedAt}`
 // Opened here; the server may not know yet
 const seenKeys = new SvelteSet<string>()
 const dismissedKeys = new SvelteSet<string>()
-// What is open over the section. ids: the list it was opened from, null for a single handout.
-let viewer = $state.raw<{ ids: string[] | null; id: string | null } | null>(null)
+// What is open over the section: a list (the new ones as they were at the opening, or the things of a player) and
+// a handout from it, or a single handout without a list
+interface Viewer {
+  list: { ids: string[] } | { owner: ProfileId } | null
+  id: string | null
+}
+let viewer = $state.raw<Viewer | null>(null)
 let materialsTabRequested = false
 
 const all = $derived(feed?.data?.handouts ?? null)
@@ -105,14 +110,19 @@ export const handouts = {
   },
   openFresh() {
     if (fresh.length)
-      viewer = fresh.length === 1 ? { ids: null, id: fresh[0].id } : { ids: fresh.map(({ id }) => id), id: null }
+      viewer =
+        fresh.length === 1 ? { list: null, id: fresh[0].id } : { list: { ids: fresh.map(({ id }) => id) }, id: null }
+  },
+  // «Вещи» of a player
+  openThings(owner: ProfileId) {
+    viewer = { list: { owner }, id: null }
   },
   openFromList(id: string) {
     if (viewer) viewer = { ...viewer, id }
   },
   // From a handout to the list it was opened from, otherwise out
   back() {
-    viewer = viewer?.ids && viewer.id ? { ...viewer, id: null } : null
+    viewer = viewer?.list && viewer.id ? { ...viewer, id: null } : null
   },
   closeViewer() {
     viewer = null

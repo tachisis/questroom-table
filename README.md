@@ -399,6 +399,7 @@ src/
       handouts/
         HandoutNotification.svelte уведомление о новой находке
         HandoutDialog.svelte      находка или список новых поверх раздела
+        HandoutOwnerActions.svelte «Показать», «Передать» и «Забрать» у вещи персонажа
         HandoutContent.svelte     текст или картинка находки, общие с «Материалами»
       players/
         PlayersScreen.svelte      раздел «Игроки»: карточки, убранные из игры
@@ -475,7 +476,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
 - [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
-- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готовы вкладка «Находки», уведомление и показ на столе
+- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готово всё, кроме вкладки на смартфоне
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL

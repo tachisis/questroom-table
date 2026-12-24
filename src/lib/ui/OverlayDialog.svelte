@@ -28,12 +28,6 @@
 
   onMount(() => dialog?.showModal())
 
-  // The pressed button may leave together with the old content: without the focus inside, the window hears no keys
-  $effect(() => {
-    void title
-    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
-  })
-
   onDestroy(() => {
     // After the dialog leaves the page
     setTimeout(() => {
@@ -51,13 +45,19 @@
   }
 </script>
 
+<!-- The focus is lost when the pressed button leaves together with the old content: the key then goes past the window -->
+<svelte:window
+  onkeydowncapture={(event) => {
+    if (document.activeElement === document.body) handleEscape(event)
+  }}
+/>
+
 <!-- A press on the dimmed page closes the window; the keyboard has Esc and the close button -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   class="overlay-dialog"
   aria-labelledby="{uid}-title"
   data-testid={testId}
-  tabindex="-1"
   bind:this={dialog}
   onkeydown={handleEscape}
   {onclose}
@@ -89,7 +89,6 @@
     margin: 0;
     padding: 0;
     border: 0;
-    outline: none;
     background: none;
     color: var(--text);
     font: 400 13px/1.45 var(--font-text);

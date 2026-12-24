@@ -20,6 +20,8 @@ export interface Handout {
   readers: ProfileId[]
   // Whose character has it. A player knows this of their own things and of those shown to them.
   owner: ProfileId | null
+  // When the owner got it
+  ownedAt: string | null
   // Whom the owner shows it to: complete for the master and the owner, others find only themselves
   viewers: ProfileId[]
   // When this player got it last, null for the master
@@ -95,6 +97,7 @@ function toHandout(row: HandoutRow, self: ProfileId): Handout {
     notes: row.handout_master_notes?.content ?? '',
     readers: access.map((grant) => grant.profile_id),
     owner: owner?.profile_id ?? null,
+    ownedAt: owner?.received_at ?? null,
     viewers: shows.map((grant) => grant.profile_id),
     receivedAt:
       received
@@ -151,6 +154,21 @@ export async function setHandoutReaders(client: Client, id: string, profileIds: 
 // null takes it back from the player
 export async function setHandoutOwner(client: Client, id: string, profileId: ProfileId | null): Promise<void> {
   await run(client.rpc('set_handout_owner', { p_handout_id: id, p_profile_id: profileId }))
+}
+
+// The owner gives it to another player
+export async function transferHandout(client: Client, id: string, profileId: ProfileId): Promise<void> {
+  await run(client.rpc('transfer_handout', { p_handout_id: id, p_to_profile_id: profileId }))
+}
+
+// The owner shows it to these players and to nobody else
+export async function showOwnHandout(client: Client, id: string, profileIds: ProfileId[]): Promise<void> {
+  await run(client.rpc('show_own_handout', { p_handout_id: id, p_profile_ids: profileIds }))
+}
+
+// The master ends the showing of the owner
+export async function stopHandoutShow(client: Client, id: string): Promise<void> {
+  await run(client.rpc('stop_handout_show', { p_handout_id: id }))
 }
 
 export async function markHandoutSeen(client: Client, id: string): Promise<void> {

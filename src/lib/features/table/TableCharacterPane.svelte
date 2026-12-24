@@ -5,6 +5,7 @@
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, STAT_REASON_MAX_LENGTH, type StatKey } from '../../repositories/game-table.ts'
   import { gameTable, type StatTarget } from '../../stores/game-table.svelte.ts'
+  import { handouts } from '../../stores/handouts.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
@@ -61,6 +62,9 @@
   const phoneOwner = $derived(shown.kind === 'npc' ? `npc:${shown.npcId}` : `player:${shown.profileId}`)
   // The master only looks into a player's phone: its unread messages are the player's
   const phoneCount = $derived(isMaster && shown.kind === 'player' ? 0 : phone.unreadCount(phoneOwner))
+  const newThingsCount = $derived(
+    shown.kind === 'player' ? handouts.fresh.filter((handout) => handout.owner === shown.profileId).length : 0,
+  )
   const masterPhoneCount = $derived(phone.unreadCount('master'))
   const canEditStats = $derived(isMaster)
   // Players write their own notes, the master writes NPC notes; player notes are read-only for the master
@@ -201,17 +205,32 @@
           {#if occupation}<p class="character-card-occupation">{occupation}</p>{/if}
         </div>
         {#if !compact}
-          <span class="character-pane-phone">
-            <IconButton
-              icon="phone"
-              title="Телефон персонажа"
-              label={phoneLabel('Телефон персонажа', phoneCount)}
-              data-testid="character-phone-open"
-              onclick={(event: MouseEvent) =>
-                phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
-            />
-            <CountBadge count={phoneCount} data-testid="character-phone-count" />
-          </span>
+          <div class="character-card-buttons">
+            <span class="character-pane-phone">
+              <IconButton
+                icon="phone"
+                title="Телефон персонажа"
+                label={phoneLabel('Телефон персонажа', phoneCount)}
+                data-testid="character-phone-open"
+                onclick={(event: MouseEvent) =>
+                  phone.open({ owner: phoneOwner, name: cardName, opener: event.currentTarget as HTMLElement })}
+              />
+              <CountBadge count={phoneCount} data-testid="character-phone-count" />
+            </span>
+            {#if shown.kind === 'player'}
+              {@const owner = shown.profileId}
+              <span class="character-pane-phone">
+                <IconButton
+                  icon="backpack"
+                  title="Вещи"
+                  label={newThingsCount ? `Вещи, новых: ${newThingsCount}` : 'Вещи'}
+                  data-testid="character-things-open"
+                  onclick={() => handouts.openThings(owner)}
+                />
+                <CountBadge count={newThingsCount} data-testid="character-things-count" />
+              </span>
+            {/if}
+          </div>
         {/if}
       </div>
 
@@ -405,6 +424,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+  }
+
+  .character-card-buttons {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .character-pane-phone {

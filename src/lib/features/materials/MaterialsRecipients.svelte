@@ -1,5 +1,6 @@
 <script lang="ts">
   // The choice of players: under the buttons of an open handout, or under its row in the list
+  import { onDestroy } from 'svelte'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import CheckboxField from '../../ui/CheckboxField.svelte'
@@ -13,21 +14,62 @@
     initial: ProfileId[]
     // The button for this choice
     submitLabel: (ids: ProfileId[]) => string
+    // Not in the list: the thing is already theirs
+    except?: ProfileId
+    // Nothing to save while nobody is or was chosen
+    needsChoice?: boolean
+    // The button asks this after the first press and saves on the second
+    question?: string
     // Stands in the list instead of over the page
     inline?: boolean
     onsubmit: (ids: ProfileId[]) => void
     onclose: () => void
   }
 
-  let { title, single = false, initial, submitLabel, inline = false, onsubmit, onclose }: Props = $props()
+  let {
+    title,
+    single = false,
+    initial,
+    submitLabel,
+    except,
+    needsChoice = false,
+    question,
+    inline = false,
+    onsubmit,
+    onclose,
+  }: Props = $props()
   const uid = $props.id()
 
   // What the master marks stays while the handout behind is read again
   // svelte-ignore state_referenced_locally
   const before = initial
   let chosen = $state.raw(before)
-  const isEveryone = $derived(profiles.playerIds.length > 0 && profiles.playerIds.every((id) => chosen.includes(id)))
-  const isUnchanged = $derived(single && chosen[0] === before[0])
+  const players = $derived(profiles.players.filter((player) => player.id !== except))
+  const playerIds = $derived(players.map((player) => player.id))
+  const isEveryone = $derived(playerIds.length > 0 && playerIds.every((id) => chosen.includes(id)))
+  const isUnchanged = $derived((single && chosen[0] === before[0]) || (needsChoice && !chosen.length && !before.length))
+
+  const QUESTION_MS = 4000
+  let asking = $state(false)
+  let askingTimer: ReturnType<typeof setTimeout> | undefined
+  onDestroy(() => clearTimeout(askingTimer))
+  // Another choice is another question
+  $effect(() => {
+    void chosen
+    asking = false
+  })
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    if (isUnchanged) return
+    clearTimeout(askingTimer)
+    if (question && !asking) {
+      asking = true
+      askingTimer = setTimeout(() => (asking = false), QUESTION_MS)
+      return
+    }
+    onsubmit(playerIds.filter((id) => chosen.includes(id)))
+  }
 
   // Takes the focus, and gives it back to the button that opened it
   function holdFocus(node: HTMLElement) {
@@ -50,14 +92,12 @@
   class:is-inline={inline}
   aria-labelledby="{uid}-title"
   data-testid="materials-recipients"
-  onsubmit={(event) => {
-    event.preventDefault()
-    if (!isUnchanged) onsubmit(profiles.playerIds.filter((id) => chosen.includes(id)))
-  }}
+  onsubmit={submit}
   onkeydown={(event) => {
     if (event.key !== 'Escape') return
-    // The panel around it stays
+    // The panel or the window around it stays
     event.stopPropagation()
+    event.preventDefault()
     onclose()
   }}
   {@attach holdFocus}
@@ -68,7 +108,7 @@
       <CheckboxField
         checked={isEveryone}
         data-testid="materials-recipient-all"
-        onchange={() => (chosen = isEveryone ? [] : profiles.playerIds)}
+        onchange={() => (chosen = isEveryone ? [] : playerIds)}
       >
         Все
       </CheckboxField>
@@ -82,7 +122,7 @@
         Ни у кого
       </CheckboxField>
     {/if}
-    {#each profiles.players as player (player.id)}
+    {#each players as player (player.id)}
       {@const isChosen = chosen.includes(player.id)}
       <CheckboxField
         name={single ? uid : undefined}
@@ -99,8 +139,13 @@
     {/each}
   </div>
   <div class="materials-recipients-actions">
-    <SecondaryButton type="submit" data-testid="materials-recipients-save" disabled={isUnchanged}>
-      {submitLabel(chosen)}
+    <SecondaryButton
+      type="submit"
+      tone={asking ? 'confirm' : 'default'}
+      data-testid="materials-recipients-save"
+      disabled={isUnchanged}
+    >
+      {asking ? question : submitLabel(chosen)}
     </SecondaryButton>
     <SecondaryButton data-testid="materials-recipients-cancel" onclick={onclose}>Отмена</SecondaryButton>
   </div>

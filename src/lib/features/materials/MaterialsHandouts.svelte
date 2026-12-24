@@ -195,6 +195,7 @@
         imageUrl={imageUrl(current)}
         tag={playerTag(current, self)}
         {isMaster}
+        isOwn={current.owner === self}
         {panel}
         isBusy={isBusy(current.id, 'readers') || isBusy(current.id, 'owner')}
       />

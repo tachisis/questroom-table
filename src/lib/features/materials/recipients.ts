@@ -15,6 +15,9 @@ export function describeReaders({ readers, owner }: Handout): string {
 export const describeOwner = (owner: ProfileId | null) =>
   owner ? `У кого: ${profiles.nameOf(owner)}` : 'Ни у кого не лежит'
 
+// «Видят: Игрок 2»: whom the owner shows it to
+export const describeViewers = (handout: Handout) => `Видят: ${namesOf(activeOnly(handout.viewers))}`
+
 // What the master knows of a handout: who has it, who reads it, whom the owner shows it to
 export function masterTags(handout: Handout): string[] {
   const viewers = activeOnly(handout.viewers)

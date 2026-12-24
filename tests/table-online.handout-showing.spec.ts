@@ -1,11 +1,11 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Page } from '@playwright/test'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Browser, Page } from '@playwright/test'
 import type { Database } from '../src/lib/supabase/database.types.ts'
 import { clientFor, test, expect } from './fixtures.ts'
-import { PLAYER_ID } from './test-profiles.ts'
+import { OTHER_PLAYER_ID, PLAYER_ID } from './test-profiles.ts'
 
-// «Находки» during the game (docs/finds.md, sections 6 and 8): the notification, the showing on the table and the tab
-// of the master panel. Every test makes its own e2e-* rows and removes them.
+// «Находки» during the game (docs/finds.md, sections 6 and 8): the notification, the showing on the table, the tab
+// of the master panel and «Вещи» (section 7). Every test makes its own e2e-* rows and removes them.
 
 type Client = SupabaseClient<Database>
 
@@ -260,4 +260,98 @@ test('в «Материалах» кнопка показа ждёт сцену'
   await expect(viewerOf(asPlayer, note)).toBeVisible()
   await toggle.click()
   await expect(asPlayer.getByTestId('handout-viewer')).toHaveCount(0)
+})
+
+// The settings have a password of one player for sure; `npm run test:local` gives it for all of them
+const otherPassword = process.env[`TEST_PASSWORD_${OTHER_PLAYER_ID?.toUpperCase()}`]
+
+async function openAsOther(browser: Browser, page: Page): Promise<Page> {
+  const { data: profile } = await (
+    await clientFor(page)
+  )
+    .from('profiles')
+    .select('email')
+    .eq('id', OTHER_PLAYER_ID)
+    .single()
+  const client = createClient<Database>(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!)
+  const { data, error } = await client.auth.signInWithPassword({ email: profile!.email, password: otherPassword! })
+  if (error) throw error
+  const key = await page.evaluate(() => Object.keys(localStorage).find((name) => name.endsWith('-auth-token'))!)
+  const context = await browser.newContext()
+  cleanup.push(() => context.close())
+  await context.addInitScript(([name, session]) => localStorage.setItem(name, session), [
+    key,
+    JSON.stringify(data.session),
+  ] as const)
+  const other = await context.newPage()
+  await other.goto('./#/characters')
+  return other
+}
+
+const cardOf = (page: Page, id: string) => page.locator(`[data-testid="handout-dialog-card"][data-handout-id="${id}"]`)
+
+test('вещь игрок показывает другому, скрывает и передаёт, мастер забирает', async ({ browser, asMaster, asPlayer }) => {
+  test.skip(!otherPassword, 'needs a password of the second player')
+  await asMaster.goto('./#/table')
+  await asPlayer.goto('./#/table')
+  const other = await openAsOther(browser, asPlayer)
+  const master = await clientFor(asMaster)
+  const key = await addHandout(master, 'key')
+  await run(master.rpc('set_handout_owner', { p_handout_id: key, p_profile_id: PLAYER_ID }))
+
+  await expect(asPlayer.getByTestId('character-things-count')).toHaveText('1')
+  await asPlayer.getByTestId('character-things-open').click()
+  await cardOf(asPlayer, key).click()
+  await asPlayer.getByTestId('handout-show').click()
+  const save = asPlayer.getByTestId('materials-recipients-save')
+  await expect(save).toBeDisabled()
+  await expect(asPlayer.locator(`[data-testid="materials-recipient"][data-profile-id="${PLAYER_ID}"]`)).toHaveCount(0)
+  await asPlayer.locator(`[data-testid="materials-recipient"][data-profile-id="${OTHER_PLAYER_ID}"]`).click()
+  await save.click()
+  await expect(asPlayer.getByTestId('handout-viewers')).toBeVisible()
+
+  await expect(notification(other)).toBeVisible()
+  await other.getByTestId('handout-notification-open').click()
+  await expect(other.getByTestId('materials-handout-body')).toHaveText('Текст key')
+  await expect(other.getByTestId('handout-dialog-tag')).toBeVisible()
+  await expect(other.getByTestId('handout-owner-actions')).toHaveCount(0)
+  await asPlayer.getByTestId('handout-stop-show').click()
+  await expect(other.getByTestId('handout-dialog')).toHaveCount(0)
+
+  // Passed on by the second press: gone here, new there
+  await asPlayer.getByTestId('handout-pass').click()
+  await asPlayer.locator(`[data-testid="materials-recipient"][data-profile-id="${OTHER_PLAYER_ID}"]`).click()
+  await save.click()
+  await expect(notification(other)).toHaveCount(0)
+  await save.click()
+  await expect(notification(other)).toBeVisible()
+  await expect(asPlayer.getByTestId('handout-dialog-empty')).toBeVisible()
+  await asPlayer.keyboard.press('Escape')
+  await expect(asPlayer.getByTestId('handout-dialog')).toHaveCount(0)
+
+  await asMaster.locator(`[data-testid="character-tab"][data-profile-id="${OTHER_PLAYER_ID}"]`).click()
+  await asMaster.getByTestId('character-things-open').click()
+  await cardOf(asMaster, key).click()
+  await expect(asMaster.getByTestId('handout-show')).toHaveCount(0)
+  await asMaster.getByTestId('handout-take').click()
+  await expect(asMaster.getByTestId('handout-dialog-empty')).toBeVisible()
+  await expect(notification(other)).toHaveCount(0)
+})
+
+test('Esc в вещах закрывает выбор, потом вещь, потом окно', async ({ asMaster, asPlayer }) => {
+  await asMaster.goto('./#/table')
+  await asPlayer.goto('./#/table')
+  const master = await clientFor(asMaster)
+  const key = await addHandout(master, 'esc')
+  await run(master.rpc('set_handout_owner', { p_handout_id: key, p_profile_id: PLAYER_ID }))
+  await asPlayer.getByTestId('character-things-open').click()
+  await cardOf(asPlayer, key).click()
+  await asPlayer.getByTestId('handout-pass').click()
+  await asPlayer.keyboard.press('Escape')
+  await expect(asPlayer.getByTestId('materials-recipients')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('handout-owner-actions')).toBeVisible()
+  await asPlayer.keyboard.press('Escape')
+  await expect(cardOf(asPlayer, key)).toBeVisible()
+  await asPlayer.keyboard.press('Escape')
+  await expect(asPlayer.getByTestId('handout-dialog')).toHaveCount(0)
 })

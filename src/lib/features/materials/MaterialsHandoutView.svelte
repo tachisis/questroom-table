@@ -6,6 +6,7 @@
   import Icon from '../../ui/Icon.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import HandoutContent from '../handouts/HandoutContent.svelte'
+  import HandoutOwnerActions from '../handouts/HandoutOwnerActions.svelte'
   import type { MaterialsPanel } from './panel.svelte.ts'
 
   interface Props {
@@ -14,11 +15,13 @@
     // «У тебя», «Показывает Игрок 1»
     tag: string
     isMaster: boolean
+    // The thing of the player who looks at it
+    isOwn: boolean
     panel: MaterialsPanel
     // A change of this handout is being saved
     isBusy: boolean
   }
-  let { handout, imageUrl, tag, isMaster, panel, isBusy }: Props = $props()
+  let { handout, imageUrl, tag, isMaster, isOwn, panel, isBusy }: Props = $props()
 
   function removeHandout() {
     const removed = handout
@@ -41,6 +44,7 @@
         </h2>
       </div>
       <HandoutContent {handout} {imageUrl} onzoom={() => (panel.zoomed = 'image')} />
+      {#if isOwn}{#key handout.id}<HandoutOwnerActions {handout} isMaster={false} />{/key}{/if}
       {#if isMaster}
         <section class="materials-field">
           <FieldLabel as="h3">
