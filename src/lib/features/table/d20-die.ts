@@ -11,10 +11,9 @@ const DIE_SCALE = 1.08
 const FALL_MAX_STEPS = 5 / PHYSICS_STEP
 const FALL_ATTEMPTS = 8
 
-// Light steel with dark red numerals: the die must stand out on a dark map, a light one and the empty table.
-// The face with the result turns red, its numeral white.
-const FACE_COLORS = { face: '#dfe4ea', numeral: '#8e0f18' }
-const RESULT_COLORS = { face: '#c8141f', numeral: '#ffffff' }
+// Dark red metal. The faces glow a little by themselves, otherwise the die merges with the dark table
+const FACE_EMISSIVE = 0x4c070d
+const FACE_EMISSIVE_INTENSITY = 0.5
 
 const PHI = (1 + Math.sqrt(5)) / 2
 const VERTICES = [
@@ -65,29 +64,28 @@ type Pose = Pick<CANNON.Body, 'position' | 'quaternion'>
 
 export class DieRollError extends Error {}
 
-function createFaceTexture(faceNumber: number, { face, numeral }: typeof FACE_COLORS): THREE.CanvasTexture {
+function createFaceMaterial(faceNumber: number): THREE.MeshStandardMaterial {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 256
   const context = canvas.getContext('2d')!
-  context.fillStyle = face
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = numeral
+  context.fillStyle = '#a91620'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
+  context.shadowColor = '#ff343c'
+  context.shadowBlur = 12
   // Face 1 carries a skull instead of the numeral
   context.font = faceNumber === 1 ? 'bold 100px Georgia' : 'bold 88px Georgia'
   context.fillText(faceNumber === 1 ? '☠' : String(faceNumber), 128, 171)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  return texture
-}
-
-function createFaceMaterial(faceNumber: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    metalness: 0.3,
-    roughness: 0.38,
-    map: createFaceTexture(faceNumber, FACE_COLORS),
+    color: 0x777777,
+    metalness: 0.88,
+    roughness: 0.24,
+    map: texture,
+    emissive: FACE_EMISSIVE,
+    emissiveIntensity: FACE_EMISSIVE_INTENSITY,
     side: THREE.DoubleSide,
   })
 }
@@ -128,7 +126,7 @@ export class D20Die {
   private readonly resizeObserver: ResizeObserver
 
   private frame = 0
-  private outline: THREE.LineLoop<THREE.BufferGeometry, THREE.Material> | null = null
+  private highlight: (THREE.Mesh | THREE.LineLoop)[] = []
   private rejectFall: ((error: Error) => void) | null = null
 
   constructor(host: HTMLElement) {
@@ -209,7 +207,7 @@ export class D20Die {
         const step = Math.min(Math.floor(Math.max(0, now - start) / 1000 / PHYSICS_STEP), fall.poses.length - 1)
         this.place(fall.poses[step])
         const landed = step === fall.poses.length - 1
-        if (landed) this.highlightFace(fall.face, value)
+        if (landed) this.highlightFace(fall.face)
         this.renderer.render(this.scene, this.camera)
         this.frame = landed ? 0 : requestAnimationFrame(play)
         if (landed) resolve()
@@ -292,8 +290,10 @@ export class D20Die {
     this.resizeObserver.disconnect()
     // Does nothing to a die that has landed
     this.rejectFall?.(new DieRollError('The die was removed before it settled'))
-    this.outline?.geometry.dispose()
-    this.outline?.material.dispose()
+    for (const { geometry, material } of this.highlight) {
+      geometry.dispose()
+      ;(material as THREE.Material).dispose()
+    }
     this.geometry.dispose()
     this.edges.geometry.dispose()
     ;(this.edges.material as THREE.Material).dispose()
@@ -343,22 +343,31 @@ export class D20Die {
     return faceIndex
   }
 
-  private highlightFace(faceIndex: number, value: number) {
+  private highlightFace(faceIndex: number) {
     const material = this.materials[faceIndex]
-    material.map?.dispose()
-    material.map = createFaceTexture(value, RESULT_COLORS)
-    // The face glows with its own picture, whatever the light
+    // Multiplied by the texture: the numeral itself glows and the metal around it stays dark
     material.emissive.setHex(0xffffff)
     material.emissiveMap = material.map
-    material.emissiveIntensity = 0.55
+    material.emissiveIntensity = 2.4
+    material.roughness = 0.22
     material.needsUpdate = true
 
-    // A bright outline just above the edges of the face
-    const outlinePoints = FACES[faceIndex].map((vertex) => VERTICES[vertex].clone().multiplyScalar(1.005))
-    this.outline = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(outlinePoints),
-      new THREE.LineBasicMaterial({ color: 0xff2636 }),
+    // A translucent red wash and a bright outline just above the face
+    const corners = FACES[faceIndex].map((vertex) => VERTICES[vertex].clone().multiplyScalar(1.005))
+    const shape = new THREE.BufferGeometry().setFromPoints(corners)
+    const wash = new THREE.Mesh(
+      shape,
+      new THREE.MeshBasicMaterial({
+        color: 0xe00018,
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
     )
-    this.dieMesh.add(this.outline)
+    const outline = new THREE.LineLoop(shape, new THREE.LineBasicMaterial({ color: 0xff2636 }))
+    this.highlight = [wash, outline]
+    this.dieMesh.add(wash, outline)
   }
 }

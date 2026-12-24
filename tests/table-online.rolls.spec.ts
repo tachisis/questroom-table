@@ -45,9 +45,14 @@ test('куб у остальных падает, пока куб бросавш�
     await expect(seen).toHaveAttribute('data-own', 'false', { timeout: 5000 })
     expect(await own.getAttribute('data-die-value')).toBeNull()
   }).toPass({ timeout: 40_000 })
-  await expect(own).toHaveAttribute('data-die-value', /\d/, { timeout: 20_000 })
-  const value = (await own.getAttribute('data-die-value'))!
-  await expect(seen).toHaveAttribute('data-die-value', value, { timeout: 20_000 })
+  // The falls differ in length and a landed die is soon removed, so neither may wait for the other
+  const landedValue = async (die: typeof own) => {
+    const landed = die.and(die.page().locator('[data-die-value]'))
+    return landed.getAttribute('data-die-value', { timeout: 20_000 })
+  }
+  const [ownValue, seenValue] = await Promise.all([landedValue(own), landedValue(seen)])
+  expect(ownValue).toMatch(/\d/)
+  expect(seenValue).toBe(ownValue)
 })
 
 test('подпись броска видят все и она не переходит на следующий бросок', async ({ asMaster, asPlayer }) => {
