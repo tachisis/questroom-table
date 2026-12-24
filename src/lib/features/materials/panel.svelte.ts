@@ -16,6 +16,8 @@ export class MaterialsPanel {
   // Ids of locations, maps and articles whose change waits or runs
   #saving = new SvelteSet<string>()
   #queue = Promise.resolve()
+  // Belongs to the save of the form, which is about to close
+  #warning = ''
   #guard: LeaveGuard
   #reload: () => Promise<void>
 
@@ -34,12 +36,15 @@ export class MaterialsPanel {
   #open(mode: typeof this.mode, id: string | null) {
     this.#guard.leave(() => {
       this.zoomed = null
-      this.error = ''
+      this.error = this.#warning
+      this.#warning = ''
       this.mode = mode
       this.id = id
       this.openings += 1
     })
   }
+
+  warnAfterForm = (text: string) => (this.#warning = text)
 
   isSaving = (id: string) => this.#saving.has(id)
 

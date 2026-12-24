@@ -75,7 +75,9 @@
   overflow-wrap: anywhere;
 }
 
+/* The choice of players opens under the buttons */
 .materials-tools {
+  position: relative;
   flex: none;
   display: flex;
   gap: 8px;

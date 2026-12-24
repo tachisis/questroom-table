@@ -1,15 +1,15 @@
 <script lang="ts">
-  // The common shape of «Локации» and «Мир»: cards while nothing is open; then what is open, or its form, takes
+  // The common shape of «Локации», «Находки» and «Мир»: cards while nothing is open; then what is open, or its form, takes
   // the main block, and the list moves to the right (docs/materials.md, sections 2 and 3)
   import { tick, untrack, type Snippet } from 'svelte'
   import Icon, { type IconName } from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import MaterialsAccess from './MaterialsAccess.svelte'
   import MaterialsCard from './MaterialsCard.svelte'
-  import MaterialsList, { type MaterialsItem } from './MaterialsList.svelte'
+  import MaterialsList, { isConcealed, type MaterialsItem } from './MaterialsList.svelte'
   import MaterialsListState from './MaterialsListState.svelte'
+  import MaterialsTool from './MaterialsTool.svelte'
   import type { MaterialsPanel } from './panel.svelte.ts'
 
   interface Props {
@@ -29,7 +29,13 @@
     emptyIcon: IconName
     // What players see of the open one, for the tooltip of the eye
     accessText?: string
-    onaccess: (id: string, isOpen: boolean) => Promise<void>
+    // The eye is a switch: saves the new value. Without it the eye calls onpick.
+    onaccess?: (id: string, isOpen: boolean) => Promise<void>
+    // The eye of the list opens a choice of players, which `row` shows
+    onpick?: (id: string) => void
+    row?: Snippet<[MaterialsItem]>
+    // Buttons of the header instead of the eye
+    tools?: Snippet
     onretry: () => void
     tabs: Snippet
     view: Snippet
@@ -45,6 +51,9 @@
     emptyIcon,
     accessText,
     onaccess,
+    onpick,
+    row,
+    tools,
     onretry,
     tabs,
     view,
@@ -89,7 +98,8 @@
 
   function toggleAccess(item: MaterialsItem) {
     const { id, isOpen } = item
-    void panel.apply(id, () => onaccess(id, !isOpen))
+    if (onaccess) void panel.apply(id, () => onaccess(id, !isOpen))
+    else onpick?.(id)
   }
 </script>
 
@@ -105,13 +115,21 @@
     {@render tabs()}
     {#if isReading}
       <div class="materials-tools">
+        {#if isViewing}{@render tools?.()}{/if}
         {#if isMaster && isViewing && current}
-          <MaterialsAccess
-            isOpen={current.isOpen}
-            text={accessText}
-            busy={panel.isSaving(current.id)}
-            ontoggle={() => toggleAccess(current)}
-          />
+          {#if onaccess}
+            <MaterialsTool
+              icon={current.isOpen ? 'eye' : 'eye-off'}
+              label={current.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}
+              lit={current.isOpen}
+              title={current.isOpen ? 'Открыта игрокам' : 'Скрыта от игроков'}
+              text={accessText}
+              hint={current.isOpen ? 'Нажми, чтобы скрыть' : 'Нажми, чтобы открыть'}
+              busy={panel.isSaving(current.id)}
+              testId="materials-access"
+              onpress={() => toggleAccess(current)}
+            />
+          {/if}
           <IconButton
             icon="edit"
             label="Редактировать"
@@ -154,7 +172,9 @@
             url={item.url}
             excerpt={item.excerpt}
             {emptyIcon}
-            concealed={isMaster && !item.isOpen}
+            concealed={isMaster && isConcealed(item)}
+            tags={item.tags}
+            isNew={item.isNew}
             data-testid="materials-card"
             data-item-id={item.id}
             data-open={item.isOpen}
@@ -180,5 +200,6 @@
     }}
     onaccess={toggleAccess}
     onadd={panel.add}
+    {row}
   />
 {/if}

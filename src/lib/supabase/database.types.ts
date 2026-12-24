@@ -14,6 +14,175 @@ export type Database = {
   }
   public: {
     Tables: {
+      handout_access: {
+        Row: {
+          granted_at: string
+          handout_id: string
+          profile_id: string
+          seen_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          handout_id: string
+          profile_id: string
+          seen_at?: string | null
+        }
+        Update: {
+          granted_at?: string
+          handout_id?: string
+          profile_id?: string
+          seen_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handout_access_handout_id_fkey"
+            columns: ["handout_id"]
+            isOneToOne: false
+            referencedRelation: "handouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "handout_access_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      handout_master_notes: {
+        Row: {
+          content: string
+          handout_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          handout_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          handout_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handout_master_notes_handout_id_fkey"
+            columns: ["handout_id"]
+            isOneToOne: true
+            referencedRelation: "handouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      handout_owners: {
+        Row: {
+          handout_id: string
+          profile_id: string
+          received_at: string
+          seen_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          handout_id: string
+          profile_id: string
+          received_at?: string
+          seen_at?: string | null
+        }
+        Update: {
+          handout_id?: string
+          profile_id?: string
+          received_at?: string
+          seen_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handout_owners_handout_id_fkey"
+            columns: ["handout_id"]
+            isOneToOne: true
+            referencedRelation: "handouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "handout_owners_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      handout_shows: {
+        Row: {
+          handout_id: string
+          profile_id: string
+          seen_at: string | null
+          shown_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          handout_id: string
+          profile_id: string
+          seen_at?: string | null
+          shown_at?: string
+        }
+        Update: {
+          handout_id?: string
+          profile_id?: string
+          seen_at?: string | null
+          shown_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handout_shows_handout_id_fkey"
+            columns: ["handout_id"]
+            isOneToOne: false
+            referencedRelation: "handouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "handout_shows_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      handouts: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          image_caption: string | null
+          image_path: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          image_caption?: string | null
+          image_path?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          image_caption?: string | null
+          image_path?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       location_master_notes: {
         Row: {
           content: string
@@ -1020,6 +1189,8 @@ export type Database = {
           map_hidden: boolean
           scene_line_text: string
           selected_map_id: string | null
+          shown_handout_at: string | null
+          shown_handout_id: string | null
           shown_photo_at: string | null
           shown_photo_id: string | null
           status: string
@@ -1035,6 +1206,8 @@ export type Database = {
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_handout_at?: string | null
+          shown_handout_id?: string | null
           shown_photo_at?: string | null
           shown_photo_id?: string | null
           status?: string
@@ -1049,6 +1222,8 @@ export type Database = {
           map_hidden?: boolean
           scene_line_text?: string
           selected_map_id?: string | null
+          shown_handout_at?: string | null
+          shown_handout_id?: string | null
           shown_photo_at?: string | null
           shown_photo_id?: string | null
           status?: string
@@ -1069,6 +1244,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "location_maps"
             referencedColumns: ["id", "location_id"]
+          },
+          {
+            foreignKeyName: "scenes_shown_handout_id_fkey"
+            columns: ["shown_handout_id"]
+            isOneToOne: false
+            referencedRelation: "handouts"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "scenes_shown_photo_id_fkey"
@@ -1160,15 +1342,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_see_handout: { Args: { p_handout_id: string }; Returns: boolean }
       can_see_location_map: { Args: { p_map_id: string }; Returns: boolean }
+      check_handout_recipients: { Args: { p_profile_ids: string[] }; Returns: undefined }
       copy_scene: {
         Args: { p_location_id?: string; p_scene_id: string }
         Returns: Json
       }
+      delete_handout: { Args: { p_id: string }; Returns: undefined }
+      is_handout_owner: { Args: { p_handout_id: string }; Returns: boolean }
       is_location_open: { Args: { p_location_id: string }; Returns: boolean }
       is_questroom_bucket: { Args: { p_bucket_id: string }; Returns: boolean }
+      lock_handout: { Args: { p_handout_id: string }; Returns: undefined }
+      lock_own_handout: { Args: { p_handout_id: string }; Returns: undefined }
+      mark_handout_seen: { Args: { p_handout_id: string }; Returns: undefined }
+      move_handout: { Args: { p_handout_id: string; p_profile_id: string }; Returns: undefined }
       move_rule_section: {
         Args: { p_direction: number; p_section_id: string }
+        Returns: undefined
+      }
+      require_master: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_handout: {
+        Args: {
+          p_body: string | null
+          p_id: string
+          p_image_caption: string | null
+          p_image_path: string | null
+          p_is_new: boolean
+          p_notes: string
+          p_title: string
+        }
         Returns: undefined
       }
       save_location: {
@@ -1180,6 +1383,8 @@ export type Database = {
         }
         Returns: string
       }
+      set_handout_access: { Args: { p_handout_id: string; p_profile_ids: string[] }; Returns: undefined }
+      set_handout_owner: { Args: { p_handout_id: string; p_profile_id: string | null }; Returns: undefined }
       set_location_map_access: {
         Args: { p_is_open: boolean; p_map_id: string }
         Returns: undefined
@@ -1246,6 +1451,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      show_handout_on_table: { Args: { p_handout_id: string | null }; Returns: undefined }
+      show_own_handout: { Args: { p_handout_id: string; p_profile_ids: string[] }; Returns: undefined }
+      stop_handout_show: { Args: { p_handout_id: string }; Returns: undefined }
+      transfer_handout: { Args: { p_handout_id: string; p_to_profile_id: string }; Returns: undefined }
       update_player: {
         Args: {
           p_after: string

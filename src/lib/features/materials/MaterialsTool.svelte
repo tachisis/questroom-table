@@ -1,46 +1,55 @@
 <script lang="ts">
-  // The eye in the header of an open location or article: shows whether players see it and changes that at once.
-  // The tooltip appears on hover and on keyboard focus.
+  // A button in the header of what is open: shows a state and changes it. What the state means and what the press does
+  // is in the tooltip, which appears on hover and on keyboard focus.
+  import type { IconName } from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
 
   interface Props {
-    isOpen: boolean
-    // What exactly players see or will see
+    icon: IconName
+    label: string
+    lit: boolean
+    // The state now, what follows from it, what the press does
+    title: string
     text?: string
+    hint: string
     busy: boolean
-    ontoggle: () => void
+    // It opens a choice of players: whether that is open. The tooltip would cover it.
+    expanded?: boolean
+    testId: string
+    onpress: () => void
   }
 
-  let { isOpen, text, busy, ontoggle }: Props = $props()
+  let { icon, label, lit, title, text, hint, busy, expanded, testId, onpress }: Props = $props()
   const uid = $props.id()
 </script>
 
-<div class="materials-access" data-testid="materials-access" data-open={isOpen}>
+<div class="materials-tool" class:is-expanded={expanded} data-testid={testId} data-lit={lit}>
   <!-- aria-disabled keeps the focus, and with it the tooltip, during the save -->
   <IconButton
-    icon={isOpen ? 'eye' : 'eye-off'}
-    lit={isOpen}
-    label={isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}
+    {icon}
+    {lit}
+    {label}
     title={undefined}
     aria-describedby="{uid}-tooltip"
     aria-disabled={busy}
-    data-testid="materials-access-toggle"
-    onclick={ontoggle}
+    aria-expanded={expanded}
+    data-testid="{testId}-toggle"
+    onclick={onpress}
   />
-  <div class="materials-access-tooltip" id="{uid}-tooltip" role="tooltip" data-testid="materials-access-tooltip">
-    <b>{isOpen ? 'Открыта игрокам' : 'Скрыта от игроков'}</b>
+  <div class="materials-tool-tooltip" id="{uid}-tooltip" role="tooltip" data-testid="{testId}-tooltip">
+    <b>{title}</b>
     {#if text}<span>{text}</span>{/if}
-    <em>{isOpen ? 'Нажми, чтобы скрыть' : 'Нажми, чтобы открыть'}</em>
+    <em>{hint}</em>
   </div>
 </div>
 
 <style>
-  .materials-access {
+  .materials-tool {
     position: relative;
     display: flex;
   }
 
-  .materials-access-tooltip {
+  .materials-tool-tooltip {
     position: absolute;
     z-index: 2;
     top: calc(100% + 10px);
@@ -72,15 +81,15 @@
   }
 
   /* Not :focus-within: after a mouse press the tooltip would stay when the pointer leaves */
-  .materials-access:has(:global(:focus-visible)) {
-    .materials-access-tooltip {
+  .materials-tool:not(.is-expanded):has(:global(:focus-visible)) {
+    .materials-tool-tooltip {
       visibility: visible;
     }
   }
 
   @media (hover: hover) {
-    .materials-access:hover {
-      .materials-access-tooltip {
+    .materials-tool:not(.is-expanded):hover {
+      .materials-tool-tooltip {
         visibility: visible;
       }
     }

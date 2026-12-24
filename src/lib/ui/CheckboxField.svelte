@@ -1,4 +1,5 @@
 <script lang="ts">
+  // name turns it into a radio button, one of the group with this name: a round box.
   // Checkbox row: custom 18 px box, label and an optional counter on the right.
   // With onchange the box is controlled: it shows `checked` and reports the requested value,
   // so a parent may refuse the change. Without onchange it toggles `checked` itself (bind:checked).
@@ -11,6 +12,7 @@
     // Some of the things it stands for are on, some are off: a dash instead of the check mark
     indeterminate?: boolean
     disabled?: boolean
+    name?: string
     count?: number | string
     onchange?: (checked: boolean) => void
     children?: Snippet
@@ -20,6 +22,7 @@
     checked = $bindable(false),
     indeterminate = false,
     disabled = false,
+    name,
     count,
     onchange,
     children,
@@ -27,9 +30,16 @@
   }: Props = $props()
 </script>
 
-<label class="checkbox-field" class:is-checked={checked || indeterminate} class:is-disabled={disabled} {...rest}>
+<label
+  class="checkbox-field"
+  class:is-checked={checked || indeterminate}
+  class:is-disabled={disabled}
+  class:is-radio={name !== undefined}
+  {...rest}
+>
   <input
-    type="checkbox"
+    type={name === undefined ? 'checkbox' : 'radio'}
+    {name}
     {checked}
     {indeterminate}
     {disabled}
@@ -92,6 +102,12 @@
       width: 14px;
       height: 14px;
       stroke-width: 2.4;
+    }
+  }
+
+  .checkbox-field.is-radio {
+    .checkbox-field-box {
+      border-radius: 50%;
     }
   }
 

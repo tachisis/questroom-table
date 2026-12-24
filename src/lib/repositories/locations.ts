@@ -121,7 +121,7 @@ export async function replaceLocationBackground(
 // Files are never overwritten: the new file first, then the record, then the old file (docs/decisions.md, 2026-12-15)
 export async function replaceAsset(
   client: Client,
-  bucket: 'location-backgrounds' | 'world-images',
+  bucket: 'location-backgrounds' | 'world-images' | 'handout-images',
   folder: string,
   previousPath: string | null,
   file: File | null,
@@ -140,7 +140,7 @@ export async function replaceAsset(
 
 export async function removeOldAsset(
   client: Client,
-  bucket: 'location-maps' | 'location-backgrounds' | 'world-images',
+  bucket: 'location-maps' | 'location-backgrounds' | 'world-images' | 'handout-images',
   path: string | null,
 ): Promise<boolean> {
   if (!path) return true

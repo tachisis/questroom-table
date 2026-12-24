@@ -8,17 +8,20 @@
     label: string
     // width : height
     ratio?: string
+    // Nothing is cut off: what is on the picture has to be read
+    whole?: boolean
     // Players do not see this picture
     concealed?: boolean
     tag?: string
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
-  let { url, label, ratio = '16 / 9', concealed = false, tag, ...rest }: Props = $props()
+  let { url, label, ratio = '16 / 9', whole = false, concealed = false, tag, ...rest }: Props = $props()
 </script>
 
 <button
   class="materials-shot"
   class:is-concealed={concealed}
+  class:is-whole={whole}
   style:aspect-ratio={ratio}
   type="button"
   aria-label={label}
@@ -48,6 +51,12 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+  }
+
+  .materials-shot.is-whole {
+    img {
+      object-fit: contain;
     }
   }
 

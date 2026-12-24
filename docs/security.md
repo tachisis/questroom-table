@@ -2,7 +2,7 @@
 
 23 декабря 2026 · статус сверен с SQL в [supabase/migrations/](../supabase/migrations/) и с обеими базами
 
-Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. Схема целиком — в `20261223000800_initial_schema.sql`; `questroom-prod` ей соответствует, функция `manage-players` там выложена. `questroom-test` отстаёт: на нём нет функции и части схемы (карта, материалы, права убранных игроков, раздел «Игроки»). Как её догнать — в [README](../README.md), «Базы, созданные прежними миграциями». После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
+Чек-лист того, что защищает данные стола. Источник правды — миграции в `supabase/migrations/`. Схема целиком — в `20261223000800_initial_schema.sql`; `questroom-prod` и `questroom-test` соответствуют ей и миграциям после неё, функция `manage-players` выложена на обоих. После новых миграций прогнать запросы из раздела «Проверка на живом проекте» на обоих проектах.
 
 Обозначения: ✅ — выполнено по SQL; ⚠️ — известный недочёт; — — нет политики, операция запрещена.
 
@@ -13,7 +13,7 @@
 - ✅ Гранты минимальные. `select`, `insert`, `update`, `delete` есть только там, где их выдают миграции. У `anon` прав на таблицы нет, кроме чтения `id`, `name`, `icon`, `icon_svg`, `position`, `email` и `archived_at` в `profiles`: это колоночный грант, в `role_table_grants` его не видно. Права `TRUNCATE`, `TRIGGER`, `REFERENCES` и `MAINTAIN`, которые Supabase выдаёт по умолчанию, отозваны у обеих ролей в начале миграции, в том числе для будущих таблиц. `MAINTAIN` в `role_table_grants` тоже не видно, его показывает второй запрос на гранты ниже.
 - ✅ `scenes.status` и `table_state` клиент напрямую не меняет: `status` нет в колоночных грантах `insert`/`update` на `scenes`, на `table_state` у `authenticated` только `select`. Меняются они функциями `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene`.
 - ✅ Функции `security definer` задают `search_path`. RPC `start_scene`, `complete_active_scene`, `restore_scene`, `delete_scene` отозваны у `anon`, выданы `authenticated` и сами проверяют `is_master()` (ошибка `42501`).
-- ✅ Storage: пять приватных бакетов, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
+- ✅ Storage: шесть приватных бакетов, закрыты политиками (см. ниже). Клиент читает файлы авторизованным запросом, без public URL и signed URL ([decisions.md](decisions.md), 2026-12-15).
 - ✅ Realtime: приватные таблицы в публикации защищены RLS (см. ниже).
 - ✅ Секреты не попадают в бандл: в браузер идут только `VITE_SUPABASE_URL` и publishable key. `npm run check:secrets` после сборки ищет в `dist/` `sb_secret_…`, JWT с ролью `service_role` и, если есть `.env.test.local`, тестовые пароли длиной от 8 символов (короткие случайно совпадают с кодом, скрипт о них предупреждает). CI запускает его после `npm run build`.
 - ✅ Регистрации нет: на обоих проектах выключена настройка «Allow new users to sign up» (Authentication → Providers). Миграции её не задают, поэтому в новом проекте её выключают вручную. Пользователя мастера заводит владелец проекта (`supabase/create-master.sql`), игроков — функция `manage-players`, `profiles.id` ограничен check-ом по формату, прямой записи в `profiles` нет ни у кого.
@@ -33,8 +33,13 @@
 | `location_master_notes` | мастер | — (RPC `save_location`) | — (та же RPC) | — (каскад) | нет |
 | `materials_refresh` | все | — | — (триггеры) | — | да |
 | `world_articles` | мастер; игрок — открытые | мастер | мастер | мастер | нет |
+| `handouts` | мастер; игрок — открытые ему, свои и те, что ему показывает владелец (`can_see_handout`) | — (RPC `save_handout`, мастер) | — (та же RPC) | — (RPC `delete_handout`, мастер) | нет |
+| `handout_access` | мастер; игрок — свои строки | — (RPC мастера) | — (RPC `mark_handout_seen`) | — (RPC мастера) | нет |
+| `handout_owners` | мастер; игрок — свои строки и вещи, которые ему показывают | — (RPC мастера; владелец — `transfer_handout`) | — (RPC `mark_handout_seen`) | — (те же RPC) | нет |
+| `handout_shows` | мастер; игрок — показы своих вещей и показы ему | — (RPC `show_own_handout`, владелец) | — (RPC `mark_handout_seen`) | — (RPC владельца и мастера) | нет |
+| `handout_master_notes` | мастер | — (RPC `save_handout`) | — (та же RPC) | — (каскад) | нет |
 | `rule_sections` | все | мастер | мастер; порядок — RPC `move_rule_section` | мастер | нет |
-| `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонок `status`, `shown_photo_id`, `shown_photo_at` | мастер, кроме активной | да |
+| `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонок `status`, `shown_photo_id`, `shown_photo_at`, `shown_handout_id`, `shown_handout_at` | мастер, кроме активной | да |
 | `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
 | `table_state` | все | — (RPC) | — (RPC) | — | да |
 | `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
@@ -58,6 +63,12 @@
 | `phone_contacts` | мастер; игрок — только функциями | — (RPC) | — (RPC) | — | нет |
 | `phone_refresh` | своя строка | — (триггеры) | — (триггеры) | — | да |
 
+## Права в новых миграциях
+
+- Миграция отзывает права на новые таблицы, функции и представления у `public`, `anon` и `authenticated`, а потом выдаёт нужные. Права по умолчанию у баз могут отличаться, полагаться на них нельзя.
+- SQL-тест раздела проверяет права ролей через `has_function_privilege` и `has_table_privilege`. После применения на живом проекте выполняется та же проверка.
+- Находки проверяет `supabase/tests/handouts.sql`.
+
 ## Убранный игрок
 
 Игрок убран из игры, когда заполнен `profiles.archived_at` ([players.md](players.md)). Токен, выданный раньше, живёт до часа, поэтому доступ закрывает база: `current_profile_id()` возвращает `null`, и на неё опираются политики, RPC и чтение файлов. Из таблиц, функций и файлов убранный получает только то же, что гость до входа, и строку `profile_list_refresh`. Права на уже открытый канал Realtime проверяет при входе в него и при обновлении токена, поэтому сайт, узнав об убирании, сразу выходит и закрывает каналы. Участники видят имена убранных: они нужны журналу и старым перепискам. Всё это проверяет `supabase/tests/archived-players.sql`: он перебирает все таблицы `public` на чтение и запись, поэтому новую таблицу нужно добавить в его проверочные данные, а новую функцию `security definer`, открытую вошедшим, — в его список.
@@ -80,6 +91,7 @@
 | `portraits` | нет | 50 КБ | JPEG, PNG, WebP |
 | `location-backgrounds` | нет | 70 КБ | JPEG, PNG, WebP |
 | `world-images` | нет | 70 КБ | JPEG, PNG, WebP |
+| `handout-images` | нет | 70 КБ | JPEG, PNG, WebP |
 
 - Ограничивающие (`restrictive`) политики на `storage.objects` для `select`, `insert`, `delete` пускают к этим бакетам только `authenticated` и только если `can_read_questroom_asset`, `can_insert_questroom_asset`, `can_delete_questroom_asset` вернули `true`. Так широкая политика Storage, если она когда-то появится, бакеты не откроет.
 - `update` на этих бакетах запрещён ограничивающей политикой: файлы не перезаписываются, новый файл грузится по новому пути ([decisions.md](decisions.md), 2026-12-15).

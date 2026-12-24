@@ -348,7 +348,7 @@ test('The eye opens a location from the header and from the list', async ({ asMa
   await page.getByTestId('materials-access-toggle').hover()
   await expect(tooltip).toBeVisible()
   await page.getByTestId('materials-access-toggle').click()
-  await expect(page.getByTestId('materials-access')).toHaveAttribute('data-open', 'true')
+  await expect(page.getByTestId('materials-access')).toHaveAttribute('data-lit', 'true')
   await expect(listItem(page, 0)).toHaveAttribute('data-open', 'true')
   await page.getByTestId('materials-view-title').hover()
   await expect(tooltip).toBeHidden()

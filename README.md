@@ -390,8 +390,8 @@ src/
       characters/
         CharactersScreen.svelte каталог, поиск, досье и формы мастера
       materials/
-        MaterialsScreen.svelte    вкладки «Локации», «Мир» и «Правила»
-        MaterialsLocations.svelte, MaterialsArticles.svelte, MaterialsRules.svelte  вкладки: список, просмотр, формы
+        MaterialsScreen.svelte    вкладки «Локации», «Находки», «Мир» и «Правила»
+        MaterialsLocations.svelte, MaterialsHandouts.svelte, MaterialsArticles.svelte, MaterialsRules.svelte  вкладки: список, просмотр, формы
         RulesText.svelte          правила с оглавлением
         RulesDialog.svelte        они же поверх стола, кнопка «?»
         leave-guard.svelte.ts     вопрос о несохранённых правках
@@ -470,7 +470,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
 - [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
-- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; код ещё не написан
+- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готова вкладка «Находки» в «Материалах»
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL

@@ -138,7 +138,7 @@ test('локацию и карту игрок видит только после
   await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'false')
 
   await asMaster.getByTestId('materials-access-toggle').click()
-  await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-open', 'true')
+  await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-lit', 'true')
   await card(asPlayer, title).click()
   await expect(asPlayer.getByTestId('materials-view')).toContainText('Абзац 2')
   await expect(asPlayer.getByTestId('materials-view')).not.toContainText('Секрет мастера')
