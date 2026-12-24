@@ -762,6 +762,49 @@ test('An NPC’s phone holds only that NPC, the master answers as them, and Esc 
   await expect(phone(page)).toHaveCount(0)
 })
 
+test("The master's phone opens on a new message from the NPC on the card, from the anonym with a player there", async ({
+  asMaster: page,
+}) => {
+  const mock = new PhoneMock()
+  mock.contacts = [OTHER_PLAYER, PLAYER]
+  await mock.install(page)
+  await mockActiveScene(page)
+  await page.goto('./#/table')
+  await page.getByTestId('character-npc-select').selectOption(NPC.id)
+  await openMasterPhone(page)
+  const from = page.getByTestId('phone-compose-from')
+  const text = page.getByTestId('phone-compose-text')
+  await expect(phone(page)).toHaveAttribute('data-screen', 'compose')
+  await expect(from).toHaveValue(NPC.id)
+
+  // The next form of the same phone is from the same NPC
+  await page.keyboard.press('Escape')
+  await openMasterPhone(page)
+  await page.getByTestId('phone-compose-to').selectOption(PLAYER_ID)
+  await text.fill('Билетов нет')
+  await page.getByTestId('phone-compose-send').click()
+  await expect(phone(page)).toHaveAttribute('data-screen', 'chat')
+  expect(mock.sent).toMatchObject([{ self: `npc:${NPC.id}`, recipients: [{ to: PLAYER.key }] }])
+  await page.keyboard.press('Escape')
+  await expect(phone(page)).toHaveCount(0)
+
+  // With a player on the card the phone opens on the conversations, and an empty form is from the anonym
+  await page.locator(`[data-testid="character-tab"][data-profile-id="${PLAYER_ID}"]`).click()
+  await openMasterPhone(page)
+  await expect(phone(page)).toHaveAttribute('data-screen', 'messages')
+  await page.getByTestId('phone-tab-compose').click()
+  await expect(from).toHaveValue('anon')
+  await text.fill('Не дописано')
+  await page.keyboard.press('Escape')
+  await expect(phone(page)).toHaveCount(0)
+
+  // An unfinished text stays, the sender is the NPC chosen now
+  await page.getByTestId('character-npc-select').selectOption(NPC.id)
+  await openMasterPhone(page)
+  await expect(from).toHaveValue(NPC.id)
+  await expect(text).toHaveValue('Не дописано')
+})
+
 test('The NPC of an unfinished message is deleted: the sender becomes the anonym and nothing is sent', async ({
   asMaster: page,
 }) => {

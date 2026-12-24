@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Page } from '@playwright/test'
 import type { Database } from '../src/lib/supabase/database.types.ts'
 import { clientFor, test, expect } from './fixtures.ts'
-import { PLAYER_ID } from './test-profiles.ts'
+import { OTHER_PLAYER_ID, PLAYER_ID } from './test-profiles.ts'
 
 // «Находки» (docs/finds.md): the master opens and gives handouts, the player's open page follows by itself.
 // Every test makes its own e2e-* rows and removes them.
@@ -79,7 +79,7 @@ test('записку игрок видит как новую после откр
   expect((await player.from('handouts').select('id').eq('title', title)).data).toEqual([])
 
   await asMaster.getByTestId('materials-access-toggle').click()
-  await expect(asMaster.getByTestId('materials-recipient-all').locator('input')).toBeFocused()
+  await expect(recipient(asMaster, 'all').locator('input')).toBeFocused()
   await recipient(asMaster, PLAYER_ID).click()
   await asMaster.getByTestId('materials-recipients-save').click()
   await expect(asMaster.getByTestId('materials-recipients')).toHaveCount(0)
@@ -121,7 +121,7 @@ test('вещь с картинкой мастер даёт игроку, мен�
   const path = saved.data!.image_path!
 
   await asMaster.getByTestId('materials-owner-toggle').click()
-  await expect(asMaster.getByTestId('materials-recipient-none')).toHaveCount(0)
+  await expect(recipient(asMaster, 'none')).toHaveCount(0)
   await expect(asMaster.getByTestId('materials-recipients-save')).toBeDisabled()
   await recipient(asMaster, PLAYER_ID).click()
   await asMaster.getByTestId('materials-recipients-save').click()
@@ -147,7 +147,7 @@ test('вещь с картинкой мастер даёт игроку, мен�
   expect((await master.storage.from('handout-images').download(path)).error).not.toBeNull()
 
   await asMaster.getByTestId('materials-owner-toggle').click()
-  await asMaster.getByTestId('materials-recipient-none').click()
+  await recipient(asMaster, 'none').click()
   await asMaster.getByTestId('materials-recipients-save').click()
   await expect(asPlayer.getByTestId('materials-view')).toHaveCount(0)
 
@@ -170,7 +170,7 @@ test('глаз в списке открывает выбор игроков по
   await expect(row.getByTestId('materials-recipients')).toHaveCount(0)
   await expect(row.getByTestId('materials-list-access')).toBeFocused()
   await row.getByTestId('materials-list-access').click()
-  await row.getByTestId('materials-recipient-all').click()
+  await row.locator('[data-testid="materials-recipient"][data-profile-id="all"]').click()
   await row.getByTestId('materials-recipients-save').click()
   await expect(row).toHaveAttribute('data-open', 'true')
   await expect(row.getByTestId('materials-list-note')).toBeVisible()
@@ -217,7 +217,7 @@ test('находку можно открыть и сразу дать, пока 
     await route.continue()
   })
   await asMaster.getByTestId('materials-access-toggle').click()
-  await asMaster.getByTestId('materials-recipient-all').click()
+  await recipient(asMaster, 'all').click()
   await asMaster.getByTestId('materials-recipients-save').click()
   // The same choice waits for its save, the other one does not
   await expect(asMaster.getByTestId('materials-access-toggle')).toHaveAttribute('aria-disabled', 'true')
@@ -247,4 +247,41 @@ test('форма находки, удалённой на другом устро
   await expect(asMaster.getByTestId('materials-form-error')).toBeVisible()
   await expect(asMaster.getByTestId('materials-body-input')).toHaveValue('Новый текст')
   expect((await master.from('handouts').select('id').eq('title', title)).data).toHaveLength(0)
+})
+
+test('у игрока, которого убрали из игры, вещь можно забрать', async ({ asMaster }) => {
+  await openTab(asMaster)
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}-left`
+  const leaver = OTHER_PLAYER_ID
+  removeHandouts(master, title)
+  await addText(asMaster, title, 'Текст')
+  await asMaster.getByTestId('materials-owner-toggle').click()
+  await recipient(asMaster, leaver).click()
+  await asMaster.getByTestId('materials-recipients-save').click()
+  await expect(asMaster.getByTestId('materials-recipients')).toHaveCount(0)
+  const owners = async () => {
+    const { data } = await master.from('handouts').select('handout_owners(profile_id)').eq('title', title).single()
+    return [data?.handout_owners ?? []].flat().map(({ profile_id }) => profile_id)
+  }
+  await expect.poll(owners).toEqual([leaver])
+
+  // The base stays as it is, the page reads that the player is out of the game
+  await asMaster.route(/\/rest\/v1\/profiles\?/, async (route) => {
+    const response = await route.fetch()
+    const list: unknown = await response.json()
+    const json = Array.isArray(list)
+      ? list.map((profile) => (profile.id === leaver ? { ...profile, archived_at: '2026-01-01' } : profile))
+      : list
+    await route.fulfill({ response, json })
+  })
+  await asMaster.reload()
+  await openTab(asMaster)
+  await card(asMaster, title).click()
+  await asMaster.getByTestId('materials-owner-toggle').click()
+  await expect(recipient(asMaster, leaver)).toHaveCount(0)
+  await expect(recipient(asMaster, 'none')).toHaveAttribute('data-selected', 'false')
+  await recipient(asMaster, 'none').click()
+  await asMaster.getByTestId('materials-recipients-save').click()
+  await expect.poll(owners).toEqual([])
 })

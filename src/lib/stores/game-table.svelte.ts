@@ -101,6 +101,8 @@ let statHighlights = $state<Partial<Record<StatKey, number>>>({})
 let statHighlightCount = 0
 // Changes the player has seen on the stats. Outlives the views, which replace each other when the window changes
 let seenStatChangeIds = $state<string[]>([])
+// Reasons the player has closed, by the change that brought them. Outlives the views too
+let closedStatReasonIds = $state<string[]>([])
 const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
@@ -295,8 +297,6 @@ function showError(error: unknown, message = describeError(error)) {
   errorTimer = setTimeout(() => (errorMessage = ''), ERROR_VISIBLE_MS)
 }
 
-// Runs a write, shows its error and re-reads the affected data either way: success brings the server's
-// version, failure rolls an optimistic change back.
 function withMapAccess(data: ActiveSceneData, mapId: string, isOpen: boolean): ActiveSceneData {
   return {
     ...data,
@@ -304,6 +304,8 @@ function withMapAccess(data: ActiveSceneData, mapId: string, isOpen: boolean): A
   }
 }
 
+// Runs a write, shows its error and re-reads the affected data either way: success brings the server's
+// version, failure rolls an optimistic change back.
 async function write(action: () => Promise<void>, ...affected: Reloader[]): Promise<boolean> {
   let ok = true
   try {
@@ -595,6 +597,12 @@ export const gameTable = {
   },
   markStatChangesSeen() {
     if (gameTable.unseenStatChanges.length) seenStatChangeIds = statChanges.map((change) => change.id)
+  },
+  isStatReasonClosed(changeId: string): boolean {
+    return closedStatReasonIds.includes(changeId)
+  },
+  closeStatReason(changeId: string) {
+    closedStatReasonIds.push(changeId)
   },
   // Set while the stat is highlighted; another number means another change
   statHighlight(stat: StatKey): number | undefined {

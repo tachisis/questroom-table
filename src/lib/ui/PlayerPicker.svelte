@@ -1,57 +1,76 @@
 <script lang="ts">
-  // «Кому»: which players an action of the master goes to. The row «Все игроки» switches everyone at once, below it
-  // each player has a box of their own. Holds those who are left out, so that everyone is selected at first,
-  // also when the list of players arrives later than the picker opens.
+  // Whom an action goes to: any number of players, with «Все» on top, or exactly one (single).
+  // Controlled: shows `chosen` and reports the new list.
   import CheckboxField from './CheckboxField.svelte'
   import FieldLabel from './FieldLabel.svelte'
-  import TabButton from './TabButton.svelte'
 
   interface Props {
     players: { id: string; name: string }[]
-    excluded: string[]
-    // data-testid of «Все игроки» and of every player; data-profile-id tells them apart
+    title: string
+    chosen: string[]
+    onchange: (ids: string[]) => void
+    single?: boolean
+    // With single: the first row, which chooses nobody
+    noneLabel?: string
+    // data-testid of every row; data-profile-id tells them apart: a player, 'all' or 'none'
     itemTestId?: string
   }
 
-  let { players, excluded = $bindable(), itemTestId }: Props = $props()
+  let { players, title, chosen, onchange, single = false, noneLabel, itemTestId }: Props = $props()
+  const uid = $props.id()
 
-  const selectedCount = $derived(players.filter(({ id }) => !excluded.includes(id)).length)
-  const everyoneSelected = $derived(selectedCount > 0 && selectedCount === players.length)
+  const chosenCount = $derived(players.filter(({ id }) => chosen.includes(id)).length)
+  const isEveryone = $derived(chosenCount > 0 && chosenCount === players.length)
 
-  function togglePlayer(id: string) {
-    excluded = excluded.includes(id) ? excluded.filter((item) => item !== id) : [...excluded, id]
+  function choosePlayer(id: string) {
+    if (single) onchange([id])
+    else onchange(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id])
   }
 </script>
 
-<div class="player-picker" role="group" aria-label="Кому">
-  <FieldLabel as="p"><span>Кому</span></FieldLabel>
-  <CheckboxField
-    checked={everyoneSelected}
-    indeterminate={selectedCount > 0 && !everyoneSelected}
-    disabled={!players.length}
-    count="{selectedCount} из {players.length}"
-    data-testid={itemTestId}
-    data-profile-id="all"
-    data-selected={everyoneSelected}
-    onchange={() => (excluded = everyoneSelected ? players.map(({ id }) => id) : [])}
-  >
-    Все игроки
-  </CheckboxField>
+<div class="player-picker" role={single ? 'radiogroup' : 'group'} aria-labelledby="{uid}-title">
+  <FieldLabel as="p" id="{uid}-title">{title}</FieldLabel>
   <div class="player-picker-list">
+    {#if !single}
+      <CheckboxField
+        size="small"
+        checked={isEveryone}
+        indeterminate={chosenCount > 0 && !isEveryone}
+        disabled={!players.length}
+        data-testid={itemTestId}
+        data-profile-id="all"
+        data-selected={isEveryone}
+        onchange={() => onchange(isEveryone ? [] : players.map(({ id }) => id))}
+      >
+        Все
+      </CheckboxField>
+    {:else if noneLabel}
+      <!-- By `chosen`, not by the count: a chosen player who left the game is not in the list, and is still somebody -->
+      <CheckboxField
+        size="small"
+        name={uid}
+        checked={!chosen.length}
+        data-testid={itemTestId}
+        data-profile-id="none"
+        data-selected={!chosen.length}
+        onchange={() => onchange([])}
+      >
+        {noneLabel}
+      </CheckboxField>
+    {/if}
     {#each players as { id, name } (id)}
-      {@const selected = !excluded.includes(id)}
-      <TabButton
-        checkable
-        {selected}
-        aria-pressed={selected}
-        title={name}
+      {@const selected = chosen.includes(id)}
+      <CheckboxField
+        size="small"
+        name={single ? uid : undefined}
+        checked={selected}
         data-testid={itemTestId}
         data-profile-id={id}
         data-selected={selected}
-        onclick={() => togglePlayer(id)}
+        onchange={() => choosePlayer(id)}
       >
         {name}
-      </TabButton>
+      </CheckboxField>
     {/each}
   </div>
 </div>
@@ -61,21 +80,13 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-
-    > :global(.checkbox-field) {
-      min-height: 32px;
-    }
   }
 
+  /* The boxes stand on the line of the title, the hover of a row goes 8 px beyond it */
   .player-picker-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-
-    :global(.tab-button) {
-      border-radius: 0;
-    }
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+    margin: 0 -8px;
   }
 </style>
