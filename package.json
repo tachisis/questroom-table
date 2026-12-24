@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:test": "vite --mode test",
+    "dev:local": "node scripts/test-local.ts --site",
     "build": "vite build",
     "preview": "vite preview",
     "test": "playwright test",

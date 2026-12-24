@@ -3,6 +3,9 @@ export interface ImageProcessingOptions {
   maxDimension: number
 }
 
+// The limit of the bucket location-maps
+export const MAP_IMAGE_LIMITS: ImageProcessingOptions = { maxBytes: 71_680, maxDimension: 1700 }
+
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MIN_DIMENSION = 96
 

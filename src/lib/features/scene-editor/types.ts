@@ -35,6 +35,8 @@ export interface MapItem {
   label: string
   previewUrl: string | null
   canEdit: boolean
+  // Made in the map editor, so it can be opened there again
+  isDrawn: boolean
   canDelete: boolean
   deleteReason: string
   editReason: string

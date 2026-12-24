@@ -4,7 +4,7 @@
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
 
-  let { guard }: { guard: LeaveGuard } = $props()
+  let { guard, text = 'Тексты в форме изменились. Сохранить их?' }: { guard: LeaveGuard; text?: string } = $props()
   let dialog = $state<HTMLDialogElement>()
 
   $effect(() => dialog?.showModal())
@@ -22,7 +22,7 @@
 >
   <DialogPanel>
     <h2 id="materials-leave-title" class="dialog-title">Правки не сохранены</h2>
-    <p class="dialog-text">Тексты в форме изменились. Сохранить их?</p>
+    <p class="dialog-text">{text}</p>
     <div>
       <PrimaryButton data-testid="materials-leave-save" disabled={guard.saving} onclick={() => void guard.save()}>
         <span>Сохранить</span>

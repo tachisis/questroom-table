@@ -1,5 +1,6 @@
 // Runs the Playwright tests on a temporary local Supabase in Docker: the migrations of this branch, a master and four players.
 // The database is new in every run and is deleted afterwards. No other Supabase project is ever touched.
+// With --site there are no tests: the site itself runs on this database until Ctrl+C (npm run dev:local).
 // All tests: npm run test:local. Chosen files: npm run test:local -- tests/phone.spec.ts
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -154,7 +155,7 @@ function testEnvironment(key: string, profileIds: string[]): NodeJS.ProcessEnv {
 
 const stopDatabase = () => runSupabase('stop', ['--project-id', PROJECT, '--no-backup'], true)
 
-async function testOnLocalDatabase(args: string[]): Promise<number> {
+async function runOnLocalDatabase(args: string[], isSite: boolean): Promise<number> {
   writeProject()
   // Left over from a run that was killed
   await stopDatabase()
@@ -164,6 +165,15 @@ async function testOnLocalDatabase(args: string[]): Promise<number> {
   const key = await readPublishableKey()
   const profileIds = await readProfileIds(key)
   if (interrupted) return INTERRUPTED
+
+  if (isSite) {
+    console.log(`\nПустая временная база готова: мастер и четыре игрока, пароль у всех ${PASSWORD}.`)
+    console.log('Ctrl+C останавливает сайт и удаляет базу со всем, что в ней создано.\n')
+    // Vite refuses a second dev server for the project otherwise, and `npm run dev` may be open
+    child = spawn('vite', ['--bypass-lock'], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
+    const code = await waitForExit(child)
+    return interrupted ? 0 : code
+  }
 
   // Table tests depend on the project `read`: without --no-deps one chosen file would bring all of `read` along.
   // One worker then keeps the table tests apart from the others.
@@ -177,13 +187,14 @@ if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
   process.exit(1)
 }
 if (existsSync(lock) && isRunning(Number(readFileSync(lock, 'utf8')))) {
-  console.error(`Локальные тесты уже идут в другом окне. Если это не так, удали ${lock}`)
+  console.error(`Локальные тесты или сайт на временной базе уже запущены в другом окне. Если это не так, удали ${lock}`)
   process.exit(1)
 }
 writeFileSync(lock, String(process.pid))
 
 try {
-  process.exitCode = await testOnLocalDatabase(process.argv.slice(2))
+  const args = process.argv.slice(2)
+  process.exitCode = await runOnLocalDatabase(args, args.includes('--site'))
 } catch (error) {
   if (!interrupted) console.error(error instanceof Error ? error.message : error)
   process.exitCode = interrupted ? INTERRUPTED : 1

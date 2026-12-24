@@ -87,6 +87,21 @@ export function setBeforeLeaveGuard(guard: BeforeLeaveGuard | null) {
   beforeLeaveGuard = guard
 }
 
+// For a window over a section: it is asked first, then the section under it. Returns the cleanup.
+export function addBeforeLeaveGuard(guard: BeforeLeaveGuard): () => void {
+  const below = beforeLeaveGuard
+  const combined: BeforeLeaveGuard = (proceed) => {
+    const proceedBelow = () => {
+      if (!below || below(proceed)) proceed()
+    }
+    return guard(proceedBelow) && (!below || below(proceed))
+  }
+  beforeLeaveGuard = combined
+  return () => {
+    if (beforeLeaveGuard === combined) beforeLeaveGuard = below
+  }
+}
+
 export function navigateTo(nextRoute: Route) {
   if (isBlockedByRole(nextRoute)) {
     replaceRoute(DEFAULT_ROUTE)
@@ -116,6 +131,7 @@ export const router = {
   replaceRoute,
   confirmLeave,
   setBeforeLeaveGuard,
+  addBeforeLeaveGuard,
   get route() {
     return route
   },

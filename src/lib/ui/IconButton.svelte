@@ -3,6 +3,7 @@
   // size: medium is a 32 px square, large a 44 px circle.
   // aria-disabled instead of disabled keeps the button pressable, so that it can explain why it does not work.
   // lit: a switch that is on (cyan) or off (muted), such as the eye of what players see.
+  // pulse: a soft ring that reminds of the button while it is worth pressing.
   // tone: default has a frame, plain and danger are the icon alone, primary is filled with red.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
@@ -13,13 +14,15 @@
     size?: 'medium' | 'large'
     tone?: 'default' | 'plain' | 'danger' | 'primary'
     lit?: boolean
+    pulse?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
-  let { icon, label, size = 'medium', tone = 'default', lit, type = 'button', ...rest }: Props = $props()
+  let { icon, label, size = 'medium', tone = 'default', lit, pulse = false, type = 'button', ...rest }: Props = $props()
 </script>
 
 <button
   class="icon-button"
+  class:is-pulsing={pulse}
   data-size={size}
   data-tone={tone}
   data-lit={lit}
@@ -95,6 +98,33 @@
 
   .icon-button[data-lit='false'] {
     color: var(--text-muted);
+  }
+
+  .icon-button::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+    pointer-events: none;
+  }
+
+  .icon-button.is-pulsing {
+    color: var(--text-strong);
+  }
+
+  .icon-button.is-pulsing::before {
+    animation: icon-button-pulse 2.4s ease-out infinite;
+  }
+
+  @keyframes icon-button-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--cyan) 60%, transparent);
+    }
+
+    70%,
+    100% {
+      box-shadow: 0 0 0 12px color-mix(in srgb, var(--cyan) 0%, transparent);
+    }
   }
 
   .icon-button:focus-visible {
