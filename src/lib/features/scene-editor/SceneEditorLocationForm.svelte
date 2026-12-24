@@ -7,6 +7,7 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import { CaptionDrafts } from './caption-drafts.svelte.ts'
   import type { MapItem } from './types.ts'
 
   interface Props {
@@ -47,6 +48,8 @@
     onDeleteMap,
     onReturnToMaterials,
   }: Props = $props()
+
+  const captionDrafts = new CaptionDrafts()
 </script>
 
 <div class="scene-editor-head is-single">
@@ -110,18 +113,14 @@
             size="small"
             id="scene-editor-map-label-{map.id}"
             data-testid="scene-editor-map-label"
-            value={map.label}
+            bind:value={() => captionDrafts.read(map.id, map.label), (text) => captionDrafts.edit(map.id, text)}
             title={map.canEdit ? '' : map.editReason}
             disabled={!map.canEdit}
             onkeydown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
-            onblur={async (event) => {
-              const input = event.currentTarget
-              await onSaveMapLabel(map.id, input.value)
-              // A rejected or trimmed label leaves the stored value unchanged, so Svelte would not reset the field
-              if (document.activeElement !== input) input.value = map.label
-            }}
+            onblur={(event) =>
+              void captionDrafts.saveOnBlur(map.id, event.currentTarget, (text) => onSaveMapLabel(map.id, text))}
           />
           <button
             class="scene-editor-tool is-plain"
