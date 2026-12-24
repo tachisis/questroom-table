@@ -26,7 +26,8 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
-  import { prepareImage } from '../scene-editor/image-processing.ts'
+  import { MAP_IMAGE_LIMITS, prepareImage } from '../scene-editor/image-processing.ts'
+  import MapEditor from '../map-editor/MapEditor.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { describeError, OLD_FILE_WARNING } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
@@ -51,7 +52,6 @@
   }
   let { initial, location, scenes, guard, assets, oncreated, reload, onzoom, onnotessaved, onclose }: Props = $props()
 
-  const MAP_LIMITS = { maxBytes: 71_680, maxDimension: 1700 }
   const start = untrack(() => ({
     title: initial?.title ?? '',
     description: initial?.description ?? '',
@@ -74,6 +74,8 @@
   const editedLabels = new SvelteMap<string, string>()
   // The map whose disabled bin was pressed
   let explainedMapId = $state<string | null>(null)
+  // The map in the map editor, 'new' for one that is not there yet
+  let drawnMap = $state.raw<LocationMap | 'new' | null>(null)
   let titleField = $state<HTMLElement>()
 
   const areTextsDirty = $derived(
@@ -194,7 +196,7 @@
     void changeMaps(async () => {
       for (const file of files) {
         const known = location?.maps ?? []
-        if (id) await addLocationMap(supabase, id, await prepareImage(file, MAP_LIMITS), known)
+        if (id) await addLocationMap(supabase, id, await prepareImage(file, MAP_IMAGE_LIMITS), known)
         await reload()
       }
     })
@@ -226,6 +228,12 @@
     if (!label) mapError = 'Подпись карты не может быть пустой.'
     editedLabels.delete(map.id)
     return true
+  }
+
+  // The label may still be on its way to the server: the editor starts from the saved one
+  async function openDrawnMap(map: LocationMap) {
+    await mapQueue
+    if (await saveMapLabel(map)) drawnMap = maps.find((item) => item.id === map.id) ?? null
   }
 
   function deleteMap(map: LocationMap) {
@@ -318,6 +326,15 @@
                 onblur={() => void saveMapLabel(map)}
               />
               <div class="materials-form-picture-actions">
+                {#if map.is_drawn}
+                  <IconButton
+                    icon="edit"
+                    label="Изменить рисунок: {map.label}"
+                    data-testid="materials-map-draw"
+                    disabled={!!activeScene || mapsLocked}
+                    onclick={() => void openDrawnMap(map)}
+                  />
+                {/if}
                 <IconButton
                   icon="up"
                   label="Выше: {map.label}"
@@ -371,6 +388,15 @@
             onFiles={uploadMaps}
             onRejected={(message) => (mapError = message)}
           />
+          <div>
+            <SecondaryButton
+              data-testid="materials-map-draw-new"
+              disabled={mapsLocked}
+              onclick={() => (drawnMap = 'new')}
+            >
+              <Icon name="edit" />Нарисовать карту
+            </SecondaryButton>
+          </div>
           {#if mapError}
             <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-error">
               {mapError}
@@ -429,3 +455,14 @@
     </div>
   </footer>
 </div>
+
+{#if drawnMap && id}
+  <MapEditor
+    locationId={id}
+    locationTitle={saved.title}
+    map={drawnMap === 'new' ? null : drawnMap}
+    {maps}
+    onsaved={() => void changeMaps(async () => {})}
+    onclose={() => (drawnMap = null)}
+  />
+{/if}

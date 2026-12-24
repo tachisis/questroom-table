@@ -60,6 +60,7 @@ begin
     values (v_location, 'archived-check/map.webp', 'Archived check', true) returning id into v_map;
   insert into public.location_photos (location_id, storage_path, is_open_to_players)
     values (v_location, 'archived-check/location-photo.webp', true);
+  insert into public.location_map_drawings (map_id, elements) values (v_map, '[]');
   insert into public.scenes (title, location_id, selected_map_id, status)
     values ('Archived check', v_location, v_map, 'active') returning id into v_scene;
   insert into public.npcs (name, revealed) values ('Archived check', true) returning id into v_npc;
@@ -165,7 +166,7 @@ begin
       'end_player_sessions', 'is_character_secret_reader', 'is_handout_owner', 'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
       'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_handout_seen', 'mark_phone_thread_read',
       'move_rule_section', 'move_scene_photo_to_location', 'place_map_token', 'player_auth_user', 'point_at_map', 'read_character_secrets', 'record_roll',
-      'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_handout', 'save_location',
+      'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_drawn_map', 'save_handout', 'save_location',
       'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_handout_access', 'set_handout_owner', 'set_location_map_access', 'set_location_photo_access',
       'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_handout_on_table', 'show_location_photo', 'show_own_handout', 'show_scene_photo',
       'start_scene', 'stop_handout_show', 'transfer_handout', 'update_player'
@@ -202,7 +203,7 @@ begin
   -- What a player never reads: tables of the master and those behind functions
   assert not exists (
     select from jsonb_each_text(v_seen) where value = '0' and key not in (
-      'public.character_secret_readers', 'public.hidden_rolls', 'public.location_master_notes', 'public.npc_notes',
+      'public.character_secret_readers', 'public.hidden_rolls', 'public.location_map_drawings', 'public.location_master_notes', 'public.npc_notes',
       'public.handout_master_notes', 'public.npcs', 'public.phone_contacts', 'public.phone_messages', 'public.scene_history_snapshots',
       'public.scene_master_notes', 'public.scene_npc_ambush'
     )

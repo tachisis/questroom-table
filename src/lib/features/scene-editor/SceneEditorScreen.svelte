@@ -66,7 +66,8 @@
   } from '../../repositories/locations.ts'
   import { AppError, isWriteRefused } from '../../supabase/errors.ts'
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
-  import { ImageProcessingError, prepareImage } from './image-processing.ts'
+  import { ImageProcessingError, MAP_IMAGE_LIMITS, prepareImage } from './image-processing.ts'
+  import MapEditor from '../map-editor/MapEditor.svelte'
   import { resetSceneEditorTableStatus, sceneEditorTableStatus } from './table-status.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import { countLabel, formatClock, formatLongDate, formatRelativeTime, formatShortDate } from './format.ts'
@@ -109,7 +110,6 @@
   const AUTOSAVE_DELAY_MS = 500
   const DELETE_CONFIRM_MS = 4000
   const DEFAULT_STATS: NpcStats = { sleep: 10, hunger: 10, physical: 10, mental: 10 }
-  const MAP_IMAGE_LIMIT = { maxBytes: 71_680, maxDimension: 1700 }
   const PHOTO_IMAGE_LIMIT = { maxBytes: 51_200, maxDimension: 1920 }
   const MAP_FORMS: [string, string, string] = ['карта', 'карты', 'карт']
   const SCENE_FORMS: [string, string, string] = ['сцена', 'сцены', 'сцен']
@@ -335,6 +335,7 @@
         label: map.label,
         previewUrl: assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null,
         canEdit: !editReason,
+        isDrawn: map.is_drawn,
         canDelete: !deleteReason,
         deleteReason,
         editReason,
@@ -818,7 +819,7 @@
 
     const bucket: SceneEditorAssetBucket =
       selectedTab === 'locations' ? 'location-maps' : selectedTab === 'npcs' ? 'portraits' : 'scene-photos'
-    const limits = bucket === 'location-maps' ? MAP_IMAGE_LIMIT : PHOTO_IMAGE_LIMIT
+    const limits = bucket === 'location-maps' ? MAP_IMAGE_LIMITS : PHOTO_IMAGE_LIMIT
     imageUploadBusy = true
     imageUploadError = ''
     let uploadWarning = ''
@@ -1017,6 +1018,29 @@
     } finally {
       imageUploadBusy = false
     }
+  }
+
+  // ---------- the map editor ----------
+  // The map that is open in it, 'new' for one that is not there yet
+  let drawnMap = $state.raw<LocationMap | 'new' | null>(null)
+
+  // The label may still be on its way to the server: the editor starts from the saved one
+  async function openMapEditor(mapId: string | null) {
+    if (!mapId) {
+      drawnMap = 'new'
+      return
+    }
+    const locationId = selectedId
+    imageUploadError = ''
+    await metadataQueue
+    if (!imageUploadError && selectedId === locationId) drawnMap = data?.maps.find((map) => map.id === mapId) ?? null
+  }
+
+  function takeDrawnMap(map: LocationMap) {
+    const previousPath = data?.maps.find((item) => item.id === map.id)?.storage_path
+    upsertMapInData(map)
+    if (previousPath && previousPath !== map.storage_path) revokeAssetPreview('location-maps', previousPath)
+    markSaved('Карта сохранена')
   }
 
   // ---------- immediate saves: captions, visibility, map labels and order, NPC on the scene ----------
@@ -1875,6 +1899,7 @@
         onSaveMapLabel={saveMapLabel}
         onMoveMap={moveMap}
         onDeleteMap={removeSceneEditorMap}
+        onDrawMap={(mapId) => void openMapEditor(mapId)}
       />
     {:else if formOpen && selectedTab === 'npcs'}
       <SceneEditorNpcForm
@@ -2065,6 +2090,17 @@
         </div>
       </DialogPanel>
     </div>
+  {/if}
+
+  {#if drawnMap && selectedTab === 'locations' && selectedId}
+    <MapEditor
+      locationId={selectedId}
+      locationTitle={title}
+      map={drawnMap === 'new' ? null : drawnMap}
+      maps={currentLocationMaps}
+      onsaved={takeDrawnMap}
+      onclose={() => (drawnMap = null)}
+    />
   {/if}
 </section>
 

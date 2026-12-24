@@ -1,6 +1,6 @@
 // Locations with their maps: one record for «Материалы», the scene editor and the table (docs/materials.md)
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
+import type { Database, Json, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
 import { isWriteRefused } from '../supabase/errors.ts'
 import type { LocationPhoto } from './location-photos.ts'
 import {
@@ -206,6 +206,54 @@ export async function addLocationMap(client: Client, locationId: string, file: F
     if (isWriteRefused(error)) await removeSceneEditorAsset(client, 'location-maps', path).catch(console.error)
     throw error
   }
+}
+
+// The elements of a drawn map: what they mean only the map editor knows
+export async function getMapDrawing(client: Client, mapId: string): Promise<Json[]> {
+  const row = await unwrap<{ elements: Json[] }>(
+    client.from('location_map_drawings').select('elements').eq('map_id', mapId).single(),
+  )
+  return row.elements
+}
+
+export interface DrawnMap {
+  mapId: string
+  locationId: string
+  label: string
+  elements: Json
+  // The picture that this save replaces
+  previousPath: string | null
+}
+
+// Creates the map or replaces its picture. `uncertainPaths` belongs to the caller and lives through its attempts: files
+// of saves that got no answer are there, one of them may be the current picture until the next save succeeds.
+export async function saveDrawnMap(
+  client: Client,
+  { mapId, locationId, label, elements, previousPath }: DrawnMap,
+  file: File,
+  uncertainPaths: string[],
+): Promise<LocationMap> {
+  const path = `locations/${locationId}/${crypto.randomUUID()}.${imageExtension(file)}`
+  await uploadSceneEditorAsset(client, 'location-maps', path, file)
+  let map: LocationMap
+  try {
+    map = await unwrap<LocationMap>(
+      client.rpc('save_drawn_map', {
+        p_map_id: mapId,
+        p_location_id: locationId,
+        p_label: label,
+        p_storage_path: path,
+        p_elements: elements,
+      }),
+    )
+  } catch (error) {
+    if (isWriteRefused(error)) await removeOldAsset(client, 'location-maps', path)
+    else uncertainPaths.push(path)
+    throw error
+  }
+  // A picture that history shows stays: the server does not let it go
+  for (const old of [previousPath, ...uncertainPaths.splice(0)]) await removeOldAsset(client, 'location-maps', old)
+  return map
 }
 
 export async function createLocation(client: Client, title: string): Promise<LocationRow> {
