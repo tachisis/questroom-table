@@ -10,7 +10,6 @@
     setPlayerPassword,
     updatePlayer,
     type Player,
-    type PlayerForm,
   } from '../../repositories/players.ts'
   import { supabase } from '../../supabase/client.ts'
   import { AppError } from '../../supabase/errors.ts'
@@ -26,7 +25,9 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { PLAYER_ICONS, PROFILE_ICONS } from '../../ui/profile-icons.ts'
+  import { Autosave } from '../materials/autosave.svelte.ts'
   import type { LeaveGuard } from '../materials/leave-guard.svelte.ts'
+  import MaterialsSaveActions from '../materials/MaterialsSaveActions.svelte'
   import {
     describePlayerError,
     findNameProblem,
@@ -51,68 +52,122 @@
     onremoved: (notBlocked: boolean) => void
     // The master leaves the form; asks about unsaved edits
     onclose: () => void
-    // Everything is saved
-    ondone: () => void
   }
-  let { player, active, removed, notice, guard, reload, oncreated, onremoved, onclose, ondone }: Props = $props()
+  let { player, active, removed, notice, guard, reload, oncreated, onremoved, onclose }: Props = $props()
 
   const isNew = untrack(() => !player)
   const id = untrack(() => player?.id ?? null)
   const others = $derived(active.filter((other) => other.id !== id))
   const takenIcons = $derived(others.map((other) => other.icon))
 
-  const start = untrack(() => ({
-    name: player?.name ?? '',
+  interface ProfileFields {
+    name: string
     // null: the master has not touched the place, so it follows the list
-    after: null as ProfileId | null,
-    icon: player ? player.icon : (PLAYER_ICONS.find((key) => !takenIcons.includes(key)) ?? null),
-    iconSvg: player?.iconSvg ?? null,
-    password: player ? '' : generatePassword(),
-  }))
-  let saved = $state.raw(start)
-  let draft = $state({ ...start })
+    after: ProfileId | null
+    icon: string | null
+    iconSvg: string | null
+  }
+
+  const presentPlace = $derived.by(() => {
+    if (!id) return active.at(-1)?.id ?? ''
+    return active[active.findIndex((other) => other.id === id) - 1]?.id ?? ''
+  })
+  const isPlaceKnown = (after: ProfileId | null) => after === '' || others.some((other) => other.id === after)
+
+  // The profile of an active player saves itself (docs/autosave.md); a new one is made by the button, see create
+  const form = untrack(
+    () =>
+      new Autosave<ProfileFields>({
+        initial: {
+          name: player?.name ?? '',
+          after: null,
+          icon: player ? player.icon : (PLAYER_ICONS.find((key) => !takenIcons.includes(key)) ?? null),
+          iconSvg: player?.iconSvg ?? null,
+        },
+        isNew,
+        createsItself: false,
+        isSeenByPlayers: () => true,
+        normalize: (fields) => ({
+          ...fields,
+          name: fields.name.trim(),
+          after: isPlaceKnown(fields.after) && fields.after !== presentPlace ? fields.after : null,
+        }),
+        findMissing: ({ name, icon, iconSvg }) => {
+          if (!name) return 'Чтобы сохранить, напиши имя игрока.'
+          if (findNameProblem(name, [...others, ...removed])) return 'Чтобы сохранить, исправь имя.'
+          return icon || iconSvg ? '' : 'Чтобы сохранить, выбери иконку.'
+        },
+        write: async (fields) => {
+          if (!id) return
+          await updatePlayer(supabase, id, { ...fields, after: fields.after ?? presentPlace })
+          await reload()
+          // The list has it now
+          return { after: null }
+        },
+        describeError: (cause) => {
+          console.error(cause)
+          void reload()
+          return describePlayerError(cause)
+        },
+      }),
+  )
+  const firstPassword = isNew ? generatePassword() : ''
+  let password = $state(firstPassword)
   // Stays next to the set after the master has picked an icon of the set, to come back to it
-  let ownIcon = $state(start.iconSvg)
-  let saving = $state(false)
+  let ownIcon = $state(form.draft.iconSvg)
+  let creating = $state(false)
+  let changingPassword = $state(false)
   let removing = $state(false)
+  // About the creation, the password and the removal; the form keeps its own
   let error = $state('')
+  let passwordError = $state('')
+  let isPasswordChanged = $state(false)
   let iconError = $state('')
   let nameMissing = $state(false)
   let passwordShort = $state(false)
   let nameField = $state<HTMLElement>()
 
-  const busy = $derived(saving || removing)
-  const name = $derived(draft.name.trim())
+  const busy = $derived(creating || removing)
+  const name = $derived(form.draft.name.trim())
   const nameProblem = $derived(
-    nameMissing ? 'Напиши имя игрока.' : findNameProblem(draft.name, [...others, ...removed]),
+    nameMissing ? 'Напиши имя игрока.' : findNameProblem(form.draft.name, [...others, ...removed]),
   )
-  const presentPlace = $derived.by(() => {
-    if (!id) return active.at(-1)?.id ?? ''
-    return active[active.findIndex((other) => other.id === id) - 1]?.id ?? ''
-  })
-  const isPlaceKnown = $derived(draft.after === '' || others.some((other) => other.id === draft.after))
-  const after = $derived(draft.after !== null && isPlaceKnown ? draft.after : presentPlace)
-  const isProfileDirty = $derived(
-    draft.name !== saved.name || draft.icon !== saved.icon || draft.iconSvg !== saved.iconSvg || after !== presentPlace,
-  )
-  const isPasswordDirty = $derived(draft.password !== saved.password)
+  const after = $derived(form.draft.after !== null && isPlaceKnown(form.draft.after) ? form.draft.after : presentPlace)
+  const isPasswordDirty = $derived(password !== firstPassword)
 
   $effect(() =>
     guard.watch({
-      isBusy: () => busy,
-      isDirty: () => isProfileDirty || isPasswordDirty,
-      errors: () => [error],
-      save,
-      discard: () => (draft = { ...saved }),
+      isBusy: () => busy || changingPassword || form.saving,
+      isDirty: () => form.isDirty || isPasswordDirty,
+      errors: () => [form.error, error, passwordError],
+      canSaveOnLeave: () => !isNew && !isPasswordDirty && form.canSaveOnLeave,
+      hasRefusedTexts: () => !!form.error,
+      save: async () => {
+        if (isNew) {
+          await create()
+          return false
+        }
+        const isProfileSaved = await form.save()
+        return (!isPasswordDirty || (await changePassword())) && isProfileSaved
+      },
+      discard,
     }),
   )
 
+  function discard() {
+    form.discard()
+    password = firstPassword
+    passwordError = ''
+    passwordShort = false
+  }
+
   function isValid(): boolean {
+    const { icon, iconSvg } = form.draft
     nameMissing = !name
-    passwordShort = isNew || draft.password ? draft.password.length < MIN_PASSWORD_LENGTH : false
+    passwordShort = password.length < MIN_PASSWORD_LENGTH
     if (nameProblem) nameField?.querySelector('input')?.focus()
-    else if (!draft.icon && !draft.iconSvg) iconError = 'Выбери иконку.'
-    return !nameProblem && !passwordShort && !!(draft.icon ?? draft.iconSvg)
+    else if (!icon && !iconSvg) iconError = 'Выбери иконку.'
+    return !nameProblem && !passwordShort && !!(icon ?? iconSvg)
   }
 
   // Without an answer the change may have been made: the list tells
@@ -125,60 +180,66 @@
     }
   }
 
-  async function create(form: PlayerForm, password: string) {
-    const newId = newPlayerId()
-    try {
-      await createPlayer(supabase, newId, form, password)
-    } catch (cause) {
-      if (!(await isDoneAnyway(cause, (players) => players.some((other) => other.id === newId)))) throw cause
-    }
-    void reload()
-    // Whoever waited to leave stays: the password is shown only now
-    guard.stay()
-    oncreated({ id: newId, name: form.name, password })
-  }
-
-  // Resolves to true when the form has nothing more to say
-  async function save(): Promise<boolean> {
-    if (busy) return false
+  async function create() {
+    if (busy) return
     error = ''
-    if (!isValid()) return false
-    const { icon, iconSvg, password } = draft
-    const form: PlayerForm = { name, icon, iconSvg, after }
-    let isProfileSaved = false
-    saving = true
+    if (!isValid()) return
+    const { icon, iconSvg } = form.draft
+    const created = { id: newPlayerId(), name, password }
+    creating = true
     try {
-      if (!id) {
-        await create(form, password)
-        return false
+      try {
+        await createPlayer(supabase, created.id, { name, icon, iconSvg, after }, password)
+      } catch (cause) {
+        if (!(await isDoneAnyway(cause, (players) => players.some((other) => other.id === created.id)))) throw cause
       }
-      if (isProfileDirty) {
-        await updatePlayer(supabase, id, form)
-        await reload()
-        saved = { ...saved, name, icon, iconSvg }
-        draft = { ...draft, name, after: null }
-        isProfileSaved = true
-      }
-      if (password) {
-        await setPlayerPassword(supabase, id, password)
-        draft.password = ''
-      }
-      return true
+      void reload()
+      // Whoever waited to leave stays: the password is shown only now
+      guard.stay()
+      oncreated(created)
     } catch (cause) {
       console.error(cause)
       error = describePlayerError(cause)
-      const isPasswordSaved = cause instanceof AppError && cause.message === 'PLAYER_SESSIONS_OPEN'
-      if (isProfileSaved && !isPasswordSaved) error = `Профиль сохранён, а пароль сменить не удалось. ${error}`
       void reload()
-      return false
     } finally {
-      saving = false
+      creating = false
     }
   }
 
-  async function submitForm(event: SubmitEvent) {
+  // Signs the player out everywhere, so it is never done without the button.
+  // Resolves to true when the password is changed.
+  async function changePassword(): Promise<boolean> {
+    if (!id || busy || changingPassword) return false
+    passwordError = ''
+    isPasswordChanged = false
+    passwordShort = password.length < MIN_PASSWORD_LENGTH
+    if (passwordShort) return false
+    const sent = password
+    changingPassword = true
+    try {
+      await setPlayerPassword(supabase, id, sent)
+      if (password === sent) password = ''
+      isPasswordChanged = true
+      return true
+    } catch (cause) {
+      console.error(cause)
+      passwordError = describePlayerError(cause)
+      return false
+    } finally {
+      changingPassword = false
+    }
+  }
+
+  function forgetPasswordState() {
+    passwordShort = false
+    passwordError = ''
+    isPasswordChanged = false
+  }
+
+  function submitForm(event: SubmitEvent) {
     event.preventDefault()
-    if (await save()) ondone()
+    if (isNew) void create()
+    else if (isPasswordDirty) void changePassword()
   }
 
   async function remove() {
@@ -186,6 +247,7 @@
     error = ''
     removing = true
     let notBlocked = false
+    await form.stop()
     try {
       await archivePlayer(supabase, id)
     } catch (cause) {
@@ -196,6 +258,7 @@
       if (!notBlocked) {
         error = describePlayerError(cause)
         removing = false
+        form.resume()
         return
       }
     }
@@ -208,8 +271,8 @@
     iconError = ''
     try {
       ownIcon = await readIconFile(files[0])
-      draft.icon = null
-      draft.iconSvg = ownIcon
+      form.draft.icon = null
+      form.draft.iconSvg = ownIcon
     } catch (cause) {
       console.error(cause)
       iconError = cause instanceof IconFileError ? cause.message : 'Файл не прочитался. Попробуй ещё раз.'
@@ -218,13 +281,13 @@
 
   function selectIcon(key: string | null) {
     iconError = ''
-    draft.icon = key
-    draft.iconSvg = key ? null : ownIcon
+    form.draft.icon = key
+    form.draft.iconSvg = key ? null : ownIcon
   }
 </script>
 
 {#snippet iconButton(key: string | null, label: string, taken = false)}
-  {@const selected = key ? draft.icon === key : draft.iconSvg !== null}
+  {@const selected = key ? form.draft.icon === key : form.draft.iconSvg !== null}
   <button
     class="players-form-icon"
     class:is-selected={selected}
@@ -246,6 +309,7 @@
   aria-labelledby="players-form-title"
   data-testid="players-form"
   data-profile-id={id}
+  {@attach isNew ? undefined : form.attach}
 >
   <span class="iridescent-border" aria-hidden="true"></span>
   <header class="materials-head">
@@ -258,11 +322,11 @@
     {/if}
     <div class="players-form-identity">
       <div class="players-form-tile" class:is-long={name.length > 8} data-testid="players-tile" aria-hidden="true">
-        <ProfileIcon icon={draft.icon} svg={draft.iconSvg} />
+        <ProfileIcon icon={form.draft.icon} svg={form.draft.iconSvg} />
         <span>{name || 'Имя'}</span>
       </div>
       <div class="players-form-fields">
-        <label class="materials-field" bind:this={nameField}>
+        <label class="materials-field" data-field="name" bind:this={nameField}>
           <FieldLabel><span>Имя</span><span>до {MAX_NAME_LENGTH} символов</span></FieldLabel>
           <TextInput
             maxlength={MAX_NAME_LENGTH}
@@ -271,7 +335,7 @@
             disabled={busy}
             error={!!nameProblem}
             data-testid="players-name-input"
-            bind:value={draft.name}
+            bind:value={form.draft.name}
             oninput={() => (nameMissing = false)}
           />
         </label>
@@ -283,7 +347,7 @@
           <SelectField
             disabled={busy}
             data-testid="players-place"
-            bind:value={() => after, (value) => (draft.after = value)}
+            bind:value={() => after, (value) => (form.draft.after = value)}
           >
             <option value="">В начале</option>
             {#each others as other (other.id)}<option value={other.id}>После: {other.name}</option>{/each}
@@ -328,18 +392,18 @@
           placeholder={isNew ? 'Придумай или сгенерируй' : 'Оставь пустым, чтобы не менять'}
           autocomplete="off"
           spellcheck="false"
-          disabled={busy}
+          disabled={busy || changingPassword}
           error={passwordShort}
           data-testid="players-password-input"
-          bind:value={draft.password}
-          oninput={() => (passwordShort = false)}
+          bind:value={password}
+          oninput={forgetPasswordState}
         />
         <SecondaryButton
-          disabled={busy}
+          disabled={busy || changingPassword}
           data-testid="players-password-generate"
           onclick={() => {
-            draft.password = generatePassword()
-            passwordShort = false
+            password = generatePassword()
+            forgetPasswordState()
           }}
         >
           Сгенерировать
@@ -349,6 +413,22 @@
         <StatusMessage tone="error" role="alert" data-testid="players-password-error">{PASSWORD_SHORT}</StatusMessage>
       {/if}
       {#if !isNew}
+        <SecondaryButton
+          data-testid="players-password-save"
+          disabled={busy || changingPassword || password.length < MIN_PASSWORD_LENGTH}
+          onclick={() => void changePassword()}
+        >
+          {changingPassword ? 'Меняем пароль…' : 'Сменить пароль'}
+        </SecondaryButton>
+        {#if passwordError}
+          <StatusMessage tone="error" icon="alert" role="alert" data-testid="players-password-failed">
+            {passwordError}
+          </StatusMessage>
+        {:else if isPasswordChanged}
+          <StatusMessage tone="info" icon="check" role="status" data-testid="players-password-changed">
+            Пароль сменён.
+          </StatusMessage>
+        {/if}
         <StatusMessage>
           После смены игрок войдёт заново на всех устройствах. Запиши пароль: потом его уже не посмотреть.
         </StatusMessage>
@@ -372,21 +452,25 @@
     {#if error}
       <StatusMessage tone="error" icon="alert" role="alert" data-testid="players-form-error">{error}</StatusMessage>
     {/if}
-    <div class="materials-foot-actions">
-      <SecondaryButton
-        data-testid="players-cancel"
-        disabled={busy}
-        onclick={() => {
-          draft = { ...saved }
-          onclose()
-        }}
-      >
-        Отмена
-      </SecondaryButton>
-      <PrimaryButton type="submit" form="players-form" size="small" data-testid="players-save" disabled={busy}>
-        <span>{isNew ? (saving ? 'Добавляем…' : 'Добавить') : saving ? 'Сохраняем…' : 'Сохранить'}</span>
-      </PrimaryButton>
-    </div>
+    {#if isNew}
+      <div class="materials-foot-actions">
+        <SecondaryButton
+          data-testid="players-cancel"
+          disabled={busy}
+          onclick={() => {
+            discard()
+            onclose()
+          }}
+        >
+          Отмена
+        </SecondaryButton>
+        <PrimaryButton type="submit" form="players-form" size="small" data-testid="players-save" disabled={busy}>
+          <span>{creating ? 'Добавляем…' : 'Добавить'}</span>
+        </PrimaryButton>
+      </div>
+    {:else}
+      <MaterialsSaveActions {form} name="players" {onclose} />
+    {/if}
   </footer>
 </aside>
 

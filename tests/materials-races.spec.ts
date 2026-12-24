@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures.ts'
 import { mockRealtime } from './realtime-mock.ts'
 
-// «Материалы» when the network is slow, the clicks are quick or the cards are many (docs/materials.md, docs/world-and-rules.md)
+// «Материалы» when the network is slow, the clicks are quick or the cards are many (docs/materials.md, docs/world-and-rules.md),
+// and how the forms save themselves (docs/autosave.md)
 
 const at = '2026-12-23T12:00:00.000Z'
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"/>'
@@ -35,7 +36,7 @@ async function mockMaterials(page: Page) {
         title: `Локация ${number}`,
         location_maps: [1, 2, 3].map((map) => createMap(number, map)),
         location_photos: [],
-        location_master_notes: null,
+        location_master_notes: null as { body: string } | null,
       },
     })),
     articles: [1, 2].map((number) => ({
@@ -51,7 +52,9 @@ async function mockMaterials(page: Page) {
     // How long a read takes, in turn; then at once
     readDelays: [] as number[],
     failLabels: false,
+    failTexts: false,
     failOpening: false,
+    loseCreateAnswer: false,
     gates: {} as Record<string, Promise<void> | undefined>,
   }
   const realtime = await mockRealtime(page)
@@ -91,11 +94,20 @@ async function mockMaterials(page: Page) {
     await route.fulfill({ json: { location_id: id } })
   })
   await page.route('**/rest/v1/rpc/save_location', async (route) => {
-    const { p_id: id, p_title: title, p_description: description } = route.request().postDataJSON()
-    await pass('texts')
+    const { p_id, p_title: title, p_description: description, p_notes: notes } = route.request().postDataJSON()
+    await pass(p_id ? 'texts' : 'create')
+    if (state.failTexts) return route.fulfill({ status: 400, json: { message: 'Refused' } })
+    const id = p_id ?? `location-${state.locations.length + 1}`
+    if (!p_id) {
+      const empty = structuredClone(state.locations[0])
+      Object.assign(empty.locations, { location_maps: [], location_master_notes: null })
+      state.locations.push({ ...empty, location_id: id, is_open_to_players: false })
+    }
     const row = state.locations.find((item) => item.location_id === id)!
     row.description = description
     row.locations.title = title
+    row.locations.location_master_notes = { body: notes }
+    if (state.loseCreateAnswer && !p_id) return route.abort()
     await route.fulfill({ json: id })
   })
   await page.route(/\/rest\/v1\/world_articles\?/, async (route) => {
@@ -147,9 +159,10 @@ test('Text typed while a location is being saved stays in the form', async ({ as
   await expect.poll(() => state.calls).toEqual(['texts'])
   await page.getByTestId('materials-description-input').fill('Начало и конец')
   gate.open()
-  await page.getByTestId('materials-leave-save').click()
-  await expect(page.getByTestId('materials-form')).toHaveCount(0)
-  expect(state.locations[0].description).toBe('Начало и конец')
+  // What came later is saved by itself, and the form stays open
+  await expect.poll(() => state.locations[0].description).toBe('Начало и конец')
+  await expect(page.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
+  await expect(page.getByTestId('materials-description-input')).toHaveValue('Начало и конец')
 })
 
 test('Text typed while an article is being saved stays in the form', async ({ asMaster: page }) => {
@@ -165,7 +178,7 @@ test('Text typed while an article is being saved stays in the form', async ({ as
   await expect.poll(() => state.calls).toEqual(['texts'])
   await page.getByTestId('materials-body-input').fill('Начало и конец')
   gate.open()
-  await page.getByTestId('materials-leave-stay').click()
+  await expect.poll(() => state.articles[0].body).toBe('Начало и конец')
   await expect(page.getByTestId('materials-body-input')).toHaveValue('Начало и конец')
 })
 
@@ -253,9 +266,11 @@ test('Quick moves of a map count from the new order even when a signal replaces 
 })
 
 test('A small window hides the form and does not lose its text', async ({ asMaster: page }) => {
-  await mockMaterials(page)
+  const { state } = await mockMaterials(page)
+  state.failTexts = true
   await editLocation(page)
   await page.getByTestId('materials-description-input').fill('Недописанное')
+  await expect(page.getByTestId('materials-form-error')).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
   await expect(page.getByTestId('materials-form')).toBeHidden()
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -271,7 +286,9 @@ test('A small window hides the form and does not lose its text', async ({ asMast
 })
 
 test('The browser asks before a reload only when the form has unsaved text', async ({ asMaster: page }) => {
-  await mockMaterials(page)
+  const { state } = await mockMaterials(page)
+  // The save does not end, so the text is still not on the server
+  state.gates.texts = createGate().opened
   await editLocation(page)
   let asked = 0
   page.on('dialog', (dialog) => {
@@ -407,4 +424,154 @@ test('A new location takes the focus from the list and gives it back', async ({ 
   await expect(page.getByTestId('materials-title-input')).toBeFocused()
   await page.getByTestId('materials-cancel').click()
   await expect(page.getByTestId('materials-add')).toBeFocused()
+})
+
+const saveButton = (page: Page) => page.getByTestId('materials-save')
+
+test('The save button works only while there is something to save', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.locations[0].is_open_to_players = true
+  await editLocation(page)
+  await expect(saveButton(page)).toBeDisabled()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saved')
+  const description = page.getByTestId('materials-description-input')
+  await description.fill('Описание')
+  await expect(saveButton(page)).toBeEnabled()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'dirty')
+  await description.fill('')
+  await expect(saveButton(page)).toBeDisabled()
+
+  const gate = createGate()
+  state.gates.texts = gate.opened
+  await description.fill('Описание')
+  await saveButton(page).click()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saving')
+  gate.open()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saved')
+  expect(state.calls).toEqual(['texts'])
+})
+
+test('Players do not get an unfinished text of an open location, not even with the notes', async ({
+  asMaster: page,
+}) => {
+  const { state } = await mockMaterials(page)
+  state.locations[0].is_open_to_players = true
+  await editLocation(page)
+  await page.getByTestId('materials-notes-input').fill('Заметка')
+  await expect.poll(() => state.locations[0].locations.location_master_notes?.body).toBe('Заметка')
+  const gate = createGate()
+  state.gates.texts = gate.opened
+  await page.getByTestId('materials-notes-input').fill('Заметка 2')
+  await expect.poll(() => state.calls).toEqual(['texts', 'texts'])
+  // Typed while the notes are on their way
+  await page.getByTestId('materials-description-input').fill('Недопис')
+  gate.open()
+  await expect.poll(() => state.locations[0].locations.location_master_notes?.body).toBe('Заметка 2')
+  await page.waitForTimeout(900)
+  expect(state.locations[0].description).toBe('')
+  expect(state.calls).toHaveLength(2)
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'dirty')
+
+  await page.getByTestId('materials-description-input').fill('Дописано')
+  await page.getByTestId('materials-notes-input').focus()
+  await expect.poll(() => state.locations[0].description).toBe('Дописано')
+})
+
+test('An erased title keeps the old one on the server, and leaving during a save ends with the question', async ({
+  asMaster: page,
+}) => {
+  const { state } = await mockMaterials(page)
+  await editLocation(page)
+  const gate = createGate()
+  state.gates.texts = gate.opened
+  await page.getByTestId('materials-description-input').fill('Описание')
+  await expect.poll(() => state.calls).toEqual(['texts'])
+  await page.getByTestId('materials-title-input').fill('')
+  await page.getByTestId('header-table-link').click()
+  gate.open()
+  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  expect(state.locations[0]).toMatchObject({ description: 'Описание', locations: { title: 'Локация 1' } })
+  // Nothing to save without the title: the form stays and says so
+  await page.getByTestId('materials-leave-save').click()
+  await expect(page.getByTestId('materials-leave-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('materials-form-missing')).toBeVisible()
+  await page.getByTestId('materials-title-input').fill('Новое название')
+  await page.getByTestId('header-table-link').click()
+  await expect(page.getByTestId('materials-screen')).toHaveCount(0)
+  expect(state.locations[0].locations.title).toBe('Новое название')
+})
+
+test('Leaving saves what was typed without a question', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.locations[0].is_open_to_players = true
+  await editLocation(page)
+  await page.getByTestId('materials-description-input').fill('Описание')
+  await page.getByTestId('materials-cancel').click()
+  await expect(page.getByTestId('materials-form')).toHaveCount(0)
+  await expect(page.getByTestId('materials-view')).toContainText('Описание')
+  expect(state.calls).toEqual(['texts'])
+})
+
+test('A refused text is not sent again until it changes, and leaving asks', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await editLocation(page)
+  state.failTexts = true
+  await page.getByTestId('materials-description-input').fill('Описание')
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'error')
+  await page.waitForTimeout(1200)
+  await page.getByTestId('materials-notes-input').focus()
+  await page.waitForTimeout(300)
+  expect(state.calls).toEqual(['texts'])
+  await page.getByTestId('materials-cancel').click()
+  await page.getByTestId('materials-leave-stay').click()
+  state.failTexts = false
+  await saveButton(page).click()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saved')
+  expect(state.locations[0].description).toBe('Описание')
+})
+
+test('A new location is created once, when the title is left; «Отмена» creates nothing', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  await page.goto('./#/materials')
+  await page.getByTestId('materials-add').click()
+  await expect(saveButton(page)).toBeDisabled()
+  await page.getByTestId('materials-title-input').fill('Локация 3')
+  await page.waitForTimeout(800)
+  expect(state.calls).toEqual([])
+  await page.getByTestId('materials-cancel').click()
+  await expect(page.getByTestId('materials-form')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(state.calls).toEqual([])
+
+  await page.getByTestId('materials-add').click()
+  await page.getByTestId('materials-title-input').fill('Локация 3')
+  const gate = createGate()
+  state.gates.create = gate.opened
+  const description = page.getByTestId('materials-description-input')
+  await description.focus()
+  await expect.poll(() => state.calls).toEqual(['create'])
+  await description.pressSequentially('Описание')
+  gate.open()
+  await expect.poll(() => state.locations[2]?.description).toBe('Описание')
+  await expect(description).toBeFocused()
+  await expect(page.getByTestId('materials-map-upload')).toBeVisible()
+  expect(state.calls.filter((call) => call === 'create')).toHaveLength(1)
+})
+
+test('A new location is not created twice by itself when the answer is lost', async ({ asMaster: page }) => {
+  const { state } = await mockMaterials(page)
+  state.loseCreateAnswer = true
+  await page.goto('./#/materials')
+  await page.getByTestId('materials-add').click()
+  await page.getByTestId('materials-title-input').fill('Локация 3')
+  await page.getByTestId('materials-description-input').focus()
+  await expect(saveButton(page)).toHaveAttribute('data-save-state', 'error')
+  await page.getByTestId('materials-description-input').fill('Описание')
+  await page.getByTestId('materials-notes-input').focus()
+  await page.waitForTimeout(900)
+  expect(state.calls).toEqual(['create'])
+  // Leaving does not try by itself either
+  await page.getByTestId('header-table-link').click()
+  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  expect(state.calls).toEqual(['create'])
 })

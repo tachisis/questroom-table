@@ -91,8 +91,6 @@ test('мастер добавляет игрока, меняет пароль, �
     await cardOf(asMaster, id).click()
     await asMaster.getByTestId('players-name-input').fill('Другой')
     await asMaster.getByTestId('players-place').selectOption(ALL_PLAYER_IDS[0])
-    await asMaster.getByTestId('players-save').click()
-    await expect(asMaster.getByTestId('players-form')).toHaveCount(0)
     await expect(player.getByTestId('header-profile')).toHaveText('Другой')
     const [first, ...rest] = ALL_PLAYER_IDS
     await expect.poll(() => idsOf(asMaster, 'players-card')).toEqual([first, id, ...rest])
@@ -100,10 +98,9 @@ test('мастер добавляет игрока, меняет пароль, �
 
   const newPassword = 'another-password'
   await test.step('новый пароль закрывает открытый сайт игрока', async () => {
-    await cardOf(asMaster, id).click()
     await asMaster.getByTestId('players-password-input').fill(newPassword)
-    await asMaster.getByTestId('players-save').click()
-    await expect(asMaster.getByTestId('players-form')).toHaveCount(0)
+    await asMaster.getByTestId('players-password-save').click()
+    await expect(asMaster.getByTestId('players-password-changed')).toBeVisible()
     await expect(player.getByTestId('login-submit')).toBeVisible()
     await submitPassword(player, id, password)
     await expect(player.getByTestId('password-input')).toHaveAttribute('aria-invalid', 'true')

@@ -158,11 +158,14 @@ test('уход с правками спрашивает; сохранение н
   await cardOf(page, 'player_1').click()
   await cardOf(page, 'player_2').click()
   await expect(page.getByTestId('players-form')).toHaveAttribute('data-profile-id', 'player_2')
-  await page.getByTestId('players-name-input').fill('Другой')
+  await page.getByTestId('players-password-input').fill('длинный пароль')
   await page.getByTestId('header-table-link').click()
   await page.getByTestId('materials-leave-stay').click()
-  await expect(page.getByTestId('players-name-input')).toHaveValue('Другой')
+  await expect(page.getByTestId('players-password-input')).toHaveValue('длинный пароль')
   await page.getByTestId('players-cancel').click()
+  await page.getByTestId('materials-leave-discard').click()
+  await expect(page.getByTestId('players-form')).toHaveCount(0)
+  expect(mock.current.calls).toEqual([])
 
   await page.getByTestId('players-add').click()
   await page.getByTestId('players-name-input').fill('Новый')
@@ -172,35 +175,71 @@ test('уход с правками спрашивает; сохранение н
   await expect(page.getByTestId('materials-leave-dialog')).toHaveCount(0)
 })
 
-test('имя сохранилось, а пароль нет: повтор отправляет только пароль', async ({ asMaster: page }) => {
+test('профиль сохраняется сам, когда мастер вышел из поля, а пароль ждёт своей кнопки', async ({ asMaster: page }) => {
   await cardOf(page, 'player_2').click()
+  const save = page.getByTestId('players-save')
+  await expect(save).toHaveAttribute('data-save-state', 'saved')
+  await page.getByTestId('players-name-input').fill('Друг')
+  await page.waitForTimeout(900)
+  expect(mock.current.calls).toEqual([])
   await page.getByTestId('players-name-input').fill('Другой')
-  await page.getByTestId('players-place').selectOption('')
-  await page.getByTestId('players-password-input').fill('длинный пароль')
   mock.current.answer = async (route) => {
-    mock.current.rows = [{ ...mock.current.rows[1], name: 'Другой' }, mock.current.rows[0], mock.current.rows[2]]
-    mock.current.answer = refuse('PASSWORD_WEAK')
+    mock.current.rows[1].name = 'Другой'
     await route.fulfill({ json: null })
   }
-  await page.getByTestId('players-save').click()
-  await expect(page.getByTestId('players-form-error')).toBeVisible()
+  const change = page.getByTestId('players-password-save')
+  await expect(change).toBeDisabled()
+  await page.getByTestId('players-password-input').fill('короткий')
   await expect(cardOf(page, 'player_2')).toContainText('Другой')
+  await expect(change).toBeDisabled()
+  await page.getByTestId('players-password-input').fill('длинный пароль')
 
-  await page.getByTestId('players-save').click()
+  mock.current.answer = async (route) => {
+    mock.current.rows = [mock.current.rows[1], mock.current.rows[0], mock.current.rows[2]]
+    await route.fulfill({ json: null })
+  }
+  await page.getByTestId('players-place').selectOption('')
+  await expect(page.getByTestId('players-card').first()).toHaveAttribute('data-profile-id', 'player_2')
+  await expect(save).toHaveAttribute('data-save-state', 'saved')
+  await page.waitForTimeout(900)
+  expect(mock.current.calls.map(({ action }) => action)).toEqual(['update', 'update'])
+  expect(mock.current.calls[0]).toMatchObject({ p_name: 'Другой', p_after: 'player_1', p_icon: 'moon' })
+  expect(mock.current.calls[1]).toMatchObject({ p_after: '' })
+
+  mock.current.answer = refuse('PASSWORD_WEAK')
+  await change.click()
+  await expect(page.getByTestId('players-password-failed')).toBeVisible()
+  await change.click()
+  await expect(page.getByTestId('players-password-changed')).toBeVisible()
+  await expect(page.getByTestId('players-password-input')).toHaveValue('')
+  await page.getByTestId('players-cancel').click()
   await expect(page.getByTestId('players-form')).toHaveCount(0)
-  expect(mock.current.calls.map(({ action }) => action)).toEqual(['update', 'set-password', 'set-password'])
-  expect(mock.current.calls[0]).toMatchObject({ p_name: 'Другой', p_after: '', p_icon: 'moon' })
+})
+
+test('занятое имя не уходит на сервер, уход спрашивает; из вопроса сохраняются и профиль, и пароль', async ({
+  asMaster: page,
+}) => {
+  await cardOf(page, 'player_2').click()
+  await page.getByTestId('players-name-input').fill('Игрок 1')
+  await page.getByTestId('players-password-input').fill('длинный пароль')
+  await expect(page.getByTestId('players-name-error')).toBeVisible()
+  await expect(page.getByTestId('players-save')).toBeDisabled()
+  await page.getByTestId('players-name-input').fill('Другой')
+  await page.getByTestId('header-table-link').click()
+  await page.getByTestId('materials-leave-save').click()
+  await expect(page.getByTestId('players-screen')).toHaveCount(0)
+  expect(mock.current.calls.map(({ action }) => action)).toEqual(['update', 'set-password'])
 })
 
 test('пароль новый, но сеансы не закрылись: форма говорит об этом и даёт повторить', async ({ asMaster: page }) => {
   await cardOf(page, 'player_2').click()
   await page.getByTestId('players-password-input').fill('длинный пароль')
   mock.current.answer = refuse('PLAYER_SESSIONS_OPEN', 502)
-  await page.getByTestId('players-save').click()
-  await expect(page.getByTestId('players-form-error')).toContainText('Пароль уже новый')
+  await page.getByTestId('players-password-save').click()
+  await expect(page.getByTestId('players-password-failed')).toContainText('Пароль уже новый')
 
-  await page.getByTestId('players-save').click()
-  await expect(page.getByTestId('players-form')).toHaveCount(0)
+  await page.getByTestId('players-password-save').click()
+  await expect(page.getByTestId('players-password-changed')).toBeVisible()
   expect(mock.current.calls.map(({ action }) => action)).toEqual(['set-password', 'set-password'])
 })
 
@@ -226,10 +265,8 @@ test('своя иконка: не SVG и большой файл не меняю
 
   await load(svg('<path d="M1 1h7v7H1z"/>'))
   await expect(iconOf(page, 'own')).toHaveAttribute('aria-pressed', 'true')
-  await iconOf(page, 'snake').click()
-  await iconOf(page, 'own').click()
-  await page.getByTestId('players-save').click()
-  await expect(page.getByTestId('players-form')).toHaveCount(0)
+  await expect.poll(() => mock.current.calls.length).toBe(1)
+  await expect(page.getByTestId('players-save')).toHaveAttribute('data-save-state', 'saved')
   expect(mock.current.calls[0]).toMatchObject({ p_icon: null, p_icon_svg: svg('<path d="M1 1h7v7H1z"/>') })
 })
 

@@ -108,15 +108,19 @@
   let openGroup = $state<string | null>(TOOL_GROUPS[0].id)
   let notice = $state('')
   let saving = $state(false)
+  // A field gives its value on blur: until then the map does not know that it has changed
+  let isTyping = $state(false)
   let error = $state('')
   const opener = document.activeElement
+
+  const isDirty = $derived(editor.isDirty || label.trim() !== savedLabel)
 
   $effect.pre(() => view.setBox(width, height))
   $effect(() => guard.resume())
   $effect(() =>
     guard.watch({
       isBusy: () => saving,
-      isDirty: () => editor.isDirty || label !== savedLabel,
+      isDirty: () => isDirty,
       errors: () => [error],
       save,
       discard: () => {
@@ -571,12 +575,12 @@
       <PrimaryButton
         size="small"
         data-testid="map-editor-save"
-        disabled={saving || status !== 'ready'}
+        disabled={saving || status !== 'ready' || !(isDirty || isTyping)}
         onclick={async () => {
           if (await save()) onclose()
         }}
       >
-        <span>{saving ? 'Сохраняем…' : 'Сохранить карту'}</span>
+        <span>{saving ? 'Сохранение' : opened && !isDirty && !isTyping ? 'Сохранено' : 'Сохранить карту'}</span>
       </PrimaryButton>
     </div>
   </header>
@@ -742,7 +746,12 @@
         </div>
       </div>
 
-      <div class="map-editor-side">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="map-editor-side"
+        oninput={(event) => (isTyping = event.target instanceof HTMLInputElement)}
+        onfocusout={() => (isTyping = false)}
+      >
         {#if editor.selected}
           <BlockTitle data-testid="map-editor-selected-title">
             {editor.selected.type === 'label' ? 'Подпись' : nameOf(editor.selected)}
