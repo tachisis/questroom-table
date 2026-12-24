@@ -495,10 +495,11 @@ docs/                    спецификации, дизайн-система, 
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
 - [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
-- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готово всё, кроме вкладки на смартфоне
+- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
 - [docs/backup.md](docs/backup.md) — копия рабочей базы и файлов: как сделать, проверить и восстановить
+- [docs/ideas.md](docs/ideas.md) — идеи на будущее: что одобрено, а что только предложено
 - [docs/decisions.md](docs/decisions.md) — журнал решений
 - [AGENTS.md](AGENTS.md) — правила для людей и ИИ-агентов: стиль кода, имена, форматирование
