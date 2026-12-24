@@ -212,21 +212,18 @@ export type Database = {
       location_materials: {
         Row: {
           description: string
-          is_in_materials: boolean
           is_open_to_players: boolean
           location_id: string
           updated_at: string
         }
         Insert: {
           description?: string
-          is_in_materials?: boolean
           is_open_to_players?: boolean
           location_id: string
           updated_at?: string
         }
         Update: {
           description?: string
-          is_in_materials?: boolean
           is_open_to_players?: boolean
           location_id?: string
           updated_at?: string

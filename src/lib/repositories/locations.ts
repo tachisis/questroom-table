@@ -27,9 +27,9 @@ export interface MaterialLocation {
   notes: string
 }
 
-// Ready and active scenes hold the maps of a location; completed ones do not
+// Ready and active scenes hold the location and its maps; completed ones do not
 export type LocationScene = Pick<Tables<'scenes'>, 'id' | 'title' | 'location_id' | 'selected_map_id'> & {
-  status: 'ready' | 'active'
+  status: 'ready' | 'active' | 'completed'
 }
 
 export interface LocationTexts {
@@ -54,7 +54,6 @@ export async function listMaterialLocations(client: Client, isMaster: boolean): 
     client
       .from('location_materials')
       .select('*, locations(title, location_maps(*), location_photos(*), location_master_notes(content))')
-      .eq('is_in_materials', true)
       .order('updated_at', { ascending: false })
       .order('location_id'),
   )
@@ -78,11 +77,7 @@ function visibleInOrder<T extends { is_open_to_players: boolean; sort_order: num
 
 export async function listLocationScenes(client: Client): Promise<LocationScene[]> {
   return unwrap<LocationScene[]>(
-    client
-      .from('scenes')
-      .select('id, title, status, location_id, selected_map_id')
-      .in('status', ['ready', 'active'])
-      .order('title'),
+    client.from('scenes').select('id, title, status, location_id, selected_map_id').order('title'),
   )
 }
 
@@ -102,17 +97,11 @@ export async function setLocationOpen(client: Client, id: string, isOpen: boolea
   await updateLocationMaterials(client, id, { is_open_to_players: isOpen })
 }
 
-// In the list of «Материалы», but players do not see it there
 export async function isLocationHiddenInMaterials(client: Client, id: string): Promise<boolean> {
-  const row = await unwrap<Pick<Tables<'location_materials'>, 'is_in_materials' | 'is_open_to_players'>>(
-    client.from('location_materials').select('is_in_materials, is_open_to_players').eq('location_id', id).single(),
+  const row = await unwrap<Pick<Tables<'location_materials'>, 'is_open_to_players'>>(
+    client.from('location_materials').select('is_open_to_players').eq('location_id', id).single(),
   )
-  return row.is_in_materials && !row.is_open_to_players
-}
-
-// A location that leaves or returns is closed in both cases (docs/materials.md, «Удаление из материалов»)
-export async function setLocationInMaterials(client: Client, id: string, isInMaterials: boolean): Promise<void> {
-  await updateLocationMaterials(client, id, { is_in_materials: isInMaterials, is_open_to_players: false })
+  return !row.is_open_to_players
 }
 
 export async function setLocationMapOpen(client: Client, mapId: string, isOpen: boolean): Promise<void> {
@@ -256,18 +245,6 @@ export async function saveDrawnMap(
   return map
 }
 
-export async function createLocation(client: Client, title: string): Promise<LocationRow> {
-  return unwrap<LocationRow>(client.from('locations').insert({ title }).select('*').single())
-}
-
-export async function updateLocation(
-  client: Client,
-  id: string,
-  changes: TablesUpdate<'locations'>,
-): Promise<LocationRow> {
-  return unwrap<LocationRow>(client.from('locations').update(changes).eq('id', id).select('*').single())
-}
-
 export async function createLocationMap(client: Client, values: TablesInsert<'location_maps'>): Promise<LocationMap> {
   return unwrap<LocationMap>(client.from('location_maps').insert(values).select('*').single())
 }
@@ -284,7 +261,13 @@ export async function deleteLocationMap(client: Client, id: string): Promise<voi
   await run(client.from('location_maps').delete().eq('id', id))
 }
 
-// The location's maps and photos go with it (on delete cascade); a scene that still uses the location blocks the delete
-export async function deleteLocation(client: Client, id: string): Promise<void> {
+// The maps and photos go with it (on delete cascade); a ready or active scene in the location blocks the delete.
+// Resolves to false when only the cleanup of the files failed. Storage keeps a map that «История» still shows.
+export async function deleteLocation(client: Client, { id, maps, photos }: MaterialLocation): Promise<boolean> {
   await run(client.from('locations').delete().eq('id', id))
+  const removed = await Promise.all([
+    ...maps.map((map) => removeOldAsset(client, 'location-maps', map.storage_path)),
+    ...photos.map((photo) => removeOldAsset(client, 'location-photos', photo.storage_path)),
+  ])
+  return removed.every(Boolean)
 }

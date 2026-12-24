@@ -51,12 +51,6 @@
       search: 'Найти сцену',
       empty: 'Сцен пока нет. Создай первую.',
     },
-    locations: {
-      label: 'Локации',
-      sort: 'по алфавиту',
-      search: 'Найти локацию',
-      empty: 'Локаций пока нет. Создай первую.',
-    },
     npcs: { label: 'NPC', sort: 'по алфавиту', search: 'Найти NPC', empty: 'NPC пока нет. Создай первого.' },
     history: {
       label: 'Завершённые',
@@ -207,9 +201,12 @@
 
 <style>
   .scene-editor-navigator-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    display: flex;
+    gap: 4px;
+
+    :global(.tab-button) {
+      flex: 1 1 auto;
+    }
   }
 
   .scene-editor-navigator-item:focus-visible {

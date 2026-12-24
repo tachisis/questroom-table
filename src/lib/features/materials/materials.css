@@ -12,6 +12,15 @@
   color: var(--text);
   font: 400 13px/1.45 var(--font-text);
 
+  /* The way back to the scene stands above everything */
+  &:has(.materials-errand) {
+    grid-template-rows: auto minmax(0, 1fr);
+
+    .materials-errand {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* The list stands next to what is open */
   &:has(.materials-list) {
     grid-template-columns: minmax(0, 1fr) clamp(280px, 23vw, 340px);

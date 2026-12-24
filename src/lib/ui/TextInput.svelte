@@ -59,9 +59,8 @@
 
   .text-input.is-title {
     color: var(--text-strong);
-    font: 500 18px/1.2 var(--font-display);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font: 500 20px/1.2 var(--font-display);
+    letter-spacing: 0.02em;
   }
 
   /* The placeholder takes the input's baseline, so a smaller placeholder font sat low;
@@ -69,7 +68,6 @@
   .text-input.is-title:placeholder-shown {
     font: 400 14px/1.2 var(--font-text);
     letter-spacing: 0;
-    text-transform: none;
   }
 
   .text-input.is-error {

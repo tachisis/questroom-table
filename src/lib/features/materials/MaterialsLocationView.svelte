@@ -2,11 +2,14 @@
   // Sections keep their headings when they are empty, so that it is clear what a location can have
   import { setLocationPhotoOpen, type LocationPhoto } from '../../repositories/location-photos.ts'
   import {
-    setLocationInMaterials,
+    deleteLocation,
     setLocationMapOpen,
     type LocationMap,
+    type LocationScene,
     type MaterialLocation,
   } from '../../repositories/locations.ts'
+  import { editorPlace } from '../scene-editor/editor-place.svelte.ts'
+  import { countLabel, SCENE_STATUS_LABELS } from '../scene-editor/format.ts'
   import { supabase } from '../../supabase/client.ts'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -23,9 +26,12 @@
     isMaster: boolean
     assets: TableAssetUrls
     panel: MaterialsPanel
+    // Those that use the location; empty for a player
+    scenes: LocationScene[]
     notesSaved: boolean
   }
-  let { location, isMaster, assets, panel, notesSaved }: Props = $props()
+  const FILES_LEFT_WARNING = 'Локация удалена, но часть файлов осталась в хранилище.'
+  let { location, isMaster, assets, panel, scenes, notesSaved }: Props = $props()
 
   function toggleMap({ id, is_open_to_players: isOpen }: LocationMap) {
     void panel.apply(id, () => setLocationMapOpen(supabase, id, !isOpen))
@@ -35,9 +41,23 @@
     void panel.apply(id, () => setLocationPhotoOpen(supabase, id, !isOpen))
   }
 
+  const blockingScenes = $derived(scenes.filter((scene) => scene.status !== 'completed'))
+  const deleteBlockedReason = $derived.by(() => {
+    if (blockingScenes.some((scene) => scene.status === 'active')) {
+      return 'В локации идёт сцена. Удалить локацию можно, когда сцена завершится.'
+    }
+    if (!blockingScenes.length) return ''
+    const titles = blockingScenes.map((scene) => `«${scene.title}»`).join(', ')
+    return `Локация стоит в готовых сценах: ${titles}. Сначала выбери в них другую локацию.`
+  })
+
   function removeLocation() {
-    const { id } = location
-    void panel.apply(id, () => setLocationInMaterials(supabase, id, false))
+    const removed = location
+    void panel.apply(removed.id, async () => {
+      const filesRemoved = await deleteLocation(supabase, removed)
+      editorPlace.locationDeleted(removed.id)
+      if (!filesRemoved) panel.warnAfterForm(FILES_LEFT_WARNING)
+    })
   }
 </script>
 
@@ -141,17 +161,41 @@
             <p class="materials-void" data-testid="materials-notes-empty">Заметок пока нет</p>
           {/if}
         </section>
+        <section class="materials-field" data-testid="materials-scenes" data-count={scenes.length}>
+          <FieldLabel as="h3">
+            <span>Сцены</span>
+            {#if scenes.length}<span>{countLabel(scenes.length, ['сцена', 'сцены', 'сцен'])}</span>{/if}
+          </FieldLabel>
+          {#if scenes.length}
+            <ul class="materials-view-scenes">
+              {#each scenes as scene (scene.id)}
+                <li data-status={scene.status}>
+                  <span>{scene.title}</span><i>{SCENE_STATUS_LABELS[scene.status]}</i>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="materials-void">Локация не задействована в сценах</p>
+          {/if}
+        </section>
       {/if}
     </div>
   </div>
   {#if isMaster}
     <footer class="materials-foot">
-      <StatusMessage>Убранную локацию можно вернуть в редакторе сцен.</StatusMessage>
+      <StatusMessage icon={deleteBlockedReason ? 'lock' : undefined} data-testid="materials-delete-note">
+        {#if deleteBlockedReason}
+          {deleteBlockedReason}
+        {:else if scenes.length}
+          Завершённые сцены с этой локацией нельзя будет восстановить.
+        {:else}
+          Удалится насовсем, вместе с картами и фото.
+        {/if}
+      </StatusMessage>
       <ConfirmButton
-        label="Убрать из материалов"
-        question="Точно убрать?"
-        data-testid="materials-remove"
-        disabled={panel.isSaving(location.id)}
+        label="Удалить локацию"
+        data-testid="materials-delete"
+        disabled={!!deleteBlockedReason || panel.isSaving(location.id)}
         onconfirm={removeLocation}
       />
     </footer>
@@ -182,6 +226,37 @@
     > span {
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+  }
+
+  .materials-view-scenes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+      color: var(--text);
+    }
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    i {
+      flex: none;
+      color: var(--text-muted);
+      font: 400 12px/1.45 var(--font-mono);
+    }
+
+    [data-status='active'] i {
+      color: var(--red-text);
     }
   }
 

@@ -234,8 +234,41 @@ test('фото локации в редакторе сцен: перенос, с
   const [kept, removed] = await addPhotos(master, asMaster, location.id, 2)
   await asMaster.reload()
   await asMaster.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${sceneId}"]`).click()
-  const count = asMaster.getByTestId('scene-editor-location-photos')
-  await expect(count).toHaveAttribute('data-count', '2')
+  const locationPhotos = asMaster.getByTestId('scene-editor-location-photo')
+  await expect(locationPhotos).toHaveCount(2)
+
+  // The same eye as in «Материалах»: for every scene of the location
+  const first = asMaster.locator(`[data-testid="scene-editor-location-photo"][data-photo-id="${kept}"]`)
+  const isOpen = async () =>
+    (await must(master.from('location_photos').select('is_open_to_players').eq('id', kept).single())).is_open_to_players
+  const eye = first.getByTestId('scene-editor-location-photo-visibility')
+  await expect(first).toHaveAttribute('data-hidden', 'true')
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  expect(await isOpen()).toBe(true)
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'true')
+  expect(await isOpen()).toBe(false)
+
+  // Pressed while the lists are being read again after an autosave: the old answer must not come back to the tile
+  let finishRead = () => {}
+  const readMayFinish = new Promise<void>((resolve) => (finishRead = resolve))
+  let reads = 0
+  await asMaster.route('**/rest/v1/location_photos?*', async (route) => {
+    const response = await route.fetch()
+    reads += 1
+    if (reads === 1) await readMayFinish
+    await route.fulfill({ response })
+  })
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await expect.poll(() => reads).toBe(1)
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  finishRead()
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  expect(await isOpen()).toBe(true)
+  await asMaster.unroute('**/rest/v1/location_photos?*')
 
   await asMaster.getByTestId('scene-editor-photo-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   const photo = asMaster.getByTestId('scene-editor-photo')
@@ -252,7 +285,7 @@ test('фото локации в редакторе сцен: перенос, с
   })
   await photo.getByTestId('scene-editor-photo-move').click()
   await expect(photo).toHaveCount(0)
-  await expect(count).toHaveAttribute('data-count', '3')
+  await expect(locationPhotos).toHaveCount(3)
   expect(calls).toBe(2)
   await expect
     .poll(async () => (await must(master.storage.from('scene-photos').list(`scenes/${sceneId}`))).length)

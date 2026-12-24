@@ -1,8 +1,20 @@
 // Shapes the scene editor screen passes to its navigator, forms and summary
 import type { NpcStats } from './validation.ts'
 
-export type EditorTab = 'scenes' | 'locations' | 'npcs' | 'history'
+export type EditorTab = 'scenes' | 'npcs' | 'history'
 export type SceneStatus = 'ready' | 'active' | 'completed'
+
+// Everything the open form holds; an NPC uses title for its full name
+export interface FormSnapshot {
+  title: string
+  alias: string
+  sceneLineText: string
+  masterNotes: string
+  locationId: string
+  selectedMapId: string
+  mapHidden: boolean
+  stats: NpcStats
+}
 
 export interface EditorTabItem {
   id: EditorTab
@@ -34,13 +46,6 @@ export interface MapItem {
   number: number
   label: string
   previewUrl: string | null
-  canEdit: boolean
-  // Made in the map editor, so it can be opened there again
-  isDrawn: boolean
-  canDelete: boolean
-  deleteReason: string
-  editReason: string
-  meta: string
 }
 
 export interface PhotoItem {
@@ -68,12 +73,6 @@ export interface UsageItem {
   id: string
   title: string
   status: SceneStatus
-}
-
-export interface SaveIndicator {
-  tone: 'saved' | 'saving' | 'error' | 'draft' | 'dirty'
-  text: string
-  at: string
 }
 
 export type { NpcStats }
