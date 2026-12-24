@@ -132,8 +132,6 @@
   let loading = $state(true)
   let saving = $state(false)
   let saveError = $state(false)
-  // The answer to creating a draft may be lost after the record is made: only the button tries again
-  let createFailed = $state(false)
   // Players read the title and the line of the scene on the table: what is being typed there waits until the master
   // leaves the field, even when something else is saved meanwhile
   let heldField = $state<HeldField | null>(null)
@@ -429,14 +427,18 @@
     // Captions, visibility of photos and NPCs are saved apart from the form
     if (saving || metadataSavesPending || npcBusy) return 'saving'
     if (isDirty && !canSave) return 'idle'
-    if (saveError || (isNewDraft && createFailed)) return 'error'
+    if (saveError) return 'error'
     if (isDirty) return 'dirty'
     return isNewDraft ? 'idle' : 'saved'
   })
   const saveBlockedReason = $derived.by(() => {
     if (!formOpen || readOnly || !isDirty || canSave) return ''
-    if (!hasTitle) return `Сохранится, когда укажешь ${selectedTab === 'npcs' ? 'ФИО или кличку' : 'название'}.`
-    if (selectedTab === 'scenes' && !locationId) return 'Сохранится, когда выберешь локацию.'
+    const start = isNewDraft ? 'Чтобы сохранить,' : 'Сохранится, когда'
+    if (!hasTitle) {
+      const name = selectedTab === 'npcs' ? 'ФИО или кличку' : 'название'
+      return `${start} ${isNewDraft ? 'укажи' : 'укажешь'} ${name}.`
+    }
+    if (selectedTab === 'scenes' && !locationId) return `${start} ${isNewDraft ? 'выбери' : 'выберешь'} локацию.`
     return 'Показатели должны быть целыми числами от 1 до 10.'
   })
   const deleteBlockedReason = $derived.by(() => {
@@ -1047,7 +1049,6 @@
     clearImageUploadState()
     disarmDelete()
     saveError = false
-    createFailed = false
     heldField = null
     titleError = false
     errorMessage = ''
@@ -1176,7 +1177,6 @@
           tab: selectedTab,
           id: sceneId,
           unsaved: sceneId ? (isDirty ? changedFields() : null) : captureSnapshot(),
-          createFailed,
           errand: {
             sceneTitle: title.trim(),
             wantsLocation: request === 'new',
@@ -1199,7 +1199,7 @@
     return Object.fromEntries(Object.entries(current).filter(([key]) => !isSame(key as keyof FormSnapshot)))
   }
 
-  function restorePlace({ id, tab, unsaved, errand, createFailed: hadFailed = false }: EditorPlace) {
+  function restorePlace({ id, tab, unsaved, errand }: EditorPlace) {
     if (!data) return
     // Another tab could be pressed while the data was loading
     if (selectedTab !== tab) applySelectTab(tab)
@@ -1208,7 +1208,6 @@
       applySelectEntry(id)
     } else if (unsaved) {
       applyCreateDraft()
-      createFailed = hadFailed
     }
     if (unsaved) {
       title = unsaved.title ?? title
@@ -1349,7 +1348,6 @@
   async function runSaveLoop(): Promise<boolean> {
     saving = true
     saveError = false
-    createFailed = false
     errorMessage = ''
 
     try {
@@ -1368,7 +1366,6 @@
       console.error(error)
       errorMessage = getErrorMessage(error)
       saveError = true
-      createFailed = selectedId === null
       return false
     } finally {
       saving = false
@@ -1421,8 +1418,7 @@
     if (!isDirty) {
       return
     }
-    // The name of a new NPC turns into a card with the first save, so it waits until the master leaves it
-    if (hasFieldsToSave() && canAutosave() && (selectedId || selectedTab === 'scenes')) {
+    if (hasFieldsToSave() && canAutosave()) {
       autosaveTimer = setTimeout(() => {
         void saveReadyChanges()
       }, AUTOSAVE_DELAY_MS)
@@ -1437,17 +1433,15 @@
   function handleFieldBlur(event: FocusEvent) {
     const nextTarget = event.relatedTarget as HTMLElement | null
     if (nextTarget?.closest('[data-no-blur-save="true"]')) return
-    const isNewNpc = isNewDraft && selectedTab === 'npcs'
     // Another window is on top, and the field keeps its focus
-    if ((isNewNpc || heldField) && document.activeElement === event.target) return
-    // Between the name and the alias
-    if (isNewNpc && nextTarget?.closest('[data-draft-name="true"]')) return
+    if (heldField && document.activeElement === event.target) return
     heldField = null
     if (isDirty && canAutosave()) void saveReadyChanges()
   }
 
+  // A new scene or NPC is made only by the button
   function canAutosave() {
-    return canSave && !createFailed
+    return canSave && !isNewDraft
   }
 
   // A save that has failed is asked about instead

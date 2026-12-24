@@ -11,8 +11,9 @@ test('показатели и заметки NPC записываются в б�
     await page.getByTestId('scene-editor-title-input').fill(name)
     await page.getByTestId('scene-editor-alias-input').fill('Кличка')
     await page.getByTestId('scene-editor-notes-input').fill('Заметка')
-    await expect(page.getByTestId('scene-editor-npc-alias')).toHaveText('Кличка')
     const save = page.getByTestId('scene-editor-save-button')
+    await save.click()
+    await expect(page.getByTestId('scene-editor-npc-alias')).toHaveText('Кличка')
     await expect(save).toHaveAttribute('data-save-state', 'saved')
 
     await page.locator('[data-testid="scene-editor-stat-sleep"] [data-dot="3"]').click()

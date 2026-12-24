@@ -48,7 +48,6 @@
       inline
       single={picker === 'pass'}
       except={handout.owner}
-      needsChoice
       initial={picker === 'show' ? viewers : []}
       submitLabel={(ids) =>
         picker === 'pass' ? 'Передать' : ids.length || !viewers.length ? 'Показать' : 'Скрыть от других'}

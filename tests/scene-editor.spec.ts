@@ -374,6 +374,7 @@ test('показатели NPC выставляются точками от 1 д
   await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
   await expect(sleep).toHaveAttribute('data-value', '3')
 
+  await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
 })
@@ -451,6 +452,7 @@ test('повторное сохранение после ошибки запис
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Ночная площадь')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Секретная заметка')
+  await asMaster.getByTestId('scene-editor-save-button').click()
 
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
   expect(state.sceneInserts).toBe(1)
@@ -486,6 +488,7 @@ test('ошибка сохранения не пропадает, когда на
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Сцена 3')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 
   const reread = asMaster.waitForResponse('**/rest/v1/scenes?**')
@@ -510,7 +513,7 @@ test('ошибка reloadData после сохранения не скрыва�
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 })
 
-test('новая сцена сохраняется сама, а кнопка показывает, есть ли что сохранять', async ({ asMaster }) => {
+test('новую сцену создаёт только кнопка, дальше она сохраняется сама', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
   await asMaster.goto('./#/scene-editor')
@@ -529,10 +532,16 @@ test('новая сцена сохраняется сама, а кнопка п�
   // Typed with a pause: the scene is made once, then renamed. The keyboard stays in the field
   const title = asMaster.getByTestId('scene-editor-title-input')
   await title.pressSequentially('Новая')
+  await asMaster.getByTestId('scene-editor-line-input').focus()
+  await asMaster.waitForTimeout(800)
+  expect(state.sceneInserts).toBe(0)
+  await save.click()
   await expect(save).toHaveAttribute('data-save-state', 'saved')
   await expect(save).toBeDisabled()
   await expect(asMaster.getByTestId('scene-editor-delete-button')).toBeVisible()
   await expect(asMaster.getByTestId('scene-editor-discard-button')).toHaveCount(0)
+  await title.focus()
+  await title.press('End')
   await asMaster.keyboard.type(' сцена')
   await expect(title).toHaveValue('Новая сцена')
   // What is left to save goes with the switch, without questions
@@ -557,6 +566,7 @@ test('новую сцену после ошибки создания повто�
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Сцена')
   const save = asMaster.getByTestId('scene-editor-save-button')
+  await save.click()
   await expect(save).toHaveAttribute('data-save-state', 'error')
   await asMaster.getByTestId('scene-editor-line-input').fill('Строка')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
@@ -567,18 +577,18 @@ test('новую сцену после ошибки создания повто�
   expect(attempts).toBe(2)
 })
 
-test('новый NPC сохраняется, когда мастер закончил с ФИО и кличкой', async ({ asMaster }) => {
+test('нового NPC создаёт только кнопка', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Новый NPC')
-  await asMaster.waitForTimeout(800)
   await asMaster.getByTestId('scene-editor-alias-input').fill('Кличка')
-  await asMaster.waitForTimeout(800)
-  await expect(asMaster.getByTestId('scene-editor-title-input')).toHaveValue('Новый NPC')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.waitForTimeout(800)
+  expect(state.npcs.filter((npc) => npc.name === 'Новый NPC')).toHaveLength(0)
+  await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-npc-alias')).toHaveText('Кличка')
   await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.npcs.filter((npc) => npc.name === 'Новый NPC')).toHaveLength(1)
@@ -723,7 +733,7 @@ test('пока запись создаётся, черновик не отмен
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Имя NPC')
-  await asMaster.getByTestId('scene-editor-notes-input').click()
+  await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-discard-button')).toBeDisabled()
   await expect(asMaster.getByTestId('scene-editor-alias-input')).not.toBeEditable()
   finishSave()

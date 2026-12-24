@@ -1,4 +1,5 @@
-// Unsaved texts of the open form: every way out of it (another card, tab, section, «Выйти») asks the same question
+// Unsaved texts of the open form: every way out of it (another card, tab, section, «Выйти») saves them first, and asks
+// the same question when they cannot be saved (docs/autosave.md)
 import { untrack } from 'svelte'
 
 export interface EditedForm {
@@ -7,6 +8,10 @@ export interface EditedForm {
   // What the form says went wrong, one text per kind of save (a picture, a map), empty while there is nothing.
   // A new save clears its own text first.
   errors?: () => string[]
+  // The form can write everything itself, so there is nothing to ask about
+  canSaveOnLeave?: () => boolean
+  // The texts were refused: the question comes at once, not after a second press
+  hasRefusedTexts?: () => boolean
   save: () => Promise<boolean>
   discard: () => void
 }
@@ -20,6 +25,8 @@ export class LeaveGuard {
   // Errors that were on the screen by then: they are not about the save that is being waited for
   #knownErrors: string[] = []
   #form: EditedForm | null = null
+  // Goes on when the save that a way out has started ends; the last way out wins
+  #leaving: (() => void) | null = null
 
   // Returns the cleanup for $effect
   watch(form: EditedForm): () => void {
@@ -37,11 +44,24 @@ export class LeaveGuard {
   // The contract of router.setBeforeLeaveGuard: true to leave now, false when proceed runs later or never
   allows = (proceed: () => void): boolean => {
     if (!this.#form || (!this.#form.isDirty() && !this.#form.isBusy())) return true
-    if (this.#form.isBusy()) {
+    if (this.#leaving) this.#leaving = proceed
+    else if (this.#form.isBusy()) {
       this.#waiting = proceed
       this.#knownErrors = this.#form.errors?.() ?? []
-    } else this.pending = proceed
+    } else if (this.#form.canSaveOnLeave?.()) void this.#saveAndLeave(this.#form, proceed)
+    else this.pending = proceed
     return false
+  }
+
+  async #saveAndLeave(form: EditedForm, proceed: () => void) {
+    this.#leaving = proceed
+    const saved = await form.save()
+    const next = this.#leaving
+    this.#leaving = null
+    if (!next || this.#form !== form) return
+    // Something may have been typed during the save: it is asked about or saved in turn
+    if (saved) this.leave(next)
+    else this.pending = next
   }
 
   // Runs in an $effect of the screen
@@ -51,7 +71,7 @@ export class LeaveGuard {
     this.#waiting = null
     // The master must see the error; a second press leaves
     const hasFailed = this.#form?.errors?.().some((error, index) => error && !this.#knownErrors[index])
-    if (!hasFailed) untrack(() => this.leave(proceed))
+    if (!hasFailed || this.#form?.hasRefusedTexts?.()) untrack(() => this.leave(proceed))
   }
 
   leave = (proceed: () => void) => {
@@ -79,5 +99,6 @@ export class LeaveGuard {
   stay() {
     this.pending = null
     this.#waiting = null
+    this.#leaving = null
   }
 }

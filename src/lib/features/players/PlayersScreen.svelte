@@ -212,7 +212,6 @@
           panel = notBlocked && current ? { mode: 'player', id: current.id, notBlocked } : null
         }}
         onclose={() => openPanel(null)}
-        ondone={() => (panel = null)}
       />
     {/if}
   {/key}

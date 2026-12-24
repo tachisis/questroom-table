@@ -1,15 +1,14 @@
 <script lang="ts">
-  // Texts wait for «Сохранить»; the picture is saved at once, after the article exists (docs/world-and-rules.md)
+  // Texts save themselves; so does the picture, once the article exists (docs/autosave.md, docs/world-and-rules.md)
   import { untrack } from 'svelte'
   import { replaceWorldArticleImage, saveWorldArticle, type WorldArticle } from '../../repositories/world.ts'
   import { supabase } from '../../supabase/client.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
-  import PrimaryButton from '../../ui/PrimaryButton.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsImageField from './MaterialsImageField.svelte'
+  import MaterialsSaveActions from './MaterialsSaveActions.svelte'
   import MaterialsTextFields from './MaterialsTextFields.svelte'
   import { TextDraft } from './text-draft.svelte.ts'
 
@@ -27,39 +26,33 @@
   }
   let { initial, article, imageUrl, guard, oncreated, reload, onzoom, onclose }: Props = $props()
 
-  const isNew = untrack(() => !initial)
   const draft = new TextDraft(
     untrack(() => initial),
-    async (id, texts) => {
-      const savedId = await saveWorldArticle(supabase, id, texts)
-      if (!id) oncreated(savedId)
-      await reload()
-      return savedId
+    {
+      isSeenByPlayers: () => !!article?.is_open_to_players,
+      write: async (id, texts) => {
+        const savedId = await saveWorldArticle(supabase, id, texts)
+        if (!id) oncreated(savedId)
+        return savedId
+      },
+      reload: () => reload(),
     },
   )
+  const isNew = draft.form.isNew
   let imageBusy = $state(false)
   let imageError = $state('')
-  let justSaved = $state(false)
 
   $effect(() =>
     guard.watch({
-      isBusy: () => draft.saving || imageBusy,
-      isDirty: () => draft.isDirty,
-      errors: () => [draft.error, imageError],
-      save: () => draft.save(),
-      discard: () => draft.discard(),
+      isBusy: () => draft.form.saving || imageBusy,
+      isDirty: () => draft.form.isDirty,
+      errors: () => [draft.form.error, imageError],
+      save: draft.form.save,
+      discard: draft.form.discard,
+      canSaveOnLeave: () => draft.form.canSaveOnLeave,
+      hasRefusedTexts: () => !!draft.form.error,
     }),
   )
-
-  async function submitForm(event: SubmitEvent) {
-    event.preventDefault()
-    const isFirstSave = !draft.id
-    justSaved = false
-    if (!(await draft.save())) return
-    // A picture needs a saved article, so the form of a new one stays open for it
-    if (isFirstSave) justSaved = true
-    else onclose()
-  }
 </script>
 
 <div
@@ -68,14 +61,15 @@
   aria-labelledby="materials-form-title"
   data-testid="materials-form"
   data-article-id={draft.id}
+  {@attach draft.form.attach}
 >
-  <form class="materials-scroll" id="materials-article-form" onsubmit={submitForm}>
+  <form class="materials-scroll" onsubmit={(event) => event.preventDefault()}>
     <div class="materials-column is-text">
       <BlockTitle id="materials-form-title">{isNew ? 'Новая статья' : 'Редактирование'}</BlockTitle>
       <MaterialsTextFields
         {draft}
         titlePlaceholder="Например, «Организация 1»"
-        titleError="Без заголовка статью не сохранить."
+        titleError="Без заголовка статья не сохраняется."
         bodyPlaceholder="Что персонажи об этом знают"
       />
       {#if article}
@@ -85,7 +79,6 @@
           removeLabel="Убрать картинку"
           hasImage={article.image_path !== null}
           url={imageUrl}
-          disabled={draft.saving}
           bind:busy={imageBusy}
           bind:error={imageError}
           onreplace={async (file) => {
@@ -98,41 +91,14 @@
       {:else if !draft.id}
         <div class="materials-field">
           <FieldLabel as="p">Картинка</FieldLabel>
-          <StatusMessage icon="info">Появится после первого сохранения. Форма останется открытой.</StatusMessage>
+          <StatusMessage icon="info">
+            Появится, как только статья сохранится: впиши заголовок и нажми «Сохранить».
+          </StatusMessage>
         </div>
       {/if}
     </div>
   </form>
   <footer class="materials-foot">
-    {#if draft.error}
-      <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">
-        {draft.error}
-      </StatusMessage>
-    {:else if justSaved && !draft.isDirty}
-      <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
-        {article?.is_open_to_players ? 'Сохранено.' : 'Сохранено, игроки её пока не видят.'} Можно добавить картинку.
-      </StatusMessage>
-    {/if}
-    <div class="materials-foot-actions">
-      <SecondaryButton
-        data-testid="materials-cancel"
-        disabled={draft.saving}
-        onclick={() => {
-          draft.discard()
-          onclose()
-        }}
-      >
-        Отмена
-      </SecondaryButton>
-      <PrimaryButton
-        type="submit"
-        form="materials-article-form"
-        size="small"
-        data-testid="materials-save"
-        disabled={draft.saving}
-      >
-        <span>{draft.saving ? 'Сохраняем…' : 'Сохранить'}</span>
-      </PrimaryButton>
-    </div>
+    <MaterialsSaveActions form={draft.form} name="materials" {onclose} />
   </footer>
 </div>

@@ -25,6 +25,8 @@
   let name = $state(draft ?? savedName)
   let saving = $state(false)
 
+  const canSave = $derived(!!name.trim() && name.trim() !== savedName && !saving)
+
   onMount(() => form?.querySelector('input')?.focus({ preventScroll: true }))
 
   async function save(value: string) {
@@ -52,7 +54,7 @@
   onkeydowncapture={closeOnEscape}
   onsubmit={(event) => {
     event.preventDefault()
-    if (name.trim()) void save(name.trim())
+    if (canSave) void save(name.trim())
   }}
 >
   <FieldLabel as="label" for="phone-contact-name">Имя контакта</FieldLabel>
@@ -66,9 +68,7 @@
     data-testid="phone-contact-name"
   />
   <div class="phone-contact-form-actions">
-    <SecondaryButton type="submit" disabled={!name.trim() || saving} data-testid="phone-contact-save">
-      Сохранить
-    </SecondaryButton>
+    <SecondaryButton type="submit" disabled={!canSave} data-testid="phone-contact-save">Сохранить</SecondaryButton>
     <SecondaryButton onclick={onclose} data-testid="phone-contact-cancel">Отмена</SecondaryButton>
     {#if savedName}
       <ConfirmButton

@@ -77,7 +77,7 @@
     </div>
   </div>
 {:else}
-  <div class="scene-editor-block scene-editor-npc-form-fields" data-draft-name="true">
+  <div class="scene-editor-block scene-editor-npc-form-fields">
     <label class="scene-editor-field">
       <FieldLabel><span>ФИО</span><span>{usageLine}</span></FieldLabel>
       <TextInput

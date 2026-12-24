@@ -204,6 +204,8 @@
   {#snippet form()}
     <MaterialsHandoutForm
       initial={current}
+      handout={current}
+      isOnTable={!!current && handouts.table?.handoutId === current.id}
       {guard}
       {assets}
       onsaved={async (id, hasLeftover) => {

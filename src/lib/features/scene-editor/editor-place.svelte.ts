@@ -8,8 +8,6 @@ export interface EditorPlace {
   id: string | null
   // What was typed and could not be saved: a new scene, or one whose title was erased
   unsaved: Partial<FormSnapshot> | null
-  // The new scene may be in the database already: see createFailed in SceneEditorScreen
-  createFailed?: boolean
   // The master went to «Материалы» for the sake of this scene. The new location, once it is saved, is chosen in it.
   errand?: { sceneTitle: string; wantsLocation: boolean; isLive: boolean; location: { id: string } | null }
 }

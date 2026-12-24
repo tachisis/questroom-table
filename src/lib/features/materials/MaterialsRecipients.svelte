@@ -15,8 +15,6 @@
     submitLabel: (ids: ProfileId[]) => string
     // Not in the list: the thing is already theirs
     except?: ProfileId
-    // Nothing to save while nobody is or was chosen
-    needsChoice?: boolean
     // The button asks this after the first press and saves on the second
     question?: string
     // Stands in the list instead of over the page
@@ -31,7 +29,6 @@
     initial,
     submitLabel,
     except,
-    needsChoice = false,
     question,
     inline = false,
     onsubmit,
@@ -44,7 +41,9 @@
   let chosen = $state.raw(before)
   const players = $derived(profiles.players.filter((player) => player.id !== except))
   const playerIds = $derived(players.map((player) => player.id))
-  const isUnchanged = $derived((single && chosen[0] === before[0]) || (needsChoice && !chosen.length && !before.length))
+  const isUnchanged = $derived(
+    single ? chosen[0] === before[0] : playerIds.every((id) => chosen.includes(id) === before.includes(id)),
+  )
 
   const QUESTION_MS = 4000
   let asking = $state(false)
