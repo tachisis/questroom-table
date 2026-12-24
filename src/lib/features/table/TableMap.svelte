@@ -358,7 +358,8 @@
     // Placed first: the token must not jump back for a moment
     if (moved && point) placeToken(person, { ...point }, fromTray)
     drag = null
-    if (!moved) pickToken(person, fromTray)
+    // An NPC goes onto the map only where the master drags it: a stray press must not show it to the players
+    if (!moved && !(fromTray && person.kind === 'npc')) pickToken(person, fromTray)
   }
 
   function placeToken(person: Person, point: MapPoint, fromTray: boolean) {
@@ -598,7 +599,7 @@
                   own={person.own}
                   unknown={person.unknown}
                   ambush={person.ambush}
-                  title="Поставить на карту: {person.name}"
+                  title="{person.kind === 'npc' ? 'Перетащи' : 'Поставить'} на карту: {person.name}"
                   aria-label="Поставить на карту: {person.name}{person.ambush ? ', в засаде' : ''}"
                   data-testid="map-tray-token"
                   data-owner={person.key}
@@ -842,6 +843,7 @@
     /* a finger scrolls the row sideways and pulls a token up onto the map */
     :global(.map-token) {
       flex: none;
+      cursor: grab;
       touch-action: pan-x;
     }
   }

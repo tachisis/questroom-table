@@ -3,8 +3,7 @@
   import { onDestroy } from 'svelte'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
-  import CheckboxField from '../../ui/CheckboxField.svelte'
-  import FieldLabel from '../../ui/FieldLabel.svelte'
+  import PlayerPicker from '../../ui/PlayerPicker.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
 
   interface Props {
@@ -38,7 +37,6 @@
     onsubmit,
     onclose,
   }: Props = $props()
-  const uid = $props.id()
 
   // What the master marks stays while the handout behind is read again
   // svelte-ignore state_referenced_locally
@@ -46,7 +44,6 @@
   let chosen = $state.raw(before)
   const players = $derived(profiles.players.filter((player) => player.id !== except))
   const playerIds = $derived(players.map((player) => player.id))
-  const isEveryone = $derived(playerIds.length > 0 && playerIds.every((id) => chosen.includes(id)))
   const isUnchanged = $derived((single && chosen[0] === before[0]) || (needsChoice && !chosen.length && !before.length))
 
   const QUESTION_MS = 4000
@@ -90,7 +87,7 @@
 <form
   class="materials-recipients"
   class:is-inline={inline}
-  aria-labelledby="{uid}-title"
+  aria-label={title}
   data-testid="materials-recipients"
   onsubmit={submit}
   onkeydown={(event) => {
@@ -102,42 +99,15 @@
   }}
   {@attach holdFocus}
 >
-  <FieldLabel as="p" id="{uid}-title">{title}</FieldLabel>
-  <div class="materials-recipients-list" role={single ? 'radiogroup' : 'group'} aria-labelledby="{uid}-title">
-    {#if !single}
-      <CheckboxField
-        checked={isEveryone}
-        data-testid="materials-recipient-all"
-        onchange={() => (chosen = isEveryone ? [] : playerIds)}
-      >
-        Все
-      </CheckboxField>
-    {:else if before.length}
-      <CheckboxField
-        name={uid}
-        checked={!chosen.length}
-        data-testid="materials-recipient-none"
-        onchange={() => (chosen = [])}
-      >
-        Ни у кого
-      </CheckboxField>
-    {/if}
-    {#each players as player (player.id)}
-      {@const isChosen = chosen.includes(player.id)}
-      <CheckboxField
-        name={single ? uid : undefined}
-        checked={isChosen}
-        data-testid="materials-recipient"
-        data-profile-id={player.id}
-        onchange={() => {
-          if (single) chosen = [player.id]
-          else chosen = isChosen ? chosen.filter((id) => id !== player.id) : [...chosen, player.id]
-        }}
-      >
-        {player.name}
-      </CheckboxField>
-    {/each}
-  </div>
+  <PlayerPicker
+    {players}
+    {title}
+    {single}
+    noneLabel={before.length ? 'Ни у кого' : undefined}
+    {chosen}
+    onchange={(ids) => (chosen = ids)}
+    itemTestId="materials-recipient"
+  />
   <div class="materials-recipients-actions">
     <SecondaryButton
       type="submit"
@@ -176,17 +146,6 @@
     padding: 12px;
     background: var(--surface-input);
     box-shadow: inset 0 0 0 1px var(--line);
-  }
-
-  .materials-recipients-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 8px;
-    margin: 0 -8px;
-
-    :global(.checkbox-field-label) {
-      overflow-wrap: anywhere;
-    }
   }
 
   .materials-recipients-actions {

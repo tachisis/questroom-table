@@ -159,6 +159,8 @@ const refuse = (route: Route, message: string) =>
 
 const token = (page: Page, owner: string) => page.locator(`[data-testid="map-token"][data-owner="${owner}"]`)
 const trayToken = (page: Page, owner: string) => page.locator(`[data-testid="map-tray-token"][data-owner="${owner}"]`)
+// An NPC goes from the tray onto the map only by dragging
+const dragToMap = (page: Page, owner: string) => trayToken(page, owner).dragTo(page.getByTestId('table-map-surface'))
 
 const PLAYER = `profile:${PLAYER_ID}`
 const NPC = `npc:${NPC_ID}`
@@ -209,6 +211,26 @@ test('The last move is saved after leaving the table at once, the zoom stays', a
   await expect(token(page, PLAYER)).toHaveAttribute('data-x', x)
 })
 
+test('A press does not put an NPC on the map, dragging and the keyboard do', async ({ asMaster: page }) => {
+  const { state } = await mockMap(page)
+  await openMap(page)
+  await trayToken(page, NPC).click()
+  // A player's token still goes there by a press, and shows that the press on the NPC has had its time
+  await trayToken(page, PLAYER).click()
+  await expect.poll(() => state.places.length).toBe(1)
+  await expect(trayToken(page, NPC)).toBeVisible()
+  await expect(token(page, NPC)).toHaveCount(0)
+
+  await dragToMap(page, NPC)
+  await expect(token(page, NPC)).toBeVisible()
+  await expect.poll(() => state.places.length).toBe(2)
+
+  await token(page, NPC).click()
+  await page.getByTestId('map-token-remove').click()
+  await trayToken(page, NPC).press('Enter')
+  await expect(token(page, NPC)).toBeVisible()
+})
+
 test('A token removed and placed again at once stays on the map', async ({ asMaster: page }) => {
   const { state } = await mockMap(page)
   state.tokens = [npcToken()]
@@ -218,7 +240,7 @@ test('A token removed and placed again at once stays on the map', async ({ asMas
   await token(page, NPC).click()
   await page.getByTestId('map-token-remove').click()
   await expect(token(page, NPC)).toHaveCount(0)
-  await trayToken(page, NPC).click()
+  await dragToMap(page, NPC)
   await expect(token(page, NPC)).toBeVisible()
   expect(state.calls).toEqual(['remove'])
   gate.open()
@@ -312,7 +334,7 @@ test('A token placed right after a map switch lands on the new map, the last of 
   await tiles.nth(0).click()
   await tiles.nth(1).click()
   await page.getByTestId('master-panel-toggle').click()
-  await trayToken(page, NPC).click()
+  await dragToMap(page, NPC)
   await expect(token(page, NPC)).toBeVisible()
   expect(state.places).toEqual([])
   gate.open()
@@ -369,6 +391,6 @@ test('Everything on the map stays inside it in the smallest window', async ({ as
   const label = (await page.getByTestId('map-tray').locator('p > span').boundingBox())!
   const list = (await page.getByTestId('map-tray').getByTestId('horizontal-scroller').boundingBox())!
   expect(label.x + label.width).toBeLessThanOrEqual(list.x)
-  await last.click()
+  await last.dragTo(page.getByTestId('table-map-surface'))
   await expect(page.getByTestId('map-token')).toHaveCount(2)
 })

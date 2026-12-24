@@ -391,9 +391,18 @@ test('игрок видит, насколько изменился показа�
   expect(await fadeTime()).toBeLessThan(2000)
   const change = asPlayer.locator('[data-testid="character-stat-change"][data-stat="mental"]')
   await expect(change).toContainText(reason)
-  // The highlight fades, the line stays, and the reason does not stick to the next change
+  // The words of the master stand right above the row
+  const tooltip = asPlayer.locator('[data-testid="stat-reason"][data-stat="mental"]')
+  await expect(tooltip).toContainText(reason)
+  const tooltipBox = (await tooltip.boundingBox())!
+  expect(tooltipBox.y + tooltipBox.height).toBeLessThanOrEqual((await stat(asPlayer, 'mental').boundingBox())!.y)
+  // The highlight fades, the difference and the reason stay, and the reason does not stick to the next change
   await expect(stat(asPlayer, 'mental')).not.toHaveAttribute('data-change')
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-delta', '-2')
   await expect(change).toContainText(reason)
+  await tooltip.getByTestId('stat-reason-close').click()
+  await expect(tooltip).toHaveCount(0)
+  await expect(stat(asPlayer, 'mental')).toHaveAttribute('data-delta', '-2')
   await expect(asMaster.getByTestId('character-stat-reason')).toHaveValue('', { timeout: 15_000 })
 })
 
