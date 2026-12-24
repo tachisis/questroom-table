@@ -20,3 +20,4 @@
 
 <Story name="Без фото" />
 <Story name="Мёртв" args={{ dead: true }} />
+<Story name="В карточке" args={{ shape: 'card' }} />
