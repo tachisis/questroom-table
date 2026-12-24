@@ -3,6 +3,7 @@ import {
   createElement,
   dropRepeatedPoint,
   insertPoint,
+  linesOf,
   middlesOf,
   moveElement,
   movePoint,
@@ -11,6 +12,7 @@ import {
   removeElement,
   replaceElement,
   resizeBox,
+  resizeDoor,
   type DoorElement,
   type MapElement,
   type RoomElement,
@@ -42,12 +44,20 @@ test('новый элемент встаёт по клеткам, протяну
     height: 150,
   })
   // From right to left and up
-  expect(createElement('object', { x: 200, y: 200 }, { x: 124, y: 151 }, 'a')).toMatchObject({
+  expect(createElement('box', { x: 200, y: 200 }, { x: 124, y: 151 }, 'a')).toMatchObject({
     x: 162.5,
     y: 175,
     width: 75,
     height: 50,
   })
+  // A round one takes the longer side and grows from where the drag began
+  expect(createElement('round', { x: 200, y: 200 }, { x: 100, y: 150 }, 'a')).toMatchObject({
+    x: 150,
+    y: 150,
+    width: 100,
+    height: 100,
+  })
+  expect(createElement('sofa', { x: 500, y: 500 }, null, 'a')).toMatchObject({ type: 'object', text: 'Диван' })
   // In the corner of the map it still fits whole
   expect(createElement('room', { x: 3, y: 996 }, null, 'a')).toMatchObject({ x: 100, y: 925, width: 200, height: 150 })
   expect(createElement('wall', { x: 100, y: 100 }, { x: 110, y: 104 }, 'a')).toMatchObject({
@@ -62,9 +72,34 @@ test('дверь встаёт в ближайшую стену, не вылез�
   const elements = [room('a', 200, 200, 200, 200)]
   expect(placeInWall({ x: 210, y: 120 }, elements)).toMatchObject({ x: 200, y: 100, angle: 0 })
   expect(placeInWall({ x: 310, y: 195 }, elements)).toMatchObject({ x: 300, y: 200, angle: 90 })
-  expect(placeInWall({ x: 100, y: 130 }, elements)?.y).toBeCloseTo(135)
+  expect(placeInWall({ x: 100, y: 130 }, elements)?.y).toBeCloseTo(137.5)
   expect(placeInWall({ x: 200, y: 200 }, elements)).toBeNull()
   expect(placeInWall({ x: 200, y: 200 }, [])).toBeNull()
+})
+
+test('ширина двери: тянется с одного края, не выходит за стену и идёт за ней', () => {
+  const elements: MapElement[] = [room('a', 200, 200, 200, 200)]
+  const door = doorAt(200, 100, elements)
+  expect(door.width).toBe(75)
+  // The right end is pulled, the left one stays at 162.5
+  const wide = resizeDoor(door, 1, { x: 265, y: 130 }, elements)
+  expect(wide).toMatchObject({ x: 212.5, y: 100, width: 100 })
+  // As far as the corner and no further
+  expect(resizeDoor(door, 1, { x: 900, y: 100 }, elements)).toMatchObject({ x: 231.25, width: 137.5 })
+  expect(resizeDoor(door, 1, { x: 0, y: 100 }, elements).width).toBe(25)
+  // Typed in the panel: too wide for the wall, then the wall gets shorter
+  const [, typed] = replaceElement([...elements, door], { ...door, width: 500 })
+  expect(typed).toMatchObject({ x: 200, width: 200 })
+  const [shorter, fitted] = replaceElement([elements[0], typed], room('a', 200, 200, 100, 200))
+  expect(shorter).toMatchObject({ width: 100 })
+  expect(fitted).toMatchObject({ x: 200, y: 100, width: 100 })
+  // Brought to another wall it keeps its width
+  expect(placeInWall({ x: 300, y: 200 }, elements, 150)).toMatchObject({ x: 300, y: 200, angle: 90, width: 150 })
+})
+
+test('строки подписи стоят вокруг её середины', () => {
+  expect(linesOf('Зал', { x: 100, y: 100 }, 20)).toEqual([{ line: 'Зал', x: 100, y: 107 }])
+  expect(linesOf('Старый\nзал', { x: 100, y: 100 }, 20).map(({ y }) => y)).toEqual([95, 119])
 })
 
 test('двери идут за своей стеной, а в общей стене двух помещений остаются', () => {
@@ -109,7 +144,7 @@ test('точка стены добавляется посередине, а на
 })
 
 test('повёрнутый предмет тянется за угол, противоположный стоит на месте', () => {
-  const object = createElement('object', { x: 100, y: 100 }, { x: 300, y: 200 }, 'a')
+  const object = createElement('box', { x: 100, y: 100 }, { x: 300, y: 200 }, 'a')
   if (object.type !== 'object') throw new Error('not an object')
   // A quarter turn: the picture is 100 wide and 200 high, its left top corner is (150, 50)
   const pulled = resizeBox({ ...object, angle: 90 }, { x: 1, y: -1 }, { x: 300, y: 350 })

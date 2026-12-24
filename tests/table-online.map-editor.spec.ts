@@ -65,7 +65,23 @@ async function press(page: Page, x: number, y: number) {
   await page.mouse.click(point.x, point.y)
 }
 
-const chooseTool = (page: Page, name: string) => page.getByTestId(`map-editor-tool-${name}`).click()
+const GROUPS: Record<string, string> = {
+  room: 'architecture',
+  wall: 'architecture',
+  door: 'architecture',
+  stairs: 'architecture',
+  sofa: 'furniture',
+  tree: 'environment',
+  road: 'environment',
+  area: 'environment',
+  box: 'figures',
+}
+
+async function chooseTool(page: Page, name: string) {
+  const group = page.getByTestId(`map-editor-group-${GROUPS[name]}`)
+  if (GROUPS[name] && (await group.getAttribute('aria-expanded')) === 'false') await group.click()
+  await page.getByTestId(`map-editor-tool-${name}`).click()
+}
 const elements = (page: Page, type?: string) =>
   page.locator(`[data-testid="map-editor-element"]${type ? `[data-element-type="${type}"]` : ''}`)
 
@@ -112,7 +128,7 @@ test('мастер рисует карту всеми элементами, он
   await drag(asMaster, [200, 200], [600, 600])
   await chooseTool(asMaster, 'wall')
   await drag(asMaster, [400, 200], [400, 400])
-  await chooseTool(asMaster, 'object')
+  await chooseTool(asMaster, 'box')
   await drag(asMaster, [450, 250], [550, 350])
   await chooseTool(asMaster, 'door')
   await press(asMaster, 900, 700)
@@ -216,7 +232,7 @@ test('фигуры двигаются, растут и гнутся, дверь 
   await expect(wall).toHaveAttribute('d', 'M1000 200L1400 200')
 
   // Without the mouse: Enter puts the element in the middle, arrows move it
-  await chooseTool(asMaster, 'object')
+  await chooseTool(asMaster, 'box')
   await asMaster.keyboard.press('Enter')
   const object = elements(asMaster, 'object').locator('> g')
   await expect(object).toHaveAttribute('transform', 'translate(800 500) rotate(0)')
@@ -298,6 +314,79 @@ test('число и текст из поля достаются своему э�
   await expect(elements(asMaster, 'label')).toHaveCount(0)
   await expect(asMaster.getByTestId('materials-leave-dialog')).toHaveCount(0)
   expect(failures).toEqual([])
+})
+
+test('дверь меняет ширину, подпись переносится на новую строку, у мебели есть своя подпись', async ({ asMaster }) => {
+  await asMaster.goto('./#/materials')
+  const client = await clientFor(asMaster)
+  const { id, title } = await addLocation(client, 'texts')
+  await openForm(asMaster, title)
+  await asMaster.getByTestId('materials-map-draw-new').click()
+  // One group is open at a time
+  await expect(asMaster.getByTestId('map-editor-tool-room')).toBeVisible()
+  await asMaster.getByTestId('map-editor-group-furniture').click()
+  await expect(asMaster.getByTestId('map-editor-tool-sofa')).toBeVisible()
+  await expect(asMaster.getByTestId('map-editor-tool-room')).toBeHidden()
+
+  await chooseTool(asMaster, 'room')
+  await drag(asMaster, [200, 200], [800, 600])
+  await chooseTool(asMaster, 'door')
+  await press(asMaster, 500, 200)
+  const select = asMaster.getByTestId('map-editor-tool-select')
+  await expect(select).toHaveAttribute('aria-pressed', 'false')
+  // The round button lies on the map and does not draw through itself
+  await select.click()
+  await expect(select).toHaveAttribute('aria-pressed', 'true')
+  await expect(elements(asMaster)).toHaveCount(2)
+  const width = asMaster.getByTestId('map-editor-width')
+  await expect(width).toHaveValue('1,5')
+  const end = (await asMaster.locator('[data-handle="end"][data-x="1"]').boundingBox())!
+  const [middle, target] = [{ x: end.x + end.width / 2, y: end.y + end.height / 2 }, await onScreen(asMaster, 600, 200)]
+  const from = await onScreen(asMaster, 537.5, 200)
+  await asMaster.mouse.move(middle.x, middle.y)
+  await asMaster.mouse.down()
+  await asMaster.mouse.move(middle.x + target.x - from.x, target.y, { steps: 3 })
+  await asMaster.mouse.up()
+  await expect(width).toHaveValue('3')
+  await width.fill('4')
+  await asMaster.keyboard.press('Enter')
+  await expect(width).toHaveValue('4')
+
+  await chooseTool(asMaster, 'sofa')
+  await press(asMaster, 400, 450)
+  const caption = asMaster.getByTestId('map-editor-caption')
+  await expect(caption).toHaveValue('Диван')
+  await caption.fill('Старый диван')
+
+  await chooseTool(asMaster, 'label')
+  await press(asMaster, 1200, 500)
+  const text = asMaster.getByTestId('map-editor-text')
+  await expect(text).toBeFocused()
+  await asMaster.keyboard.type('Длинный')
+  await asMaster.keyboard.press('Enter')
+  await asMaster.keyboard.type('коридор')
+  await expect(elements(asMaster, 'label').locator('tspan')).toHaveCount(2)
+  await asMaster.locator('[data-testid="map-editor-label-size"][data-value="small"]').click()
+  await expect(elements(asMaster, 'label').locator('text')).toHaveCSS('font-size', '20px')
+  // Delete in the field changes the text and not the map
+  await text.press('Delete')
+  await expect(elements(asMaster)).toHaveCount(4)
+  await asMaster.getByTestId('map-editor-save').click()
+  await expect(asMaster.getByTestId('map-editor')).toHaveCount(0)
+
+  const [map] = await listMaps(client, id)
+  const drawing = await must(client.from('location_map_drawings').select('elements').eq('map_id', map.id).single())
+  expect(drawing.elements).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: 'door', width: 200 }),
+      expect.objectContaining({ type: 'object', shape: 'sofa', text: 'Старый диван' }),
+      expect.objectContaining({ type: 'label', size: 'small', text: 'Длинный\nкоридор' }),
+    ]),
+  )
+  // The picture has the door as wide as in the editor: 4 cells around x = 550
+  const file = await must(client.storage.from('location-maps').download(map.storage_path))
+  const door = await colorAt(asMaster, new Uint8Array(await file.arrayBuffer()), 470, 200)
+  expect(door.r).toBeGreaterThan(door.b + 60)
 })
 
 test('карандаш сразу после правки подписи открывает карту с новой подписью', async ({ asMaster }) => {

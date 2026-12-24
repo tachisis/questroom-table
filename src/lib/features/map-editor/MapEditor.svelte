@@ -29,7 +29,6 @@
     hasPoints,
     insertPoint,
     isRound,
-    LABEL_SIZES,
     MAP_HEIGHT,
     MAP_WIDTH,
     MAX_ELEMENTS,
@@ -41,16 +40,19 @@
     removeElement,
     replaceElement,
     resizeBox,
+    resizeDoor,
     stepOf,
-    type ElementType,
+    textBoxOf,
+    type ElementKind,
+    type DoorElement,
     type MapElement,
     type Point,
   } from './drawing.ts'
   import { drawMapImage } from './drawing-image.ts'
   import { EditorState } from './editor-state.svelte.ts'
-  import MapDrawing, { nameOf } from './MapDrawing.svelte'
+  import MapDrawing from './MapDrawing.svelte'
   import MapElementPanel from './MapElementPanel.svelte'
-  import { TOOLS } from './tools.ts'
+  import { LABEL_TOOL, nameOf, TOOL_GROUPS, toolOf, type Tool } from './tools.ts'
 
   interface Props {
     locationId: string
@@ -72,6 +74,8 @@
   const MIDDLE_PX = 8
   // What a finger can hit
   const HANDLE_HIT_PX = 28
+  // Between the end of a door and its square: the door itself stays free to be moved
+  const DOOR_HANDLE_GAP_PX = 10
   const ARROWS: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -100,7 +104,8 @@
   let label = $state(firstLabel)
   let savedLabel = $state(firstLabel)
   let status = $state<'loading' | 'failed' | 'ready'>(opened ? 'loading' : 'ready')
-  let tool = $state<ElementType | null>(null)
+  let tool = $state<ElementKind | null>(null)
+  let openGroup = $state<string | null>(TOOL_GROUPS[0].id)
   let notice = $state('')
   let saving = $state(false)
   let error = $state('')
@@ -197,10 +202,12 @@
 
   const close = () => guard.leave(onclose)
 
+  const isTextField = (target: unknown) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+
   // A field gives its value to the chosen element on blur, which must come before the choice changes
   function settleField() {
     const field = document.activeElement
-    if (field instanceof HTMLInputElement && dialog?.contains(field)) field.blur()
+    if (isTextField(field) && dialog?.contains(field)) field.blur()
   }
 
   // ---------- drawing with the pointer ----------
@@ -209,7 +216,7 @@
     | { kind: 'pan'; lastX: number; lastY: number; deselect: boolean }
     // `update` gets the pointer on the map and returns the drawing as it is then
     | { kind: 'edit'; from: Point; update: (pointer: Point) => MapElement[]; finish?: () => void }
-    | { kind: 'draw'; type: Exclude<ElementType, 'door'>; from: Point; id: string; base: MapElement[] }
+    | { kind: 'draw'; tool: Exclude<ElementKind, 'door'>; from: Point; id: string; base: MapElement[] }
   )
   let gesture = $state.raw<Gesture | null>(null)
   const isPanning = $derived(gesture?.kind === 'pan' && gesture.moved)
@@ -220,7 +227,7 @@
     return { x: point.x * MAP_WIDTH, y: point.y * MAP_HEIGHT }
   }
 
-  function chooseTool(next: ElementType | null) {
+  function chooseTool(next: ElementKind | null) {
     tool = next
     notice = ''
     if (tool) editor.selectedId = null
@@ -243,9 +250,9 @@
     editor.selectedId = id
   }
 
-  function finishNew(id: string, type: ElementType) {
+  function finishNew(id: string, kind: ElementKind) {
     editor.selectedId = id
-    if (type !== 'label') return
+    if (kind !== 'label') return
     // The next thing to do is to type its text
     tool = null
     void tick().then(() => panel?.editLabel())
@@ -264,7 +271,7 @@
       event.preventDefault()
       gesture = { ...start, kind: 'pan', lastX: event.clientX, lastY: event.clientY, deselect: false }
     } else if (handle && editor.selected) {
-      const drag = pullHandle(editor.selected, handle.dataset)
+      const drag = pullHandle(editor.selected, handle.dataset, from)
       gesture = { ...start, kind: 'edit', from, ...drag }
     } else if (tool) {
       if (refuseWhenFull()) return
@@ -272,7 +279,7 @@
         addDoor(from)
         return
       }
-      gesture = { ...start, kind: 'draw', type: tool, from, id: crypto.randomUUID(), base: editor.elements }
+      gesture = { ...start, kind: 'draw', tool, from, id: crypto.randomUUID(), base: editor.elements }
     } else if (pressedId) {
       editor.selectedId = pressedId
       gesture = { ...start, kind: 'edit', from, update: moveFrom(pressedId, from) }
@@ -288,13 +295,24 @@
       const dx = pointer.x - from.x
       const dy = pointer.y - from.y
       if (element.type !== 'door') return replaceElement(base, moveElement(element, dx, dy))
-      const place = placeInWall({ x: element.x + dx, y: element.y + dy }, base)
+      const place = placeInWall({ x: element.x + dx, y: element.y + dy }, base, element.width)
       return place ? replaceElement(base, { ...element, ...place }) : editor.elements
     }
   }
 
-  function pullHandle(element: MapElement, { handle, x, y, index }: DOMStringMap) {
+  function pullHandle(element: MapElement, { handle, x, y, index }: DOMStringMap, from: Point) {
     const base = editor.elements
+    if (element.type === 'door') {
+      const side = Number(x)
+      // The square stands a little beyond the end of the door
+      const [end] = doorEnds(element, 0).filter((item) => item.side === side)
+      return {
+        update: (pointer: Point) => {
+          const pulled = { x: end.x + pointer.x - from.x, y: end.y + pointer.y - from.y }
+          return replaceElement(base, resizeDoor(element, side, pulled, base))
+        },
+      }
+    }
     if (hasBox(element)) {
       const side = { x: Number(x), y: Number(y) }
       return { update: (pointer: Point) => replaceElement(base, resizeBox(element, side, pointer)) }
@@ -327,8 +345,8 @@
       gesture = { ...gesture, lastX: event.clientX, lastY: event.clientY }
     } else if (gesture.kind === 'edit') editor.drag(gesture.update(toMap(event)))
     else {
-      const { base, type, from, id } = gesture
-      editor.drag([...base, createElement(type, from, toMap(event), id)])
+      const { base, tool: kind, from, id } = gesture
+      editor.drag([...base, createElement(kind, from, toMap(event), id)])
     }
   }
 
@@ -345,9 +363,9 @@
       return
     }
     if (ended.kind === 'draw') {
-      if (!ended.moved) editor.drag([...ended.base, createElement(ended.type, ended.from, null, ended.id)])
+      if (!ended.moved) editor.drag([...ended.base, createElement(ended.tool, ended.from, null, ended.id)])
       editor.endDrag()
-      finishNew(ended.id, ended.type)
+      finishNew(ended.id, ended.tool)
       return
     }
     if (ended.moved) ended.finish?.()
@@ -400,7 +418,7 @@
       changeSelected(moveElement(element, dx * step, dy * step), `move:${element.id}`)
       return
     }
-    const place = placeInWall({ x: element.x + dx * step, y: element.y + dy * step }, editor.elements)
+    const place = placeInWall({ x: element.x + dx * step, y: element.y + dy * step }, editor.elements, element.width)
     if (place) changeSelected({ ...element, ...place }, `move:${element.id}`)
   }
 
@@ -416,7 +434,7 @@
     }
     const element = createElement(tool, point, null)
     editor.change([...editor.elements, element])
-    finishNew(element.id, element.type)
+    finishNew(element.id, tool)
   }
 
   // One step back at a time, the window closes last
@@ -442,7 +460,7 @@
       return
     }
     // A field has its own undo, arrows and Delete
-    if (saving || status !== 'ready' || event.target instanceof HTMLInputElement || event.altKey) return
+    if (saving || status !== 'ready' || isTextField(event.target) || event.altKey) return
     if (event.ctrlKey || event.metaKey) {
       // The place of the key: with a Russian layout `key` is another letter
       if (event.code === 'KeyZ' && !event.shiftKey) editor.undo()
@@ -481,6 +499,13 @@
     [-1, 1],
     [-1, 0],
   ]
+  function doorEnds(door: DoorElement, gap: number) {
+    const angle = (door.angle * Math.PI) / 180
+    return [-1, 1].map((side) => {
+      const reach = side * (door.width / 2 + gap)
+      return { side, x: door.x + Math.cos(angle) * reach, y: door.y + Math.sin(angle) * reach }
+    })
+  }
   const boxHandles = $derived.by(() => {
     const element = editor.selected
     if (!element || !hasBox(element)) return []
@@ -495,11 +520,7 @@
       }
     })
   })
-  const hint = $derived(
-    notice ||
-      (tool ? TOOLS.find((item) => item.type === tool)?.hint : '') ||
-      'Выбери элемент слева или нажми на готовый',
-  )
+  const hint = $derived(notice || (tool ? toolOf(tool).hint : '') || 'Выбери элемент слева или нажми на готовый')
 </script>
 
 <!-- The focus is lost when the pressed button leaves the page: the key then goes past the window -->
@@ -577,100 +598,121 @@
     <div class="map-editor-body" inert={saving}>
       <div class="map-editor-tools" role="group" aria-label="Элементы карты">
         <BlockTitle>Элементы</BlockTitle>
-        <button
-          type="button"
-          class="map-editor-tool"
-          class:is-selected={tool === null}
-          aria-pressed={tool === null}
-          data-testid="map-editor-tool-select"
-          onclick={() => chooseTool(null)}
-        >
-          <span class="map-editor-tool-picture"><Icon name="cursor" /></span>Выбрать
-        </button>
-        {#each TOOLS as item (item.type)}
+        {#each TOOL_GROUPS as group (group.id)}
+          {@const isOpen = openGroup === group.id}
           <button
             type="button"
-            class="map-editor-tool"
-            class:is-selected={tool === item.type}
-            aria-pressed={tool === item.type}
-            data-testid="map-editor-tool-{item.type}"
-            onclick={() => chooseTool(item.type)}
+            class="map-editor-group"
+            class:is-current={!isOpen && group.tools.some((item) => item.kind === tool)}
+            aria-expanded={isOpen}
+            aria-controls="map-editor-group-{group.id}"
+            data-testid="map-editor-group-{group.id}"
+            onclick={() => (openGroup = isOpen ? null : group.id)}
           >
-            <span class="map-editor-tool-picture">
-              <MapDrawing elements={item.sample} viewBox={[0, 0, 160, 110]} />
-            </span>{item.label}
+            {group.label}<Icon name="chevron" />
           </button>
+          <div class="map-editor-group-items" id="map-editor-group-{group.id}" hidden={!isOpen}>
+            {#each group.tools as item (item.kind)}
+              {@render toolButton(item)}
+            {/each}
+          </div>
         {/each}
+        {@render toolButton(LABEL_TOOL)}
       </div>
 
       <div class="map-editor-middle">
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div
-          class="map-editor-stage"
-          class:is-drawing={tool !== null}
-          class:is-panning={isPanning}
-          role="group"
-          aria-label="Карта. Enter ставит выбранный элемент в середину, стрелки двигают карту или элемент"
-          tabindex="0"
-          data-testid="map-editor-stage"
-          bind:this={stage}
-          bind:clientWidth={width}
-          bind:clientHeight={height}
-          onpointerdown={press}
-          onpointermove={move}
-          onpointerup={release}
-          onpointercancel={release}
-          onwheel={zoomWithWheel}
-        >
+        <div class="map-editor-field">
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
-            class="map-editor-canvas"
-            data-testid="map-editor-canvas"
-            style:left="{view.origin.left}px"
-            style:top="{view.origin.top}px"
-            style:width="{view.size.width}px"
-            style:height="{view.size.height}px"
+            class="map-editor-stage"
+            class:is-drawing={tool !== null}
+            class:is-panning={isPanning}
+            role="group"
+            aria-label="Карта. Enter ставит выбранный элемент в середину, стрелки двигают карту или элемент"
+            tabindex="0"
+            data-testid="map-editor-stage"
+            bind:this={stage}
+            bind:clientWidth={width}
+            bind:clientHeight={height}
+            onpointerdown={press}
+            onpointermove={move}
+            onpointerup={release}
+            onpointercancel={release}
+            onwheel={zoomWithWheel}
           >
-            <MapDrawing
-              elements={editor.elements}
-              interactive
-              selectedId={editor.selectedId}
-              onfocuselement={(id) => {
-                if (!tool && !gesture) editor.selectedId = id
-              }}
+            <div
+              class="map-editor-canvas"
+              data-testid="map-editor-canvas"
+              style:left="{view.origin.left}px"
+              style:top="{view.origin.top}px"
+              style:width="{view.size.width}px"
+              style:height="{view.size.height}px"
             >
-              <path class="map-editor-grid" d={GRID} stroke-width={unit}></path>
-              {#if editor.selected}
-                {@const element = editor.selected}
-                <!-- No handles while drawing: the next room often starts in the corner of the previous one -->
-                <g class="map-editor-selection" data-testid="map-editor-selection" stroke-width={2 * unit}>
-                  {#if hasPoints(element)}
-                    <path d={pathOf(element)}></path>
-                    {#each tool ? [] : middlesOf(element) as middle (middle.index)}
-                      {@render handle(middle, MIDDLE_PX, { 'data-handle': 'middle', 'data-index': middle.index })}
-                    {/each}
-                    {#each tool ? [] : element.points as point, index (index)}
-                      {@render handle(point, HANDLE_PX, { 'data-handle': 'point', 'data-index': index })}
-                    {/each}
-                  {:else if hasBox(element)}
-                    <path
-                      d="M{cornersOf(element)
-                        .map(({ x, y }) => `${x} ${y}`)
-                        .join('L')}Z"
-                    ></path>
-                    {#each tool ? [] : boxHandles as { side, ...point } (`${side.x},${side.y}`)}
-                      {@render handle(point, HANDLE_PX, { 'data-handle': 'side', 'data-x': side.x, 'data-y': side.y })}
-                    {/each}
-                  {:else if element.type === 'label'}
-                    {@const height = LABEL_SIZES[element.size] * 1.5}
-                    <!-- About as wide as the text: letters of the font are 0.6 of its size on average -->
-                    {@const width = (element.text.length * 0.6 + 1) * LABEL_SIZES[element.size]}
-                    <rect x={element.x - width / 2} y={element.y - height / 2} {width} {height}></rect>
-                  {:else}
-                    <circle cx={element.x} cy={element.y} r="45"></circle>
-                  {/if}
-                </g>
-              {/if}
-            </MapDrawing>
+              <MapDrawing
+                elements={editor.elements}
+                interactive
+                selectedId={editor.selectedId}
+                onfocuselement={(id) => {
+                  if (!tool && !gesture) editor.selectedId = id
+                }}
+              >
+                <path class="map-editor-grid" d={GRID} stroke-width={unit}></path>
+                {#if editor.selected}
+                  {@const element = editor.selected}
+                  <!-- No handles while drawing: the next room often starts in the corner of the previous one -->
+                  <g class="map-editor-selection" data-testid="map-editor-selection" stroke-width={2 * unit}>
+                    {#if hasPoints(element)}
+                      <path d={pathOf(element)}></path>
+                      {#each tool ? [] : middlesOf(element) as middle (middle.index)}
+                        {@render handle(middle, MIDDLE_PX, { 'data-handle': 'middle', 'data-index': middle.index })}
+                      {/each}
+                      {#each tool ? [] : element.points as point, index (index)}
+                        {@render handle(point, HANDLE_PX, { 'data-handle': 'point', 'data-index': index })}
+                      {/each}
+                    {:else if hasBox(element)}
+                      <path
+                        d="M{cornersOf(element)
+                          .map(({ x, y }) => `${x} ${y}`)
+                          .join('L')}Z"
+                      ></path>
+                      {#each tool ? [] : boxHandles as { side, ...point } (`${side.x},${side.y}`)}
+                        {@render handle(point, HANDLE_PX, {
+                          'data-handle': 'side',
+                          'data-x': side.x,
+                          'data-y': side.y,
+                        })}
+                      {/each}
+                    {:else if element.type === 'label'}
+                      {@const { width, height } = textBoxOf(element)}
+                      <rect x={element.x - width / 2} y={element.y - height / 2} {width} {height}></rect>
+                    {:else}
+                      <rect
+                        x={-element.width / 2}
+                        y="-16"
+                        width={element.width}
+                        height="32"
+                        transform="translate({element.x} {element.y}) rotate({element.angle})"
+                      ></rect>
+                      {#each tool ? [] : doorEnds(element, DOOR_HANDLE_GAP_PX * unit) as { side, ...point } (side)}
+                        {@render handle(point, HANDLE_PX, { 'data-handle': 'end', 'data-x': side })}
+                      {/each}
+                    {/if}
+                  </g>
+                {/if}
+              </MapDrawing>
+            </div>
+          </div>
+          <div class="map-editor-select">
+            <IconButton
+              icon="cursor"
+              size="large"
+              label="Выбирать и двигать элементы"
+              lit={tool === null}
+              pulse={tool !== null}
+              aria-pressed={tool === null}
+              data-testid="map-editor-tool-select"
+              onclick={() => chooseTool(null)}
+            />
           </div>
         </div>
         <div class="map-editor-foot">
@@ -720,8 +762,11 @@
           <BlockTitle>Как рисовать</BlockTitle>
           <ul>
             <li>Выбери элемент слева и протяни по карте. Одно нажатие ставит его в обычном размере.</li>
-            <li>Элемент остаётся выбранным: можно сразу нарисовать ещё один. Esc возвращает к выбору.</li>
-            <li>Нажми на готовый элемент, чтобы передвинуть его, изменить или удалить.</li>
+            <li>Элемент остаётся выбранным: можно сразу нарисовать ещё один.</li>
+            <li>
+              Кружок с курсором в углу карты или Esc заканчивает рисование. После этого нажми на готовый элемент, чтобы
+              передвинуть его, изменить или удалить.
+            </li>
             <li>Колесо приближает карту, приближенную можно двигать за пустое место.</li>
           </ul>
           <p>Клетки видишь только ты: на столе и в «Материалах» их нет.</p>
@@ -734,6 +779,21 @@
 {#if guard.pending}
   <MaterialsLeaveDialog {guard} text="Карта изменилась. Сохранить её?" />
 {/if}
+
+{#snippet toolButton(item: Tool)}
+  <button
+    type="button"
+    class="map-editor-tool"
+    class:is-selected={tool === item.kind}
+    aria-pressed={tool === item.kind}
+    data-testid="map-editor-tool-{item.kind}"
+    onclick={() => chooseTool(item.kind)}
+  >
+    <span class="map-editor-tool-picture">
+      <MapDrawing elements={item.sample} viewBox={[0, 0, 160, 110]} />
+    </span>{item.label}
+  </button>
+{/snippet}
 
 {#snippet handle(point: Point, size: number, data: Record<string, string | number>)}
   <g data-testid="map-editor-handle" {...data}>
@@ -835,6 +895,56 @@
     }
   }
 
+  .map-editor-group {
+    flex: none;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-2) 25%, transparent);
+    color: var(--text-2);
+    cursor: pointer;
+    font: 500 13px/1.2 var(--font-text);
+    text-align: left;
+    transition:
+      box-shadow 0.2s,
+      color 0.2s;
+
+    :global(.icon) {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      transition: transform 0.2s;
+    }
+  }
+
+  .map-editor-group[aria-expanded='true'] {
+    color: var(--text-strong);
+
+    :global(.icon) {
+      transform: rotate(180deg);
+    }
+  }
+
+  /* The chosen element is inside a closed group */
+  .map-editor-group.is-current {
+    box-shadow: inset 0 0 0 1px var(--red);
+    color: var(--text-strong);
+  }
+
+  .map-editor-group-items:not([hidden]) {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 12px;
+  }
+
   .map-editor-tool {
     flex: none;
     min-height: 44px;
@@ -863,6 +973,7 @@
     color: var(--text-strong);
   }
 
+  .map-editor-group:focus-visible,
   .map-editor-tool:focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 2px;
@@ -883,10 +994,23 @@
     gap: 12px;
   }
 
-  .map-editor-stage {
-    position: relative;
+  .map-editor-field {
     flex: 1;
     min-height: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .map-editor-select {
+    z-index: 1;
+    grid-area: 1 / 1;
+    place-self: end;
+    margin: 16px;
+  }
+
+  .map-editor-stage {
+    position: relative;
+    grid-area: 1 / 1;
     overflow: hidden;
     background: var(--surface-disabled);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 25%, transparent);
@@ -962,6 +1086,7 @@
   }
 
   @media (hover: hover) {
+    .map-editor-group:hover:not(.is-current),
     .map-editor-tool:hover:not(.is-selected) {
       box-shadow: inset 0 0 0 1px var(--cyan);
       color: var(--text-strong);

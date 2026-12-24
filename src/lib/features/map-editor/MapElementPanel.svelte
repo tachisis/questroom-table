@@ -4,8 +4,10 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import TabButton from '../../ui/TabButton.svelte'
+  import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import {
+    canHaveCaption,
     CELL,
     hasBox,
     hasPoints,
@@ -29,22 +31,26 @@
   }
   let { element, onchange, oncopy, onfront, ondelete, onempty }: Props = $props()
 
-  let labelField = $state<HTMLElement>()
+  let labelField = $state<HTMLTextAreaElement>()
 
   // Called for a label that has just been put on the map
   export async function editLabel() {
     await tick()
-    labelField?.querySelector('input')?.select()
+    labelField?.select()
   }
+
+  // Walls at an angle give a door a width with a long tail
+  const inCells = (value: number) => String(Math.round((value / CELL) * 100) / 100).replace('.', ',')
 
   // A size in cells; anything but a number leaves the element as it is
   function resize(side: 'width' | 'height', text: string) {
-    if (!hasBox(element)) return
+    if (!hasBox(element) && element.type !== 'door') return
     const step = stepOf(element.type)
     const cells = Number(text.replace(',', '.'))
     if (!text.trim() || !Number.isFinite(cells)) return
     const limit = side === 'width' ? MAP_WIDTH : MAP_HEIGHT
     const size = Math.min(limit, Math.max(step, Math.round((cells * CELL) / step) * step))
+    if (element.type === 'door') return onchange({ ...element, width: size })
     if (isRound(element)) return onchange({ ...element, width: size, height: size })
     // The left top corner of a room stays on the grid
     const shift = element.type === 'room' ? (size - element[side]) / 2 : 0
@@ -85,17 +91,17 @@
       size="small"
       inputmode="decimal"
       data-testid="map-editor-{side}"
-      value={String(value / CELL)}
+      value={inCells(value)}
       onkeydown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
       }}
       onblur={(event) => {
         const input = event.currentTarget
-        resize(side, input.value)
+        if (input.value !== inCells(value)) resize(side, input.value)
         // A refused or rounded value: the field shows what the element has
         void tick().then(() => {
           // Another element has fields of its own
-          if (input.isConnected && hasBox(element)) input.value = String(element[side] / CELL)
+          if (input.isConnected) input.value = inCells(value)
         })
       }}
     />
@@ -125,6 +131,7 @@
       ],
       (open) => onchange({ ...element, open }),
     )}
+    {@render size('Ширина, клеток', 'width', element.width)}
   {:else if element.type === 'road'}
     {@render choice(
       'Ширина',
@@ -159,27 +166,21 @@
       ],
       (smooth) => onchange({ ...element, smooth }),
     )}
-  {:else if element.type === 'object'}
-    {@render choice(
-      'Вид',
-      'shape',
-      element.shape,
-      [
-        ['box', 'Ящик'],
-        ['round', 'Круг'],
-        ['stairs', 'Лестница'],
-        ['tree', 'Дерево'],
-      ],
-      (shape) => {
-        const changed = { ...element, shape }
-        const side = Math.max(element.width, element.height)
-        onchange(isRound(changed) ? { ...changed, width: side, height: side } : changed)
-      },
-    )}
+  {:else if canHaveCaption(element)}
+    <label class="map-element-panel-field">
+      <FieldLabel>Подпись</FieldLabel>
+      <TextArea
+        data-testid="map-editor-caption"
+        maxlength={MAX_LABEL_LENGTH}
+        value={element.text}
+        oninput={(event) => onchange({ ...element, text: event.currentTarget.value }, `text:${element.id}`)}
+      />
+    </label>
   {:else if element.type === 'label'}
-    <label class="map-element-panel-field" bind:this={labelField}>
+    <label class="map-element-panel-field">
       <FieldLabel>Текст</FieldLabel>
-      <TextInput
+      <TextArea
+        bind:element={labelField}
         data-testid="map-editor-text"
         maxlength={MAX_LABEL_LENGTH}
         value={element.text}
@@ -195,7 +196,8 @@
       'label-size',
       element.size,
       [
-        ['small', 'Обычный'],
+        ['small', 'Мелкий'],
+        ['medium', 'Обычный'],
         ['large', 'Крупный'],
       ],
       (size) => onchange({ ...element, size }),
@@ -235,11 +237,11 @@
     {#if hasPoints(element)}
       Точки можно тянуть. Маленькая точка посередине добавляет изгиб. Чтобы убрать точку, наведи её на соседнюю.
     {:else if element.type === 'door'}
-      Дверь двигается вдоль стен и переходит на соседнюю.
+      Тяни за квадраты по краям, чтобы изменить ширину. Дверь двигается вдоль стен и переходит на соседнюю.
     {:else if hasBox(element)}
       Тяни за квадраты, чтобы изменить размер, и за саму фигуру, чтобы передвинуть.
     {:else}
-      Подпись можно перетащить.
+      Enter начинает новую строку. Подпись можно перетащить.
     {/if}
   </p>
 </div>
