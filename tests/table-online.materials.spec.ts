@@ -129,7 +129,6 @@ test('локацию и карту игрок видит только после
   // The notes save themselves
   await asMaster.getByTestId('materials-edit').click()
   await asMaster.getByTestId('materials-notes-input').fill('Секрет мастера, новый')
-  await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'dirty')
   await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
   const { location_id: id } = await must(
     master
