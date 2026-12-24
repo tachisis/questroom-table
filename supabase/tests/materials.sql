@@ -39,7 +39,7 @@ begin
   perform pg_temp.act_as('master');
   v_location := public.save_location(null, ' Проверка локации ', 'Описание', 'Секрет');
   assert (select title from public.locations where id = v_location) = 'Проверка локации', 'title is trimmed';
-  assert exists (select from public.location_materials where location_id = v_location and is_in_materials
+  assert exists (select from public.location_materials where location_id = v_location
     and not is_open_to_players and description = 'Описание'), 'a new location is closed';
   assert (select content from public.location_master_notes where location_id = v_location) = 'Секрет', 'notes';
   assert pg_temp.refused($q$select public.save_location(null, '  ', '', '')$q$) = '23514', 'empty title';
@@ -81,11 +81,9 @@ begin
   assert not exists (select from public.location_materials), 'a user without a profile sees no materials';
   assert not public.can_read_questroom_asset('location-maps', v_path), 'a user without a profile reads no files';
 
-  -- ---------- a scene in a location removed from materials ----------
+  -- ---------- a scene in a closed location ----------
   perform pg_temp.act_as('master');
-  assert pg_temp.refused(format('update public.location_materials set is_in_materials = false where location_id = %L', v_location)) = '23514',
-    'removing closes the location';
-  update public.location_materials set is_in_materials = false, is_open_to_players = false where location_id = v_location;
+  update public.location_materials set is_open_to_players = false where location_id = v_location;
   insert into public.npcs (name) values ('Имя NPC 1'), ('Имя NPC 2');
   select array_agg(id order by name) into v_npcs from public.npcs where name in ('Имя NPC 1', 'Имя NPC 2');
   insert into public.scenes (title, location_id, selected_map_id, scene_line_text)
@@ -115,7 +113,7 @@ begin
 
   -- A map hidden on the table is closed in materials too, and access changes during the scene
   perform pg_temp.act_as('master');
-  update public.location_materials set is_in_materials = true, is_open_to_players = true where location_id = v_location;
+  update public.location_materials set is_open_to_players = true where location_id = v_location;
   perform public.set_location_map_access(v_maps[2], true);
   select revision into v_revision from public.materials_refresh;
   update public.scenes set map_hidden = true where id = v_scene;

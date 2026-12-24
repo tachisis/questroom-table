@@ -88,13 +88,9 @@
 .scene-editor-head {
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(180px, 16vw, 240px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
   gap: 16px;
-}
-
-.scene-editor-head.is-single {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .scene-editor-columns {

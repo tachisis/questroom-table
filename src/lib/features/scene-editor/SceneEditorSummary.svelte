@@ -29,8 +29,6 @@
     showDelete: boolean
     deleteBlockedReason: string
     deleteArmed: boolean
-    // What else the deletion breaks, shown with the question
-    deleteWarning: string
     action: SummaryAction | null
     copy: SummaryCopy | null
     copyLocationId: string
@@ -42,7 +40,7 @@
     onStart: () => void
     onRestore: () => void
     onCopy: () => void
-    onOpenLocations: () => void
+    onCreateLocation: () => void
     onDiscard: () => void
   }
   let {
@@ -57,7 +55,6 @@
     showDelete,
     deleteBlockedReason,
     deleteArmed,
-    deleteWarning,
     action,
     copy,
     copyLocationId = $bindable(),
@@ -69,7 +66,7 @@
     onStart,
     onRestore,
     onCopy,
-    onOpenLocations,
+    onCreateLocation,
     onDiscard,
   }: Props = $props()
 
@@ -187,7 +184,7 @@
       </p>
     {:else if deleteArmed}
       <p class="scene-editor-summary-note is-error" data-testid="scene-editor-delete-note">
-        <Icon name="alert" /><span>Удаление окончательное: восстановить не получится. {deleteWarning}</span>
+        <Icon name="alert" /><span>Удаление окончательное: восстановить не получится.</span>
       </p>
     {/if}
 
@@ -231,7 +228,7 @@
               {#each locations as location (location.id)}<option value={location.id}>{location.title}</option>{/each}
             </SelectField>
           {:else}
-            <SecondaryButton wide data-testid="scene-editor-copy-open-locations" onclick={onOpenLocations}>
+            <SecondaryButton wide data-testid="scene-editor-copy-create-location" onclick={onCreateLocation}>
               Для копии нужна локация: создать
             </SecondaryButton>
           {/if}

@@ -105,7 +105,7 @@
 
   function deleteBlockedReason(map: LocationMap): string {
     if (activeScene) return 'Идёт сцена в этой локации. Удалить карту можно, когда сцена завершится.'
-    const ready = scenes.find((scene) => scene.selected_map_id === map.id)
+    const ready = scenes.find((scene) => scene.status === 'ready' && scene.selected_map_id === map.id)
     return ready
       ? `Карта выбрана в готовой сцене «${ready.title}». Сначала выбери там другую карту или «Без карты».`
       : ''
@@ -290,7 +290,7 @@
         </div>
       {:else if location}
         <div class="materials-field">
-          <FieldLabel as="p"><span>Карты</span><span>порядок как в редакторе сцен</span></FieldLabel>
+          <FieldLabel as="p"><span>Карты</span><span>не обязательно</span></FieldLabel>
           {#if activeScene}
             <NoticeBox icon="lock" data-testid="materials-live-lock">
               В локации идёт сцена «{activeScene.title}». Подписи, порядок и удаление карт закрыты, пока она не

@@ -5,6 +5,7 @@
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import SelectField from '../../ui/SelectField.svelte'
   import SavedMark from '../../ui/SavedMark.svelte'
   import TextArea from '../../ui/TextArea.svelte'
@@ -41,6 +42,7 @@
     onLocationChange: () => void
     onSelectMap: (mapId: string) => void
     onOpenLocation: () => void
+    onCreateLocation: () => void
     onPhotoFiles: (files: File[]) => void
     onUploadRejected: (message: string) => void
     onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
@@ -74,6 +76,7 @@
     onLocationChange,
     onSelectMap,
     onOpenLocation,
+    onCreateLocation,
     onPhotoFiles,
     onUploadRejected,
     onSavePhotoCaption,
@@ -123,15 +126,25 @@
       onblur={onFieldBlur}
     />
   </label>
-  <label class="scene-editor-field">
-    <FieldLabel><span>Локация</span><span>обязательно</span></FieldLabel>
-    <SelectField data-testid="scene-editor-location-select" bind:value={locationId} onchange={onLocationChange}>
-      <option value="" disabled>Выбери локацию</option>
-      {#each locations as location (location.id)}
-        <option value={location.id}>{location.title}</option>
-      {/each}
-    </SelectField>
-  </label>
+  <div class="scene-editor-field">
+    <FieldLabel as="label" for="scene-editor-location"><span>Локация</span><span>обязательно</span></FieldLabel>
+    <div class="scene-editor-scene-form-location">
+      <SelectField
+        id="scene-editor-location"
+        data-testid="scene-editor-location-select"
+        bind:value={locationId}
+        onchange={onLocationChange}
+      >
+        <option value="" disabled>{locations.length ? 'Выбери локацию' : 'Локаций пока нет'}</option>
+        {#each locations as location (location.id)}
+          <option value={location.id}>{location.title}</option>
+        {/each}
+      </SelectField>
+      <SecondaryButton data-testid="scene-editor-new-location" data-no-blur-save="true" onclick={onCreateLocation}>
+        <Icon name="plus" />Новая локация
+      </SecondaryButton>
+    </div>
+  </div>
 </div>
 
 {#if isActive}
@@ -205,7 +218,9 @@
         </label>
       {:else}
         <StatusMessage>
-          {locations.length ? 'Сначала выбери локацию.' : 'Локаций пока нет. Создай локацию во вкладке «Локации».'}
+          {locations.length
+            ? 'Сначала выбери локацию.'
+            : 'Локаций пока нет. Нажми «Новая локация»: сцена подождёт, пока ты её создашь.'}
         </StatusMessage>
       {/if}
     </section>
@@ -443,6 +458,13 @@
 </div>
 
 <style>
+  .scene-editor-scene-form-location {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
   .scene-editor-scene-form-add-map {
     height: 72px;
   }

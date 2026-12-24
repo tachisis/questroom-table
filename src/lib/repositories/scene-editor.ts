@@ -17,8 +17,6 @@ export type SceneEditorAssetBucket =
 export interface SceneEditorData {
   locations: LocationRow[]
   maps: LocationMap[]
-  // By location id: whether «Материалы» list it
-  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>
   scenes: SceneEditorScene[]
@@ -128,7 +126,6 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     [photos, locationPhotos],
     sceneNpcs,
     ambushes,
-    materials,
   ] = await Promise.all([
     unwrap<LocationRow[]>(client.from('locations').select('*').order('title')),
     unwrap<LocationMap[]>(client.from('location_maps').select('*').order('sort_order')),
@@ -144,13 +141,11 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     loadPhotos(client),
     unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
     unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
-    unwrap<Tables<'location_materials'>[]>(client.from('location_materials').select('*')),
   ])
 
   return {
     locations,
     maps,
-    materials: new Map(materials.map((row) => [row.location_id, row])),
     npcs,
     npcNotes: new Map(npcNotes.map((note) => [note.npc_id, note.content])),
     scenes,

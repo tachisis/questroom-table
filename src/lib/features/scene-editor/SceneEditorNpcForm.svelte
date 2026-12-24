@@ -62,7 +62,9 @@
     <CharacterPortrait url={portraitUrl} />
     <div class="scene-editor-npc-form-about">
       <FieldLabel as="p" wrap><span>{usageLine}</span></FieldLabel>
-      <h2 class="scene-editor-npc-form-name" data-testid="scene-editor-npc-name">{characterDisplayName(npc)}</h2>
+      <h2 class="scene-editor-entity-name scene-editor-npc-form-name" data-testid="scene-editor-npc-name">
+        {characterDisplayName(npc)}
+      </h2>
       {#if npc.name && npc.alias}<p data-testid="scene-editor-npc-alias">{npc.alias}</p>{/if}
       {#if npc.occupation}<p data-testid="scene-editor-npc-occupation">{npc.occupation}</p>{/if}
       <SecondaryButton data-testid="scene-editor-open-dossier" data-no-blur-save="true" onclick={onOpenDossier}>
@@ -166,10 +168,6 @@
   }
 
   .scene-editor-npc-form-name {
-    margin: 0;
-    color: var(--text);
-    font: 500 18px/1.2 var(--font-display);
-    letter-spacing: 0.06em;
     overflow-wrap: anywhere;
   }
 
