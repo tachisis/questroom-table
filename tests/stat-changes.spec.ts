@@ -25,27 +25,20 @@ test('клики подряд складываются, причина берё�
   ])
 })
 
-test('показатель, который вернулся к прежнему значению, не считается изменённым', () => {
-  expect(summarizeStatChanges([at(0, 'sleep', -2), at(3, 'sleep', 2)])).toEqual([])
-  expect(summarizeStatChanges([])).toEqual([])
-})
-
-test('шаг в другую сторону с новой причиной считается заново, а исправление промаха — нет', () => {
-  // Added without words, then taken away with them: the player reads the taking away
-  expect(summarizeStatChanges([at(0, 'sleep', 4), at(12, 'sleep', -2, 'причина')])).toEqual([
-    { stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-12' },
-  ])
+test('складываются только последние шаги в одну сторону: шаг назад начинает счёт заново', () => {
+  // Up and down several times and then from 3 to 10: the player reads +7
   expect(
-    summarizeStatChanges([at(0, 'sleep', 2), at(3, 'sleep', -1, 'причина'), at(4, 'sleep', -1, 'причина')]),
+    summarizeStatChanges([at(0, 'sleep', -2), at(5, 'sleep', 4), at(10, 'sleep', -5), at(19, 'sleep', 7)]),
+  ).toEqual([{ stat: 'sleep', delta: 7, reason: '', reasonId: 'sleep-19' }])
+  // Added, then taken away: the taking away
+  expect(
+    summarizeStatChanges([at(0, 'sleep', 4), at(3, 'sleep', -1, 'причина'), at(4, 'sleep', -1, 'причина')]),
   ).toEqual([{ stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-4' }])
-  // The same words: one click too many, taken back
-  expect(summarizeStatChanges([at(0, 'sleep', -3, 'причина'), at(2, 'sleep', 1, 'причина')])).toEqual([
-    { stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-2' },
+  // The reason of the way up does not stick to the way down
+  expect(summarizeStatChanges([at(0, 'sleep', 2, 'причина'), at(3, 'sleep', -2)])).toEqual([
+    { stat: 'sleep', delta: -2, reason: '', reasonId: 'sleep-3' },
   ])
-  // The same direction goes on adding up
-  expect(summarizeStatChanges([at(0, 'mental', -1), at(2, 'mental', -1, 'причина')])).toEqual([
-    { stat: 'mental', delta: -2, reason: 'причина', reasonId: 'mental-2' },
-  ])
+  expect(summarizeStatChanges([])).toEqual([])
 })
 
 test('минус в изменении типографский', () => {
