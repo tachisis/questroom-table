@@ -1,6 +1,7 @@
 // Everything the game table shows besides table_state (see table-state.svelte.ts) and Presence.
 // Realtime events are a signal to re-read through the repository (docs/architecture.md).
 import type { ProfileId } from '../repositories/profiles.ts'
+import { setLocationMapOpen } from '../repositories/locations.ts'
 import {
   addSceneNpc,
   adjustPlayerStat,
@@ -296,6 +297,13 @@ function showError(error: unknown, message = describeError(error)) {
 
 // Runs a write, shows its error and re-reads the affected data either way: success brings the server's
 // version, failure rolls an optimistic change back.
+function withMapAccess(data: ActiveSceneData, mapId: string, isOpen: boolean): ActiveSceneData {
+  return {
+    ...data,
+    maps: data.maps.map((map) => (map.id === mapId ? { ...map, is_open_to_players: isOpen } : map)),
+  }
+}
+
 async function write(action: () => Promise<void>, ...affected: Reloader[]): Promise<boolean> {
   let ok = true
   try {
@@ -719,20 +727,32 @@ export const gameTable = {
     return write(() => completeTableScene(supabase), reloaders.readyScenes)
   },
 
+  // A map is chosen on the table to be seen: a closed one opens to players, in «Материалы» too
   async selectMap(mapId: string) {
     const data = sceneData
     if (!data) return
-    sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId, map_hidden: false } }
+    const isClosed = data.maps.some((map) => map.id === mapId && !map.is_open_to_players)
+    sceneData = withMapAccess({ ...data, scene: { ...data.scene, selected_map_id: mapId } }, mapId, true)
     const change = {}
     lastMapChange = change
     const queued = (mapQueue ?? Promise.resolve(true)).then(async () => {
       // A newer click is already waiting
       if (lastMapChange !== change) return true
-      return write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
+      return write(async () => {
+        await selectSceneMap(supabase, data.scene.id, mapId)
+        if (isClosed) await setLocationMapOpen(supabase, mapId, true)
+      }, reloaders.scene)
     })
     mapQueue = queued
     await queued
     if (mapQueue === queued) mapQueue = undefined
+  },
+
+  // The same access as in «Материалы» and in the scene editor
+  async setMapOpen(mapId: string, isOpen: boolean) {
+    if (!sceneData) return
+    sceneData = withMapAccess(sceneData, mapId, isOpen)
+    await write(() => setLocationMapOpen(supabase, mapId, isOpen), reloaders.scene)
   },
 
   // The master's own map switch and changes of this NPC made so far have reached the server; false if one has failed

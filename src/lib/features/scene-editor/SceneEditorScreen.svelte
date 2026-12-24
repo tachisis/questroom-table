@@ -8,6 +8,11 @@
   import SceneEditorNpcForm from './SceneEditorNpcForm.svelte'
   import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
   import type { SaveState } from '../../ui/save-state.ts'
+  import SceneStartDialog, {
+    askBeforeSceneStart,
+    MAP_LEFT_HIDDEN,
+    type SceneStartQuestion,
+  } from '../table/SceneStartDialog.svelte'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
@@ -51,6 +56,7 @@
     type SceneEditorPhoto,
     type SceneEditorScene,
   } from '../../repositories/scene-editor.ts'
+  import { setLocationMapOpen } from '../../repositories/locations.ts'
   import { moveScenePhotoToLocation, setLocationPhotoOpen } from '../../repositories/location-photos.ts'
   import { nextOrder } from '../../repositories/locations.ts'
   import { AppError, isWriteRefused } from '../../supabase/errors.ts'
@@ -101,7 +107,6 @@
     masterNotes: 'заметки мастера',
     locationId: 'локация',
     selectedMapId: 'стартовая карта',
-    mapHidden: 'видимость карты',
     stats: 'показатели',
   }
 
@@ -120,7 +125,6 @@
   const notesSaved = new SavedNotice()
   let locationId = $state('')
   let selectedMapId = $state('')
-  let mapHidden = $state(false)
   let stats = $state<NpcStats>({ ...DEFAULT_STATS })
   let savedSnapshot = $state<FormSnapshot | null>(null)
   let loading = $state(true)
@@ -284,6 +288,7 @@
       number: index + 1,
       label: map.label,
       previewUrl: assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null,
+      hidden: !map.is_open_to_players,
     })),
   )
   const locationPhotoItems = $derived(
@@ -667,7 +672,6 @@
       masterNotes,
       locationId,
       selectedMapId,
-      mapHidden,
       stats: { ...stats },
     }
   }
@@ -685,7 +689,6 @@
       a.masterNotes === b.masterNotes &&
       a.locationId === b.locationId &&
       a.selectedMapId === b.selectedMapId &&
-      a.mapHidden === b.mapHidden &&
       a.stats.sleep === b.stats.sleep &&
       a.stats.hunger === b.stats.hunger &&
       a.stats.physical === b.stats.physical &&
@@ -905,6 +908,17 @@
     })
   }
 
+  // The same for a map: «Материалы» and the table show this access too
+  function toggleMap(mapId: string, isOpen: boolean) {
+    return queueMetadataSave(() => openMap(mapId, isOpen))
+  }
+
+  async function openMap(mapId: string, isOpen: boolean) {
+    await setLocationMapOpen(supabase, mapId, isOpen)
+    if (!data) return
+    patchData({ maps: data.maps.map((map) => (map.id === mapId ? { ...map, is_open_to_players: isOpen } : map)) })
+  }
+
   // With ambush players do not see the NPC; for an NPC already in the scene only that changes
   async function toggleSceneNpc(npcId: string, selected: boolean, ambush: boolean) {
     const sceneId = selectedId
@@ -993,7 +1007,6 @@
     masterNotes = ''
     locationId = selectedTab === 'scenes' ? (data?.locations[0]?.id ?? '') : ''
     selectedMapId = selectedTab === 'scenes' ? getFirstMapId(data, locationId) : ''
-    mapHidden = false
     stats = { ...DEFAULT_STATS }
   }
 
@@ -1011,7 +1024,6 @@
       masterNotes = source.npcNotes.get(id) ?? ''
       locationId = ''
       selectedMapId = ''
-      mapHidden = false
       stats = { sleep: npc.sleep, hunger: npc.hunger, physical: npc.physical, mental: npc.mental }
     } else {
       const scene = source.scenes.find((item) => item.id === id)
@@ -1020,7 +1032,6 @@
       alias = ''
       locationId = scene.location_id ?? ''
       selectedMapId = scene.selected_map_id ?? ''
-      mapHidden = scene.map_hidden
       sceneLineText = scene.scene_line_text
       masterNotes = source.sceneNotes.get(id) ?? ''
       stats = { ...DEFAULT_STATS }
@@ -1203,7 +1214,6 @@
       masterNotes = unsaved.masterNotes ?? masterNotes
       locationId = unsaved.locationId ?? locationId
       selectedMapId = unsaved.selectedMapId ?? selectedMapId
-      mapHidden = unsaved.mapHidden ?? mapHidden
       // Either could be deleted in «Материалы» meanwhile
       if (!locationTitles.has(locationId)) locationId = ''
       if (!currentLocationMaps.some((map) => map.id === selectedMapId)) selectedMapId = ''
@@ -1276,7 +1286,6 @@
         snapshot.title.trim() !== prev.title.trim() ||
         snapshot.locationId !== prev.locationId ||
         snapshot.selectedMapId !== prev.selectedMapId ||
-        snapshot.mapHidden !== prev.mapHidden ||
         snapshot.sceneLineText !== prev.sceneLineText
       const notesChanged =
         selectedId === null ? snapshot.masterNotes !== '' : snapshot.masterNotes !== prev?.masterNotes
@@ -1287,7 +1296,6 @@
           title: snapshot.title.trim(),
           location_id: snapshot.locationId,
           selected_map_id: snapshot.selectedMapId || null,
-          map_hidden: snapshot.mapHidden,
           scene_line_text: snapshot.sceneLineText,
         }
         const saved = selectedId
@@ -1301,9 +1309,14 @@
           title: saved.title,
           locationId: saved.location_id ?? '',
           selectedMapId: saved.selected_map_id ?? '',
-          mapHidden: saved.map_hidden,
           sceneLineText: saved.scene_line_text,
           masterNotes: wasNew ? '' : (prev?.masterNotes ?? ''),
+        }
+        // On the table a new map is chosen to be seen. A scene in preparation leaves it closed.
+        const mapId = saved.selected_map_id
+        if (saved.status === 'active' && mapId && mapId !== prev?.selectedMapId) {
+          const isClosed = data?.maps.some((map) => map.id === mapId && !map.is_open_to_players)
+          if (isClosed) await openMap(mapId, true)
         }
       }
 
@@ -1437,20 +1450,13 @@
 
   function handleLocationChange() {
     selectedMapId = getFirstMapId(data, locationId)
-    showNewMapOnTable()
     handleDiscreteChange()
   }
 
   function selectSceneMap(mapId: string) {
     if (selectedMapId === mapId) return
     selectedMapId = mapId
-    showNewMapOnTable()
     handleDiscreteChange()
-  }
-
-  // On the table the hidden map is behind: the new one is chosen to be seen. A scene in preparation keeps the choice.
-  function showNewMapOnTable() {
-    if (selectedScene?.status === 'active') mapHidden = false
   }
 
   function handleDiscreteChange() {
@@ -1500,38 +1506,63 @@
       const saved = await saveChanges()
       if (!saved) return
     }
+    const scene = selectedScene
+    await askThenPlay(scene.id, async () => {
+      await startSceneEditorScene(supabase, scene.id)
+      upsertSceneInData({ ...scene, status: 'active' })
+    })
+  }
+
+  // The window about what players do not see yet is open. It covers the editor, so the scene cannot change under it.
+  let startQuestion = $state.raw<(SceneStartQuestion & { play: () => Promise<void> }) | null>(null)
+
+  async function askThenPlay(sceneId: string, play: () => Promise<void>) {
     saving = true
     errorMessage = ''
+    let question: SceneStartQuestion | null
     try {
-      const sceneId = selectedScene.id
-      await startSceneEditorScene(supabase, sceneId)
-      upsertSceneInData({ ...selectedScene, status: 'active' })
-      await reloadData({ preserveForm: true })
+      question = await askBeforeSceneStart(sceneId)
     } catch (error) {
       console.error(error)
       errorMessage = getErrorMessage(error)
+      return
     } finally {
       saving = false
     }
+    if (question) startQuestion = { ...question, play }
+    else await playScene(play)
+  }
+
+  async function playScene(play: () => Promise<void>): Promise<boolean> {
+    saving = true
+    errorMessage = ''
+    try {
+      await play()
+    } catch (error) {
+      console.error(error)
+      errorMessage = getErrorMessage(error)
+      return false
+    } finally {
+      saving = false
+    }
+    await reloadData({ preserveForm: true })
+    return true
+  }
+
+  function reportHiddenMap(error: unknown) {
+    console.error(error)
+    errorMessage = MAP_LEFT_HIDDEN
   }
 
   async function restoreSelectedScene() {
     if (!selectedScene || selectedScene.status !== 'completed' || saving || imageUploadBusy) return
-    saving = true
-    errorMessage = ''
-    try {
-      const sceneId = selectedScene.id
-      await restoreSceneEditorScene(supabase, sceneId)
-      upsertSceneInData({ ...selectedScene, status: 'active', completed_at: null })
+    const scene = selectedScene
+    await askThenPlay(scene.id, async () => {
+      await restoreSceneEditorScene(supabase, scene.id)
+      upsertSceneInData({ ...scene, status: 'active', completed_at: null })
       applySelectTab('scenes')
-      applySelectEntry(sceneId)
-      await reloadData({ preserveForm: true })
-    } catch (error) {
-      console.error(error)
-      errorMessage = getErrorMessage(error)
-    } finally {
-      saving = false
-    }
+      applySelectEntry(scene.id)
+    })
   }
 
   function photoCopied(photo: SceneEditorPhoto) {
@@ -1699,7 +1730,6 @@
         bind:title
         bind:locationId
         {selectedMapId}
-        bind:mapHidden
         bind:sceneLineText
         bind:masterNotes
         notesSaved={notesSaved.visible}
@@ -1726,6 +1756,7 @@
         onUploadRejected={(message) => (imageUploadError = message)}
         onSavePhotoCaption={(photoId, caption) => updateSceneEditorPhotoMetadata(photoId, { caption })}
         onTogglePhoto={(photoId, hidden) => updateSceneEditorPhotoMetadata(photoId, { hidden })}
+        onToggleMap={(mapId, isOpen) => void toggleMap(mapId, isOpen)}
         onToggleLocationPhoto={(photoId, isOpen) => void toggleLocationPhoto(photoId, isOpen)}
         onDeletePhoto={removeSceneEditorPhoto}
         onMovePhoto={(photoId) => void movePhotoToLocation(photoId)}
@@ -1823,6 +1854,16 @@
         </SecondaryButton>
       {/if}
     </div>
+  {/if}
+
+  {#if startQuestion}
+    {@const { parts, play } = startQuestion}
+    <SceneStartDialog
+      {parts}
+      onstart={() => playScene(play)}
+      onmapfailed={reportHiddenMap}
+      onclose={() => (startQuestion = null)}
+    />
   {/if}
 
   {#if copyLeave}

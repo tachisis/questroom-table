@@ -108,6 +108,35 @@ export async function setLocationMapOpen(client: Client, mapId: string, isOpen: 
   await run(client.rpc('set_location_map_access', { p_map_id: mapId, p_is_open: isOpen }))
 }
 
+// What players do not see yet in the scene that is about to start
+export interface HiddenSceneParts {
+  // The start opens it
+  location: { id: string; title: string; isOpen: boolean }
+  // The closed map of the scene: without the master it stays closed
+  closedMap: { id: string; label: string } | null
+}
+
+// null when there is nothing to tell, or the scene has lost its location: the start itself explains that
+export async function getHiddenSceneParts(client: Client, sceneId: string): Promise<HiddenSceneParts | null> {
+  const scene = await unwrap<Pick<Tables<'scenes'>, 'location_id' | 'selected_map_id'>>(
+    client.from('scenes').select('location_id, selected_map_id').eq('id', sceneId).single(),
+  )
+  if (!scene.location_id) return null
+  const row = await unwrap<MaterialRow>(
+    client
+      .from('location_materials')
+      .select('*, locations(title, location_maps(*))')
+      .eq('location_id', scene.location_id)
+      .single(),
+  )
+  const map = row.locations.location_maps.find((item) => item.id === scene.selected_map_id && !item.is_open_to_players)
+  if (row.is_open_to_players && !map) return null
+  return {
+    location: { id: row.location_id, title: row.locations.title, isOpen: row.is_open_to_players },
+    closedMap: map ? { id: map.id, label: map.label } : null,
+  }
+}
+
 async function updateLocationMaterials(client: Client, id: string, changes: TablesUpdate<'location_materials'>) {
   await unwrap(client.from('location_materials').update(changes).eq('location_id', id).select('location_id').single())
 }

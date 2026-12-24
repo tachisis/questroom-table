@@ -107,24 +107,30 @@ begin
   assert pg_temp.refused(format('select public.copy_scene(%L)', v_scene)) = '55000', 'copy of an active scene';
   perform pg_temp.act_as('player_1');
   assert (select count(*) from public.locations where id = v_location) = 1, 'the location of the active scene';
-  assert not exists (select from public.location_materials where location_id = v_location), 'its description stays closed';
-  assert (select array_agg(id) from public.location_maps where location_id = v_location) = v_maps[2:2], 'the map on the table';
+  assert exists (select from public.location_materials where location_id = v_location and is_open_to_players), 'the start opens the location';
+  assert not exists (select from public.location_maps where id = v_maps[2]), 'a closed map stays closed on the table';
   assert pg_temp.refused(format('select public.copy_scene(%L)', v_scene)) = '42501', 'copy by a player';
 
-  -- A map hidden on the table is closed in materials too, and access changes during the scene
+  -- One access on the table and in materials, and it changes during the scene. The table shows an open map even when
+  -- the master has closed the location again.
+  perform pg_temp.act_as('master');
+  update public.location_materials set is_open_to_players = false where location_id = v_location;
+  perform public.set_location_map_access(v_maps[2], true);
+  perform pg_temp.act_as('player_1');
+  assert (select array_agg(id) from public.location_maps where location_id = v_location) = v_maps[2:2], 'the map on the table';
+  assert not exists (select from public.location_materials where location_id = v_location), 'the closed description';
   perform pg_temp.act_as('master');
   update public.location_materials set is_open_to_players = true where location_id = v_location;
-  perform public.set_location_map_access(v_maps[2], true);
   select revision into v_revision from public.materials_refresh;
-  update public.scenes set map_hidden = true where id = v_scene;
-  assert (select revision from public.materials_refresh) <> v_revision, 'hiding the map on the table is a signal';
+  perform public.set_location_map_access(v_maps[2], false);
+  assert (select revision from public.materials_refresh) <> v_revision, 'closing the map on the table is a signal';
   update public.location_maps set label = 'Другая' where id = v_maps[2];
   assert (select label from public.location_maps where id = v_maps[2]) = 'Карта 2', 'labels wait for the end of the scene';
   perform pg_temp.act_as('player_1');
   assert (select array_agg(id) from public.location_maps where location_id = v_location) = v_maps[1:1], 'the hidden map is closed';
   assert not public.can_read_questroom_asset('location-maps', v_path || '2'), 'and its file';
   perform pg_temp.act_as('master');
-  update public.scenes set map_hidden = false where id = v_scene;
+  perform public.set_location_map_access(v_maps[2], true);
   assert pg_temp.refused(format('delete from public.locations where id = %L', v_location)) <> 'allowed', 'the active scene holds its location';
   perform public.complete_active_scene();
 

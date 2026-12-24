@@ -78,6 +78,7 @@ async function startScene(asMaster: Page, asPlayer: Page, { ambush = false } = {
       await master.storage.from('location-maps').remove([path])
       return removed
     })
+    await run(master.rpc('set_location_map_access', { p_map_id: id, p_is_open: true }))
     maps.push(id)
   }
   const npc = await must(
@@ -373,18 +374,19 @@ test('незаписанная заметка завершённой сцены 
 
 test('после скрытой карты мастер выбирает другую, и игрок её видит', async ({ asMaster, asPlayer }) => {
   const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
-  await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))
+  await run(master.rpc('set_location_map_access', { p_map_id: maps[0], p_is_open: false }))
   await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
   // The player reads the same as in a scene without a map: that a map is hidden is the master's secret
   const empty = asPlayer.getByTestId('map-empty')
   await expect(empty).toBeVisible()
   const text = await asPlayer.getByTestId('map-view').innerText()
   await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
-  await run(master.from('scenes').update({ map_hidden: false, selected_map_id: null }).eq('id', sceneId))
+  await run(master.from('scenes').update({ selected_map_id: null }).eq('id', sceneId))
   await expect(asMaster.getByTestId('map-empty')).toBeVisible()
   await expect(empty).toBeVisible()
   expect(await asPlayer.getByTestId('map-view').innerText()).toBe(text)
-  await run(master.from('scenes').update({ map_hidden: true, selected_map_id: maps[0] }).eq('id', sceneId))
+  await run(master.rpc('set_location_map_access', { p_map_id: maps[1], p_is_open: false }))
+  await run(master.from('scenes').update({ selected_map_id: maps[0] }).eq('id', sceneId))
   await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
   await expect(empty).toBeVisible()
 
@@ -403,7 +405,7 @@ test('после скрытой карты мастер выбирает дру�
 })
 
 test('указатель мастера сдвигает карту игрока, указатель игрока ждёт у края', async ({ asMaster, asPlayer }) => {
-  const { master, sceneId } = await startScene(asMaster, asPlayer)
+  const { master, maps } = await startScene(asMaster, asPlayer)
   const point = (page: Page, author: string) => page.locator(`[data-testid="map-point"][data-profile-id="${author}"]`)
   const pointAtLeft = async (page: Page) => {
     const image = (await page.getByTestId('table-map-image').boundingBox())!
@@ -435,7 +437,7 @@ test('указатель мастера сдвигает карту игрока
   await expect(point(asMaster, PLAYER_ID)).toHaveAttribute('data-visible', 'false')
   expect((await asMaster.getByTestId('table-map-image').boundingBox())!.x).toBeCloseTo(masterBefore.x, 0)
 
-  await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))
+  await run(master.rpc('set_location_map_access', { p_map_id: maps[0], p_is_open: false }))
   await expect(asMaster.getByTestId('map-point-toggle')).toBeDisabled()
   await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
 })
