@@ -1,12 +1,11 @@
 <script lang="ts">
-  // Unlike a location, a handout has nothing to show before its content: the picture waits for «Сохранить» too
+  // Unlike a location, a handout has nothing to show before its content: the picture is a part of what is saved
   import { onDestroy, untrack } from 'svelte'
   import type { Handout } from '../../repositories/handouts.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
-  import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TabButton from '../../ui/TabButton.svelte'
@@ -16,25 +15,38 @@
   import { HandoutDraft } from './handout-draft.svelte.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsImageViewer from './MaterialsImageViewer.svelte'
+  import MaterialsSaveActions from './MaterialsSaveActions.svelte'
   import MaterialsShot from './MaterialsShot.svelte'
 
   interface Props {
+    // The fields the form starts with
     initial: Handout | undefined
+    // The handout as the server has it now; undefined until the first save
+    handout: Handout | undefined
+    // Everyone has it open large
+    isOnTable: boolean
     guard: LeaveGuard
     assets: TableAssetUrls
     // Saved: the list is read again and the handout can be shown. hasLeftover: the old picture stayed in Storage.
     onsaved: (id: string, hasLeftover: boolean) => Promise<void>
     onclose: () => void
   }
-  let { initial, guard, assets, onsaved, onclose }: Props = $props()
+  let { initial, handout, isOnTable, guard, assets, onsaved, onclose }: Props = $props()
 
-  const isNew = untrack(() => !initial)
-  const draft = new HandoutDraft(untrack(() => initial))
+  const draft = new HandoutDraft(
+    untrack(() => initial),
+    {
+      isSeenByPlayers: () => !!handout && (!!handout.owner || handout.readers.length > 0 || isOnTable),
+      onsaved: (id, hasLeftover) => onsaved(id, hasLeftover),
+    },
+  )
+  const { form } = draft
+  const isNew = form.isNew
   onDestroy(() => draft.dispose())
   let isZoomed = $state(false)
   let input = $state<HTMLInputElement>()
   const imageUrl = $derived(
-    typeof draft.picture === 'string' ? assets.url('handout-images', draft.picture) : draft.previewUrl,
+    typeof form.draft.picture === 'string' ? assets.url('handout-images', form.draft.picture) : draft.previewUrl,
   )
   const KINDS = [
     { id: 'text', label: 'Текст' },
@@ -43,19 +55,15 @@
 
   $effect(() =>
     guard.watch({
-      isBusy: () => draft.saving || draft.preparing,
-      isDirty: () => draft.isDirty,
-      errors: () => [draft.error, draft.pictureError],
-      save,
-      discard: () => draft.discard(),
+      isBusy: () => form.saving || draft.preparing,
+      isDirty: () => form.isDirty,
+      errors: () => [form.error, draft.pictureError],
+      save: form.save,
+      discard: draft.discard,
+      canSaveOnLeave: () => form.canSaveOnLeave,
+      hasRefusedTexts: () => !!form.error,
     }),
   )
-
-  async function save(): Promise<boolean> {
-    if (!(await draft.save())) return false
-    await onsaved(draft.id, draft.hasLeftover)
-    return true
-  }
 </script>
 
 <div
@@ -63,36 +71,30 @@
   role="group"
   aria-labelledby="materials-form-title"
   data-testid="materials-form"
-  data-handout-id={isNew ? undefined : draft.id}
+  data-handout-id={form.isNew ? undefined : draft.id}
+  {@attach form.attach}
 >
-  <form
-    class="materials-scroll"
-    id="materials-handout-form"
-    onsubmit={async (event) => {
-      event.preventDefault()
-      if (await save()) onclose()
-    }}
-  >
+  <form class="materials-scroll" onsubmit={(event) => event.preventDefault()}>
     <div class="materials-column is-text">
       <BlockTitle id="materials-form-title">{isNew ? 'Новая находка' : 'Редактирование'}</BlockTitle>
-      <label class="materials-field">
+      <label class="materials-field" data-field="title">
         <FieldLabel><span>Название</span><span>обязательно</span></FieldLabel>
         <TextInput
           variant="title"
           placeholder="Например, «Записка из кассы»"
           data-testid="materials-title-input"
-          bind:value={draft.title}
+          bind:value={form.draft.title}
         />
       </label>
-      <div class="materials-field">
+      <div class="materials-field" data-field="body">
         <FieldLabel as="p"><span>Содержимое</span><span>текст или одна картинка</span></FieldLabel>
         <div class="materials-handout-kinds" role="group" aria-label="Содержимое">
           {#each KINDS as { id, label } (id)}
             <TabButton
-              selected={draft.kind === id}
-              aria-pressed={draft.kind === id}
+              selected={form.draft.kind === id}
+              aria-pressed={form.draft.kind === id}
               data-testid="materials-kind-{id}"
-              onclick={() => (draft.kind = id)}
+              onclick={() => (form.draft.kind = id)}
             >
               {label}
             </TabButton>
@@ -103,15 +105,15 @@
             {draft.swapWarning}
           </StatusMessage>
         {/if}
-        {#if draft.kind === 'text'}
+        {#if form.draft.kind === 'text'}
           <TextArea
             size="article"
             aria-label="Текст"
             placeholder="Что в ней написано или как она выглядит"
             data-testid="materials-body-input"
-            bind:value={draft.body}
+            bind:value={form.draft.body}
           />
-        {:else if draft.picture}
+        {:else if form.draft.picture}
           <div class="materials-handout-picture">
             <MaterialsShot
               url={imageUrl}
@@ -134,7 +136,7 @@
                   if (file) void draft.choosePicture(file)
                 }}
               />
-              <SecondaryButton disabled={draft.preparing || draft.saving} onclick={() => input?.click()}>
+              <SecondaryButton disabled={draft.preparing} onclick={() => input?.click()}>
                 {draft.preparing ? 'Готовим…' : 'Заменить'}
               </SecondaryButton>
             </div>
@@ -145,7 +147,6 @@
             label="Выбрать картинку"
             hint="JPEG, PNG или WebP"
             testId="materials-image-upload"
-            disabled={draft.saving}
             busy={draft.preparing}
             onFiles={([file]) => void draft.choosePicture(file)}
             onRejected={(message) => (draft.pictureError = message)}
@@ -157,64 +158,39 @@
           </StatusMessage>
         {/if}
       </div>
-      {#if draft.kind === 'picture'}
-        <label class="materials-field">
+      {#if form.draft.kind === 'picture'}
+        <label class="materials-field" data-field="caption">
           <FieldLabel><span>Подпись</span><span>не обязательно</span></FieldLabel>
           <TextArea
             placeholder="Появится под картинкой"
             data-testid="materials-caption-input"
-            bind:value={draft.caption}
+            bind:value={form.draft.caption}
           />
         </label>
       {/if}
-      <label class="materials-field">
+      <label class="materials-field" data-field="notes">
         <FieldLabel>
           <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
         </FieldLabel>
         <TextArea
           placeholder="Где это лежит и что на самом деле значит"
           data-testid="materials-notes-input"
-          bind:value={draft.notes}
+          bind:value={form.draft.notes}
         />
       </label>
     </div>
   </form>
   <footer class="materials-foot">
-    {#if draft.error}
-      <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">
-        {draft.error}
-      </StatusMessage>
-    {:else if draft.missing}
-      <StatusMessage data-testid="materials-form-missing">{draft.missing}</StatusMessage>
-    {/if}
-    <div class="materials-foot-actions">
-      <SecondaryButton
-        data-testid="materials-cancel"
-        disabled={draft.saving}
-        onclick={() => {
-          draft.discard()
-          onclose()
-        }}
-      >
-        Отмена
-      </SecondaryButton>
-      <PrimaryButton
-        type="submit"
-        form="materials-handout-form"
-        size="small"
-        data-testid="materials-save"
-        disabled={draft.saving || draft.preparing || !!draft.missing}
-      >
-        <span>{draft.saving ? 'Сохраняем…' : 'Сохранить'}</span>
-      </PrimaryButton>
-    </div>
+    <MaterialsSaveActions {form} name="materials" {onclose} />
   </footer>
 </div>
 
-{#if isZoomed && draft.picture}
+{#if isZoomed && form.draft.picture}
   <MaterialsImageViewer
     title="Находки"
-    images={[{ key: draft.id, url: imageUrl, caption: draft.title.trim() || 'Без названия', note: draft.caption }]}
+    images={[
+      { key: draft.id, url: imageUrl, caption: form.draft.title.trim() || 'Без названия', note: form.draft.caption },
+    ]}
     current={draft.id}
     onclose={() => (isZoomed = false)}
   />

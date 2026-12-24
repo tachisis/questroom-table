@@ -102,6 +102,10 @@ function colorAt(page: Page, bytes: Uint8Array, x: number, y: number) {
   )
 }
 
+// Otherwise the form saves itself and has nothing to ask about
+const refuseTexts = (page: Page) =>
+  page.route('**/rest/v1/rpc/save_location', (route) => route.fulfill({ status: 400, json: { message: 'Refused' } }))
+
 test('мастер рисует карту всеми элементами, она становится картинкой и открывается снова', async ({
   asMaster,
   asPlayer,
@@ -115,9 +119,13 @@ test('мастер рисует карту всеми элементами, он
   await expect(asMaster.getByTestId('map-editor')).toHaveAttribute('data-status', 'ready')
   await expect(asMaster.getByTestId('map-editor-name')).toHaveValue('Карта 1')
 
-  // An empty map is not saved
+  // Nothing to save yet; a map with a name and nothing else is refused
+  await expect(asMaster.getByTestId('map-editor-save')).toBeDisabled()
+  await asMaster.getByTestId('map-editor-name').fill('Пустая')
   await asMaster.getByTestId('map-editor-save').click()
   await expect(asMaster.getByTestId('map-editor-error')).toBeVisible()
+  await asMaster.getByTestId('map-editor-name').fill('Карта 1')
+  await expect(asMaster.getByTestId('map-editor-save')).toBeDisabled()
 
   await chooseTool(asMaster, 'area')
   await drag(asMaster, [1000, 100], [1500, 500])
@@ -248,7 +256,8 @@ test('несохранённую карту не потерять: спраши�
   const { id, title } = await addLocation(await clientFor(asMaster), 'leave')
   await asMaster.getByTestId('header-materials-link').click()
   await openForm(asMaster, title)
-  // Unsaved text of the form under the editor waits there
+  // A refused text of the form under the editor waits there
+  await refuseTexts(asMaster)
   await asMaster.getByTestId('materials-description-input').fill('Описание')
   await asMaster.getByTestId('materials-map-draw-new').click()
   await chooseTool(asMaster, 'room')
@@ -419,6 +428,7 @@ test('два сохранения в одном окне оставляют в �
   const { id, title } = await addLocation(client, 'files')
   await asMaster.getByTestId('header-materials-link').click()
   await openForm(asMaster, title)
+  await refuseTexts(asMaster)
   await asMaster.getByTestId('materials-description-input').fill('Описание')
   await asMaster.getByTestId('materials-map-draw-new').click()
   await chooseTool(asMaster, 'room')

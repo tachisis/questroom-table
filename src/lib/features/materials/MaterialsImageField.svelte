@@ -15,8 +15,6 @@
     removeLabel: string
     hasImage: boolean
     url: string | null
-    // Another save of the form is running
-    disabled: boolean
     busy: boolean
     error?: string
     // file is null to remove the picture. Resolves to false when the old file was not removed from Storage.
@@ -30,7 +28,6 @@
     removeLabel,
     hasImage,
     url,
-    disabled,
     busy = $bindable(),
     error = $bindable(''),
     onreplace,
@@ -41,7 +38,7 @@
   let input = $state<HTMLInputElement>()
 
   async function replaceImage(file: File | null) {
-    if (busy || disabled) return
+    if (busy) return
     busy = true
     error = ''
     try {
@@ -75,13 +72,13 @@
             if (file) void replaceImage(file)
           }}
         />
-        <SecondaryButton disabled={busy || disabled} onclick={() => input?.click()}>
+        <SecondaryButton disabled={busy} onclick={() => input?.click()}>
           {busy ? 'Загрузка…' : 'Заменить'}
         </SecondaryButton>
         <SecondaryButton
           tone="danger"
           data-testid="materials-image-remove"
-          disabled={busy || disabled}
+          disabled={busy}
           onclick={() => void replaceImage(null)}
         >
           {removeLabel}
@@ -94,7 +91,6 @@
       label={uploadLabel}
       hint="JPEG, PNG или WebP"
       testId="materials-image-upload"
-      {disabled}
       {busy}
       onFiles={([file]) => void replaceImage(file)}
       onRejected={(message) => (error = message)}

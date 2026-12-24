@@ -9,7 +9,6 @@
     deleteCharacter,
     listCharacters,
     readCharacterSecrets,
-    saveCharacter,
     watchCharacters,
     type Dossier,
     type CharacterSecret,
@@ -18,24 +17,21 @@
   import CharacterCard from '../../ui/CharacterCard.svelte'
   import CharacterPortrait from '../../ui/CharacterPortrait.svelte'
   import CheckboxField from '../../ui/CheckboxField.svelte'
-  import DialogPanel from '../../ui/DialogPanel.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
-  import ImageUpload from '../../ui/ImageUpload.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SearchField from '../../ui/SearchField.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
-  import SelectField from '../../ui/SelectField.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import TextArea from '../../ui/TextArea.svelte'
-  import TextInput from '../../ui/TextInput.svelte'
   import { characterDisplayName } from './display-name.ts'
   import { takeRequestedCharacter } from './requested-character.ts'
-  import { prepareImage } from '../scene-editor/image-processing.ts'
+  import { LeaveGuard } from '../materials/leave-guard.svelte.ts'
+  import MaterialsLeaveDialog from '../materials/MaterialsLeaveDialog.svelte'
+  import CharactersForm from './CharactersForm.svelte'
   import './characters.css'
 
   let { profileId }: { profileId: string } = $props()
@@ -43,32 +39,25 @@
   const statuses = { alive: 'Жив', dead: 'Мёртв', unknown: 'Неизвестно' }
   const categories = { npc: 'NPC', alive: 'Живые', dead: 'Мёртвые', unknown: 'Неизвестно' }
   const filters = Object.keys(categories) as (keyof typeof categories)[]
-  const DELETE_CONFIRM_MS = 4000
   let catalog = $state<Dossier[]>([])
   let active = $state<string[]>([])
   let query = $state('')
   let selected = $state('')
   let pinned = $state('')
-  let draft = $state<Dossier | null>(null)
+  // The form is open; its dossier has no id until the first save
+  let isEditing = $state(false)
+  // Grows with every opening: a form opened again starts anew
+  let openings = $state(0)
   let secrets = $state<CharacterSecret[]>([])
-  let entries = $state<CharacterSecret[]>([])
-  let file = $state<File | null>(null)
-  let relationQuery = $state('')
   let error = $state('')
   let busy = $state(false)
   let loading = $state(true)
   let ready = $state(false)
-  // Navigation waiting for the master to confirm that unsaved edits may be dropped
-  let leaveRequest = $state<(() => void) | null>(null)
-  let deleteArmed = $state(false)
-  let deleteArmTimer: ReturnType<typeof setTimeout> | undefined
-  let originalSecrets: CharacterSecret[] = []
-  let initial = ''
+  const guard = new LeaveGuard()
   let version = 0
   let request = 0
   const portraits = $state<Record<string, string>>({})
   const current = $derived(catalog.find((c) => c.id === selected))
-  const shown = $derived(draft ?? current)
   // Case-insensitive and «ё» = «е», so «федор» finds what the master typed
   function normalize(value: string) {
     return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
@@ -90,41 +79,19 @@
   // Search narrows the grid as the master types: cards that do not match are hidden
   const visible = $derived(search ? filtered.filter((c) => c.id === pinned || matches(c)) : filtered)
   const hits = $derived(filtered.filter(matches))
-  const dirty = $derived(!!draft && (!!file || JSON.stringify([draft, entries]) !== initial))
-  // Runs proceed now, or after the master agrees to drop unsaved edits
-  function guardLeave(proceed: () => void) {
-    if (busy) return
-    if (dirty) leaveRequest = proceed
-    else proceed()
-  }
-  function discardAndLeave() {
-    const proceed = leaveRequest
-    leaveRequest = null
-    closeForm()
-    proceed?.()
-  }
   function closeForm() {
-    draft = null
-    file = null
-    entries = []
-    relationQuery = ''
+    isEditing = false
     error = ''
-    disarmDelete()
-  }
-  function disarmDelete() {
-    clearTimeout(deleteArmTimer)
-    deleteArmTimer = undefined
-    deleteArmed = false
   }
   function selectCharacter(id: string) {
-    guardLeave(() => {
+    guard.leave(() => {
       closeForm()
       selected = id
       void loadSecrets()
     })
   }
   function applyFilters(key?: string) {
-    guardLeave(() => {
+    guard.leave(() => {
       const hadSearch = !!search
       const before = selected
       closeForm()
@@ -189,7 +156,7 @@
         )?.id
         if (id) selectCharacter(id)
       }
-      if (!current && !draft) selected = ''
+      if (!current && !isEditing) selected = ''
       for (const path of Object.keys(portraits))
         if (!data.some((c) => c.portrait_path === path)) {
           URL.revokeObjectURL(portraits[path])
@@ -207,15 +174,16 @@
     ready = false
     secrets = []
   }
+  $effect(() => guard.resume())
+
   onMount(() => {
     window.addEventListener('offline', clearSecrets)
     window.addEventListener('focus', refreshCatalog)
-    router.setBeforeLeaveGuard((proceed) => {
-      if (busy) return false
-      if (!dirty) return true
-      leaveRequest = proceed
-      return false
-    })
+    router.setBeforeLeaveGuard(guard.allows)
+    const askBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (guard.isUnsaved) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', askBeforeUnload)
     void refreshCatalog()
     const stop = watchCharacters(supabase, profileId, refreshCatalog)
     window.addEventListener('online', refreshCatalog)
@@ -226,82 +194,22 @@
       window.removeEventListener('offline', clearSecrets)
       window.removeEventListener('focus', refreshCatalog)
       router.setBeforeLeaveGuard(null)
+      window.removeEventListener('beforeunload', askBeforeUnload)
       window.removeEventListener('online', refreshCatalog)
       catalog = []
-      clearTimeout(deleteArmTimer)
       Object.values(portraits).forEach((url) => URL.revokeObjectURL(url))
     }
   })
-  function editCharacter(c?: Dossier) {
-    guardLeave(() => openForm(c))
-  }
-  function openForm(c?: Dossier) {
-    closeForm()
-    draft = c
-      ? $state.snapshot(c)
-      : {
-          id: '',
-          kind: 'npc',
-          npc_id: crypto.randomUUID(),
-          profile_id: null,
-          name: '',
-          alias: '',
-          age: '',
-          occupation: '',
-          role_description: '',
-          portrait_path: null,
-          biography: '',
-          relations: [],
-          revealed: false,
-          status: 'unknown',
-          in_scene: false,
-        }
-    entries = c ? $state.snapshot(secrets) : []
-    originalSecrets = $state.snapshot(entries)
-    initial = JSON.stringify([draft, entries])
-  }
-  async function submitCharacter() {
-    if (!draft || busy) return
-    if (!draft.name.trim() && !draft.alias.trim()) {
-      error = 'Укажи ФИО или кличку.'
-      return
-    }
-    if (entries.some((s) => !s.body.trim() || (s.visibility === 'selected' && !s.readers.length))) {
-      error = 'Заполни тайны и выбери, кто их видит.'
-      return
-    }
-    busy = true
-    error = ''
-    try {
-      const photo = file ? await prepareImage(file, { maxBytes: 51200, maxDimension: 1920 }) : null
-      const result = await saveCharacter(
-        supabase,
-        draft,
-        entries.map((s) => ({ ...s, readers: s.visibility === 'selected' ? [...s.readers].sort() : [] })),
-        originalSecrets,
-        photo,
-        draft.id ? (current?.portrait_path ?? null) : null,
-      )
+  function openForm(id: string) {
+    guard.leave(() => {
       closeForm()
-      selected = pinned = result.id
-      if (!result.cleaned) error = 'Досье сохранено, но старое фото осталось в хранилище.'
-      await refreshCatalog()
-    } catch {
-      error = 'Не удалось сохранить досье. Проверь фото. Если права изменились, открой досье заново.'
-    } finally {
-      busy = false
-    }
+      if (!id) selected = ''
+      isEditing = true
+      openings += 1
+    })
   }
-  // Second press of the same button deletes, like everywhere else on the site
   async function removeCharacter() {
-    if (!current || busy) return
-    if (!deleteArmed) {
-      deleteArmed = true
-      deleteArmTimer = setTimeout(disarmDelete, DELETE_CONFIRM_MS)
-      return
-    }
-    disarmDelete()
-    busy = true
+    if (!current) return
     try {
       const cleaned = await deleteCharacter(supabase, current)
       closeForm()
@@ -310,8 +218,6 @@
       await refreshCatalog()
     } catch {
       error = 'Не удалось удалить NPC. Проверь, нет ли его в готовой или активной сцене.'
-    } finally {
-      busy = false
     }
   }
   // Applies at once, without the form: opening an NPC is an event of the game
@@ -364,7 +270,7 @@
       placeholder="ФИО или кличка"
       data-testid="character-search"
       value={query}
-      disabled={!!draft || loading}
+      disabled={isEditing || loading}
       onsearch={(value) => {
         query = value
         applyFilters()
@@ -391,7 +297,7 @@
           size="small"
           data-testid="character-add"
           disabled={busy || loading}
-          onclick={() => editCharacter()}
+          onclick={() => openForm('')}
         >
           <span>+ Добавить</span>
         </PrimaryButton>{/if}
@@ -438,19 +344,19 @@
       </div>
     </div>
   </div>
-  {#if shown}
+  {#if isEditing || current}
     <aside class="character-pane character-dossier" data-testid="character-dossier">
       <span class="iridescent-border" aria-hidden="true"></span>
       <header class="character-dossier-head">
-        <FieldLabel as="h2">{draft ? (draft.id ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</FieldLabel>
+        <FieldLabel as="h2">{isEditing ? (current ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</FieldLabel>
         <div class="character-dossier-actions">
-          {#if master && !draft && current}
+          {#if master && !isEditing && current}
             <IconButton
               icon="edit"
               label="Редактировать досье"
               data-testid="character-edit"
               disabled={!ready}
-              onclick={() => current && editCharacter(current)}
+              onclick={() => openForm(selected)}
             />
           {/if}
           <IconButton
@@ -458,184 +364,34 @@
             label="Закрыть"
             data-testid="character-close"
             onclick={() => {
-              if (draft) guardLeave(closeForm)
+              if (isEditing) guard.leave(closeForm)
               else selectCharacter('')
             }}
           />
         </div>
       </header>
-      <div class="character-scroll">
-        {#if draft}
-          <form
-            class="character-form"
-            onsubmit={(e) => {
-              e.preventDefault()
-              void submitCharacter()
+      {#if isEditing}
+        {#key openings}
+          <CharactersForm
+            initial={current}
+            initialSecrets={current ? secrets : []}
+            dossier={current}
+            {catalog}
+            {portraits}
+            {statuses}
+            {archivedReaders}
+            {guard}
+            oncreated={(id) => (selected = pinned = id)}
+            onsaved={async (hasLeftover) => {
+              error = hasLeftover ? 'Досье сохранено, но старое фото осталось в хранилище.' : ''
+              await refreshCatalog()
             }}
-          >
-            <fieldset disabled={busy}>
-              <div class="character-form-intro">
-                <div class="character-form-column">
-                  <label class="character-field">
-                    <FieldLabel>ФИО</FieldLabel>
-                    <TextInput variant="title" data-testid="character-name" bind:value={draft.name} />
-                  </label>
-                  <label class="character-field">
-                    <FieldLabel>Кличка</FieldLabel>
-                    <TextInput data-testid="character-alias" bind:value={draft.alias} />
-                  </label>
-                  <label class="character-field">
-                    <FieldLabel>Описание роли в игре</FieldLabel>
-                    <TextInput placeholder="Например, сосед главного героя" bind:value={draft.role_description} />
-                  </label>
-                </div>
-                <ImageUpload
-                  label="Фото"
-                  testId="character-portrait-upload"
-                  aspectRatio="3 / 4"
-                  width="140px"
-                  disabled={busy}
-                  bind:file
-                  imageSrc={draft.portrait_path ? portraits[draft.portrait_path] : null}
-                  hasImage={!!draft.portrait_path || !!file}
-                  onFileSelect={(f) => (file = f)}
-                  onRemove={() => {
-                    file = null
-                    if (draft) draft.portrait_path = null
-                  }}
-                />
-              </div>
-              <div class="character-form-pair">
-                <label class="character-field">
-                  <FieldLabel>Возраст</FieldLabel>
-                  <TextInput pattern="[0-9]+|неизвестен" placeholder="Число или «неизвестен»" bind:value={draft.age} />
-                </label>
-                <label class="character-field">
-                  <FieldLabel>Занятие</FieldLabel>
-                  <TextInput bind:value={draft.occupation} />
-                </label>
-                <div class="character-field">
-                  <FieldLabel>Тип</FieldLabel>
-                  <span class="character-static">{draft.kind === 'npc' ? 'NPC' : 'Игрок'}</span>
-                </div>
-                <label class="character-field">
-                  <FieldLabel>Статус</FieldLabel>
-                  <SelectField bind:value={draft.status}>
-                    {#each Object.entries(statuses) as [key, value]}<option value={key}>{value}</option>{/each}
-                  </SelectField>
-                </label>
-              </div>
-              <details class="character-relations-editor">
-                <summary data-testid="character-relations">
-                  <FieldLabel>Связи</FieldLabel>
-                  <span class="character-count">{draft.relations.length}</span>
-                </summary>
-                <TextInput placeholder="Найти персонажа" aria-label="Поиск связи" bind:value={relationQuery} />
-                <div class="character-check-list">
-                  {#each catalog.filter((c) => c.id !== draft?.id && (c.name + ' ' + c.alias)
-                        .toLowerCase()
-                        .includes(relationQuery.toLowerCase())) as c}
-                    <CheckboxField
-                      data-relation-id={c.id}
-                      checked={draft.relations.includes(c.id)}
-                      onchange={(on) => {
-                        if (draft)
-                          draft.relations = on
-                            ? [...draft.relations, c.id]
-                            : draft.relations.filter((id) => id !== c.id)
-                      }}
-                    >
-                      {characterDisplayName(c)}
-                    </CheckboxField>
-                  {/each}
-                </div>
-              </details>
-              <label class="character-field">
-                <FieldLabel>Биография</FieldLabel>
-                <TextArea rows={5} bind:value={draft.biography} />
-              </label>
-              <div class="character-field">
-                <FieldLabel>Тайна</FieldLabel>
-                {#each entries as entry, index (entry)}
-                  <div class="character-secret is-editing">
-                    <TextArea
-                      required
-                      rows={3}
-                      aria-label="Тайна"
-                      data-testid="character-secret-body"
-                      bind:value={entry.body}
-                    />
-                    <div class="character-secret-access">
-                      <SelectField
-                        aria-label="Кто видит"
-                        data-testid="character-visibility"
-                        bind:value={entry.visibility}
-                      >
-                        <option value="master">Только мастер</option>
-                        <option value="selected">Выбранные игроки</option>
-                        <option value="all">Все</option>
-                      </SelectField>
-                      <SecondaryButton tone="danger" onclick={() => entries.splice(index, 1)}>Удалить</SecondaryButton>
-                    </div>
-                    {#if entry.visibility === 'selected'}
-                      <div class="character-readers">
-                        {#each profiles.players as player (player.id)}
-                          <CheckboxField
-                            data-profile-id={player.id}
-                            checked={entry.readers.includes(player.id)}
-                            onchange={(on) => {
-                              entry.readers = on
-                                ? [...entry.readers, player.id]
-                                : entry.readers.filter((id) => id !== player.id)
-                            }}
-                          >
-                            {player.name}
-                          </CheckboxField>
-                        {/each}
-                      </div>
-                      {#if archivedReaders(entry)}
-                        <StatusMessage data-testid="character-archived-readers">{archivedReaders(entry)}</StatusMessage>
-                      {/if}
-                    {/if}
-                  </div>
-                {/each}
-                <SecondaryButton
-                  data-testid="character-add-secret"
-                  onclick={() => entries.push({ body: '', visibility: 'master', readers: [] })}
-                >
-                  + Добавить тайну
-                </SecondaryButton>
-              </div>
-              {#if !draft.id}
-                <StatusMessage>Новый NPC скрыт от игроков. Открыть его можно в досье или на столе.</StatusMessage>
-              {/if}
-              <div class="character-form-actions">
-                <PrimaryButton type="submit" data-testid="character-save" loading={busy}>
-                  <span>Сохранить</span>
-                </PrimaryButton>
-                <SecondaryButton data-testid="character-cancel" onclick={() => guardLeave(closeForm)}>
-                  Отмена
-                </SecondaryButton>
-              </div>
-              {#if draft.id && draft.npc_id}
-                <div class="character-danger">
-                  <SecondaryButton
-                    tone={deleteArmed ? 'confirm' : 'danger'}
-                    data-testid="character-delete"
-                    data-armed={deleteArmed}
-                    disabled={current?.in_scene || !current}
-                    onclick={removeCharacter}
-                  >
-                    {deleteArmed ? 'Точно удалить?' : 'Удалить персонажа'}
-                  </SecondaryButton>
-                  {#if current?.in_scene}<StatusMessage>
-                      NPC стоит в готовой или активной сцене. Сначала убери его оттуда.
-                    </StatusMessage>{/if}
-                </div>
-              {/if}
-            </fieldset>
-          </form>
-        {:else if current}
+            ondelete={removeCharacter}
+            onclose={() => guard.leave(closeForm)}
+          />
+        {/key}
+      {:else if current}
+        <div class="character-scroll">
           {#if master && current.kind === 'npc'}
             <div class="character-access">
               <StatusMessage tone={current.revealed ? 'info' : 'hint'} data-testid="character-access">
@@ -704,30 +460,11 @@
               </div>
             {:else}<p class="character-text">{ready ? '—' : '…'}</p>{/each}
           </section>
-        {/if}
-      </div>
+        </div>
+      {/if}
     </aside>
   {/if}
-  {#if leaveRequest}
-    <div
-      class="character-confirm-overlay"
-      data-testid="character-confirm-overlay"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="character-confirm-title"
-    >
-      <DialogPanel>
-        <h2 id="character-confirm-title" class="dialog-title">Изменения не сохранены</h2>
-        <p class="dialog-text">Сбросить правки досье, включая связи и доступ к тайнам?</p>
-        <div class="character-form-actions">
-          <SecondaryButton tone="danger" data-testid="character-confirm-discard" onclick={discardAndLeave}>
-            Сбросить
-          </SecondaryButton>
-          <SecondaryButton data-testid="character-confirm-stay" onclick={() => (leaveRequest = null)}>
-            Продолжить редактирование
-          </SecondaryButton>
-        </div>
-      </DialogPanel>
-    </div>
+  {#if guard.pending}
+    <MaterialsLeaveDialog {guard} text="Правки в досье не сохранены. Сохранить их?" />
   {/if}
 </section>

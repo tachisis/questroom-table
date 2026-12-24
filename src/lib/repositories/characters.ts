@@ -78,7 +78,7 @@ async function removePortrait(client: Client, path: string | null) {
 }
 export async function saveCharacter(
   client: Client,
-  draft: Dossier,
+  draft: Omit<Dossier, 'id' | 'kind' | 'profile_id' | 'revealed' | 'in_scene'> & { id: string | null },
   secrets: CharacterSecret[],
   originalSecrets: CharacterSecret[],
   file: File | null,
@@ -91,13 +91,13 @@ export async function saveCharacter(
     await uploadSceneEditorAsset(client, 'portraits', path, file)
   }
   const { data, error } = await client.rpc('save_character_dossier', {
-    payload: { ...draft, id: draft.id || null, portrait_path: path, original_secrets: originalSecrets, secrets },
+    payload: { ...draft, portrait_path: path, original_secrets: originalSecrets, secrets },
   })
   if (error) {
     if (file && error.code) await removePortrait(client, path)
     throw toAppError(error)
   }
-  return { id: data, cleaned: path === previous || (await removePortrait(client, previous)) }
+  return { id: data, path, cleaned: path === previous || (await removePortrait(client, previous)) }
 }
 export async function deleteCharacter(client: Client, character: Dossier) {
   if (!character.npc_id || character.in_scene) return false

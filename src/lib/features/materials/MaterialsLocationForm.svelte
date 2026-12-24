@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Texts wait for «Сохранить»; the maps and the photos are saved at once (docs/materials.md, section 6)
+  // Texts save themselves; the maps and the photos do it at once (docs/autosave.md; docs/materials.md, section 6)
   import { untrack } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
   import {
@@ -21,7 +21,6 @@
   import IconButton from '../../ui/IconButton.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
-  import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import TextArea from '../../ui/TextArea.svelte'
@@ -29,10 +28,12 @@
   import { MAP_IMAGE_LIMITS, prepareImage } from '../scene-editor/image-processing.ts'
   import MapEditor from '../map-editor/MapEditor.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import { Autosave } from './autosave.svelte.ts'
   import { describeError, OLD_FILE_WARNING } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import { LocationPhotosDraft } from './location-photos-draft.svelte.ts'
   import MaterialsPhotosField from './MaterialsPhotosField.svelte'
+  import MaterialsSaveActions from './MaterialsSaveActions.svelte'
   import MaterialsShot from './MaterialsShot.svelte'
 
   interface Props {
@@ -46,29 +47,37 @@
     oncreated: (id: string) => void
     reload: () => Promise<void>
     onzoom: (key: string) => void
-    // After «Сохранить» that changed the notes and closed the form
-    onnotessaved: () => void
     onclose: () => void
   }
-  let { initial, location, scenes, guard, assets, oncreated, reload, onzoom, onnotessaved, onclose }: Props = $props()
+  let { initial, location, scenes, guard, assets, oncreated, reload, onzoom, onclose }: Props = $props()
 
-  const start = untrack(() => ({
-    title: initial?.title ?? '',
-    description: initial?.description ?? '',
-    notes: initial?.notes ?? '',
-  }))
   let id = $state(untrack(() => initial?.id ?? null))
-  const isNew = untrack(() => !initial)
-  let saved = $state.raw(start)
-  let draft = $state({ ...start })
-  let titleMissing = $state(false)
-  let saving = $state(false)
+  const texts = new Autosave({
+    initial: untrack(() => ({
+      title: initial?.title ?? '',
+      description: initial?.description ?? '',
+      notes: initial?.notes ?? '',
+    })),
+    isNew: untrack(() => !initial),
+    // The title also stands on the table during a scene
+    isSeenByPlayers: (field) => field !== 'notes' && (!!location?.isOpen || (field === 'title' && !!activeScene)),
+    normalize: (fields) => ({ ...fields, title: fields.title.trim() }),
+    findMissing: ({ title }) => (title ? '' : 'Чтобы сохранить, добавь название.'),
+    write: async (fields) => {
+      const savedId = await saveLocation(supabase, id, fields)
+      if (id) return
+      id = savedId
+      oncreated(savedId)
+    },
+    onsaved: () => reload(),
+    describeError,
+  })
+  const isNew = texts.isNew
+  const isTitleErased = $derived(!texts.isNew && !texts.draft.title.trim())
   // Changes of maps that wait or run. A label saved on blur must not disable the button that is being pressed:
   // the press goes into the queue.
   let mapChanges = $state(0)
   let mapsLocked = $state(false)
-  let error = $state('')
-  let justSaved = $state(false)
   let mapError = $state('')
   // Map labels that are being typed or were not saved, by map: a reread of the maps must not wipe them
   const editedLabels = new SvelteMap<string, string>()
@@ -76,11 +85,7 @@
   let explainedMapId = $state<string | null>(null)
   // The map in the map editor, 'new' for one that is not there yet
   let drawnMap = $state.raw<LocationMap | 'new' | null>(null)
-  let titleField = $state<HTMLElement>()
 
-  const areTextsDirty = $derived(
-    draft.title !== saved.title || draft.description !== saved.description || draft.notes !== saved.notes,
-  )
   const maps = $derived(location?.maps ?? [])
   const mapsWithEditedLabel = $derived(maps.filter((map) => editedLabels.has(map.id)))
   const photosDraft = new LocationPhotosDraft(
@@ -91,14 +96,16 @@
 
   $effect(() =>
     guard.watch({
-      isBusy: () => saving || mapChanges > 0 || photosDraft.isBusy,
-      isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0 || photosDraft.isDirty,
-      errors: () => [error, mapError, photosDraft.error],
+      isBusy: () => texts.saving || mapChanges > 0 || photosDraft.isBusy,
+      isDirty: () => texts.isDirty || mapsWithEditedLabel.length > 0 || photosDraft.isDirty,
+      errors: () => [texts.error, mapError, photosDraft.error],
       save: async () => {
         for (const map of mapsWithEditedLabel) if (!(await saveMapLabel(map))) return false
         if (!(await photosDraft.save())) return false
-        return !areTextsDirty || saveTexts()
+        return texts.save()
       },
+      canSaveOnLeave: () => !texts.isDirty || texts.canSaveOnLeave,
+      hasRefusedTexts: () => !!texts.error,
       discard: discardEdits,
     }),
   )
@@ -112,57 +119,12 @@
   }
 
   function discardEdits() {
-    draft = { ...saved }
+    texts.discard()
     editedLabels.clear()
     photosDraft.discard()
   }
 
   const storedLabel = (map: LocationMap) => location?.maps.find((item) => item.id === map.id)?.label ?? map.label
-
-  async function saveTexts(): Promise<boolean> {
-    if (saving) return false
-    justSaved = false
-    error = ''
-    titleMissing = !draft.title.trim()
-    if (titleMissing) {
-      titleField?.querySelector('input')?.focus()
-      return false
-    }
-    saving = true
-    const sentTitle = draft.title
-    const texts = { ...draft, title: sentTitle.trim() }
-    try {
-      const savedId = await saveLocation(supabase, id, texts)
-      saved = texts
-      // Whatever has been typed since then stays and is still unsaved
-      if (draft.title === sentTitle) draft.title = texts.title
-      if (!id) {
-        id = savedId
-        oncreated(savedId)
-      }
-      await reload()
-      return true
-    } catch (cause) {
-      error = describeError(cause)
-      return false
-    } finally {
-      saving = false
-    }
-  }
-
-  async function submitForm(event: SubmitEvent) {
-    event.preventDefault()
-    const isFirstSave = !id
-    const notesChanged = draft.notes !== saved.notes
-    if (!(await saveTexts())) return
-    // Files need a saved location, so the form of a new one stays open for them
-    if (isFirstSave) {
-      justSaved = true
-      return
-    }
-    onclose()
-    if (notesChanged) onnotessaved()
-  }
 
   // Changes of maps go one at a time; the list is read again after each, also after a failed one
   let mapQueue = Promise.resolve()
@@ -255,38 +217,39 @@
   aria-labelledby="materials-form-title"
   data-testid="materials-form"
   data-location-id={id}
+  {@attach texts.attach}
 >
-  <form class="materials-scroll" id="materials-location-form" onsubmit={submitForm}>
+  <form class="materials-scroll" onsubmit={(event) => event.preventDefault()}>
     <div class="materials-column is-text">
       <BlockTitle id="materials-form-title">{isNew ? 'Новая локация' : 'Редактирование'}</BlockTitle>
-      <label class="materials-field" bind:this={titleField}>
+      <label class="materials-field" data-field="title">
         <FieldLabel><span>Название</span><span>обязательно</span></FieldLabel>
         <TextInput
           variant="title"
           placeholder="Например, «Локация 1»"
           data-testid="materials-title-input"
-          error={titleMissing}
-          aria-invalid={titleMissing}
-          bind:value={draft.title}
-          oninput={() => (titleMissing = false)}
+          error={isTitleErased}
+          bind:value={texts.draft.title}
         />
-        {#if titleMissing}
-          <StatusMessage tone="error" role="alert">Без названия локацию не сохранить.</StatusMessage>
+        {#if isTitleErased}
+          <StatusMessage tone="error" role="alert">Без названия локация не сохраняется.</StatusMessage>
         {/if}
       </label>
-      <label class="materials-field">
+      <label class="materials-field" data-field="description">
         <FieldLabel><span>Описание</span><span>не обязательно, увидят игроки</span></FieldLabel>
         <TextArea
           rows={4}
           placeholder="Что игроки знают об этом месте"
           data-testid="materials-description-input"
-          bind:value={draft.description}
+          bind:value={texts.draft.description}
         />
       </label>
       {#if !id}
         <div class="materials-field">
           <FieldLabel as="p">Карты и фото</FieldLabel>
-          <StatusMessage icon="info">Появятся после первого сохранения. Форма останется открытой.</StatusMessage>
+          <StatusMessage icon="info">
+            Появятся, как только локация сохранится: впиши название и нажми «Сохранить».
+          </StatusMessage>
         </div>
       {:else if location}
         <div class="materials-field">
@@ -415,54 +378,27 @@
           {onzoom}
         />
       {/if}
-      <label class="materials-field">
+      <label class="materials-field" data-field="notes">
         <FieldLabel>
           <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
         </FieldLabel>
         <TextArea
           placeholder="Что здесь на самом деле происходит"
           data-testid="materials-notes-input"
-          bind:value={draft.notes}
+          bind:value={texts.draft.notes}
         />
       </label>
     </div>
   </form>
   <footer class="materials-foot">
-    {#if error}
-      <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">{error}</StatusMessage>
-    {:else if justSaved && !areTextsDirty}
-      <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
-        Сохранено. Теперь можно добавить карты и фото.
-      </StatusMessage>
-    {/if}
-    <div class="materials-foot-actions">
-      <SecondaryButton
-        data-testid="materials-cancel"
-        disabled={saving}
-        onclick={() => {
-          discardEdits()
-          onclose()
-        }}
-      >
-        Отмена
-      </SecondaryButton>
-      <PrimaryButton
-        type="submit"
-        form="materials-location-form"
-        size="small"
-        data-testid="materials-save"
-        disabled={saving}
-      >
-        <span>{saving ? 'Сохраняем…' : 'Сохранить'}</span>
-      </PrimaryButton>
-    </div>
+    <MaterialsSaveActions form={texts} name="materials" {onclose} />
   </footer>
 </div>
 
 {#if drawnMap && id}
   <MapEditor
     locationId={id}
-    locationTitle={saved.title}
+    locationTitle={texts.saved.title}
     map={drawnMap === 'new' ? null : drawnMap}
     {maps}
     onsaved={() => void changeMaps(async () => {})}

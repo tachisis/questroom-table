@@ -15,7 +15,6 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
-  import SavedMark from '../../ui/SavedMark.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import MaterialsShot from './MaterialsShot.svelte'
@@ -28,10 +27,9 @@
     panel: MaterialsPanel
     // Those that use the location; empty for a player
     scenes: LocationScene[]
-    notesSaved: boolean
   }
   const FILES_LEFT_WARNING = 'Локация удалена, но часть файлов осталась в хранилище.'
-  let { location, isMaster, assets, panel, scenes, notesSaved }: Props = $props()
+  let { location, isMaster, assets, panel, scenes }: Props = $props()
 
   function toggleMap({ id, is_open_to_players: isOpen }: LocationMap) {
     void panel.apply(id, () => setLocationMapOpen(supabase, id, !isOpen))
@@ -150,10 +148,7 @@
       {#if isMaster}
         <section class="materials-field">
           <FieldLabel as="h3">
-            <span>Заметки мастера</span><span class="materials-view-notes-state">
-              <SavedMark visible={notesSaved} />
-              <span class="materials-private"><Icon name="lock" />видишь только ты</span>
-            </span>
+            <span>Заметки мастера</span><span class="materials-private"><Icon name="lock" />видишь только ты</span>
           </FieldLabel>
           {#if location.notes}
             <p class="materials-text materials-view-notes" data-testid="materials-notes">{location.notes}</p>
@@ -258,11 +253,6 @@
     [data-status='active'] i {
       color: var(--red-text);
     }
-  }
-
-  .materials-view-notes-state {
-    display: flex;
-    gap: 12px;
   }
 
   .materials-view-notes {
