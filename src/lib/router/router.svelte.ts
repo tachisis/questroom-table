@@ -23,6 +23,10 @@ let beforeLeaveGuard: BeforeLeaveGuard | null = null
 // ponytail: without the Navigation API, Back/Forward leave without the prompt; links and logout still ask
 let entryIndex: number | null = null
 let skipGuardOnce = false
+// The step back of a blocked navigation takes a moment. A navigation allowed before it has landed waits for it:
+// history.go(delta) would count from the wrong entry
+let isSteppingBack = false
+let afterStepBack: (() => void) | null = null
 
 function readEntryIndex(): number | null {
   return window.navigation?.currentEntry?.index ?? null
@@ -38,7 +42,13 @@ function setHash(nextRoute: Route, mode: 'push' | 'replace') {
   if (mode === 'push') window.history.pushState(null, '', url)
   else window.history.replaceState(null, '', url)
   entryIndex = readEntryIndex()
+  forgetStepBack()
   applyRoute(nextRoute)
+}
+
+function forgetStepBack() {
+  isSteppingBack = false
+  afterStepBack = null
 }
 
 function isBlockedByRole(nextRoute: Route): boolean {
@@ -57,18 +67,27 @@ function readRoute() {
   const skipGuard = skipGuardOnce
   skipGuardOnce = false
   if (!skipGuard && delta !== 0 && matched.route !== route && beforeLeaveGuard) {
-    const allowed = beforeLeaveGuard(() => {
+    const repeatNavigation = () => {
       skipGuardOnce = true
       window.history.go(delta)
+    }
+    const allowed = beforeLeaveGuard(() => {
+      if (isSteppingBack) afterStepBack = repeatNavigation
+      else repeatNavigation()
     })
     if (!allowed) {
       // Step back to the current entry while the unsaved-changes prompt is open; history stays as it was
+      isSteppingBack = true
+      afterStepBack = null
       window.history.go(-delta)
       return
     }
   }
   entryIndex = nextIndex
+  const allowedNavigation = afterStepBack
+  forgetStepBack()
   applyRoute(matched.route)
+  allowedNavigation?.()
 }
 
 export function initRouter(options?: { canAccessMasterOnly?: MasterAccessCheck }) {

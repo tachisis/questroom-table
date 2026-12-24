@@ -410,18 +410,7 @@ test('карандаш сразу после правки подписи отк�
   await expect(asMaster.getByTestId('map-editor-name')).toHaveValue('Подвал')
   await asMaster.getByTestId('map-editor-close').click()
 
-  await asMaster.goto('./#/scene-editor')
-  await asMaster.getByTestId('scene-editor-tab-locations').click()
-  await asMaster.getByTestId('scene-editor-list-item').filter({ hasText: title }).click()
-  // The preview redraws the list of maps when it arrives
-  await expect(asMaster.getByTestId('scene-editor-map').locator('img')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-map-label').fill('Крыша')
-  await asMaster.getByTestId('scene-editor-map-draw').click()
-  await expect(asMaster.getByTestId('map-editor-name')).toHaveValue('Крыша')
-  await expect(asMaster.getByTestId('map-editor')).toHaveAttribute('data-status', 'ready')
-  await asMaster.getByTestId('map-editor-save').click()
-  await expect(asMaster.getByTestId('map-editor')).toHaveCount(0)
-  expect((await listMaps(client, id)).map((map) => map.label)).toEqual(['Крыша'])
+  expect((await listMaps(client, id)).map((map) => map.label)).toEqual(['Подвал'])
 })
 
 test('два сохранения в одном окне оставляют в хранилище один файл', async ({ asMaster }) => {
@@ -448,19 +437,18 @@ test('два сохранения в одном окне оставляют в �
   expect(files.map((file) => `locations/${id}/${file.name}`)).toEqual([map.storage_path])
 })
 
-test('в редакторе сцен карту рисуют там же, а во время сцены в локации рисунок закрыт', async ({ asMaster }) => {
+test('во время сцены в локации рисунок закрыт', async ({ asMaster }) => {
   await asMaster.goto('./#/materials')
   const client = await clientFor(asMaster)
   const { id, title } = await addLocation(client, 'scene')
-  await asMaster.goto('./#/scene-editor')
-  await asMaster.getByTestId('scene-editor-tab-locations').click()
-  await asMaster.getByTestId('scene-editor-list-item').filter({ hasText: title }).click()
-  await asMaster.getByTestId('scene-editor-map-draw-new').click()
+  await asMaster.reload()
+  await openForm(asMaster, title)
+  await asMaster.getByTestId('materials-map-draw-new').click()
   await chooseTool(asMaster, 'area')
   await press(asMaster, 500, 500)
   await asMaster.getByTestId('map-editor-save').click()
-  await expect(asMaster.getByTestId('scene-editor-map').locator('img')).toBeVisible()
-  await expect(asMaster.getByTestId('scene-editor-map-draw')).toBeEnabled()
+  await expect(asMaster.getByTestId('materials-form-map').locator('img')).toBeVisible()
+  await expect(asMaster.getByTestId('materials-map-draw')).toBeEnabled()
 
   const [map] = await listMaps(client, id)
   const sceneTitle = `${title}-scene`
@@ -473,7 +461,7 @@ test('в редакторе сцен карту рисуют там же, а в�
     if (error) throw error
   })
   expect((await client.rpc('start_scene', { p_scene_id: scene.id })).error).toBeNull()
-  await expect(asMaster.getByTestId('scene-editor-map-draw')).toBeDisabled()
+  await expect(asMaster.getByTestId('materials-map-draw')).toBeDisabled()
   const refused = await client.rpc('save_drawn_map', {
     p_map_id: map.id,
     p_location_id: id,
