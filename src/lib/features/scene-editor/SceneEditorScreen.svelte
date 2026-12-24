@@ -11,6 +11,8 @@
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
+  import { openNpcCharacter } from '../characters/requested-character.ts'
+  import { rememberEditorPlace, takeEditorPlace } from './editor-place.ts'
   import { readHistorySnapshot } from './history-snapshot.ts'
   import { ScenePhotoCopy } from './scene-photo-copy.svelte.ts'
   import NoticeBox from '../../ui/NoticeBox.svelte'
@@ -38,7 +40,7 @@
     saveSceneEditorSceneNotes,
     startSceneEditorScene,
     updateSceneEditorNpc,
-    saveSceneEditorNpc,
+    createSceneEditorNpc,
     setNpcAmbush,
     updateSceneEditorPhoto,
     updateSceneEditorScene,
@@ -91,7 +93,6 @@
   interface FormSnapshot {
     title: string
     alias: string
-    occupation: string
     sceneLineText: string
     masterNotes: string
     locationId: string
@@ -121,7 +122,6 @@
   const FIELD_NAMES: Record<keyof FormSnapshot, string> = {
     title: 'название',
     alias: 'кличка',
-    occupation: 'род занятий',
     sceneLineText: 'строка сцены',
     masterNotes: 'заметки мастера',
     locationId: 'локация',
@@ -131,14 +131,15 @@
   }
 
   let data = $state<SceneEditorData | null>(null)
-  let selectedTab = $state<EditorTab>('scenes')
+  // The entry to open again after another section, once the data is read
+  let placeToRestore = takeEditorPlace()
+  let selectedTab = $state<EditorTab>(placeToRestore?.tab ?? 'scenes')
   let selectedId = $state<string | null>(null)
   let draftOpen = $state(false)
   let searchQuery = $state('')
   let locationFilter = $state('')
   let title = $state('')
   let alias = $state('')
-  let occupation = $state('')
   let sceneLineText = $state('')
   let masterNotes = $state('')
   const notesSaved = new SavedNotice()
@@ -158,7 +159,6 @@
   let confirmSaving = $state(false)
   let deleteArmed = $state(false)
   let deleteArmTimer: ReturnType<typeof setTimeout> | undefined
-  let selectedImageFile = $state<File | null>(null)
   let imageUploadBusy = $state(false)
   let imageUploadError = $state('')
   let npcBusy = $state(false)
@@ -428,7 +428,7 @@
   // «Задействован в 1 сцене», «… в 3 сценах»; a location is feminine
   const SCENE_IN_FORMS: [string, string, string] = ['сцене', 'сценах', 'сценах']
   const usageLine = $derived.by(() => {
-    if (!selectedId) return 'новая'
+    if (!selectedId) return selectedTab === 'locations' ? 'новая' : 'новый'
     const used = selectedTab === 'locations' ? 'Задействована' : 'Задействован'
     return usageItems.length
       ? `${used} в ${countLabel(usageItems.length, SCENE_IN_FORMS)}`
@@ -450,7 +450,7 @@
       return `${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${countLabel(sceneCount, SCENE_FORMS)}`
     }
     if (selectedTab === 'npcs') {
-      return `${occupation.trim() || 'род занятий не указан'} · ${countLabel(usageItems.length, SCENE_FORMS)}`
+      return `${currentNpc?.occupation || 'род занятий не указан'} · ${countLabel(usageItems.length, SCENE_FORMS)}`
     }
     const location =
       selectedTab === 'history' && selectedScene
@@ -498,10 +498,8 @@
     if (selectedTab === 'locations' && usageItems.some((item) => item.status !== 'completed')) {
       return 'Локацию используют готовые или активная сцены. Сначала выбери в них другую локацию или удали их.'
     }
-    if (selectedTab === 'npcs' && usageItems.length) {
-      return usageItems.some((item) => item.status === 'completed')
-        ? 'NPC есть в завершённой сцене, поэтому удалить его нельзя.'
-        : 'NPC стоит в сценах. Сначала убери его из них.'
+    if (selectedTab === 'npcs' && usageItems.some((item) => item.status !== 'completed')) {
+      return 'NPC стоит в готовых или активной сцене. Сначала убери его из них.'
     }
     return ''
   })
@@ -536,9 +534,7 @@
       if (key === 'stats') return JSON.stringify(current.stats) !== JSON.stringify(savedSnapshot?.stats)
       const before = savedSnapshot?.[key] as string
       const after = current[key] as string
-      return key === 'title' || key === 'alias' || key === 'occupation'
-        ? before.trim() !== after.trim()
-        : before !== after
+      return key === 'title' || key === 'alias' ? before.trim() !== after.trim() : before !== after
     })
     return changes.map((key) => FIELD_NAMES[key])
   })
@@ -716,7 +712,6 @@
     return {
       title,
       alias,
-      occupation,
       sceneLineText,
       masterNotes,
       locationId,
@@ -730,7 +725,6 @@
     return (
       a.title.trim() === b.title.trim() &&
       a.alias.trim() === b.alias.trim() &&
-      a.occupation.trim() === b.occupation.trim() &&
       a.sceneLineText === b.sceneLineText &&
       a.masterNotes === b.masterNotes &&
       a.locationId === b.locationId &&
@@ -817,8 +811,7 @@
   async function uploadSelectedImage(file: File): Promise<boolean> {
     if (imageUploadBusy || !selectedId) return false
 
-    const bucket: SceneEditorAssetBucket =
-      selectedTab === 'locations' ? 'location-maps' : selectedTab === 'npcs' ? 'portraits' : 'scene-photos'
+    const bucket: SceneEditorAssetBucket = selectedTab === 'locations' ? 'location-maps' : 'scene-photos'
     const limits = bucket === 'location-maps' ? MAP_IMAGE_LIMITS : PHOTO_IMAGE_LIMIT
     imageUploadBusy = true
     imageUploadError = ''
@@ -848,28 +841,6 @@
             uploadWarning = ORPHANED_UPLOAD_WARNING
           throw error
         }
-      } else if (bucket === 'portraits') {
-        const npc = data?.npcs.find((item) => item.id === selectedId)
-        if (!npc) throw new AppError('not-found', 'NPC не найден. Обнови список и попробуй снова.')
-        const previousPath = npc.portrait_path
-        const path = `npcs/${npc.id}-${crypto.randomUUID()}.${extension}`
-        await uploadSceneEditorAsset(supabase, bucket, path, preparedFile)
-        try {
-          const savedNpc = await updateSceneEditorNpc(supabase, npc.id, { portrait_path: path })
-          upsertNpcInData(savedNpc)
-          setAssetPreview(bucket, path, preparedFile)
-          markSaved('Портрет обновлён')
-        } catch (error) {
-          if (isWriteRefused(error) && !(await cleanupUploadedAsset(bucket, path)))
-            uploadWarning = ORPHANED_UPLOAD_WARNING
-          throw error
-        }
-        if (previousPath) {
-          revokeAssetPreview(bucket, previousPath)
-          if (!(await cleanupUploadedAsset(bucket, previousPath))) {
-            uploadWarning = 'Портрет обновлён, но предыдущий файл не удалось удалить из хранилища.'
-          }
-        }
       } else {
         const scene = data?.scenes.find((item) => item.id === selectedId)
         if (!scene || scene.status === 'completed') {
@@ -897,7 +868,6 @@
         }
       }
 
-      selectedImageFile = null
       imageUploadError = uploadWarning
       return true
     } catch (error) {
@@ -989,31 +959,6 @@
     } catch (error) {
       console.error(error)
       imageUploadError = getErrorMessage(error)
-      await reloadData({ preserveForm: true })
-    } finally {
-      imageUploadBusy = false
-    }
-  }
-
-  async function removeNpcPortrait() {
-    const npc = currentNpc
-    if (!npc?.portrait_path || imageUploadBusy) return
-    imageUploadBusy = true
-    imageUploadError = ''
-    const previousPath = npc.portrait_path
-    let portraitPathCleared = false
-    try {
-      const savedNpc = await updateSceneEditorNpc(supabase, npc.id, { portrait_path: null })
-      portraitPathCleared = true
-      upsertNpcInData(savedNpc)
-      revokeAssetPreview('portraits', previousPath)
-      await removeSceneEditorAsset(supabase, 'portraits', previousPath)
-      markSaved('Портрет удалён')
-    } catch (error) {
-      console.error(error)
-      imageUploadError = portraitPathCleared
-        ? 'Портрет убран из карточки, но его файл не удалось удалить из хранилища.'
-        : getErrorMessage(error)
       await reloadData({ preserveForm: true })
     } finally {
       imageUploadBusy = false
@@ -1148,6 +1093,11 @@
       const loaded = await loadSceneEditorData(supabase)
       if (currentLoad !== loadVersion) return true
       data = loaded
+      if (placeToRestore) {
+        const { id } = placeToRestore
+        placeToRestore = null
+        if (allEntries.some((entry) => entry.id === id)) applySelectEntry(id)
+      }
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
         saveStatus = 'Все изменения сохранены'
@@ -1173,7 +1123,6 @@
   function clearFields() {
     title = ''
     alias = ''
-    occupation = ''
     sceneLineText = ''
     masterNotes = ''
     locationId = selectedTab === 'scenes' ? (data?.locations[0]?.id ?? '') : ''
@@ -1183,7 +1132,6 @@
   }
 
   function clearImageUploadState() {
-    selectedImageFile = null
     imageUploadError = ''
   }
 
@@ -1193,7 +1141,6 @@
       if (!location) return
       title = location.title
       alias = ''
-      occupation = ''
       sceneLineText = ''
       masterNotes = ''
       locationId = location.id
@@ -1205,7 +1152,6 @@
       if (!npc) return
       title = npc.name
       alias = npc.alias
-      occupation = npc.occupation
       sceneLineText = ''
       masterNotes = source.npcNotes.get(id) ?? ''
       locationId = ''
@@ -1217,7 +1163,6 @@
       if (!scene) return
       title = scene.title
       alias = ''
-      occupation = ''
       locationId = scene.location_id ?? ''
       selectedMapId = scene.selected_map_id ?? ''
       mapHidden = scene.map_hidden
@@ -1340,6 +1285,14 @@
     void requestSwitch({ type: 'open-location', id: locationId })
   }
 
+  // «Назад» from the dossier returns to this NPC
+  async function openDossier() {
+    const id = currentNpc?.id
+    if (!id || (isDirty && !(await saveChanges())) || selectedId !== id) return
+    rememberEditorPlace({ tab: 'npcs', id })
+    openNpcCharacter(id)
+  }
+
   function discardDraft() {
     if (!formOpen) return
     void requestSwitch({ type: 'discard-draft' })
@@ -1362,35 +1315,29 @@
 
     if (selectedTab === 'npcs') {
       const prev = savedSnapshot
-      const entityChanged =
-        selectedId === null ||
-        !prev ||
-        snapshot.title.trim() !== prev.title.trim() ||
-        snapshot.alias.trim() !== prev.alias.trim() ||
-        snapshot.occupation.trim() !== prev.occupation.trim() ||
-        snapshot.stats.sleep !== prev.stats.sleep ||
-        snapshot.stats.hunger !== prev.stats.hunger ||
-        snapshot.stats.physical !== prev.stats.physical ||
-        snapshot.stats.mental !== prev.stats.mental
-      const notesChanged =
-        selectedId === null ? snapshot.masterNotes !== '' : snapshot.masterNotes !== prev?.masterNotes
+      const wasNew = selectedId === null
+      const statsChanged = !prev || JSON.stringify(snapshot.stats) !== JSON.stringify(prev.stats)
+      const notesChanged = wasNew ? snapshot.masterNotes !== '' : snapshot.masterNotes !== prev?.masterNotes
 
-      if (entityChanged) {
-        const wasNew = selectedId === null
-        const saved = await saveSceneEditorNpc(supabase, selectedId, {
-          name: snapshot.title.trim(),
-          alias: snapshot.alias.trim(),
-          occupation: snapshot.occupation.trim(),
-          ...snapshot.stats,
-        })
+      if (wasNew || statsChanged) {
+        // The name of a saved NPC belongs to the dossier: sent from here, it could bring back an old one
+        const saved = selectedId
+          ? await updateSceneEditorNpc(supabase, selectedId, snapshot.stats)
+          : await createSceneEditorNpc(supabase, {
+              name: snapshot.title.trim(),
+              alias: snapshot.alias.trim(),
+              ...snapshot.stats,
+            })
         selectedId = saved.id
         draftOpen = false
         upsertNpcInData(saved)
+        // No longer edited here: a rename in the dossier must not count as an unsaved change
+        title = saved.name
+        alias = saved.alias
         savedSnapshot = {
           ...(savedSnapshot ?? snapshot),
           title: saved.name,
           alias: saved.alias,
-          occupation: saved.occupation,
           stats: { sleep: saved.sleep, hunger: saved.hunger, physical: saved.physical, mental: saved.mental },
           masterNotes: wasNew ? '' : (prev?.masterNotes ?? ''),
         }
@@ -1905,23 +1852,17 @@
       <SceneEditorNpcForm
         bind:title
         bind:alias
-        bind:occupation
         bind:masterNotes
         notesSaved={notesSaved.visible}
         bind:stats
-        isPersisted={selectedId !== null}
+        npc={currentNpc}
+        portraitUrl={portraitPreviewUrl}
         usageLine={currentNpc && !currentNpc.revealed ? `${usageLine} · скрыт от игроков` : usageLine}
         {titleError}
-        {portraitPreviewUrl}
-        portraitExists={!!currentNpc?.portrait_path}
-        bind:imageFile={selectedImageFile}
-        imageBusy={imageUploadBusy}
-        imageError={imageUploadError}
         onFieldInput={handleFieldInput}
         onFieldBlur={handleFieldBlur}
         onStatChange={handleDiscreteChange}
-        onPortraitSelect={(file) => void uploadSelectedImage(file)}
-        onRemovePortrait={removeNpcPortrait}
+        onOpenDossier={() => void openDossier()}
       />
     {:else if formOpen && selectedTab === 'history' && selectedScene}
       <SceneEditorHistoryView

@@ -52,6 +52,7 @@ interface MockState {
   sceneNpcs: { scene_id: string; npc_id: string }[]
   ambushes: { scene_id: string; npc_id: string }[]
   snapshots: { scene_id: string; snapshot: unknown; created_at: string }[]
+  npcPatches: Partial<MockState['npcs'][number]>[]
   photoPatches: number
   photoPatchDelayMs: number
   mapPatchDelayMs: number
@@ -130,6 +131,7 @@ function createMockState(): MockState {
     sceneNpcs: [],
     ambushes: [],
     snapshots: [],
+    npcPatches: [],
     photoPatches: 0,
     photoPatchDelayMs: 0,
     mapPatchDelayMs: 0,
@@ -235,6 +237,12 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       return json([], 201)
     }
 
+    if (path === 'npc_notes' && method === 'POST') {
+      const body = request.postDataJSON() as { npc_id: string; content: string }
+      state.npcNotes = [...state.npcNotes.filter((note) => note.npc_id !== body.npc_id), body]
+      return json([], 201)
+    }
+
     if (path === 'locations' && method === 'POST') {
       const body = request.postDataJSON() as { title: string }
       const created = { id: `loc-${Date.now()}`, title: body.title, created_at: new Date().toISOString() }
@@ -262,6 +270,15 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       const created = { id: `npc-${Date.now()}`, portrait_path: null, created_at: values.updated_at, ...values }
       state.npcs.push(created)
       return json(created)
+    }
+
+    if (path === 'npcs' && method === 'PATCH') {
+      const id = url.searchParams.get('id')?.replace('eq.', '')
+      const updated = state.npcs.find((npc) => npc.id === id)
+      if (!updated) return json({ code: 'PGRST116', message: 'Not found' }, 406)
+      const body = request.postDataJSON() as Partial<MockState['npcs'][number]>
+      state.npcPatches.push(body)
+      return json(Object.assign(updated, body))
     }
 
     if (path === 'scene_photos' && method === 'PATCH') {
@@ -429,6 +446,31 @@ test('NPC сохраняется с одной кличкой, а без ФИО 
   expect(state.npcs.find((npc) => npc.alias === 'Кличка')).toMatchObject({ name: '' })
 })
 
+test('у сохранённого NPC меняются только настройки, а имя остаётся за досье', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-1"]').click()
+  await expect(asMaster.getByTestId('scene-editor-npc-name')).toHaveText('Сторож')
+  await expect(asMaster.getByTestId('scene-editor-title-input')).toHaveCount(0)
+
+  // Renamed in the dossier on another device: saving the settings must not bring the old name back
+  state.npcs[0].name = 'Новое имя'
+  await asMaster.locator('[data-testid="scene-editor-stat-sleep"] [data-dot="3"]').click()
+  await expect(asMaster.getByTestId('scene-editor-npc-name')).toHaveText('Новое имя')
+  expect(state.npcPatches).toEqual([{ sleep: 3, hunger: 7, physical: 6, mental: 9 }])
+
+  // Notes typed just before leaving are saved, and the way back leads to the same NPC
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Новая заметка')
+  await asMaster.getByTestId('scene-editor-open-dossier').click()
+  await expect(asMaster).toHaveURL(/#\/characters$/)
+  expect(state.npcNotes[0].content).toBe('Новая заметка')
+  await asMaster.goBack()
+  await expect(asMaster.getByTestId('scene-editor-npc-card')).toHaveAttribute('data-npc-id', 'npc-1')
+})
+
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {
   const state = createMockState()
   state.failNextSceneNotes = true
@@ -569,11 +611,10 @@ test('NPC из завершённой сцены правится, а истор
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-1"]').click()
-  await expect(asMaster.getByTestId('scene-editor-title-input')).toBeEnabled()
-  await asMaster.getByTestId('scene-editor-title-input').fill('Сторож теперь')
-  await asMaster.getByTestId('scene-editor-save-button').click()
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
-  expect(state.npcs.find((npc) => npc.id === 'npc-1')?.name).toBe('Сторож теперь')
+  await expect(asMaster.getByTestId('scene-editor-npc-name')).toHaveText('Сторож')
+  await expect(asMaster.getByTestId('scene-editor-delete-button')).toBeEnabled()
+  await asMaster.locator('[data-testid="scene-editor-stat-sleep"] [data-dot="2"]').click()
+  await expect.poll(() => state.npcs.find((npc) => npc.id === 'npc-1')?.sleep).toBe(2)
 
   await asMaster.getByTestId('scene-editor-tab-history').click()
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-2"]').click()

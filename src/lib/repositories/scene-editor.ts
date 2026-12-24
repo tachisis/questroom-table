@@ -6,10 +6,7 @@ import type { LocationMap, LocationRow } from './locations.ts'
 
 // alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
 export type SceneEditorNpc = Tables<'npcs'> & { alias: string }
-export type SceneEditorNpcValues = Pick<
-  SceneEditorNpc,
-  'name' | 'alias' | 'occupation' | 'sleep' | 'hunger' | 'physical' | 'mental'
->
+export type SceneEditorNpcValues = Pick<SceneEditorNpc, 'name' | 'alias' | 'sleep' | 'hunger' | 'physical' | 'mental'>
 export type SceneEditorScene = Tables<'scenes'>
 export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
@@ -207,17 +204,16 @@ export async function removeSceneEditorAsset(
 }
 
 // Name and alias are saved in one transaction: the server requires one of them
-export async function saveSceneEditorNpc(
+export async function createSceneEditorNpc(
   client: SupabaseClient<Database>,
-  id: string | null,
   values: SceneEditorNpcValues,
 ): Promise<SceneEditorNpc> {
   return unwrap<SceneEditorNpc>(
     client.rpc('save_scene_editor_npc', {
-      p_id: id,
+      p_id: null,
       p_name: values.name,
       p_alias: values.alias,
-      p_occupation: values.occupation,
+      p_occupation: '',
       p_sleep: values.sleep,
       p_hunger: values.hunger,
       p_physical: values.physical,
