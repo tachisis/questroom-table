@@ -450,7 +450,7 @@ test('The master deletes an own message by a second press; a player’s message 
   await page.goto('./#/table')
   await expect(page.getByTestId('master-phone-count')).toHaveAttribute('data-count', '1')
   // The player wrote this one; the conversation itself is named from the master's side
-  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${PLAYER_NAME} → Аноним`)
+  await expect(page.getByTestId('phone-notification-text')).toHaveText(`${PLAYER_NAME} → Аноним`)
   await openMasterPhone(page)
   await expect(thread(page, PLAYER.key).getByTestId('phone-row-name')).toHaveText(`Аноним → ${PLAYER_NAME}`)
   await thread(page, PLAYER.key).click()
@@ -652,7 +652,7 @@ test('The notification names the last of several senders, stays hidden in other 
   await mock.install(page)
   await page.goto('./#/table')
   const notification = page.getByTestId('phone-notification')
-  await expect(page.getByTestId('phone-notification-sender')).toHaveText(`${OTHER_PLAYER.name} и ещё 1`)
+  await expect(page.getByTestId('phone-notification-text')).toHaveText(`${OTHER_PLAYER.name} и ещё 1`)
   await page.getByTestId('phone-notification-hide').click()
   await page.getByTestId('header-characters-link').click()
   await expect(page).toHaveURL(/#\/characters/)

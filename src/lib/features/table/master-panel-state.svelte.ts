@@ -5,7 +5,7 @@ import { gameTable } from '../../stores/game-table.svelte.ts'
 import { NoteDraft } from './note-draft.svelte.ts'
 import { StatReason } from './stat-reason.svelte.ts'
 
-export type MasterPanelTab = 'scene' | 'stats' | 'notes'
+export type MasterPanelTab = 'scene' | 'stats' | 'handouts' | 'notes'
 
 export class MasterPanelState {
   tab = $state<MasterPanelTab>('scene')

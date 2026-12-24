@@ -907,6 +907,8 @@ test('пока данные грузятся или не загрузились,
     waiting.shift()!(ok)
   }
   await asMaster.route('**/rest/v1/scenes*', async (route) => {
+    // «Находки» of the master ask what is on the table in every section
+    if (route.request().url().includes('shown_handout_id')) return route.fallback()
     const ok = await new Promise<boolean>((resolve) => waiting.push(resolve))
     if (ok) await route.fallback()
     else await route.fulfill({ status: 400, json: { code: 'XX000', message: 'Нет ответа' } })

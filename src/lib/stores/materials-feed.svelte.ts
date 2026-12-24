@@ -13,9 +13,12 @@ export class MaterialsFeed<T> {
   #reloader: Reloader
   #latestRead: Promise<void> = Promise.resolve()
   #stopped = false
+  // Tables whose own events matter as well
+  #tables: string[]
   #channel = supabase.channel(`questroom-materials-${++channelCount}`)
 
-  constructor(read: () => Promise<T>) {
+  constructor(read: () => Promise<T>, tables: string[] = []) {
+    this.#tables = tables
     this.#reloader = createReloader(
       read,
       (data) => {
@@ -33,8 +36,9 @@ export class MaterialsFeed<T> {
   start(): () => void {
     const refresh = () => void this.#read()
     refresh()
+    for (const table of ['materials_refresh', ...this.#tables])
+      this.#channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table }, refresh)
     this.#channel
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'materials_refresh' }, refresh)
       // The server starts to listen to the table later than SUBSCRIBED: read once more when it does,
       // and after every reconnect
       .on('system', {}, (payload: { extension?: string; status?: string }) => {

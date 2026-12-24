@@ -26,6 +26,14 @@ export interface Handout {
   receivedAt: string | null
   // This player has not opened it yet
   isNew: boolean
+  // Somebody among those who have it has opened it. A player knows only of themselves.
+  isSeen: boolean
+}
+
+// The scene on the table and what the master shows there to everyone
+export interface TableHandout {
+  sceneId: string
+  handoutId: string | null
 }
 
 export interface HandoutContent {
@@ -72,11 +80,12 @@ export async function listHandouts(client: Client, self: ProfileId): Promise<Han
 
 function toHandout(row: HandoutRow, self: ProfileId): Handout {
   const { handout_access: access, handout_owners: owner, handout_shows: shows } = row
-  const received = [
+  const grants = [
     ...access.map((grant) => ({ ...grant, at: grant.granted_at })),
     ...(owner ? [{ ...owner, at: owner.received_at }] : []),
     ...shows.map((grant) => ({ ...grant, at: grant.shown_at })),
-  ].filter((grant) => grant.profile_id === self)
+  ]
+  const received = grants.filter((grant) => grant.profile_id === self)
   return {
     id: row.id,
     title: row.title,
@@ -93,6 +102,7 @@ function toHandout(row: HandoutRow, self: ProfileId): Handout {
         .sort()
         .at(-1) ?? null,
     isNew: received.some((grant) => !grant.seen_at),
+    isSeen: grants.some((grant) => grant.seen_at),
   }
 }
 
@@ -145,4 +155,16 @@ export async function setHandoutOwner(client: Client, id: string, profileId: Pro
 
 export async function markHandoutSeen(client: Client, id: string): Promise<void> {
   await run(client.rpc('mark_handout_seen', { p_handout_id: id }))
+}
+
+export async function getTableHandout(client: Client): Promise<TableHandout | null> {
+  const rows = await unwrap<{ id: string; shown_handout_id: string | null }[]>(
+    client.from('scenes').select('id, shown_handout_id').eq('status', 'active'),
+  )
+  return rows[0] ? { sceneId: rows[0].id, handoutId: rows[0].shown_handout_id } : null
+}
+
+// Large on the table for everyone, and open to every player from now on. null takes it away.
+export async function showHandoutOnTable(client: Client, id: string | null): Promise<void> {
+  await run(client.rpc('show_handout_on_table', { p_handout_id: id }))
 }

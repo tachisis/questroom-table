@@ -55,7 +55,10 @@
     if (!isUnchanged) onsubmit(profiles.playerIds.filter((id) => chosen.includes(id)))
   }}
   onkeydown={(event) => {
-    if (event.key === 'Escape') onclose()
+    if (event.key !== 'Escape') return
+    // The panel around it stays
+    event.stopPropagation()
+    onclose()
   }}
   {@attach holdFocus}
 >
