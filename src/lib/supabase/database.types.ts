@@ -583,10 +583,38 @@ export type Database = {
         }
         Relationships: []
       }
+      location_map_drawings: {
+        Row: {
+          elements: Json
+          map_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          elements: Json
+          map_id: string
+          updated_at?: string
+        }
+        Update: {
+          elements?: Json
+          map_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_map_drawings_map_id_fkey"
+            columns: ["map_id"]
+            isOneToOne: true
+            referencedRelation: "location_maps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       location_maps: {
         Row: {
           created_at: string
           id: string
+          is_drawn: boolean
           is_open_to_players: boolean
           label: string
           location_id: string
@@ -596,6 +624,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           is_open_to_players?: boolean
+          is_drawn?: boolean
           created_at?: string
           id?: string
           label: string
@@ -605,6 +634,7 @@ export type Database = {
         }
         Update: {
           is_open_to_players?: boolean
+          is_drawn?: boolean
           created_at?: string
           id?: string
           label?: string
@@ -1362,6 +1392,16 @@ export type Database = {
         Returns: undefined
       }
       require_master: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_drawn_map: {
+        Args: {
+          p_elements: Json
+          p_label: string
+          p_location_id: string
+          p_map_id: string
+          p_storage_path: string
+        }
+        Returns: Database["public"]["Tables"]["location_maps"]["Row"]
+      }
       save_handout: {
         Args: {
           p_body: string | null

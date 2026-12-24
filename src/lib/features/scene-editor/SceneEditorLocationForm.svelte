@@ -27,6 +27,8 @@
     onSaveMapLabel: (mapId: string, label: string) => Promise<void>
     onMoveMap: (mapId: string, direction: -1 | 1) => void
     onDeleteMap: (mapId: string) => void
+    // null for a new map
+    onDrawMap: (mapId: string | null) => void
     onReturnToMaterials: () => void
   }
   let {
@@ -46,6 +48,7 @@
     onSaveMapLabel,
     onMoveMap,
     onDeleteMap,
+    onDrawMap,
     onReturnToMaterials,
   }: Props = $props()
 
@@ -144,6 +147,19 @@
           >
             <Icon name="right" />
           </button>
+          {#if map.isDrawn}
+            <button
+              class="scene-editor-tool is-plain"
+              data-testid="scene-editor-map-draw"
+              type="button"
+              aria-label="Изменить рисунок: {map.label}"
+              title={map.canEdit ? 'Изменить рисунок' : map.editReason}
+              disabled={!map.canEdit || imageBusy}
+              onclick={() => onDrawMap(map.id)}
+            >
+              <Icon name="edit" />
+            </button>
+          {/if}
           <button
             class="scene-editor-tool"
             data-testid="scene-editor-map-delete"
@@ -171,6 +187,14 @@
         onFiles={onMapFiles}
         onRejected={onUploadRejected}
       />
+      <SecondaryButton
+        wide
+        data-testid="scene-editor-map-draw-new"
+        disabled={!isPersisted || imageBusy}
+        onclick={() => onDrawMap(null)}
+      >
+        <Icon name="edit" />Нарисовать карту
+      </SecondaryButton>
     </div>
   </div>
   {#if imageError}
