@@ -1,3 +1,4 @@
+import { SOURCE_URL } from '../src/game/game.ts'
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures.ts'
 import { ANON, NPC, PLAYER, PhoneMock, party } from './phone-mock.ts'
@@ -40,6 +41,9 @@ test('Five tabs, no table, nothing wider than the screen', async ({ asPlayer: pa
     await expect(page.getByTestId('character-notes')).toHaveCount(0)
     await page.getByTestId('logout-button').scrollIntoViewIfNeeded()
     await expect(page.getByTestId('logout-button')).toBeInViewport({ ratio: 1 })
+    await page.getByTestId('compact-source').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('compact-source')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('compact-source')).toHaveAttribute('href', SOURCE_URL)
   }
 })
 

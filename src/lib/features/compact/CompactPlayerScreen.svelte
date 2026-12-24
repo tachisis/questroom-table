@@ -3,6 +3,7 @@
   import '../phone/phone.css'
   import '../table/table.css'
   import { onDestroy, untrack } from 'svelte'
+  import { SOURCE_URL } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable, initGameTable } from '../../stores/game-table.svelte.ts'
   import { handouts } from '../../stores/handouts.svelte.ts'
@@ -156,6 +157,9 @@
         </p>
         <SecondaryButton wide data-testid="logout-button" onclick={onlogout}>
           <Icon name="logout" />Выйти
+        </SecondaryButton>
+        <SecondaryButton wide href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="compact-source">
+          <Icon name="code" />Исходный код
         </SecondaryButton>
       </div>
     </section>

@@ -1,4 +1,5 @@
 // Login screen, session entry and route behavior against the test Supabase project.
+import { SOURCE_URL } from '../src/game/game.ts'
 import { test, expect } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import { PLAYER_ID, PLAYER_PASSWORD } from './test-profiles.ts'
@@ -41,6 +42,18 @@ async function editStoredSession(page: Page, fields: Record<string, string | num
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), ...fields }))
   }, fields)
 }
+
+test('ссылка на исходный код видна до входа, в том числе на узком экране', async ({ page }) => {
+  await page.goto('./')
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect(page.getByTestId('ticker-source')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('ticker-source')).toHaveAttribute('href', SOURCE_URL)
+  }
+})
 
 test('вход с верным паролем открывает стол', async ({ page }) => {
   await login(page)

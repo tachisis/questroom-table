@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { GAME } from '../../game/game.ts'
+  import { GAME, SOURCE_URL } from '../../game/game.ts'
+  import Icon from './Icon.svelte'
 
   // Place from the device time zone, no geolocation prompt. Unknown zone → "GMT+1".
   const CITY_BY_TIME_ZONE: Record<string, string> = {
@@ -61,6 +62,16 @@
       {/each}
     </div>
   </div>
+  <a
+    class="ticker-source"
+    href={SOURCE_URL}
+    target="_blank"
+    rel="noreferrer"
+    aria-label="Исходный код сайта"
+    data-testid="ticker-source"
+  >
+    <Icon name="code" /><span>Исходный код</span>
+  </a>
   <div class="ticker-clock">{time}</div>
 </div>
 
@@ -139,6 +150,27 @@
     }
   }
 
+  .ticker-source {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    padding: 0 18px;
+    border-left: 1px solid var(--line);
+    color: var(--text-muted);
+    font: 500 11px/1 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    text-transform: uppercase;
+
+    &:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: -4px;
+    }
+  }
+
   .ticker-clock {
     flex: none;
     display: flex;
@@ -156,6 +188,14 @@
         display: none;
       }
 
+      .ticker-source {
+        padding: 0;
+
+        span {
+          display: none;
+        }
+      }
+
       .ticker-label {
         padding: 0 12px;
         font-size: 11px;
@@ -170,6 +210,10 @@
   }
 
   @media (hover: hover) {
+    .ticker-source:hover {
+      color: var(--text-strong);
+    }
+
     .news-ticker:hover {
       .ticker-track {
         animation-play-state: paused;
