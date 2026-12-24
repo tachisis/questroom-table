@@ -1,15 +1,17 @@
 <script lang="ts">
-  // Character photo 3:4; without a photo — a silhouette. Dead characters are grey with a red haze at the bottom.
+  // Character photo; without a photo — a silhouette. Dead characters are grey with a red haze at the bottom.
+  // shape: portrait is the whole 3:4 photo of a dossier, card a shorter 1:1 crop for a grid of cards.
   type Props = {
     url?: string | null
     alt?: string
     dead?: boolean
+    shape?: 'portrait' | 'card'
   }
 
-  let { url, alt = '', dead = false }: Props = $props()
+  let { url, alt = '', dead = false, shape = 'portrait' }: Props = $props()
 </script>
 
-<div class="character-portrait" class:is-dead={dead}>
+<div class="character-portrait" class:is-dead={dead} data-shape={shape}>
   {#if url}<img src={url} {alt} />
   {:else}<svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       <circle cx="60" cy="42" r="24" /><path d="M10 120 Q12 74 60 74 Q108 74 110 120Z" />
@@ -40,6 +42,10 @@
       fill: color-mix(in srgb, var(--text-faint) 70%, transparent);
       filter: drop-shadow(0 8px 12px var(--shadow-depth));
     }
+  }
+
+  .character-portrait[data-shape='card'] {
+    aspect-ratio: 1;
   }
 
   .character-portrait.is-dead {

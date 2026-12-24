@@ -491,7 +491,7 @@
                 </div>
                 <ImageUpload
                   label="Фото"
-                  helperText="Перетащи сюда"
+                  testId="character-portrait-upload"
                   aspectRatio="3 / 4"
                   width="140px"
                   disabled={busy}
