@@ -1,58 +1,35 @@
 // Title and text of an article or a section of the rules while the master edits them
 import type { TextEntry } from '../../repositories/world.ts'
+import { Autosave } from './autosave.svelte.ts'
 import { describeError } from './describe-error.ts'
+
+interface TextDraftOptions {
+  isSeenByPlayers: () => boolean
+  createsItself: boolean
+  // Resolves to the id of what is saved
+  write: (id: string | null, texts: TextEntry) => Promise<string>
+  reload: () => Promise<void>
+}
 
 export class TextDraft {
   // null until the first save
   id = $state<string | null>(null)
-  title = $state('')
-  body = $state('')
-  titleMissing = $state(false)
-  saving = $state(false)
-  error = $state('')
-  #saved = $state.raw<TextEntry>({ title: '', body: '' })
-  #write: (id: string | null, texts: TextEntry) => Promise<string>
+  readonly form: Autosave<TextEntry>
 
-  constructor(
-    initial: (TextEntry & { id: string }) | undefined,
-    write: (id: string | null, texts: TextEntry) => Promise<string>,
-  ) {
-    this.#write = write
-    if (!initial) return
-    this.id = initial.id
-    this.#saved = { title: initial.title, body: initial.body }
-    this.discard()
-  }
-
-  get isDirty() {
-    return this.title !== this.#saved.title || this.body !== this.#saved.body
-  }
-
-  discard() {
-    this.title = this.#saved.title
-    this.body = this.#saved.body
-    this.titleMissing = false
-  }
-
-  async save(): Promise<boolean> {
-    if (this.saving) return false
-    this.error = ''
-    this.titleMissing = !this.title.trim()
-    if (this.titleMissing) return false
-    this.saving = true
-    const sentTitle = this.title
-    const texts = { title: sentTitle.trim(), body: this.body }
-    try {
-      this.id = await this.#write(this.id, texts)
-      this.#saved = texts
-      // Whatever has been typed since then stays and is still unsaved
-      if (this.title === sentTitle) this.title = texts.title
-      return true
-    } catch (cause) {
-      this.error = describeError(cause)
-      return false
-    } finally {
-      this.saving = false
-    }
+  constructor(initial: (TextEntry & { id: string }) | undefined, options: TextDraftOptions) {
+    this.id = initial?.id ?? null
+    this.form = new Autosave<TextEntry>({
+      initial: { title: initial?.title ?? '', body: initial?.body ?? '' },
+      isNew: !initial,
+      createsItself: options.createsItself,
+      isSeenByPlayers: options.isSeenByPlayers,
+      normalize: ({ title, body }) => ({ title: title.trim(), body }),
+      findMissing: ({ title }) => (title ? '' : 'Чтобы сохранить, добавь заголовок.'),
+      write: async (texts) => {
+        this.id = await options.write(this.id, texts)
+      },
+      onsaved: options.reload,
+      describeError,
+    })
   }
 }

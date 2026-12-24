@@ -1,11 +1,13 @@
-// A handout while the master edits it: either a text, or one picture with a caption. Everything waits for «Сохранить».
+// A handout while the master edits it: either a text, or one picture with a caption. It saves itself (docs/autosave.md),
+// except for a change of the kind: that deletes the previous content and waits for the button.
 import { saveHandout, type Handout } from '../../repositories/handouts.ts'
 import { supabase } from '../../supabase/client.ts'
 import { prepareImage } from '../scene-editor/image-processing.ts'
+import { Autosave } from './autosave.svelte.ts'
 import { describeError } from './describe-error.ts'
 
 type Kind = 'text' | 'picture'
-interface Fields {
+export interface HandoutFields {
   title: string
   kind: Kind
   body: string
@@ -15,82 +17,92 @@ interface Fields {
   notes: string
 }
 
+interface HandoutDraftOptions {
+  isSeenByPlayers: () => boolean
+  // hasLeftover: the old file stayed in Storage
+  onsaved: (id: string, hasLeftover: boolean) => Promise<void>
+}
+
 const LIMITS = { maxBytes: 71_680, maxDimension: 1700 }
-const FIELD_NAMES = ['title', 'kind', 'body', 'picture', 'caption', 'notes'] as const
 
 export class HandoutDraft {
   readonly id: string
-  title = $state('')
-  kind = $state<Kind>('text')
-  body = $state('')
-  picture = $state.raw<File | string | null>(null)
-  caption = $state('')
-  notes = $state('')
+  readonly form: Autosave<HandoutFields>
   // The chosen file on the screen
   previewUrl = $state<string | null>(null)
   preparing = $state(false)
-  saving = $state(false)
   pictureError = $state('')
-  error = $state('')
-  // The old file stayed in Storage
-  hasLeftover = false
-  #saved = $state.raw<Fields>({ title: '', kind: 'text', body: '', picture: null, caption: '', notes: '' })
   #disposed = false
-  #isNew: boolean
 
-  constructor(initial: Handout | undefined) {
+  constructor(initial: Handout | undefined, { isSeenByPlayers, onsaved }: HandoutDraftOptions) {
     this.id = initial?.id ?? crypto.randomUUID()
-    this.#isNew = !initial
-    if (!initial) return
-    this.#saved = {
-      title: initial.title,
-      kind: initial.imagePath ? 'picture' : 'text',
-      body: initial.body ?? '',
-      picture: initial.imagePath,
-      caption: initial.caption,
-      notes: initial.notes,
-    }
-    this.discard()
-  }
-
-  get isDirty() {
-    return FIELD_NAMES.some((name) => this[name] !== this.#saved[name])
-  }
-
-  // What is not filled yet, empty when it can be saved
-  get missing(): string {
-    const missing = [
-      ...(this.title.trim() ? [] : ['название']),
-      ...(this.kind === 'text' ? (this.body.trim() ? [] : ['текст']) : this.picture ? [] : ['картинку']),
-    ]
-    return missing.length ? `Чтобы сохранить, добавь ${missing.join(' и ')}.` : ''
+    let hasLeftover = false
+    this.form = new Autosave<HandoutFields>({
+      initial: {
+        title: initial?.title ?? '',
+        kind: initial?.imagePath ? 'picture' : 'text',
+        body: initial?.body ?? '',
+        picture: initial?.imagePath ?? null,
+        caption: initial?.caption ?? '',
+        notes: initial?.notes ?? '',
+      },
+      isNew: !initial,
+      isSeenByPlayers: (field) => field !== 'notes' && isSeenByPlayers(),
+      // The other kind stays in the form until it is closed, but is not saved
+      normalize: (fields) => ({
+        ...fields,
+        title: fields.title.trim(),
+        ...(fields.kind === 'text' ? { picture: null, caption: '' } : { body: '', caption: fields.caption.trim() }),
+      }),
+      findMissing: ({ title, kind, body, picture }) => {
+        const missing = [
+          ...(title ? [] : ['название']),
+          ...(kind === 'text' ? (body.trim() ? [] : ['текст']) : picture ? [] : ['картинку']),
+        ]
+        return missing.length ? `Чтобы сохранить, добавь ${missing.join(' и ')}.` : ''
+      },
+      savesItself: ({ kind }) => this.form.isNew || kind === this.form.saved.kind,
+      write: async ({ title, kind, body, picture, caption, notes }, isNew, saved) => {
+        const isText = kind === 'text'
+        const { isClean, path } = await saveHandout(
+          supabase,
+          this.id,
+          isNew,
+          { title, body: isText ? body : null, caption, notes },
+          picture,
+          typeof saved.picture === 'string' ? saved.picture : null,
+        )
+        hasLeftover = !isClean
+        return { picture: path }
+      },
+      onsaved: () => onsaved(this.id, hasLeftover),
+      describeError,
+    })
   }
 
   // What the save will delete: the switch itself deletes nothing
   get swapWarning(): string {
-    if (this.kind === this.#saved.kind) return ''
-    if (this.#saved.kind === 'picture') return 'После сохранения картинка и подпись удалятся.'
-    return this.#saved.body ? 'После сохранения прежний текст удалится.' : ''
+    const { draft, saved, isNew } = this.form
+    if (isNew || draft.kind === saved.kind) return ''
+    return saved.kind === 'picture'
+      ? 'Когда нажмёшь «Сохранить», картинка и подпись удалятся.'
+      : 'Когда нажмёшь «Сохранить», прежний текст удалится.'
   }
 
-  discard() {
-    for (const name of FIELD_NAMES) this.#set(name, this.#saved[name])
+  discard = () => {
+    this.form.discard()
     this.#preview(null)
     this.pictureError = ''
   }
 
-  #set<Name extends keyof Fields>(name: Name, value: Fields[Name]) {
-    ;(this as Fields)[name] = value
-  }
-
   async choosePicture(file: File) {
-    if (this.preparing || this.saving) return
+    if (this.preparing) return
     this.preparing = true
     this.pictureError = ''
     try {
       const picture = await prepareImage(file, LIMITS)
       if (this.#disposed) return
-      this.picture = picture
+      this.form.draft.picture = picture
       this.#preview(picture)
     } catch (cause) {
       this.pictureError = describeError(cause)
@@ -102,51 +114,6 @@ export class HandoutDraft {
   #preview(file: File | null) {
     if (this.previewUrl) URL.revokeObjectURL(this.previewUrl)
     this.previewUrl = file ? URL.createObjectURL(file) : null
-  }
-
-  // Resolves to false when it is not saved
-  async save(): Promise<boolean> {
-    if (this.saving || this.preparing) return false
-    this.error = this.missing
-    if (this.error) return false
-    this.saving = true
-    const sent: Fields = {
-      title: this.title,
-      kind: this.kind,
-      body: this.body,
-      picture: this.picture,
-      caption: this.caption,
-      notes: this.notes,
-    }
-    const isText = sent.kind === 'text'
-    const previousPath = typeof this.#saved.picture === 'string' ? this.#saved.picture : null
-    try {
-      const { isClean, path } = await saveHandout(
-        supabase,
-        this.id,
-        this.#isNew,
-        { title: sent.title.trim(), body: isText ? sent.body : null, caption: sent.caption.trim(), notes: sent.notes },
-        isText ? null : sent.picture,
-        previousPath,
-      )
-      this.#isNew = false
-      this.hasLeftover = !isClean
-      this.#saved = {
-        ...sent,
-        title: sent.title.trim(),
-        body: isText ? sent.body : '',
-        picture: path,
-        caption: isText ? '' : sent.caption.trim(),
-      }
-      // Whatever has been changed since then stays and is still unsaved
-      for (const name of FIELD_NAMES) if (this[name] === sent[name]) this.#set(name, this.#saved[name])
-      return true
-    } catch (cause) {
-      this.error = describeError(cause)
-      return false
-    } finally {
-      this.saving = false
-    }
   }
 
   dispose() {
