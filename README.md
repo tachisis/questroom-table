@@ -362,8 +362,9 @@ src/
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
       compact/
-        chat-history-entry.ts     запись в истории браузера: «Назад» закрывает переписку, а не сайт
-        CompactPlayerScreen.svelte вид игрока для смартфона: переписка, показатели, бросок
+        history-entries.ts        записи в истории браузера: «Назад» закрывает переписку или находку, а не сайт
+        CompactPlayerScreen.svelte вид игрока для смартфона: переписка, показатели, находки, бросок
+        CompactHandouts.svelte    вкладка «Находки» и открытая находка
       login/
         LoginScreen.svelte экран входа: выбор профиля и пароль
       table/

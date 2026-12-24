@@ -40,7 +40,7 @@
   {:else}
     <div class="phone-header-text">
       <h2 class="phone-title" tabindex="-1" bind:this={heading}>{title}</h2>
-      <p class="phone-owner" data-testid="phone-owner">{subtitle}</p>
+      {#if subtitle}<p class="phone-owner" data-testid="phone-owner">{subtitle}</p>{/if}
     </div>
   {/if}
 </header>
@@ -78,5 +78,6 @@
     font: 500 20px/1.2 var(--font-display);
     letter-spacing: 0.06em;
     outline: none;
+    overflow-wrap: anywhere;
   }
 </style>

@@ -55,4 +55,10 @@
       white-space: pre-line;
     }
   }
+
+  @media (width <= 600px) {
+    .handout-content-paper {
+      padding: 14px 16px;
+    }
+  }
 </style>

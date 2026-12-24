@@ -27,7 +27,7 @@
   let { tabs, current, label, testIdPrefix, onselect }: Props = $props()
 </script>
 
-<nav class="bottom-tabs" aria-label={label}>
+<nav class="bottom-tabs" class:is-crowded={tabs.length > 4} aria-label={label}>
   {#each tabs as tab (tab.id)}
     <button
       type="button"
@@ -51,6 +51,12 @@
     padding: 0 14px 12px;
     border-top: 1px solid var(--phone-line);
     background: var(--phone-chrome);
+  }
+
+  /* Five labels must fit 320 px: columns by the width of the label leave even gaps between them */
+  .bottom-tabs.is-crowded {
+    grid-auto-columns: auto;
+    padding-inline: 6px;
   }
 
   .bottom-tab {
