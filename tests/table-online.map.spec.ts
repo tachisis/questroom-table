@@ -111,6 +111,8 @@ async function startScene(asMaster: Page, asPlayer: Page, { ambush = false } = {
 
 const token = (page: Page, owner: string) => page.locator(`[data-testid="map-token"][data-owner="${owner}"]`)
 const trayToken = (page: Page, owner: string) => page.locator(`[data-testid="map-tray-token"][data-owner="${owner}"]`)
+// An NPC goes from the tray onto the map only by dragging
+const dragToMap = (page: Page, owner: string) => trayToken(page, owner).dragTo(page.getByTestId('table-map-surface'))
 
 async function center(locator: Locator) {
   const box = (await locator.boundingBox())!
@@ -208,7 +210,7 @@ test('NPC в засаде виден только мастеру, пока он 
   const owner = `npc:${npcId}`
   const strip = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
   await expect(strip(asMaster)).toHaveAttribute('data-ambush', 'true')
-  await trayToken(asMaster, owner).click()
+  await dragToMap(asMaster, owner)
   await expect(token(asMaster, owner)).toBeVisible()
   await expect.poll(() => placeOf(player, 'npc_id', npcId)).toBeNull()
   await expect(strip(asPlayer)).toHaveCount(0)
@@ -240,7 +242,7 @@ test('NPC, поставленный с отметкой «В засаду», у 
   })
 
   await asMaster.getByTestId('map-tray-ambush').click()
-  await trayToken(asMaster, owner).click()
+  await dragToMap(asMaster, owner)
   await expect(token(asMaster, owner)).toBeVisible()
   await expect(strip(asMaster)).toHaveAttribute('data-ambush', 'true')
   await expect(strip(asPlayer)).toHaveCount(0)
@@ -264,13 +266,13 @@ test('не удалось спрятать NPC: отметка «В засаду
   const owner = `npc:${npcId}`
   await asMaster.route('**/rpc/set_npc_ambush', (route) => route.abort())
   await asMaster.getByTestId('map-tray-ambush').click()
-  await trayToken(asMaster, owner).click()
+  await dragToMap(asMaster, owner)
   await expect(asMaster.getByTestId('table-error')).toBeVisible()
   await expect(trayToken(asMaster, owner)).toBeVisible()
   await expect(asMaster.getByTestId('map-tray-ambush')).toBeChecked()
 
   await asMaster.unroute('**/rpc/set_npc_ambush')
-  await trayToken(asMaster, owner).click()
+  await dragToMap(asMaster, owner)
   const strip = (page: Page) => page.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcId}"]`)
   await expect(strip(asPlayer)).toHaveCount(0)
   await expect(token(asMaster, owner)).toBeVisible()
@@ -364,8 +366,15 @@ test('незаписанная заметка завершённой сцены 
 
   await openNotes()
   await expect(notes).toHaveValue('')
+  // «Сохранено» appears without moving the title and the field
+  const places = async () => [
+    await asMaster.getByTestId('master-panel-notes-title').boundingBox(),
+    await notes.boundingBox(),
+  ]
+  const before = await places()
   await notes.fill('Заметка 2')
   await expect(asMaster.getByTestId('master-panel').getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
+  expect(await places()).toEqual(before)
   await asMaster.getByTestId('end-scene-button').click()
   await asMaster.getByTestId('end-scene-button').click()
   await expect(asMaster.getByTestId('table-screen')).toHaveAttribute('data-scene-state', 'waiting')

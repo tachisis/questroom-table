@@ -85,6 +85,8 @@ let drafts = $state<Record<string, string>>({})
 // Names being typed for contacts, by conversation
 let nameDrafts: Record<string, string> = {}
 let pending = $state<PendingPhoneMessage[]>([])
+// Whom an empty form writes from: the NPC on the master's card when the phone was opened, otherwise the anonym
+let defaultSender = 'anon'
 let newMessage = $state<NewPhoneMessage>(emptyNewMessage())
 let sendingNewMessage = $state(false)
 // Ids of the last attempt: pressing «Отправить» again after a lost answer must not send the same text twice
@@ -105,7 +107,7 @@ let npcsReloader = noop
 let chatReloader = noop
 
 function emptyNewMessage(): NewPhoneMessage {
-  return { from: 'anon', to: '', text: '' }
+  return { from: defaultSender, to: '', text: '' }
 }
 
 const isViewing = () => profileId === 'master' && !!owner?.startsWith('player:')
@@ -224,7 +226,8 @@ export function initPhone(currentProfileId: ProfileId) {
   }
 }
 
-function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElement | null }) {
+// writeFrom: an NPC id, the master's phone opens on «Новое сообщение» from this NPC
+function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElement | null; writeFrom?: string }) {
   disposePhoneReloaders()
   owner = target.owner
   ownerName = target.name ?? ''
@@ -261,6 +264,13 @@ function openPhone(target: { owner: PhoneOwner; name?: string; opener?: HTMLElem
   )
   void threadsReloader.reload()
   void contactsReloader.reload()
+
+  defaultSender = target.writeFrom ?? 'anon'
+  if (target.writeFrom) {
+    // An unfinished text stays, but goes from the NPC the master has just chosen
+    if (!sendingNewMessage) newMessage.from = target.writeFrom
+    showScreen('compose')
+  }
 }
 
 // Players in the order of the table, then the anonym (its name is empty) and everyone else by name
@@ -279,6 +289,7 @@ function closePhone() {
   disposePhoneReloaders()
   owner = null
   chat = null
+  defaultSender = 'anon'
 }
 
 function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
@@ -294,7 +305,7 @@ function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
   if (next === 'contacts') void contactsReloader.reload()
   npcsReloader.dispose()
   npcsReloader = noop
-  // An unfinished text keeps its sender and recipient; an empty form always starts from the anonym
+  // An unfinished text keeps its sender and recipient
   if (next === 'compose' && !newMessage.text.trim() && !sendingNewMessage) newMessage = emptyNewMessage()
   if (next === 'add' || next === 'compose') {
     npcsReloader = createReloader(
@@ -302,7 +313,9 @@ function showScreen(next: Exclude<PhoneScreen, 'chat'>) {
       (value) => {
         npcs = value
         // The chosen NPC was deleted: the message waits for a new press, now from the anonym
-        if (newMessage.from !== 'anon' && !value.some((npc) => npc.id === newMessage.from)) newMessage.from = 'anon'
+        const isKnown = (id: string) => id === 'anon' || value.some((npc) => npc.id === id)
+        if (!isKnown(newMessage.from)) newMessage.from = 'anon'
+        if (!isKnown(defaultSender)) defaultSender = 'anon'
         connectionLost = false
       },
       reportReadError,

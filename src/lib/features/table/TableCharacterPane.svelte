@@ -1,6 +1,6 @@
 <script lang="ts">
   // Left pane: the character card, stats and notes. The master switches between players and NPCs.
-  import { onDestroy, untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import { GAME } from '../../../game/game.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { STAT_KEYS, STAT_REASON_MAX_LENGTH, type StatKey } from '../../repositories/game-table.ts'
@@ -24,6 +24,7 @@
   import { StatReason } from './stat-reason.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
+  import TableStatReason from './TableStatReason.svelte'
 
   interface Props {
     isMaster: boolean
@@ -103,6 +104,18 @@
 
   // The player's own changes; the master's store has none
   const changes = $derived(summarizeStatChanges(gameTable.statChanges))
+  // One reason at a time, the latest first: two would cover each other's rows. Closing it uncovers the previous one.
+  const openReason = $derived(changes.find((change) => change.reason && !gameTable.isStatReasonClosed(change.reasonId)))
+
+  let statsList = $state<HTMLElement>()
+
+  // The cross that had the focus is gone: the next reason takes it, or the stats
+  async function closeReason(changeId: string) {
+    gameTable.closeStatReason(changeId)
+    await tick()
+    const nextClose = statsList?.querySelector<HTMLElement>('.stat-reason button')
+    ;(nextClose ?? statsList)?.focus({ preventScroll: true })
+  }
 
   onDestroy(() => {
     reason.clear()
@@ -171,7 +184,11 @@
               label={phoneLabel('Телефон мастера', masterPhoneCount)}
               data-testid="master-phone-open"
               onclick={(event: MouseEvent) =>
-                phone.open({ owner: 'master', opener: event.currentTarget as HTMLElement })}
+                phone.open({
+                  owner: 'master',
+                  opener: event.currentTarget as HTMLElement,
+                  writeFrom: shown.kind === 'npc' ? shown.npcId : undefined,
+                })}
             />
             <CountBadge count={masterPhoneCount} data-testid="master-phone-count" />
           </span>
@@ -234,61 +251,82 @@
         {/if}
       </div>
 
-      <div class="character-stats" role="list" aria-label="Показатели">
+      <div
+        class="character-stats"
+        role="list"
+        aria-label="Показатели"
+        tabindex="-1"
+        data-testid="character-stats"
+        bind:this={statsList}
+      >
         {#each STAT_KEYS as stat (stat)}
           {@const value = gameTable.statValue(statTarget, stat)}
           {@const highlight = gameTable.statHighlight(stat)}
-          {@const change = highlight ? changes.find((item) => item.stat === stat) : undefined}
-          <!-- A new change is a new row: its fade starts over -->
-          {#key highlight}
-            <div
-              class="character-stat"
-              class:is-raised={change && change.delta > 0}
-              class:is-lowered={change && change.delta < 0}
-              role="listitem"
-              data-testid="character-stat"
-              data-stat={stat}
-              data-value={value}
-              data-change={change?.delta}
-            >
-              <span class="character-stat-name">{GAME.statLabels[stat]}</span>
-              {#if canEditStats}
-                <StatDots
-                  {value}
-                  label={GAME.statLabels[stat]}
-                  size="small"
-                  onselect={(dot) => clickDot(stat, dot, value)}
+          {@const change = changes.find((item) => item.stat === stat)}
+          <div class="character-stat-place" role="listitem">
+            {#if openReason?.stat === stat}
+              {#key openReason.reasonId}
+                <TableStatReason
+                  {stat}
+                  text={openReason.reason}
+                  onclose={() => void closeReason(openReason.reasonId)}
                 />
-                <div class="character-stat-steps">
-                  <button
-                    type="button"
-                    class="character-stat-step"
-                    aria-label="Уменьшить: {GAME.statLabels[stat]}"
-                    data-testid="character-stat-step"
-                    data-delta="-1"
-                    disabled={value <= 1}
-                    onclick={() => changeStat(stat, value - 1)}
-                  >
-                    <Icon name="minus" />
-                  </button>
-                  <button
-                    type="button"
-                    class="character-stat-step"
-                    aria-label="Увеличить: {GAME.statLabels[stat]}"
-                    data-testid="character-stat-step"
-                    data-delta="1"
-                    disabled={value >= 10}
-                    onclick={() => changeStat(stat, value + 1)}
-                  >
-                    <Icon name="plus" />
-                  </button>
-                </div>
-              {:else}
-                <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
-                {#if change}<b class="character-stat-delta" aria-hidden="true">{formatDelta(change.delta)}</b>{/if}
-              {/if}
-            </div>
-          {/key}
+              {/key}
+            {/if}
+            <!-- A new change is a new row: its fade starts over -->
+            {#key highlight}
+              <div
+                class="character-stat"
+                class:is-raised={highlight && change && change.delta > 0}
+                class:is-lowered={highlight && change && change.delta < 0}
+                data-testid="character-stat"
+                data-stat={stat}
+                data-value={value}
+                data-change={highlight ? change?.delta : undefined}
+                data-delta={change?.delta}
+              >
+                <span class="character-stat-name">{GAME.statLabels[stat]}</span>
+                {#if canEditStats}
+                  <StatDots
+                    {value}
+                    label={GAME.statLabels[stat]}
+                    size="small"
+                    onselect={(dot) => clickDot(stat, dot, value)}
+                  />
+                  <div class="character-stat-steps">
+                    <button
+                      type="button"
+                      class="character-stat-step"
+                      aria-label="Уменьшить: {GAME.statLabels[stat]}"
+                      data-testid="character-stat-step"
+                      data-delta="-1"
+                      disabled={value <= 1}
+                      onclick={() => changeStat(stat, value - 1)}
+                    >
+                      <Icon name="minus" />
+                    </button>
+                    <button
+                      type="button"
+                      class="character-stat-step"
+                      aria-label="Увеличить: {GAME.statLabels[stat]}"
+                      data-testid="character-stat-step"
+                      data-delta="1"
+                      disabled={value >= 10}
+                      onclick={() => changeStat(stat, value + 1)}
+                    >
+                      <Icon name="plus" />
+                    </button>
+                  </div>
+                {:else}
+                  <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
+                  <!-- Empty too: the scales of all rows stay in line -->
+                  <b class="character-stat-delta" class:is-negative={change && change.delta < 0} aria-hidden="true">
+                    {#if change}{formatDelta(change.delta)}{/if}
+                  </b>
+                {/if}
+              </div>
+            {/key}
+          </div>
         {/each}
         {#if isMaster && shown.kind === 'player'}
           <div class="character-stat-reason">
@@ -296,21 +334,20 @@
               size="small"
               maxlength={STAT_REASON_MAX_LENGTH}
               aria-label="Причина изменения показателя для игрока"
-              placeholder="Причина: игрок её увидит"
+              placeholder="Впиши причину перед изменением"
               data-testid="character-stat-reason"
               value={reason.value}
               oninput={(event) => reason.input(event.currentTarget.value)}
             />
           </div>
         {:else if !isMaster}
-          <div class="character-stat-changes" aria-live="polite" data-testid="character-stat-changes">
+          <!-- For a screen reader: on the screen the change stands in its row, and the reason above it -->
+          <div class="table-visually-hidden" aria-live="polite">
             {#each changes as change (change.stat)}
               <p data-testid="character-stat-change" data-stat={change.stat}>
-                <b class:is-lowered={change.delta < 0}>
-                  {GAME.statLabels[change.stat]}
-                  {formatDelta(change.delta)}
-                </b>
-                {#if change.reason}{change.reason}{/if}
+                {GAME.statLabels[change.stat]}
+                {formatDelta(change.delta)}
+                {change.reason}
               </p>
             {/each}
           </div>
@@ -451,6 +488,15 @@
     border-top: 1px solid var(--line);
   }
 
+  .character-stats:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+
+  .character-stat-place {
+    position: relative;
+  }
+
   .character-stat {
     min-height: 32px;
     display: grid;
@@ -466,6 +512,17 @@
     font: 400 13px/1.2 var(--font-text);
   }
 
+  .character-stat-delta {
+    min-width: 24px;
+    color: var(--cyan-text);
+    font: 600 13px/1 var(--font-mono);
+    text-align: right;
+  }
+
+  .character-stat-delta.is-negative {
+    color: var(--red-text);
+  }
+
   /* One slow fade, no blinking */
   .character-stat.is-raised {
     animation: stat-raised 5s ease-out both;
@@ -479,40 +536,8 @@
     }
   }
 
-  .character-stat-delta {
-    color: var(--cyan-text);
-    font: 600 13px/1 var(--font-mono);
-  }
-
   .character-stat-reason {
     padding-top: 8px;
-  }
-
-  .character-stat-changes {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    p {
-      margin: 0;
-      color: var(--text-2);
-      font: 400 13px/1.45 var(--font-text);
-      overflow-wrap: anywhere;
-    }
-
-    p:first-child {
-      margin-top: 8px;
-    }
-
-    b {
-      margin-right: 4px;
-      color: var(--cyan-text);
-      font-weight: 500;
-    }
-
-    b.is-lowered {
-      color: var(--red-text);
-    }
   }
 
   @keyframes stat-raised {

@@ -58,10 +58,10 @@ test('восемь игроков стоят на столе мастера в �
   await asMaster.getByTestId('master-panel-toggle').click()
   await asMaster.locator('[data-testid="master-panel-tab"][data-tab="stats"]').click()
   await expect(asMaster.getByTestId('master-panel-recipient')).toHaveCount(9)
-  // «Все игроки» stands in a row of its own above the players
+  // «Все» takes the first place among the players, two in a row
   for (const [testId, rowCount] of [
     ['character-tab', 2],
-    ['master-panel-recipient', 4],
+    ['master-panel-recipient', 5],
   ] as const) {
     const tabs = asMaster.getByTestId(testId)
     const rows = await tabs.evaluateAll((items) => new Set(items.map((item) => item.getBoundingClientRect().top)).size)
@@ -69,8 +69,8 @@ test('восемь игроков стоят на столе мастера в �
     expect(await tabs.evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).length)).toBe(
       0,
     )
-    await expect(tabs.last()).toHaveAttribute('title', 'Щщщщщщщщщщ')
   }
+  await expect(asMaster.getByTestId('character-tab').last()).toHaveAttribute('title', 'Щщщщщщщщщщ')
 })
 
 test('стол мастера открывается и без игроков', async ({ asMaster }) => {

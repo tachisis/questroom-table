@@ -5,15 +5,19 @@
 
   const crowd = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `player_${n}`, name: `Игрок ${n}` }))
   const players = crowd.slice(0, 4)
+  const idsOf = (list: typeof crowd) => list.map(({ id }) => id)
 
   const { Story } = defineMeta({
     title: 'Компоненты/PlayerPicker',
     component: PlayerPicker,
     decorators: [() => ({ Component: StoryFrame })],
+    args: { players, title: 'Кому', chosen: [], onchange: () => {} },
   })
 </script>
 
-<Story name="Все" args={{ players, excluded: [] }} />
-<Story name="Часть" args={{ players, excluded: ['player_2', 'player_3'] }} />
-<Story name="Никто" args={{ players, excluded: players.map(({ id }) => id) }} />
-<Story name="Восемь игроков" args={{ players: crowd, excluded: ['player_5'] }} />
+<Story name="Все" args={{ chosen: idsOf(players) }} />
+<Story name="Часть" args={{ chosen: ['player_1', 'player_4'] }} />
+<Story name="Никто" />
+<Story name="Один" args={{ single: true, chosen: ['player_2'] }} />
+<Story name="Один или никто" args={{ single: true, title: 'У кого лежит', noneLabel: 'Ни у кого' }} />
+<Story name="Восемь игроков" args={{ players: crowd, chosen: idsOf(crowd.slice(1)) }} />

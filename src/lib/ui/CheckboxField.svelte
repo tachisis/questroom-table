@@ -13,6 +13,8 @@
     indeterminate?: boolean
     disabled?: boolean
     name?: string
+    // small: 32 px rows instead of 40
+    size?: 'medium' | 'small'
     count?: number | string
     onchange?: (checked: boolean) => void
     children?: Snippet
@@ -23,6 +25,7 @@
     indeterminate = false,
     disabled = false,
     name,
+    size = 'medium',
     count,
     onchange,
     children,
@@ -35,6 +38,7 @@
   class:is-checked={checked || indeterminate}
   class:is-disabled={disabled}
   class:is-radio={name !== undefined}
+  class:is-small={size === 'small'}
   {...rest}
 >
   <input
@@ -83,6 +87,10 @@
     }
   }
 
+  .checkbox-field.is-small {
+    min-height: 32px;
+  }
+
   .checkbox-field-box {
     flex: none;
     width: 18px;
@@ -114,6 +122,7 @@
   .checkbox-field-label {
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .checkbox-field-count {
