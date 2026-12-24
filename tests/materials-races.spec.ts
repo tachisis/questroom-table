@@ -530,14 +530,18 @@ test('A refused text is not sent again until it changes, and leaving asks', asyn
   expect(state.locations[0].description).toBe('Описание')
 })
 
-test('A new location is created once, when the title is left; «Отмена» creates nothing', async ({ asMaster: page }) => {
+test('A new location is made only by the button; «Отмена» and leaving create nothing', async ({ asMaster: page }) => {
   const { state } = await mockMaterials(page)
   await page.goto('./#/materials')
   await page.getByTestId('materials-add').click()
   await expect(saveButton(page)).toBeDisabled()
   await page.getByTestId('materials-title-input').fill('Локация 3')
-  await page.waitForTimeout(800)
+  const description = page.getByTestId('materials-description-input')
+  await description.focus()
+  await page.waitForTimeout(900)
   expect(state.calls).toEqual([])
+  await page.getByTestId('header-characters-link').click()
+  await page.getByTestId('materials-leave-stay').click()
   await page.getByTestId('materials-cancel').click()
   await expect(page.getByTestId('materials-form')).toHaveCount(0)
   await page.waitForTimeout(500)
@@ -547,31 +551,27 @@ test('A new location is created once, when the title is left; «Отмена» c
   await page.getByTestId('materials-title-input').fill('Локация 3')
   const gate = createGate()
   state.gates.create = gate.opened
-  const description = page.getByTestId('materials-description-input')
-  await description.focus()
+  await saveButton(page).click()
   await expect.poll(() => state.calls).toEqual(['create'])
   await description.pressSequentially('Описание')
   gate.open()
+  // Typed while it was being made: it goes to the same record by itself
   await expect.poll(() => state.locations[2]?.description).toBe('Описание')
   await expect(description).toBeFocused()
   await expect(page.getByTestId('materials-map-upload')).toBeVisible()
   expect(state.calls.filter((call) => call === 'create')).toHaveLength(1)
 })
 
-test('A new location is not created twice by itself when the answer is lost', async ({ asMaster: page }) => {
+test('A lost answer to a new location is not tried again without the button', async ({ asMaster: page }) => {
   const { state } = await mockMaterials(page)
   state.loseCreateAnswer = true
   await page.goto('./#/materials')
   await page.getByTestId('materials-add').click()
   await page.getByTestId('materials-title-input').fill('Локация 3')
-  await page.getByTestId('materials-description-input').focus()
+  await saveButton(page).click()
   await expect(saveButton(page)).toHaveAttribute('data-save-state', 'error')
   await page.getByTestId('materials-description-input').fill('Описание')
   await page.getByTestId('materials-notes-input').focus()
   await page.waitForTimeout(900)
-  expect(state.calls).toEqual(['create'])
-  // Leaving does not try by itself either
-  await page.getByTestId('header-characters-link').click()
-  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   expect(state.calls).toEqual(['create'])
 })

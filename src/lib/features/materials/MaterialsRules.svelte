@@ -54,7 +54,6 @@
       error = ''
       // Everyone reads a section as soon as it exists: a new one waits for the button
       draft = new TextDraft(section, {
-        createsItself: false,
         isSeenByPlayers: () => true,
         write: (id, texts) => saveRuleSection(supabase, id, texts),
         reload: feed.reload,

@@ -29,7 +29,6 @@
   const draft = new TextDraft(
     untrack(() => initial),
     {
-      createsItself: true,
       isSeenByPlayers: () => !!article?.is_open_to_players,
       write: async (id, texts) => {
         const savedId = await saveWorldArticle(supabase, id, texts)

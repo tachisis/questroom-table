@@ -61,7 +61,7 @@ export class HandoutDraft {
         ]
         return missing.length ? `Чтобы сохранить, добавь ${missing.join(' и ')}.` : ''
       },
-      savesItself: ({ kind }) => this.form.isNew || kind === this.form.saved.kind,
+      savesItself: ({ kind }) => kind === this.form.saved.kind,
       write: async ({ title, kind, body, picture, caption, notes }, isNew, saved) => {
         const isText = kind === 'text'
         const { isClean, path } = await saveHandout(

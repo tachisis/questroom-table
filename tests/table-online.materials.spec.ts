@@ -160,7 +160,7 @@ test('локацию и карту игрок видит только после
   await expect(card(asPlayer, title)).toHaveCount(0)
 })
 
-test('новую локацию при уходе сайт дописывает сам, а без названия спрашивает', async ({ asMaster }) => {
+test('несохранённую локацию закрывают только после вопроса', async ({ asMaster }) => {
   await asMaster.goto('./#/materials')
   const master = await clientFor(asMaster)
   const title = `e2e-${Date.now()}-location`
@@ -173,6 +173,7 @@ test('новую локацию при уходе сайт дописывает 
   await expect(asMaster.getByTestId('materials-description-input')).toHaveValue('Описание')
   await asMaster.getByTestId('materials-title-input').fill(title)
   await asMaster.getByTestId('header-table-link').click()
+  await asMaster.getByTestId('materials-leave-save').click()
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
   await expect.poll(async () => (await must(master.from('locations').select('id').eq('title', title))).length).toBe(1)
 })
@@ -212,8 +213,7 @@ test('правила видны игроку поверх стола, поряд
     await asMaster.getByTestId('materials-add').click()
     await asMaster.getByTestId('materials-title-input').fill(prefix + name)
     await asMaster.getByTestId('materials-body-input').fill(`Правило ${name}`)
-    // Everyone sees a section at once, so a new one waits for the button
-    await asMaster.getByTestId('materials-title-input').focus()
+    // Only the button makes a new section
     await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'dirty')
     await asMaster.getByTestId('materials-save').click()
     await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')

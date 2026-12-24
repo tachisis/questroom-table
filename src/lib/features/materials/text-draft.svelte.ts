@@ -5,7 +5,6 @@ import { describeError } from './describe-error.ts'
 
 interface TextDraftOptions {
   isSeenByPlayers: () => boolean
-  createsItself: boolean
   // Resolves to the id of what is saved
   write: (id: string | null, texts: TextEntry) => Promise<string>
   reload: () => Promise<void>
@@ -21,7 +20,6 @@ export class TextDraft {
     this.form = new Autosave<TextEntry>({
       initial: { title: initial?.title ?? '', body: initial?.body ?? '' },
       isNew: !initial,
-      createsItself: options.createsItself,
       isSeenByPlayers: options.isSeenByPlayers,
       normalize: ({ title, body }) => ({ title: title.trim(), body }),
       findMissing: ({ title }) => (title ? '' : 'Чтобы сохранить, добавь заголовок.'),

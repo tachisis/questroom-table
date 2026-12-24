@@ -74,7 +74,7 @@
   })
   const isPlaceKnown = (after: ProfileId | null) => after === '' || others.some((other) => other.id === after)
 
-  // The profile of an active player saves itself (docs/autosave.md); a new one is made by the button, see create
+  // The profile of an active player saves itself (docs/autosave.md); a new one is made by «Добавить», see create
   const form = untrack(
     () =>
       new Autosave<ProfileFields>({
@@ -85,7 +85,6 @@
           iconSvg: player?.iconSvg ?? null,
         },
         isNew,
-        createsItself: false,
         isSeenByPlayers: () => true,
         normalize: (fields) => ({
           ...fields,

@@ -372,15 +372,16 @@ test('An open dossier gives players a text only when the field is left', async (
   await expect.poll(() => state.dossiers[0].biography).toBe('Недопис')
 })
 
-test('A new NPC is made once both name fields are left, with one id', async ({ asMaster: page }) => {
+test('A new NPC is made only by the button, with one id also after a lost answer', async ({ asMaster: page }) => {
   const state = await mockDossier(page, { revealed: false })
   await page.getByTestId('character-add').click()
   await page.getByTestId('character-name').fill('Имя NPC')
-  await page.getByTestId('character-alias').focus()
+  await page.getByTestId('character-age').fill('30')
+  await page.getByTestId('character-biography').focus()
   await page.waitForTimeout(900)
   expect(state.payloads).toEqual([])
   state.failNext = true
-  await page.getByTestId('character-age').fill('30')
+  await page.getByTestId('character-save').click()
   await saveState(page, 'error')
   await page.getByTestId('character-biography').fill('Биография')
   await page.getByTestId('character-age').focus()

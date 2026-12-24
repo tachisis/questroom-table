@@ -23,7 +23,6 @@
 <div class="save-actions">
   {#if form.isNew}
     <SecondaryButton
-      data-cancels-draft
       data-testid="{name}-cancel"
       disabled={form.saving}
       onclick={() => {

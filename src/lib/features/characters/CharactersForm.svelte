@@ -97,7 +97,6 @@
       <fieldset disabled={isDeleting}>
         <div class="character-form-intro">
           <div class="character-form-column">
-            <!-- One of the two is enough, so a new NPC is created when both are left -->
             <label class="character-field" data-field="name alias">
               <FieldLabel>ФИО</FieldLabel>
               <TextInput variant="title" data-testid="character-name" bind:value={form.draft.name} />

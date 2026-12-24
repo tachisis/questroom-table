@@ -63,7 +63,7 @@ async function addText(page: Page, title: string, body: string) {
   await expect(page.getByTestId('materials-save')).toBeDisabled()
   await page.getByTestId('materials-body-input').fill(body)
   await page.getByTestId('materials-notes-input').fill('Секрет мастера')
-  await page.getByTestId('materials-title-input').focus()
+  await page.getByTestId('materials-save').click()
   await expect(page.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
   await page.getByTestId('materials-cancel').click()
   await expect(page.getByTestId('materials-view-title')).toHaveText(title)
@@ -204,8 +204,7 @@ test('неудачное сохранение оставляет находку 
   await asMaster.getByTestId('materials-add').click()
   await asMaster.getByTestId('materials-title-input').fill(title)
   await asMaster.getByTestId('materials-body-input').fill('Текст')
-  // Out of the text field: the notes are still empty
-  await asMaster.getByTestId('materials-notes-input').focus()
+  await asMaster.getByTestId('materials-save').click()
   await expect(asMaster.getByTestId('materials-form-error')).toBeVisible()
   await expect(asMaster.getByTestId('materials-body-input')).toHaveValue('Текст')
   await asMaster.getByTestId('materials-tab-world').click()
