@@ -92,7 +92,7 @@
         <div class="materials-field">
           <FieldLabel as="p">Картинка</FieldLabel>
           <StatusMessage icon="info">
-            Появится, как только статья сохранится: впиши заголовок и выйди из поля.
+            Появится, как только статья сохранится: впиши заголовок и нажми «Сохранить».
           </StatusMessage>
         </div>
       {/if}

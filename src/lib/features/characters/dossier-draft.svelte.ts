@@ -1,5 +1,6 @@
 // A dossier while the master edits it. It saves itself (docs/autosave.md).
 import {
+  listCharacters,
   readCharacterSecrets,
   saveCharacter,
   type CharacterSecret,
@@ -26,7 +27,7 @@ export interface DossierFields {
 }
 
 interface DossierDraftOptions {
-  isSeenByPlayers: () => boolean
+  isSeenByPlayers: (field: keyof DossierFields) => boolean
   oncreated: (id: string) => void
   onsaved: (hasLeftover: boolean) => Promise<void>
 }
@@ -54,6 +55,8 @@ export class DossierDraft {
   isPreparingPhoto = $state(false)
   photoError = $state('')
   #storedSecrets: CharacterSecret[]
+  // The secrets of a save that failed: it may have reached the server, only the answer was lost
+  #unanswered: CharacterSecret[] | null = null
 
   constructor(initial: Dossier | undefined, secrets: CharacterSecret[], options: DossierDraftOptions) {
     this.id = initial?.id ?? null
@@ -103,6 +106,8 @@ export class DossierDraft {
       },
       write: async ({ portrait, secrets: entries, ...fields }, _isNew, saved) => {
         const sent = toServer(entries)
+        await this.#recover(npcId, options.oncreated)
+        this.#unanswered = sent
         const result = await saveCharacter(
           supabase,
           { ...fields, id: this.id, npc_id: npcId, portrait_path: typeof portrait === 'string' ? portrait : null },
@@ -111,8 +116,9 @@ export class DossierDraft {
           portrait instanceof File ? portrait : null,
           typeof saved.portrait === 'string' ? saved.portrait : null,
         )
+        this.#unanswered = null
         hasLeftover = !result.cleaned
-        this.#storedSecrets = await this.#readStored(result.id, sent)
+        this.#storedSecrets = await this.#readStored(result.id, sent).catch(() => sent)
         if (!this.id) {
           this.id = result.id
           options.oncreated(result.id)
@@ -127,16 +133,28 @@ export class DossierDraft {
     })
   }
 
+  // Learns what a failed save has done: without it the server would refuse every next one, because it still
+  // takes the old secrets for the current ones, or because the new NPC already exists
+  async #recover(npcId: string | null, oncreated: (id: string) => void) {
+    const sent = this.#unanswered
+    if (!sent) return
+    if (!this.id) {
+      const found = (await listCharacters(supabase)).find((dossier) => dossier.npc_id === npcId)
+      if (found) {
+        this.id = found.id
+        oncreated(found.id)
+      }
+    }
+    if (this.id) this.#storedSecrets = await this.#readStored(this.id, sent, this.#storedSecrets)
+    this.#unanswered = null
+  }
+
   // The next save must name the secrets exactly as the server returns them, down to the order of the readers.
   // What differs in more than the order was changed by somebody else: then the next save is refused.
-  async #readStored(id: string, sent: CharacterSecret[]): Promise<CharacterSecret[]> {
-    try {
-      const stored = await readCharacterSecrets(supabase, id)
-      const sorted = stored.map(({ body, visibility, readers }) => ({ body, visibility, readers: [...readers].sort() }))
-      return JSON.stringify(sorted) === JSON.stringify(sent) ? stored : sent
-    } catch {
-      return sent
-    }
+  async #readStored(id: string, sent: CharacterSecret[], otherwise = sent): Promise<CharacterSecret[]> {
+    const stored = await readCharacterSecrets(supabase, id)
+    const sorted = stored.map(({ body, visibility, readers }) => ({ body, visibility, readers: [...readers].sort() }))
+    return JSON.stringify(sorted) === JSON.stringify(sent) ? stored : otherwise
   }
 
   async choosePhoto(file: File) {

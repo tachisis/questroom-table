@@ -52,7 +52,8 @@
   const draft = untrack(
     () =>
       new DossierDraft(initial, initialSecrets, {
-        isSeenByPlayers: () => !!dossier?.revealed,
+        // The phone book shows a name and an occupation also of an NPC that is not opened
+        isSeenByPlayers: (field) => ['name', 'alias', 'occupation'].includes(field) || !!dossier?.revealed,
         oncreated: (id) => oncreated(id),
         onsaved: (hasLeftover) => onsaved(hasLeftover),
       }),

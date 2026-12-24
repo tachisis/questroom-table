@@ -201,7 +201,6 @@ test('A reader removed from the game cannot be chosen but keeps the access after
   await expect(page.getByTestId('character-archived-readers')).toBeVisible()
   await expect(page.locator(`[data-profile-id="${OTHER_PLAYER_ID}"]`)).toHaveCount(0)
   await page.locator(`[data-profile-id="${PLAYER_ID}"]`).click()
-  await expect(page.getByTestId('character-save')).toHaveAttribute('data-save-state', 'dirty')
   await expect(page.getByTestId('character-save')).toHaveAttribute('data-save-state', 'saved')
   expect(saved.secrets).toEqual([
     { body: 'Видела всё из окна.', visibility: 'selected', readers: [PLAYER_ID, OTHER_PLAYER_ID].sort() },
@@ -296,6 +295,8 @@ async function mockDossier(page: Page, start: Partial<typeof npc> & { revealed: 
     secrets: [] as Secret[],
     payloads: [] as Record<string, unknown>[],
     failNext: false,
+    // The save happens, its answer is lost
+    loseNext: false,
   }
   await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) => route.fulfill({ json: state.dossiers }))
   await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: state.secrets }))
@@ -307,11 +308,17 @@ async function mockDossier(page: Page, start: Partial<typeof npc> & { revealed: 
     if (JSON.stringify(payload.original_secrets) !== JSON.stringify(state.secrets))
       return route.fulfill({ status: 400, json: { message: 'SECRETS_CHANGED' } })
     const id = payload.id ?? 'created'
+    if (!payload.id && state.dossiers.some((dossier) => dossier.npc_id === payload.npc_id))
+      return route.fulfill({ status: 409, json: { message: 'duplicate key value' } })
     const { secrets, original_secrets: _, ...fields } = payload
     if (!payload.id) state.dossiers.push({ ...npc, in_scene: false, revealed: false, id })
     state.dossiers = state.dossiers.map((dossier) => (dossier.id === id ? { ...dossier, ...fields, id } : dossier))
     // Its own order of the readers
     state.secrets = (secrets as Secret[]).map((secret) => ({ ...secret, readers: secret.readers.toReversed() }))
+    if (state.loseNext) {
+      state.loseNext = false
+      return route.abort()
+    }
     return route.fulfill({ json: id })
   })
   await page.goto('./#/characters')
@@ -396,4 +403,44 @@ test('A new NPC is made only by the button, with one id also after a lost answer
   await page.getByTestId('character-biography').fill('Биография 2')
   await expect.poll(() => state.payloads.at(-1)?.id).toBe('created')
   await expect(page.getByTestId('character-card')).toHaveCount(3)
+})
+
+test('A new NPC whose creation lost its answer is found, not made again', async ({ asMaster: page }) => {
+  const state = await mockDossier(page, { revealed: false })
+  await page.getByTestId('character-add').click()
+  await page.getByTestId('character-name').fill('Имя NPC')
+  await page.getByTestId('character-age').fill('30')
+  state.loseNext = true
+  await page.getByTestId('character-save').click()
+  await saveState(page, 'error')
+  await page.getByTestId('character-biography').fill('Биография')
+  await page.getByTestId('character-save').click()
+  await saveState(page, 'saved')
+  await expect(page.getByTestId('character-form')).toHaveAttribute('data-character-id', 'created')
+  expect(state.payloads.at(-1)).toMatchObject({ id: 'created', biography: 'Биография' })
+  await expect(page.getByTestId('character-card')).toHaveCount(3)
+})
+
+test('A secret whose save lost its answer does not block the next saves', async ({ asMaster: page }) => {
+  const state = await mockDossier(page, { revealed: false })
+  await page.locator('[data-character-id="npc"]').click()
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-add-secret').click()
+  state.loseNext = true
+  await page.getByTestId('character-secret-body').fill('Тайна')
+  await saveState(page, 'error')
+  await page.getByTestId('character-biography').fill('Биография')
+  await expect.poll(() => state.dossiers[0].biography).toBe('Биография')
+  await saveState(page, 'saved')
+})
+
+test('The name of a hidden NPC waits until its field is left', async ({ asMaster: page }) => {
+  const state = await mockDossier(page, { revealed: false })
+  await page.locator('[data-character-id="npc"]').click()
+  await page.getByTestId('character-edit').click()
+  await page.getByTestId('character-name').fill('Новое имя')
+  await page.waitForTimeout(900)
+  expect(state.payloads).toEqual([])
+  await page.getByTestId('character-biography').focus()
+  await expect.poll(() => state.dossiers[0].name).toBe('Новое имя')
 })

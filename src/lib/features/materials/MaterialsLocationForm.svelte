@@ -248,7 +248,7 @@
         <div class="materials-field">
           <FieldLabel as="p">Карты и фото</FieldLabel>
           <StatusMessage icon="info">
-            Появятся, как только локация сохранится: впиши название и выйди из поля.
+            Появятся, как только локация сохранится: впиши название и нажми «Сохранить».
           </StatusMessage>
         </div>
       {:else if location}
