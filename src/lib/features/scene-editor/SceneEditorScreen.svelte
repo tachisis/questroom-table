@@ -127,6 +127,8 @@
   let selectedMapId = $state('')
   let stats = $state<NpcStats>({ ...DEFAULT_STATS })
   let savedSnapshot = $state<FormSnapshot | null>(null)
+  // Differs from every map and from «no map»
+  const MAP_NOT_OPENED = 'not-opened'
   let loading = $state(true)
   let saving = $state(false)
   let saveError = $state(false)
@@ -1315,8 +1317,19 @@
         // On the table a new map is chosen to be seen. A scene in preparation leaves it closed.
         const mapId = saved.selected_map_id
         if (saved.status === 'active' && mapId && mapId !== prev?.selectedMapId) {
-          const isClosed = data?.maps.some((map) => map.id === mapId && !map.is_open_to_players)
-          if (isClosed) await openMap(mapId, true)
+          // After the eyes pressed before it, and before those pressed later
+          const opening = metadataQueue.then(async () => {
+            const isClosed = data?.maps.some((map) => map.id === mapId && !map.is_open_to_players)
+            if (isClosed) await openMap(mapId, true)
+          })
+          metadataQueue = opening.catch(() => {})
+          try {
+            await opening
+          } catch (error) {
+            // Not saved until players see the map: the retry opens it again
+            savedSnapshot = { ...savedSnapshot, selectedMapId: MAP_NOT_OPENED }
+            throw error
+          }
         }
       }
 
@@ -1861,6 +1874,7 @@
     <SceneStartDialog
       {parts}
       onstart={() => playScene(play)}
+      openMap={(mapId) => openMap(mapId, true)}
       onmapfailed={reportHiddenMap}
       onclose={() => (startQuestion = null)}
     />

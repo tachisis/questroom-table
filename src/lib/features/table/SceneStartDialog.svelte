@@ -29,11 +29,19 @@
     parts: HiddenSceneParts
     // Resolves to false when the scene has not started: the section shows why
     onstart: () => Promise<boolean>
+    // The section shows the access of the map as well: it opens the map itself
+    openMap?: (mapId: string) => Promise<void>
     // The scene runs, but its map stays hidden
     onmapfailed: (error: unknown) => void
     onclose: () => void
   }
-  let { parts, onstart, onmapfailed, onclose }: Props = $props()
+  let {
+    parts,
+    onstart,
+    openMap = (mapId) => setLocationMapOpen(supabase, mapId, true),
+    onmapfailed,
+    onclose,
+  }: Props = $props()
   let withMap = $state(false)
   let busy = $state(false)
 
@@ -43,7 +51,7 @@
     // Kept: the start takes the window away together with its data
     const mapId = withMap ? parts.closedMap?.id : undefined
     // The scene first: a scene that did not start must not give its map away
-    if ((await onstart()) && mapId) await setLocationMapOpen(supabase, mapId, true).catch(onmapfailed)
+    if ((await onstart()) && mapId) await openMap(mapId).catch(onmapfailed)
     onclose()
   }
 </script>

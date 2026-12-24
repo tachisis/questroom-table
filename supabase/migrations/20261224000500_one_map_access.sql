@@ -8,6 +8,16 @@ update public.location_maps m set is_open_to_players = not s.map_hidden
 from public.scenes s
 where s.status = 'active' and s.selected_map_id = m.id and m.is_open_to_players = s.map_hidden;
 
+-- A map hidden only in a scene that is not on the table would open with its start: it closes, and the start asks about it.
+-- In an open location players see the map in «Материалы» already, so there it stays open.
+update public.location_maps m set is_open_to_players = false
+where m.is_open_to_players
+  and exists (select from public.scenes s where s.status <> 'active' and s.selected_map_id = m.id and s.map_hidden)
+  and not exists (select from public.scenes s where s.status = 'active' and s.selected_map_id = m.id)
+  and not exists (
+    select from public.location_materials l where l.location_id = m.location_id and l.is_open_to_players
+  );
+
 -- The open map on the table, or an open map of an open location. The row and the file of a map follow the same rule.
 create or replace function public.can_see_location_map(p_map_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER

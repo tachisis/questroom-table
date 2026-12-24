@@ -188,3 +188,44 @@ test('глаз карты один: стол, «Материалы» и реда
   await expect(playerMap).toBeVisible()
   expect((await access(client, scene)).map).toBe(true)
 })
+
+test('карта, открытая в окне запуска из редактора, показана открытой и там', async ({ asMaster }) => {
+  await asMaster.goto('./#/scene-editor')
+  const client = await clientFor(asMaster)
+  const scene = await addScene(client)
+  await asMaster.reload()
+  await asMaster.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${scene.sceneId}"]`).click()
+  // Slower than the re-read of the lists after the start
+  await asMaster.route('**/rpc/set_location_map_access', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await asMaster.getByTestId('scene-editor-start-button').click()
+  await asMaster.getByTestId('scene-start-map').click()
+  await asMaster.getByTestId('scene-start-confirm').click()
+  await expect(asMaster.getByTestId('scene-start')).toHaveCount(0)
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'true')
+  expect((await access(client, scene)).map).toBe(true)
+})
+
+test('редактор: карта идущей сцены, которая не открылась, открывается повтором', async ({ asMaster }) => {
+  await asMaster.goto('./#/scene-editor')
+  const client = await clientFor(asMaster)
+  const scene = await addScene(client)
+  await run(client.from('scenes').update({ selected_map_id: null }).eq('id', scene.sceneId))
+  await run(client.rpc('start_scene', { p_scene_id: scene.sceneId }))
+  await asMaster.reload()
+  await asMaster.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${scene.sceneId}"]`).click()
+  let calls = 0
+  await asMaster.route('**/rpc/set_location_map_access', (route) =>
+    (calls += 1) === 1 ? route.abort() : route.continue(),
+  )
+  await asMaster.locator('[data-testid="scene-editor-map-option"]').last().click()
+  const save = asMaster.getByTestId('scene-editor-save-button')
+  await expect(save).toHaveAttribute('data-save-state', 'error')
+  expect((await access(client, scene)).map).toBe(false)
+  await save.click()
+  await expect(save).toHaveAttribute('data-save-state', 'saved')
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'true')
+  expect((await access(client, scene)).map).toBe(true)
+})
