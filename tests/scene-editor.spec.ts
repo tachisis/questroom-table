@@ -373,6 +373,29 @@ test('показатели NPC выставляются точками от 1 д
   expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
 })
 
+test('список NPC стоит по алфавиту и не меняется от правки показателей', async ({ asMaster }) => {
+  const state = createMockState()
+  const [npc] = state.npcs
+  // The way the base sends them: by ФИО alone, so an empty one comes first
+  state.npcs = [
+    { ...npc, id: 'npc-alias', name: '', alias: 'Яшма' },
+    { ...npc, id: 'npc-b', name: 'Борис' },
+    { ...npc, id: 'npc-a', name: 'алиса' },
+  ]
+  const sorted = ['npc-a', 'npc-b', 'npc-alias']
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  const items = asMaster.getByTestId('scene-editor-list-item')
+  const order = () => items.evaluateAll((list) => list.map((item) => item.getAttribute('data-entry-id')))
+  await expect.poll(order).toEqual(sorted)
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="npc-alias"]').click()
+  await asMaster.locator('[data-testid="scene-editor-stat-sleep"] [data-dot="3"]').click()
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs[0].sleep).toBe(3)
+  expect(await order()).toEqual(sorted)
+})
+
 test('NPC сохраняется с одной кличкой, а без ФИО и клички — нет', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)

@@ -51,7 +51,7 @@
     type SceneEditorPhoto,
     type SceneEditorScene,
   } from '../../repositories/scene-editor.ts'
-  import { moveScenePhotoToLocation } from '../../repositories/location-photos.ts'
+  import { moveScenePhotoToLocation, setLocationPhotoOpen } from '../../repositories/location-photos.ts'
   import { nextOrder } from '../../repositories/locations.ts'
   import { AppError, isWriteRefused } from '../../supabase/errors.ts'
   import { areNpcStatsValid, type NpcStats } from './validation.ts'
@@ -715,8 +715,15 @@
     const next = data.npcs.some((item) => item.id === npc.id)
       ? data.npcs.map((item) => (item.id === npc.id ? npc : item))
       : [...data.npcs, npc]
-    next.sort((a, b) => npcDisplayName(a).localeCompare(npcDisplayName(b), 'ru'))
-    data = { ...data, npcs: next }
+    data = { ...data, npcs: sortNpcs(next) }
+  }
+
+  // The base sorts by ФИО alone, and an NPC with only an alias would come first until it is saved
+  function sortNpcs(npcs: SceneEditorNpc[]) {
+    return npcs.toSorted(
+      (a, b) =>
+        npcDisplayName(a).localeCompare(npcDisplayName(b), 'ru', { sensitivity: 'base' }) || a.id.localeCompare(b.id),
+    )
   }
 
   function upsertSceneInData(scene: SceneEditorScene) {
@@ -878,6 +885,20 @@
     })
   }
 
+  // The same in every scene of the location, and saved at once
+  function toggleLocationPhoto(photoId: string, isOpen: boolean) {
+    return queueMetadataSave(async () => {
+      await setLocationPhotoOpen(supabase, photoId, isOpen)
+      if (!data) return
+      data = {
+        ...data,
+        locationPhotos: data.locationPhotos.map((photo) =>
+          photo.id === photoId ? { ...photo, is_open_to_players: isOpen } : photo,
+        ),
+      }
+    })
+  }
+
   // With ambush players do not see the NPC; for an NPC already in the scene only that changes
   async function toggleSceneNpc(npcId: string, selected: boolean, ambush: boolean) {
     const sceneId = selectedId
@@ -921,7 +942,7 @@
       const loaded = await loadSceneEditorData(supabase)
       // A closed editor must not take the waiting scene from the next one
       if (isDestroyed || currentLoad !== loadVersion) return true
-      data = loaded
+      data = { ...loaded, npcs: sortNpcs(loaded.npcs) }
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
       }
@@ -1688,6 +1709,7 @@
         onUploadRejected={(message) => (imageUploadError = message)}
         onSavePhotoCaption={(photoId, caption) => updateSceneEditorPhotoMetadata(photoId, { caption })}
         onTogglePhoto={(photoId, hidden) => updateSceneEditorPhotoMetadata(photoId, { hidden })}
+        onToggleLocationPhoto={(photoId, isOpen) => void toggleLocationPhoto(photoId, isOpen)}
         onDeletePhoto={removeSceneEditorPhoto}
         onMovePhoto={(photoId) => void movePhotoToLocation(photoId)}
         onToggleNpc={toggleSceneNpc}

@@ -49,6 +49,7 @@
     onUploadRejected: (message: string) => void
     onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
     onTogglePhoto: (photoId: string, hidden: boolean) => void
+    onToggleLocationPhoto: (photoId: string, isOpen: boolean) => void
     onDeletePhoto: (photoId: string) => void
     onMovePhoto: (photoId: string) => void
     onToggleNpc: (npcId: string, selected: boolean, ambush: boolean) => void
@@ -84,6 +85,7 @@
     onUploadRejected,
     onSavePhotoCaption,
     onTogglePhoto,
+    onToggleLocationPhoto,
     onDeletePhoto,
     onMovePhoto,
     onToggleNpc,
@@ -431,7 +433,8 @@
         <FieldLabel><span>{locationPhotos.length} · скрыто <b>{hiddenLocationPhotos}</b></span></FieldLabel>
       </div>
       <div class="scene-editor-photos" role="group" aria-labelledby="scene-editor-location-photo-title">
-        {#each locationPhotos as photo (photo.id)}
+        {#each locationPhotos as photo, index (photo.id)}
+          {@const name = photo.caption || `Фото ${index + 1}`}
           <div
             class="scene-editor-photo"
             class:is-hidden={photo.hidden}
@@ -440,7 +443,7 @@
             data-hidden={photo.hidden}
           >
             {#if photo.previewUrl}
-              <img src={photo.previewUrl} alt={photo.caption || 'Фото локации'} />
+              <img src={photo.previewUrl} alt="" />
             {:else}
               <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
             {/if}
@@ -448,6 +451,23 @@
               <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Скрыто</span>
             {/if}
             {#if photo.caption}<p class="scene-editor-photo-caption">{photo.caption}</p>{/if}
+            <div class="scene-editor-scene-form-photo-tools">
+              <button
+                class="scene-editor-tool"
+                class:is-cyan={!photo.hidden}
+                class:is-plain={photo.hidden}
+                data-testid="scene-editor-location-photo-visibility"
+                type="button"
+                aria-pressed={!photo.hidden}
+                aria-label="{photo.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}: {name}"
+                title={photo.hidden
+                  ? 'Скрыто от игроков. Нажми, чтобы показать во всех сценах локации'
+                  : 'Видят все. Нажми, чтобы скрыть во всех сценах локации'}
+                onclick={() => onToggleLocationPhoto(photo.id, photo.hidden)}
+              >
+                <Icon name={photo.hidden ? 'eye-off' : 'eye'} />
+              </button>
+            </div>
           </div>
         {/each}
       </div>

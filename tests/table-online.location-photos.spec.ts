@@ -237,6 +237,19 @@ test('фото локации в редакторе сцен: перенос, с
   const locationPhotos = asMaster.getByTestId('scene-editor-location-photo')
   await expect(locationPhotos).toHaveCount(2)
 
+  // The same eye as in «Материалах»: for every scene of the location
+  const first = asMaster.locator(`[data-testid="scene-editor-location-photo"][data-photo-id="${kept}"]`)
+  const isOpen = async () =>
+    (await must(master.from('location_photos').select('is_open_to_players').eq('id', kept).single())).is_open_to_players
+  const eye = first.getByTestId('scene-editor-location-photo-visibility')
+  await expect(first).toHaveAttribute('data-hidden', 'true')
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  expect(await isOpen()).toBe(true)
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'true')
+  expect(await isOpen()).toBe(false)
+
   await asMaster.getByTestId('scene-editor-photo-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   const photo = asMaster.getByTestId('scene-editor-photo')
   await expect(photo).toHaveCount(1)
