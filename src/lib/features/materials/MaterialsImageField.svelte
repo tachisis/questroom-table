@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The background of a location or the picture of an article. Saved at once, apart from the texts of the form.
+  // The picture of an article. Saved at once, apart from the texts of the form.
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -10,7 +10,7 @@
 
   interface Props {
     label: string
-    // «Загрузить фон», «Убрать фон»
+    // «Загрузить картинку», «Убрать картинку»
     uploadLabel: string
     removeLabel: string
     hasImage: boolean

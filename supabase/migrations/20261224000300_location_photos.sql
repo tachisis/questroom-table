@@ -378,6 +378,26 @@ begin
 end;
 $$;
 
+-- ---------- a location has photos instead of a background ----------
+
+-- Nobody has uploaded a background yet. If somebody does before this runs, stop instead of losing the picture.
+do $$
+begin
+  if exists (select from public.location_materials where background_path is not null)
+    or exists (select from storage.objects where bucket_id = 'location-backgrounds') then
+    raise exception 'A location has a background: move it to the photos first';
+  end if;
+end;
+$$;
+drop trigger location_materials_edited on public.location_materials;
+alter table public.location_materials drop column background_path;
+create trigger location_materials_edited before update on public.location_materials for each row
+  when (old.description is distinct from new.description) execute function public.set_location_materials_updated_at();
+-- Storage refuses to delete from its tables without this setting
+select set_config('storage.allow_delete_query', 'true', true);
+delete from storage.buckets where id = 'location-backgrounds';
+select set_config('storage.allow_delete_query', 'false', true);
+
 -- ---------- files ----------
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -387,7 +407,7 @@ create or replace function public.is_questroom_bucket(p_bucket_id text) RETURNS 
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'pg_catalog'
     AS $$
-  select p_bucket_id in ('scene-photos', 'location-maps', 'portraits', 'location-backgrounds', 'world-images', 'handout-images',
+  select p_bucket_id in ('scene-photos', 'location-maps', 'portraits', 'world-images', 'handout-images',
     'location-photos');
 $$;
 
@@ -414,7 +434,7 @@ begin
         select 1 from public.scenes s
         where s.id::text = v_folders[2] and s.status in ('ready', 'active')
       );
-  elsif p_bucket_id in ('location-maps', 'location-backgrounds', 'location-photos') then
+  elsif p_bucket_id in ('location-maps', 'location-photos') then
     return coalesce(array_length(v_folders, 1), 0) = 2
       and v_folders[1] = 'locations'
       and storage.filename(p_name) <> ''
@@ -496,10 +516,6 @@ begin
           )
         )
     ) and not public.is_history_map(p_name);
-  elsif p_bucket_id = 'location-backgrounds' then
-    return coalesce(array_length(v_folders, 1), 0) = 2
-      and v_folders[1] = 'locations'
-      and not exists (select 1 from public.location_materials m where m.background_path = p_name);
   elsif p_bucket_id = 'location-photos' then
     return coalesce(array_length(v_folders, 1), 0) = 2
       and v_folders[1] = 'locations'
@@ -562,10 +578,6 @@ begin
       return exists (
         select 1 from public.location_maps m where m.storage_path = p_name
       ) or public.is_history_map(p_name);
-    elsif p_bucket_id = 'location-backgrounds' then
-      return exists (
-        select 1 from public.location_materials m where m.background_path = p_name
-      );
     elsif p_bucket_id = 'location-photos' then
       return exists (
         select 1 from public.location_photos p where p.storage_path = p_name
@@ -601,11 +613,6 @@ begin
     return exists (
       select 1 from public.location_maps m
       where m.storage_path = p_name and public.can_see_location_map(m.id)
-    );
-  elsif p_bucket_id = 'location-backgrounds' then
-    return exists (
-      select 1 from public.location_materials m
-      where m.background_path = p_name and public.is_location_open(m.location_id)
     );
   elsif p_bucket_id = 'location-photos' then
     return exists (

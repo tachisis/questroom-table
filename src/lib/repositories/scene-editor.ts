@@ -15,19 +15,13 @@ export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
 export type SceneEditorSceneNpc = Tables<'scene_npcs'>
 export type SceneEditorAssetBucket =
-  | 'scene-photos'
-  | 'location-maps'
-  | 'location-photos'
-  | 'portraits'
-  | 'location-backgrounds'
-  | 'world-images'
-  | 'handout-images'
+  'scene-photos' | 'location-maps' | 'location-photos' | 'portraits' | 'world-images' | 'handout-images'
 
 export interface SceneEditorData {
   locations: LocationRow[]
   maps: LocationMap[]
   // By location id: whether «Материалы» list it, and the background to remove with it
-  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials' | 'background_path'>>
+  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>
   scenes: SceneEditorScene[]

@@ -1736,7 +1736,6 @@
       } else if (tab === 'locations') {
         const maps = data.maps.filter((map) => map.location_id === deletedId)
         const photos = data.locationPhotos.filter((photo) => photo.location_id === deletedId)
-        const backgroundPath = data.materials.get(deletedId)?.background_path
         await deleteLocation(supabase, deletedId)
         data = {
           ...data,
@@ -1751,7 +1750,6 @@
         for (const photo of photos) {
           if (!(await cleanupUploadedAsset('location-photos', photo.storage_path))) filesLeft = true
         }
-        if (backgroundPath && !(await cleanupUploadedAsset('location-backgrounds', backgroundPath))) filesLeft = true
       } else {
         const portraitPath = data.npcs.find((npc) => npc.id === deletedId)?.portrait_path
         await deleteSceneEditorNpc(supabase, deletedId)

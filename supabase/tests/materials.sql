@@ -29,7 +29,6 @@ declare
   v_other uuid;
   v_maps uuid[];
   v_path text;
-  v_background text;
   v_scene uuid;
   v_npcs uuid[];
   v_copy jsonb;
@@ -50,21 +49,18 @@ begin
   insert into public.location_maps (location_id, label, storage_path, sort_order)
   values (v_location, 'Карта 1', v_path, 0), (v_location, 'Карта 2', v_path || '2', 1);
   select array_agg(id order by sort_order) into v_maps from public.location_maps where location_id = v_location;
-  v_background := 'locations/' || v_location || '/background.webp';
-  update public.location_materials set background_path = v_background where location_id = v_location;
 
   perform pg_temp.act_as('player_1');
   assert not exists (select from public.locations where id = v_location), 'closed: title';
   assert not exists (select from public.location_materials where location_id = v_location), 'closed: description';
   assert not exists (select from public.location_maps where location_id = v_location), 'closed: maps';
   assert not public.can_read_questroom_asset('location-maps', v_path), 'closed: map file';
-  assert not public.can_read_questroom_asset('location-backgrounds', v_background), 'closed: background';
   assert pg_temp.refused(format('select public.save_location(%L, ''x'', '''', '''')', v_location)) = '42501', 'edit by a player';
   assert pg_temp.refused(format('select public.set_location_map_access(%L, true)', v_maps[1])) = '42501', 'access by a player';
   update public.location_materials set is_open_to_players = true where location_id = v_location;
   assert not public.is_location_open(v_location), 'open by a player';
 
-  -- ---------- an open location shows its background, but not its maps ----------
+  -- ---------- an open location shows its description, but not its maps ----------
   perform pg_temp.act_as('master');
   select revision into v_revision from public.materials_refresh;
   update public.location_materials set is_open_to_players = true where location_id = v_location;
@@ -72,7 +68,6 @@ begin
   perform pg_temp.act_as('player_1');
   assert exists (select from public.locations where id = v_location), 'open: title';
   assert (select description from public.location_materials where location_id = v_location) = 'Описание', 'open: description';
-  assert public.can_read_questroom_asset('location-backgrounds', v_background), 'open: background';
   assert not exists (select from public.location_maps where location_id = v_location), 'maps are opened one by one';
   assert not exists (select from public.location_master_notes), 'notes are for the master only';
   perform pg_temp.act_as('master');
@@ -152,8 +147,8 @@ begin
 
   delete from public.locations where id = v_location;
   assert exists (select from public.scenes where id = v_scene and location_id is null), 'the scene stays in history';
-  assert public.can_delete_questroom_asset('location-backgrounds', v_background)
-    and public.can_read_questroom_asset('location-backgrounds', v_background), 'the file of a deleted location can be removed';
+  assert public.can_delete_questroom_asset('location-photos', v_path)
+    and public.can_read_questroom_asset('location-photos', v_path), 'the file of a deleted location can be removed';
   assert pg_temp.refused(format('select public.restore_scene(%L)', v_scene)) = '55000', 'no location to restore';
   assert pg_temp.refused(format('select public.copy_scene(%L)', v_scene)) = '55000', 'a copy needs a location';
   v_other := public.save_location(null, 'Другая локация', '', '');

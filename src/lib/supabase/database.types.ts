@@ -211,7 +211,6 @@ export type Database = {
       }
       location_materials: {
         Row: {
-          background_path: string | null
           description: string
           is_in_materials: boolean
           is_open_to_players: boolean
@@ -219,7 +218,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          background_path?: string | null
           description?: string
           is_in_materials?: boolean
           is_open_to_players?: boolean
@@ -227,7 +225,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          background_path?: string | null
           description?: string
           is_in_materials?: boolean
           is_open_to_players?: boolean

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Texts wait for «Сохранить»; the background, the maps and the photos are saved at once (docs/materials.md, section 6)
+  // Texts wait for «Сохранить»; the maps and the photos are saved at once (docs/materials.md, section 6)
   import { untrack } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
   import {
@@ -7,7 +7,6 @@
     deleteLocationMap,
     removeOldAsset,
     reorderItems,
-    replaceLocationBackground,
     saveLocation,
     setLocationMapOpen,
     updateLocationMap,
@@ -32,7 +31,6 @@
   import { describeError, OLD_FILE_WARNING } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import { LocationPhotosDraft } from './location-photos-draft.svelte.ts'
-  import MaterialsImageField from './MaterialsImageField.svelte'
   import MaterialsPhotosField from './MaterialsPhotosField.svelte'
   import MaterialsShot from './MaterialsShot.svelte'
 
@@ -65,8 +63,6 @@
   let draft = $state({ ...start })
   let titleMissing = $state(false)
   let saving = $state(false)
-  let backgroundBusy = $state(false)
-  let backgroundError = $state('')
   // Changes of maps that wait or run. A label saved on blur must not disable the button that is being pressed:
   // the press goes into the queue.
   let mapChanges = $state(0)
@@ -93,9 +89,9 @@
 
   $effect(() =>
     guard.watch({
-      isBusy: () => saving || backgroundBusy || mapChanges > 0 || photosDraft.isBusy,
+      isBusy: () => saving || mapChanges > 0 || photosDraft.isBusy,
       isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0 || photosDraft.isDirty,
-      errors: () => [error, mapError, photosDraft.error, backgroundError],
+      errors: () => [error, mapError, photosDraft.error],
       save: async () => {
         for (const map of mapsWithEditedLabel) if (!(await saveMapLabel(map))) return false
         if (!(await photosDraft.save())) return false
@@ -281,26 +277,10 @@
       </label>
       {#if !id}
         <div class="materials-field">
-          <FieldLabel as="p">Фон, карты и фото</FieldLabel>
+          <FieldLabel as="p">Карты и фото</FieldLabel>
           <StatusMessage icon="info">Появятся после первого сохранения. Форма останется открытой.</StatusMessage>
         </div>
       {:else if location}
-        <MaterialsImageField
-          label="Фон"
-          uploadLabel="Загрузить фон"
-          removeLabel="Убрать фон"
-          hasImage={location.backgroundPath !== null}
-          url={assets.url('location-backgrounds', location.backgroundPath)}
-          disabled={saving}
-          bind:busy={backgroundBusy}
-          bind:error={backgroundError}
-          onreplace={async (file) => {
-            const isClean = await replaceLocationBackground(supabase, location.id, location.backgroundPath, file)
-            await reload()
-            return isClean
-          }}
-          onzoom={() => onzoom('background')}
-        />
         <div class="materials-field">
           <FieldLabel as="p"><span>Карты</span><span>порядок как в редакторе сцен</span></FieldLabel>
           {#if activeScene}

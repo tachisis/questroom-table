@@ -52,25 +52,14 @@
       <h2 class="materials-heading" id="materials-view-title" tabindex="-1" data-testid="materials-view-title">
         {location.title}
       </h2>
-      <div class="materials-view-lead" class:has-background={location.backgroundPath !== null}>
-        {#if location.backgroundPath}
-          <MaterialsShot
-            url={assets.url('location-backgrounds', location.backgroundPath)}
-            label="Фон: открыть крупно"
-            ratio="3 / 2"
-            data-testid="materials-background"
-            onclick={() => (panel.zoomed = 'background')}
-          />
+      <section class="materials-field">
+        <FieldLabel as="h3">Описание</FieldLabel>
+        {#if location.description}
+          <p class="materials-text materials-long-text" data-testid="materials-description">{location.description}</p>
+        {:else}
+          <p class="materials-void" data-testid="materials-description-empty">Описание пока не добавлено</p>
         {/if}
-        <section class="materials-field">
-          <FieldLabel as="h3">Описание</FieldLabel>
-          {#if location.description}
-            <p class="materials-text materials-long-text" data-testid="materials-description">{location.description}</p>
-          {:else}
-            <p class="materials-void" data-testid="materials-description-empty">Описание пока не добавлено</p>
-          {/if}
-        </section>
-      </div>
+      </section>
       <section class="materials-field">
         <FieldLabel as="h3">Карты</FieldLabel>
         {#if location.maps.length}
@@ -170,13 +159,6 @@
 </article>
 
 <style>
-  .materials-view-lead.has-background {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 24px;
-  }
-
   .materials-view-maps {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));

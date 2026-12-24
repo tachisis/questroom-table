@@ -29,7 +29,7 @@
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
 | `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | нет |
-| `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `background_path`, `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
+| `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
 | `location_master_notes` | мастер | — (RPC `save_location`) | — (та же RPC) | — (каскад) | нет |
 | `materials_refresh` | все | — | — (триггеры) | — | да |
 | `world_articles` | мастер; игрок — открытые | мастер | мастер | мастер | нет |
@@ -91,7 +91,6 @@
 | `location-maps` | нет | 70 КБ | JPEG, PNG, WebP |
 | `location-photos` | нет | 50 КБ | JPEG, PNG, WebP |
 | `portraits` | нет | 50 КБ | JPEG, PNG, WebP |
-| `location-backgrounds` | нет | 70 КБ | JPEG, PNG, WebP |
 | `world-images` | нет | 70 КБ | JPEG, PNG, WebP |
 | `handout-images` | нет | 70 КБ | JPEG, PNG, WebP |
 

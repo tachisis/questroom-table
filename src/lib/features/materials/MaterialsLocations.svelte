@@ -49,15 +49,6 @@
   const images = $derived<ViewerImage[]>(
     current
       ? [
-          ...(current.backgroundPath
-            ? [
-                {
-                  key: 'background',
-                  url: assets.url('location-backgrounds', current.backgroundPath),
-                  caption: 'фон',
-                },
-              ]
-            : []),
           ...current.maps.map((map) => ({
             key: map.id,
             url: panel.zoomed ? assets.url('location-maps', map.storage_path) : null,
@@ -82,9 +73,7 @@
     if (!current) return undefined
     const { maps, photos } = current
     if (!maps.length && !photos.length) {
-      return current.isOpen
-        ? 'Игроки видят название, фон и описание'
-        : 'Когда откроешь, игроки увидят название, фон и описание'
+      return current.isOpen ? 'Игроки видят название и описание' : 'Когда откроешь, игроки увидят название и описание'
     }
     const countOpen = (items: { is_open_to_players: boolean }[]) =>
       items.filter((item) => item.is_open_to_players).length
@@ -101,12 +90,11 @@
       : `Когда откроешь, ${hidden} останутся скрыты`
   })
 
-  function coverUrl(location: MaterialLocation) {
-    return location.backgroundPath
-      ? assets.url('location-backgrounds', location.backgroundPath)
-      : location.maps.length
-        ? assets.url('location-maps', location.maps[0].storage_path)
-        : assets.url('location-photos', location.photos[0]?.storage_path)
+  // A photo shows the place better than its plan
+  function coverUrl({ photos, maps }: MaterialLocation) {
+    return photos.length
+      ? assets.url('location-photos', photos[0].storage_path)
+      : assets.url('location-maps', maps[0]?.storage_path)
   }
 </script>
 

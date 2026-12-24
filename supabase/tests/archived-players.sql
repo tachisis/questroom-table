@@ -55,8 +55,7 @@ begin
   set local session_replication_role = replica;
   update public.scenes set status = 'completed' where status = 'active';
   insert into public.locations (title) values ('Archived check') returning id into v_location;
-  insert into public.location_materials (location_id, is_open_to_players, background_path)
-    values (v_location, true, 'archived-check/background.webp');
+  insert into public.location_materials (location_id, is_open_to_players) values (v_location, true);
   insert into public.location_maps (location_id, storage_path, label, is_open_to_players)
     values (v_location, 'archived-check/map.webp', 'Archived check', true) returning id into v_map;
   insert into public.location_photos (location_id, storage_path, is_open_to_players)
@@ -81,7 +80,7 @@ begin
   insert into public.character_notes (profile_id, content) values ('player_1', 'Archived check');
   insert into storage.objects (bucket_id, name) values
     ('scene-photos', 'archived-check/photo.webp'), ('location-maps', 'archived-check/map.webp'),
-    ('location-backgrounds', 'archived-check/background.webp'), ('world-images', 'archived-check/article.webp'),
+    ('world-images', 'archived-check/article.webp'),
     ('handout-images', 'archived-check/handout.webp'), ('location-photos', 'archived-check/location-photo.webp'),
     ('portraits', 'archived-check/player-1.webp'), ('portraits', 'archived-check/player-2.webp');
   set local session_replication_role = origin;

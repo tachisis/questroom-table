@@ -29,7 +29,6 @@ async function mockMaterials(page: Page) {
     locations: [1, 2].map((number) => ({
       location_id: `location-${number}`,
       description: '',
-      background_path: null,
       is_in_materials: true,
       is_open_to_players: false,
       updated_at: at,
@@ -294,11 +293,11 @@ test('The browser asks before a reload only when the form has unsaved text', asy
 test('An old error does not cancel leaving that waits for another save', async ({ asMaster: page }) => {
   const { state } = await mockMaterials(page)
   await editLocation(page)
-  // Not a picture: the background is refused before it is sent
+  // Not a picture: the photo is refused before it is sent
   await page
-    .getByTestId('materials-image-upload-input')
+    .getByTestId('materials-photo-upload-input')
     .setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('broken') })
-  await expect(page.getByTestId('materials-image-error')).toBeVisible()
+  await expect(page.getByTestId('materials-photo-error')).toBeVisible()
   const gate = createGate()
   state.gates.access = gate.opened
   await page.getByTestId('materials-map-access').first().click()

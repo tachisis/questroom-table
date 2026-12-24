@@ -19,7 +19,6 @@ export interface MaterialLocation {
   id: string
   title: string
   description: string
-  backgroundPath: string | null
   isOpen: boolean
   // Only what the participant may see: a player gets no closed maps or photos
   maps: LocationMap[]
@@ -63,7 +62,6 @@ export async function listMaterialLocations(client: Client, isMaster: boolean): 
     id: row.location_id,
     title: row.locations.title,
     description: row.description,
-    backgroundPath: row.background_path,
     isOpen: row.is_open_to_players,
     maps: visibleInOrder(row.locations.location_maps, isMaster),
     photos: visibleInOrder(row.locations.location_photos, isMaster),
@@ -125,22 +123,11 @@ async function updateLocationMaterials(client: Client, id: string, changes: Tabl
   await unwrap(client.from('location_materials').update(changes).eq('location_id', id).select('location_id').single())
 }
 
-// file is null to remove the background. Resolves to false when only the cleanup of the old file failed.
-export async function replaceLocationBackground(
-  client: Client,
-  id: string,
-  previousPath: string | null,
-  file: File | null,
-): Promise<boolean> {
-  return replaceAsset(client, 'location-backgrounds', `locations/${id}`, previousPath, file, (path) =>
-    updateLocationMaterials(client, id, { background_path: path }),
-  )
-}
-
+// file is null to remove the picture. Resolves to false when only the cleanup of the old file failed.
 // Files are never overwritten: the new file first, then the record, then the old file (docs/decisions.md, 2026-12-15)
 export async function replaceAsset(
   client: Client,
-  bucket: 'location-backgrounds' | 'world-images' | 'handout-images',
+  bucket: 'world-images' | 'handout-images',
   folder: string,
   previousPath: string | null,
   file: File | null,
