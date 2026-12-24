@@ -332,6 +332,7 @@ src/
       characters.ts      досье, доступ к тайнам и обновления каталога
       scene-editor.ts    данные и операции редактора сцен, локаций и NPC
       locations.ts       локации, их карты и доступ игроков
+      location-photos.ts фото локаций и перенос фото из сцены
       world.ts           статьи о мире и правила
       table-map.ts       фишки и указатель на карте
       players.ts         игроки для мастера: список, правка, вызов функции manage-players
@@ -379,7 +380,8 @@ src/
         TableCharacterPane.svelte карточка персонажа, показатели и заметки
         TableWaitingView.svelte   экран ожидания и запуск сцены
         TableOpenLocation.svelte  вопрос после сцены: открыть ли её локацию в «Материалах»
-        TablePhotoStrip.svelte    лента фото сцены
+        TablePhotoStrip.svelte    лента фото сцены и её локации
+        TablePhotoTarget.svelte   вопрос, куда добавить фото: в сцену или в локацию
         TableNpcStrip.svelte      портреты NPC сцены
         stat-changes.ts, stat-reason.svelte.ts  что изменилось в показателях и причина от мастера
         TableMap.svelte           карта: приближение, указатель, фишки и лента «Не на карте»

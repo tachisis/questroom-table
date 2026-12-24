@@ -34,7 +34,8 @@
 </div>
 
 <NoticeBox tone="info" icon="clock">
-  Снимок на момент завершения. NPC, локацию и карты можно править дальше: сцена хранит свою копию.
+  Снимок на момент завершения. NPC, локацию и карты можно править дальше: сцена хранит свою копию. Фото локации, которые
+  удалили, пропадают и отсюда.
 </NoticeBox>
 
 <div class="scene-editor-columns">
@@ -82,7 +83,7 @@
   </div>
   <section class="scene-editor-block is-fill" aria-labelledby="scene-editor-history-photo-title">
     <div class="scene-editor-block-heading">
-      <BlockTitle as="h3" id="scene-editor-history-photo-title">Фото сцены</BlockTitle>
+      <BlockTitle as="h3" id="scene-editor-history-photo-title">Фото</BlockTitle>
       <FieldLabel><span>{photos.length} · скрыто <b>{hiddenPhotos}</b></span></FieldLabel>
     </div>
     {#if photos.length}
@@ -94,6 +95,7 @@
             data-testid="scene-editor-photo"
             data-photo-id={photo.id}
             data-hidden={photo.hidden}
+            data-of-location={photo.ofLocation}
           >
             {#if photo.previewUrl}
               <img src={photo.previewUrl} alt={photo.caption} />
@@ -102,6 +104,9 @@
             {/if}
             {#if photo.hidden}
               <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Было скрыто</span>
+            {/if}
+            {#if photo.ofLocation}
+              <span class="scene-editor-location-badge" title="Фото локации"><Icon name="place" /></span>
             {/if}
             {#if photo.caption}<p class="scene-editor-photo-caption">{photo.caption}</p>{/if}
           </div>

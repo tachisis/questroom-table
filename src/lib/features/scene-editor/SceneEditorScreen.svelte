@@ -49,14 +49,15 @@
     type SceneEditorPhoto,
     type SceneEditorScene,
   } from '../../repositories/scene-editor.ts'
+  import { moveScenePhotoToLocation } from '../../repositories/location-photos.ts'
   import {
     createLocation,
     createLocationMap,
     deleteLocation,
     deleteLocationMap,
     nextMapLabel,
-    nextMapOrder,
-    reorderMaps,
+    nextOrder,
+    reorderItems,
     setLocationInMaterials,
     updateLocation,
     updateLocationMap,
@@ -268,7 +269,9 @@
     )
     if (isHistory) scenes.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
     return scenes.map((scene) => {
-      const photoCount = source.photos.filter((photo) => photo.scene_id === scene.id).length
+      const photoCount =
+        source.photos.filter((photo) => photo.scene_id === scene.id).length +
+        source.locationPhotos.filter((photo) => photo.location_id === scene.location_id).length
       const npcCount = source.sceneNpcs.filter((row) => row.scene_id === scene.id).length
       const location = isHistory
         ? historyLocationTitle(scene)
@@ -302,6 +305,9 @@
       .sort((a, b) => a.sort_order - b.sort_order),
   )
   const currentScenePhotos = $derived((data?.photos ?? []).filter((photo) => photo.scene_id === selectedId))
+  const currentLocationPhotos = $derived(
+    (data?.locationPhotos ?? []).filter((photo) => photo.location_id === currentLocationId),
+  )
   const currentNpc = $derived(selectedTab === 'npcs' ? (data?.npcs.find((npc) => npc.id === selectedId) ?? null) : null)
   const sceneNpcIds = $derived(
     new Set((data?.sceneNpcs ?? []).filter((row) => row.scene_id === selectedId).map((row) => row.npc_id)),
@@ -378,6 +384,16 @@
       selected: true,
     })),
   )
+  // Photos of the scene, then those the location had and still has
+  const historyPhotos = $derived<PhotoItem[]>([
+    ...photoItems,
+    ...(historyView?.locationPhotos ?? []).flatMap(({ id, caption, hidden }) => {
+      const photo = data?.locationPhotos.find((item) => item.id === id)
+      if (!photo) return []
+      const previewUrl = assetPreviewUrls[`location-photos:${photo.storage_path}`] ?? null
+      return [{ id, caption, hidden, previewUrl, canDelete: false, deleteReason: '', ofLocation: true }]
+    }),
+  ])
   const historyMap = $derived(
     historyView?.map
       ? {
@@ -440,7 +456,9 @@
       selectedTab === 'history' && selectedScene
         ? historyLocationTitle(selectedScene)
         : (locationTitles.get(locationId) ?? 'без локации')
-    return `${location} · ${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${currentScenePhotos.length} фото · ${sceneNpcIds.size} NPC`
+    const photoCount =
+      selectedTab === 'history' ? historyPhotos.length : currentScenePhotos.length + currentLocationPhotos.length
+    return `${location} · ${countLabel(currentLocationMaps.length, MAP_FORMS)} · ${photoCount} фото · ${sceneNpcIds.size} NPC`
   })
   const summaryPreview = $derived.by<SummaryPreview | null>(() => {
     if (!formOpen || (selectedTab !== 'scenes' && selectedTab !== 'history')) return null
@@ -539,6 +557,10 @@
         if (npc.portrait_path) assets.push({ bucket: 'portraits', path: npc.portrait_path })
       })
     }
+    historyView?.locationPhotos.forEach(({ id }) => {
+      const photo = data?.locationPhotos.find((item) => item.id === id)
+      if (photo) assets.push({ bucket: 'location-photos', path: photo.storage_path })
+    })
     if (historyView?.map?.storagePath) assets.push({ bucket: 'location-maps', path: historyView.map.storagePath })
     historyView?.npcs.forEach((npc) => {
       if (npc.portraitPath) assets.push({ bucket: 'portraits', path: npc.portraitPath })
@@ -551,6 +573,7 @@
     if (!data) return
     const scene = activeScene
     const photos = scene ? data.photos.filter((photo) => photo.scene_id === scene.id) : []
+    const locationPhotos = scene ? data.locationPhotos.filter((photo) => photo.location_id === scene.location_id) : []
     const npcIds = new Set(
       scene ? data.sceneNpcs.filter((row) => row.scene_id === scene.id).map((row) => row.npc_id) : [],
     )
@@ -558,8 +581,10 @@
       loaded: true,
       activeTitle: scene?.title ?? '',
       mapLabel: scene ? (data.maps.find((map) => map.id === scene.selected_map_id)?.label ?? '') : '',
-      visiblePhotos: photos.filter((photo) => !photo.hidden).length,
-      totalPhotos: photos.length,
+      visiblePhotos:
+        photos.filter((photo) => !photo.hidden).length +
+        locationPhotos.filter((photo) => photo.is_open_to_players).length,
+      totalPhotos: photos.length + locationPhotos.length,
       npcNames: data.npcs.filter((npc) => npcIds.has(npc.id)).map(npcDisplayName),
       editingActive: !!scene && selectedTab === 'scenes' && selectedId === scene.id,
     })
@@ -651,6 +676,7 @@
       if (view?.map?.storagePath === path || view?.npcs.some((npc) => npc.portraitPath === path)) return true
     }
     if (bucket === 'location-maps') return data.maps.some((map) => map.storage_path === path)
+    if (bucket === 'location-photos') return data.locationPhotos.some((photo) => photo.storage_path === path)
     if (bucket === 'scene-photos') return data.photos.some((photo) => photo.storage_path === path)
     return data.npcs.some((npc) => npc.portrait_path === path)
   }
@@ -812,7 +838,7 @@
             location_id: selectedId,
             label: nextMapLabel(currentLocationMaps),
             storage_path: path,
-            sort_order: nextMapOrder(currentLocationMaps),
+            sort_order: nextOrder(currentLocationMaps),
           })
           upsertMapInData(map)
           setAssetPreview(bucket, path, preparedFile)
@@ -853,14 +879,13 @@
         const path = `scenes/${scene.id}/${photoId}.${extension}`
         await uploadSceneEditorAsset(supabase, bucket, path, preparedFile)
         try {
-          const nextOrder = Math.max(-1, ...currentScenePhotos.map((photo) => photo.sort_order)) + 1
           const photo = await createSceneEditorPhoto(supabase, {
             id: photoId,
             scene_id: scene.id,
             storage_path: path,
             caption: '',
             hidden: false,
-            sort_order: nextOrder,
+            sort_order: nextOrder(currentScenePhotos),
           })
           upsertPhotoInData(photo)
           setAssetPreview(bucket, path, preparedFile)
@@ -929,6 +954,41 @@
       imageUploadError = photoRowDeleted
         ? 'Фото удалено, но его файл не удалось удалить из хранилища.'
         : getErrorMessage(error)
+      await reloadData({ preserveForm: true })
+    } finally {
+      imageUploadBusy = false
+    }
+  }
+
+  // The photo leaves the scene and is in every scene of the location from now on
+  async function movePhotoToLocation(photoId: string) {
+    if (imageUploadBusy) return
+    imageUploadBusy = true
+    imageUploadError = ''
+    try {
+      await metadataQueue
+      // The location chosen in the form may not be saved yet
+      if (isDirty && !(await saveChanges())) {
+        imageUploadError = 'Фото не перенесено: сначала нужно сохранить правки.'
+        return
+      }
+      const photo = data?.photos.find((item) => item.id === photoId)
+      const targetId = data?.scenes.find((scene) => scene.id === photo?.scene_id)?.location_id
+      if (!data || !photo || !targetId) return
+      const { photo: moved, isClean } = await moveScenePhotoToLocation(supabase, photo, targetId)
+      data = {
+        ...data,
+        photos: data.photos.filter((item) => item.id !== photoId),
+        locationPhotos: [...data.locationPhotos.filter((item) => item.id !== photoId), moved],
+      }
+      revokeAssetPreview('scene-photos', photo.storage_path)
+      if (!isClean) imageUploadError = 'Фото перенесено, но старый файл не удалось удалить из хранилища.'
+      markSaved(
+        moved.is_open_to_players ? 'Фото перенесено в локацию' : 'Фото перенесено в локацию и скрыто от игроков',
+      )
+    } catch (error) {
+      console.error(error)
+      imageUploadError = getErrorMessage(error)
       await reloadData({ preserveForm: true })
     } finally {
       imageUploadBusy = false
@@ -1020,7 +1080,7 @@
   }
 
   function moveMap(mapId: string, direction: -1 | 1) {
-    const changed = reorderMaps(currentLocationMaps, mapId, direction)
+    const changed = reorderItems(currentLocationMaps, mapId, direction)
     if (!changed.length) return
     changed.forEach(upsertMapInData)
     return queueMetadataSave(async () => {
@@ -1699,18 +1759,21 @@
         data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
       } else if (tab === 'locations') {
         const maps = data.maps.filter((map) => map.location_id === deletedId)
-        const backgroundPath = data.materials.get(deletedId)?.background_path
+        const photos = data.locationPhotos.filter((photo) => photo.location_id === deletedId)
         await deleteLocation(supabase, deletedId)
         data = {
           ...data,
           locations: data.locations.filter((location) => location.id !== deletedId),
           maps: data.maps.filter((map) => map.location_id !== deletedId),
+          locationPhotos: data.locationPhotos.filter((photo) => photo.location_id !== deletedId),
         }
         for (const map of maps) {
           revokeAssetPreview('location-maps', map.storage_path)
           if (!(await cleanupUploadedAsset('location-maps', map.storage_path))) filesLeft = true
         }
-        if (backgroundPath && !(await cleanupUploadedAsset('location-backgrounds', backgroundPath))) filesLeft = true
+        for (const photo of photos) {
+          if (!(await cleanupUploadedAsset('location-photos', photo.storage_path))) filesLeft = true
+        }
       } else {
         const portraitPath = data.npcs.find((npc) => npc.id === deletedId)?.portrait_path
         await deleteSceneEditorNpc(supabase, deletedId)
@@ -1796,6 +1859,7 @@
         locationTitle={locationTitles.get(locationId) ?? ''}
         maps={mapItems}
         photos={photoItems}
+        locationPhotoCount={currentLocationPhotos.length}
         npcs={npcOptions}
         isPersisted={selectedId !== null}
         isActive={selectedScene?.status === 'active'}
@@ -1813,6 +1877,7 @@
         onSavePhotoCaption={(photoId, caption) => updateSceneEditorPhotoMetadata(photoId, { caption })}
         onTogglePhoto={(photoId, hidden) => updateSceneEditorPhotoMetadata(photoId, { hidden })}
         onDeletePhoto={removeSceneEditorPhoto}
+        onMovePhoto={(photoId) => void movePhotoToLocation(photoId)}
         onToggleNpc={toggleSceneNpc}
       />
     {:else if formOpen && selectedTab === 'locations'}
@@ -1865,7 +1930,7 @@
         locationTitle={historyView?.locationTitle || (locationTitles.get(locationId) ?? 'без локации')}
         finalMap={historyMap}
         npcs={historyNpcs}
-        photos={photoItems}
+        photos={historyPhotos}
         sceneLineText={historyLineText}
         masterNotes={historyNotes}
       />

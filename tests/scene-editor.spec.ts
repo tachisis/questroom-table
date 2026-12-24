@@ -184,6 +184,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       if (path === 'locations') return json(state.locations)
       if (path === 'location_materials') return json(state.materials)
       if (path === 'location_maps') return json(state.maps)
+      if (path === 'location_photos') return json([])
       if (path === 'npcs') return json(state.npcs)
       if (path === 'npc_notes') return json(state.npcNotes)
       if (path === 'scenes') return json(state.scenes)

@@ -375,11 +375,22 @@ test('после скрытой карты мастер выбирает дру�
   const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
   await run(master.from('scenes').update({ map_hidden: true }).eq('id', sceneId))
   await expect(asPlayer.getByTestId('table-map')).toHaveCount(0)
-  await expect(asPlayer.getByTestId('map-view')).toHaveText('')
+  // The player reads the same as in a scene without a map: that a map is hidden is the master's secret
+  const empty = asPlayer.getByTestId('map-empty')
+  await expect(empty).toBeVisible()
+  const text = await asPlayer.getByTestId('map-view').innerText()
   await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
+  await run(master.from('scenes').update({ map_hidden: false, selected_map_id: null }).eq('id', sceneId))
+  await expect(asMaster.getByTestId('map-empty')).toBeVisible()
+  await expect(empty).toBeVisible()
+  expect(await asPlayer.getByTestId('map-view').innerText()).toBe(text)
+  await run(master.from('scenes').update({ map_hidden: true, selected_map_id: maps[0] }).eq('id', sceneId))
+  await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
+  await expect(empty).toBeVisible()
 
   await asMaster.getByTestId('master-panel-toggle').click()
   await asMaster.locator(`[data-testid="master-panel-map"][data-map-id="${maps[1]}"]`).click()
+  await expect(empty).toHaveCount(0)
   await expect(asPlayer.getByTestId('table-map-image')).toBeVisible()
   await expect(asPlayer.getByTestId('map-zoom-value')).toBeVisible()
   await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'false')
@@ -434,7 +445,9 @@ test('место, указанное сразу после смены карты
   asPlayer,
 }) => {
   const { master, sceneId, maps } = await startScene(asMaster, asPlayer)
-  await asPlayer.route(/\/rest\/v1\/(scenes|table_state)\?/, async (route) => {
+  // Not the photos: they are read through `scenes` too, after the scene, and would hold the map for longer than
+  // a point lives
+  await asPlayer.route(/\/rest\/v1\/(scenes|table_state)\?(?!.*scene_photos)/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await route.continue()
   })

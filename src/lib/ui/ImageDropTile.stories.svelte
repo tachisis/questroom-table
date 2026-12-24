@@ -24,7 +24,7 @@
 </script>
 
 {#snippet template(args: ComponentProps<typeof ImageDropTile>)}
-  <div style="width: {args.shape === 'row' ? 420 : 156}px; display: grid">
+  <div style="width: {args.shape === 'row' ? 420 : args.shape === 'button' ? 210 : 156}px; display: grid">
     <ImageDropTile {...args} />
   </div>
 {/snippet}
@@ -33,4 +33,5 @@
 <Story name="Загрузка" args={{ busy: true }} />
 <Story name="Недоступна" args={{ disabled: true, hint: 'после сохранения сцены' }} />
 <Story name="Строка" args={{ shape: 'row', label: 'Загрузить карту', hint: 'новая карта скрыта от игроков' }} />
+<Story name="Кнопка" args={{ shape: 'button', label: 'Загрузить карту', hint: undefined }} />
 <Story name="SVG" args={{ shape: 'row', format: 'svg', label: 'Загрузить свою', hint: 'SVG, до 10 КБ' }} />

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
 import { AppError, isWriteRefused, toAppError } from '../supabase/errors.ts'
+import type { LocationPhoto } from './location-photos.ts'
 import type { LocationMap, LocationRow } from './locations.ts'
 
 // alias is the dossier alias (computed field public.alias(npcs)): shown when the full name is empty
@@ -14,17 +15,19 @@ export type SceneEditorSnapshot = Tables<'scene_history_snapshots'>
 export type SceneEditorPhoto = Tables<'scene_photos'>
 export type SceneEditorSceneNpc = Tables<'scene_npcs'>
 export type SceneEditorAssetBucket =
-  'scene-photos' | 'location-maps' | 'portraits' | 'location-backgrounds' | 'world-images' | 'handout-images'
+  'scene-photos' | 'location-maps' | 'location-photos' | 'portraits' | 'world-images' | 'handout-images'
 
 export interface SceneEditorData {
   locations: LocationRow[]
   maps: LocationMap[]
-  // By location id: whether «Материалы» list it, and the background to remove with it
-  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials' | 'background_path'>>
+  // By location id: whether «Материалы» list it
+  materials: Map<string, Pick<Tables<'location_materials'>, 'is_in_materials'>>
   npcs: SceneEditorNpc[]
   npcNotes: Map<string, string>
   scenes: SceneEditorScene[]
   photos: SceneEditorPhoto[]
+  // The same in every scene of the location
+  locationPhotos: LocationPhoto[]
   sceneNpcs: SceneEditorSceneNpc[]
   // NPCs in ambush: the same pairs as in sceneNpcs
   ambushes: SceneEditorSceneNpc[]
@@ -45,6 +48,10 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['Location not found', 'Локация не найдена: её уже удалили.'],
   ['Missing location title', 'У локации должно быть название.'],
   ['Map not found', 'Карта не найдена: её уже удалили.'],
+  ['Photo not found', 'Фото не найдено: его уже удалили.'],
+  ['A completed scene keeps its photos', 'Сцена уже завершена, её фото остаются в ней.'],
+  ['The file belongs to another location', 'У сцены уже другая локация. Попробуй ещё раз.'],
+  ['The photo is not in the active scene', 'Этого фото уже нет на столе.'],
   ['There is no active scene on the table', 'Сначала запусти сцену.'],
   ['The handout is gone', 'Находка не найдена: её уже удалили.'],
   ['Only players in the game can get a handout', 'Кого-то из выбранных игроков уже нет в игре. Выбери ещё раз.'],
@@ -113,24 +120,35 @@ export async function run(result: PromiseLike<{ error: unknown; status: number }
 }
 
 export async function loadSceneEditorData(client: SupabaseClient<Database>): Promise<SceneEditorData> {
-  const [locations, maps, npcs, npcNotes, scenes, sceneNotes, snapshots, photos, sceneNpcs, ambushes, materials] =
-    await Promise.all([
-      unwrap<LocationRow[]>(client.from('locations').select('*').order('title')),
-      unwrap<LocationMap[]>(client.from('location_maps').select('*').order('sort_order')),
-      unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
-      unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
-      unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
-      unwrap<Pick<Tables<'scene_master_notes'>, 'scene_id' | 'content'>[]>(
-        client.from('scene_master_notes').select('scene_id, content'),
-      ),
-      unwrap<SceneEditorSnapshot[]>(
-        client.from('scene_history_snapshots').select('*').order('created_at', { ascending: false }),
-      ),
-      unwrap<SceneEditorPhoto[]>(client.from('scene_photos').select('*').order('sort_order')),
-      unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
-      unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
-      unwrap<Tables<'location_materials'>[]>(client.from('location_materials').select('*')),
-    ])
+  const [
+    locations,
+    maps,
+    npcs,
+    npcNotes,
+    scenes,
+    sceneNotes,
+    snapshots,
+    [photos, locationPhotos],
+    sceneNpcs,
+    ambushes,
+    materials,
+  ] = await Promise.all([
+    unwrap<LocationRow[]>(client.from('locations').select('*').order('title')),
+    unwrap<LocationMap[]>(client.from('location_maps').select('*').order('sort_order')),
+    unwrap<SceneEditorNpc[]>(client.from('npcs').select('*, alias').order('name')),
+    unwrap<Pick<Tables<'npc_notes'>, 'npc_id' | 'content'>[]>(client.from('npc_notes').select('npc_id, content')),
+    unwrap<SceneEditorScene[]>(client.from('scenes').select('*').order('updated_at', { ascending: false })),
+    unwrap<Pick<Tables<'scene_master_notes'>, 'scene_id' | 'content'>[]>(
+      client.from('scene_master_notes').select('scene_id, content'),
+    ),
+    unwrap<SceneEditorSnapshot[]>(
+      client.from('scene_history_snapshots').select('*').order('created_at', { ascending: false }),
+    ),
+    loadPhotos(client),
+    unwrap<SceneEditorSceneNpc[]>(client.from('scene_npcs').select('*')),
+    unwrap<SceneEditorSceneNpc[]>(client.from('scene_npc_ambush').select('*')),
+    unwrap<Tables<'location_materials'>[]>(client.from('location_materials').select('*')),
+  ])
 
   return {
     locations,
@@ -140,11 +158,20 @@ export async function loadSceneEditorData(client: SupabaseClient<Database>): Pro
     npcNotes: new Map(npcNotes.map((note) => [note.npc_id, note.content])),
     scenes,
     photos,
+    locationPhotos,
     sceneNpcs,
     ambushes,
     sceneNotes: new Map(sceneNotes.map((note) => [note.scene_id, note.content])),
     snapshots,
   }
+}
+
+// One after the other: a photo that moves to the location meanwhile is then read twice, not lost
+async function loadPhotos(client: SupabaseClient<Database>): Promise<[SceneEditorPhoto[], LocationPhoto[]]> {
+  const photos = await unwrap<SceneEditorPhoto[]>(client.from('scene_photos').select('*').order('sort_order'))
+  const locationPhotos = await unwrap<LocationPhoto[]>(client.from('location_photos').select('*').order('sort_order'))
+  const moved = new Set(locationPhotos.map((photo) => photo.id))
+  return [photos.filter((photo) => !moved.has(photo.id)), locationPhotos]
 }
 
 export async function uploadSceneEditorAsset(
@@ -356,7 +383,7 @@ async function findSceneEditorPhoto(client: SupabaseClient<Database>, id: string
   return data
 }
 
-function isAlreadyUploaded(error: object): boolean {
+export function isAlreadyUploaded(error: object): boolean {
   return 'statusCode' in error && String(error.statusCode) === '409'
 }
 

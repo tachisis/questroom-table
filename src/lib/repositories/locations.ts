@@ -2,7 +2,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json, Tables, TablesInsert, TablesUpdate } from '../supabase/database.types.ts'
 import { isWriteRefused } from '../supabase/errors.ts'
-import { removeSceneEditorAsset, run, unwrap, uploadSceneEditorAsset } from './scene-editor.ts'
+import type { LocationPhoto } from './location-photos.ts'
+import {
+  removeSceneEditorAsset,
+  run,
+  unwrap,
+  uploadSceneEditorAsset,
+  type SceneEditorAssetBucket,
+} from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 export type LocationRow = Tables<'locations'>
@@ -12,10 +19,10 @@ export interface MaterialLocation {
   id: string
   title: string
   description: string
-  backgroundPath: string | null
   isOpen: boolean
-  // Only what the participant may see: a player gets no closed maps
+  // Only what the participant may see: a player gets no closed maps or photos
   maps: LocationMap[]
+  photos: LocationPhoto[]
   // Always empty for a player
   notes: string
 }
@@ -32,7 +39,12 @@ export interface LocationTexts {
 }
 
 type MaterialRow = Tables<'location_materials'> & {
-  locations: { title: string; location_maps: LocationMap[]; location_master_notes: { content: string } | null }
+  locations: {
+    title: string
+    location_maps: LocationMap[]
+    location_photos: LocationPhoto[]
+    location_master_notes: { content: string } | null
+  }
 }
 
 // Recently edited first. RLS decides which locations and maps come: closed ones do not reach a player at all.
@@ -41,7 +53,7 @@ export async function listMaterialLocations(client: Client, isMaster: boolean): 
   const rows = await unwrap<MaterialRow[]>(
     client
       .from('location_materials')
-      .select('*, locations(title, location_maps(*), location_master_notes(content))')
+      .select('*, locations(title, location_maps(*), location_photos(*), location_master_notes(content))')
       .eq('is_in_materials', true)
       .order('updated_at', { ascending: false })
       .order('location_id'),
@@ -50,13 +62,18 @@ export async function listMaterialLocations(client: Client, isMaster: boolean): 
     id: row.location_id,
     title: row.locations.title,
     description: row.description,
-    backgroundPath: row.background_path,
     isOpen: row.is_open_to_players,
-    maps: row.locations.location_maps
-      .filter((map) => isMaster || map.is_open_to_players)
-      .sort((a, b) => a.sort_order - b.sort_order),
+    maps: visibleInOrder(row.locations.location_maps, isMaster),
+    photos: visibleInOrder(row.locations.location_photos, isMaster),
     notes: row.locations.location_master_notes?.content ?? '',
   }))
+}
+
+function visibleInOrder<T extends { is_open_to_players: boolean; sort_order: number }>(
+  items: T[],
+  isMaster: boolean,
+): T[] {
+  return items.filter((item) => isMaster || item.is_open_to_players).sort((a, b) => a.sort_order - b.sort_order)
 }
 
 export async function listLocationScenes(client: Client): Promise<LocationScene[]> {
@@ -106,22 +123,11 @@ async function updateLocationMaterials(client: Client, id: string, changes: Tabl
   await unwrap(client.from('location_materials').update(changes).eq('location_id', id).select('location_id').single())
 }
 
-// file is null to remove the background. Resolves to false when only the cleanup of the old file failed.
-export async function replaceLocationBackground(
-  client: Client,
-  id: string,
-  previousPath: string | null,
-  file: File | null,
-): Promise<boolean> {
-  return replaceAsset(client, 'location-backgrounds', `locations/${id}`, previousPath, file, (path) =>
-    updateLocationMaterials(client, id, { background_path: path }),
-  )
-}
-
+// file is null to remove the picture. Resolves to false when only the cleanup of the old file failed.
 // Files are never overwritten: the new file first, then the record, then the old file (docs/decisions.md, 2026-12-15)
 export async function replaceAsset(
   client: Client,
-  bucket: 'location-backgrounds' | 'world-images' | 'handout-images',
+  bucket: 'world-images' | 'handout-images',
   folder: string,
   previousPath: string | null,
   file: File | null,
@@ -140,7 +146,7 @@ export async function replaceAsset(
 
 export async function removeOldAsset(
   client: Client,
-  bucket: 'location-maps' | 'location-backgrounds' | 'world-images' | 'handout-images',
+  bucket: SceneEditorAssetBucket,
   path: string | null,
 ): Promise<boolean> {
   if (!path) return true
@@ -153,7 +159,7 @@ export async function removeOldAsset(
   }
 }
 
-function imageExtension(file: File): string {
+export function imageExtension(file: File): string {
   return file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg'
 }
 
@@ -162,21 +168,25 @@ export function nextMapLabel(maps: LocationMap[]): string {
   return `Карта ${Math.max(0, ...maps.map((map) => Number(/^Карта (\d+)$/.exec(map.label)?.[1] ?? 0))) + 1}`
 }
 
-export function nextMapOrder(maps: LocationMap[]): number {
-  return Math.max(-1, ...maps.map((map) => map.sort_order)) + 1
+export function nextOrder(items: { sort_order: number }[]): number {
+  return Math.max(-1, ...items.map((item) => item.sort_order)) + 1
 }
 
-// The maps whose sort_order changes when one map swaps places with its neighbour.
+// The maps or photos whose sort_order changes when one swaps places with its neighbour.
 // Numbers follow positions, so equal or sparse values become 0, 1, 2…
-export function reorderMaps(maps: LocationMap[], mapId: string, direction: -1 | 1): LocationMap[] {
-  const ordered = [...maps]
-  const index = ordered.findIndex((map) => map.id === mapId)
+export function reorderItems<T extends { id: string; sort_order: number }>(
+  items: T[],
+  id: string,
+  direction: -1 | 1,
+): T[] {
+  const ordered = [...items]
+  const index = ordered.findIndex((item) => item.id === id)
   const target = index + direction
   if (index < 0 || target < 0 || target >= ordered.length) return []
   ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
   return ordered
-    .map((map, order) => ({ ...map, sort_order: order }))
-    .filter((map) => map.sort_order !== maps.find((item) => item.id === map.id)?.sort_order)
+    .map((item, order) => ({ ...item, sort_order: order }))
+    .filter((item) => item.sort_order !== items.find((old) => old.id === item.id)?.sort_order)
 }
 
 // The file first, then the record: a map without a file would be an empty frame on the table
@@ -190,7 +200,7 @@ export async function addLocationMap(client: Client, locationId: string, file: F
       location_id: locationId,
       label: nextMapLabel(maps),
       storage_path: path,
-      sort_order: nextMapOrder(maps),
+      sort_order: nextOrder(maps),
     })
   } catch (error) {
     if (isWriteRefused(error)) await removeSceneEditorAsset(client, 'location-maps', path).catch(console.error)
@@ -274,7 +284,7 @@ export async function deleteLocationMap(client: Client, id: string): Promise<voi
   await run(client.from('location_maps').delete().eq('id', id))
 }
 
-// The location's maps go with it (on delete cascade); a scene that still uses the location blocks the delete
+// The location's maps and photos go with it (on delete cascade); a scene that still uses the location blocks the delete
 export async function deleteLocation(client: Client, id: string): Promise<void> {
   await run(client.from('locations').delete().eq('id', id))
 }

@@ -29,7 +29,7 @@
 | `characters` | все | мастер | мастер | — | да |
 | `character_notes` | владелец или мастер | владелец, не мастер | владелец, не мастер | владелец, не мастер | да, приватная |
 | `locations` | мастер; игрок — открытые ему и локацию активной сцены | мастер | мастер | мастер; локацию готовой или активной сцены удалить нельзя (FK) | нет |
-| `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `background_path`, `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
+| `location_materials` | мастер; игрок — открытые | — (триггер) | мастер: `is_in_materials`, `is_open_to_players`; описание — RPC `save_location` | — (каскад) | нет |
 | `location_master_notes` | мастер | — (RPC `save_location`) | — (та же RPC) | — (каскад) | нет |
 | `materials_refresh` | все | — | — (триггеры) | — | да |
 | `world_articles` | мастер; игрок — открытые | мастер | мастер | мастер | нет |
@@ -39,11 +39,12 @@
 | `handout_shows` | мастер; игрок — показы своих вещей и показы ему | — (RPC `show_own_handout`, владелец) | — (RPC `mark_handout_seen`) | — (RPC владельца и мастера) | нет |
 | `handout_master_notes` | мастер | — (RPC `save_handout`) | — (та же RPC) | — (каскад) | нет |
 | `rule_sections` | все | мастер | мастер; порядок — RPC `move_rule_section` | мастер | нет |
-| `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонок `status`, `shown_photo_id`, `shown_photo_at`, `shown_handout_id`, `shown_handout_at` | мастер, кроме активной | да |
+| `scenes` | мастер; игрок — только активную | мастер, статус `ready`; без колонки `status` | мастер, сцена `ready`/`active`; без колонок `status`, `shown_photo_id`, `shown_location_photo_id`, `shown_photo_at`, `shown_handout_id`, `shown_handout_at` | мастер, кроме активной | да |
 | `scene_master_notes` | мастер | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | мастер, сцена `ready`/`active` | да, приватная |
 | `table_state` | все | — (RPC) | — (RPC) | — | да |
 | `scene_history_snapshots` | мастер | — (RPC) | — | — | да, приватная |
 | `location_maps` | мастер; игрок — выбранную карту активной сцены, если мастер её не скрыл, и открытые карты открытых локаций | мастер | мастер, если локация не в активной сцене; доступ игроков — RPC `set_location_map_access` в любой момент | мастер; карту активной сцены не даёт удалить триггер | нет |
+| `location_photos` | мастер; игрок — открытые фото локации активной сцены и открытых локаций | мастер, без колонки `is_open_to_players` | мастер, только `caption`, `sort_order`; доступ игроков — RPC `set_location_photo_access` | мастер; фото локации активной сцены не даёт удалить триггер | нет |
 | `location_map_drawings` | мастер | — (RPC `save_drawn_map`, мастер) | — (та же RPC) | — (каскад) | нет |
 | `npcs` | мастер; игрок — только функциями | мастер | мастер | мастер; NPC готовой или активной сцены удалить нельзя (FK и триггер) | да |
 | `npc_notes` | мастер | мастер | мастер | мастер | да, приватная |
@@ -89,8 +90,8 @@
 | --- | --- | --- | --- |
 | `scene-photos` | нет | 50 КБ | JPEG, PNG, WebP |
 | `location-maps` | нет | 70 КБ | JPEG, PNG, WebP |
+| `location-photos` | нет | 50 КБ | JPEG, PNG, WebP |
 | `portraits` | нет | 50 КБ | JPEG, PNG, WebP |
-| `location-backgrounds` | нет | 70 КБ | JPEG, PNG, WebP |
 | `world-images` | нет | 70 КБ | JPEG, PNG, WebP |
 | `handout-images` | нет | 70 КБ | JPEG, PNG, WebP |
 
@@ -109,7 +110,7 @@
 
 ## Показ фото и изменения показателей
 
-- Фото всем показывает функция `show_scene_photo`: только мастер, только фото активной сцены. Колонки показа клиенту на запись не выданы.
+- Фото всем показывает функция `show_scene_photo`: только мастер, только фото активной сцены; фото её локации — `show_location_photo` с теми же условиями. Колонки показа клиенту на запись не выданы.
 - `stat_changes` пишет только триггер на `characters`. Функции `set_player_stat` и `adjust_player_stat` работают с правами вызывающего, поэтому игроку изменить показатель не даёт RLS. Причина может быть личной: её видят только сам игрок и мастер.
 
 ## Карта

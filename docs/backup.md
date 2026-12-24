@@ -26,7 +26,7 @@ npm run backup
 | `schema.sql` | таблицы, функции, триггеры и права схемы `public` |
 | `policies.sql` | правила доступа к файлам и к списку «кто в сети»: они лежат в служебных схемах Supabase и в `schema.sql` не попадают |
 | `data.sql` | все данные, пользователи Auth с хэшами паролей и список файлов |
-| `files/` | карты, фоны локаций, фото сцен, портреты, картинки статей и находок: `location-maps`, `location-backgrounds`, `scene-photos`, `portraits`, `world-images`, `handout-images` |
+| `files/` | карты и фото локаций, фото сцен, портреты, картинки статей и находок: `location-maps`, `location-photos`, `scene-photos`, `portraits`, `world-images`, `handout-images` |
 
 ## Как команда проверяет копию
 

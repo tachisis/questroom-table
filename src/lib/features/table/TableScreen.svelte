@@ -5,13 +5,20 @@
   import './table.css'
   import { onDestroy, untrack } from 'svelte'
   import { auth } from '../../stores/auth.svelte.ts'
-  import { gameTable, initGameTable, syncActiveScene, type TableShowing } from '../../stores/game-table.svelte.ts'
+  import {
+    gameTable,
+    initGameTable,
+    syncActiveScene,
+    type PhotoTarget,
+    type TableShowing,
+  } from '../../stores/game-table.svelte.ts'
   import { handouts } from '../../stores/handouts.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import { initTableMap, syncTableMap, tableMap } from '../../stores/table-map.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
+  import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
@@ -28,6 +35,7 @@
   import TableNpcStrip from './TableNpcStrip.svelte'
   import TableOpenLocation, { type PlayedLocation } from './TableOpenLocation.svelte'
   import TablePhotoStrip from './TablePhotoStrip.svelte'
+  import TablePhotoTarget from './TablePhotoTarget.svelte'
   import TableRollRequest from './TableRollRequest.svelte'
   import TableRollsPane from './TableRollsPane.svelte'
   import TableWaitingView from './TableWaitingView.svelte'
@@ -63,6 +71,11 @@
   // The location of the scene that has just ended, while the master is asked about it
   let playedLocation = $state<PlayedLocation | null>(null)
   let uploading = $state(false)
+  // Chosen files that wait for the answer: this scene or its location
+  let chosenPhotos = $state.raw<{ files: File[]; target: Omit<PhotoTarget, 'source'>; locationTitle: string } | null>(
+    null,
+  )
+  let moving = $state(false)
   let showing = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -123,7 +136,7 @@
   const photos = $derived(data ? data.photos.filter((photo) => isMaster || !photo.hidden) : [])
   const openPhoto = $derived(photos.find((photo) => photo.id === openPhotoId))
   const openPhotoIndex = $derived(openPhoto ? photos.indexOf(openPhoto) : -1)
-  const openPhotoUrl = $derived(assets.url('scene-photos', openPhoto?.storage_path))
+  const openPhotoUrl = $derived(openPhoto ? assets.url(openPhoto.bucket, openPhoto.storage_path) : null)
   // The master shows it before the list of handouts is read again here, or has closed it to this player: the map stays
   const openHandout = $derived(handouts.find(openHandoutId))
   const rollerName = $derived(profileId ? profiles.nameOf(profileId) : '')
@@ -132,6 +145,7 @@
   $effect(() => {
     if (!sceneActive) {
       closeView()
+      chosenPhotos = null
       panelOpen = false
       endConfirm = false
       return
@@ -174,8 +188,9 @@
   $effect(() => {
     const scene = data?.scene
     if (!scene) return
-    const shown: TableShowing | null = scene.shown_photo_id
-      ? { kind: 'photo', id: scene.shown_photo_id, at: scene.shown_photo_at }
+    const shownPhotoId = scene.shown_photo_id ?? scene.shown_location_photo_id
+    const shown: TableShowing | null = shownPhotoId
+      ? { kind: 'photo', id: shownPhotoId, at: scene.shown_photo_at }
       : scene.shown_handout_id
         ? { kind: 'handout', id: scene.shown_handout_id, at: scene.shown_handout_at }
         : null
@@ -288,17 +303,37 @@
   // Until that die lies still, the pane must not give the result away
   const fallingRollId = $derived(arrivedRoll && arrivedRoll.id !== settledRollId ? arrivedRoll.id : undefined)
 
-  async function addPhoto(file: File) {
-    uploading = true
-    try {
-      const prepared = await prepareImage(file, PHOTO_IMAGE_LIMIT)
-      await gameTable.addPhoto(prepared)
-    } catch (error) {
-      if (error instanceof ImageProcessingError) gameTable.showMessage(error.message)
-      else gameTable.reportError(error)
-    } finally {
-      uploading = false
+  function choosePhotos(files: File[]) {
+    if (!data) return
+    chosenPhotos = {
+      files,
+      target: { sceneId: data.scene.id, locationId: data.scene.location_id },
+      locationTitle: data.location?.title ?? '',
     }
+  }
+
+  async function addPhotos(source: PhotoTarget['source']) {
+    if (!chosenPhotos) return
+    const { files, target } = chosenPhotos
+    chosenPhotos = null
+    uploading = true
+    for (const file of files) {
+      try {
+        const prepared = await prepareImage(file, PHOTO_IMAGE_LIMIT)
+        if (!(await gameTable.addPhoto(prepared, { source, ...target }))) break
+      } catch (error) {
+        // A file that is not a picture does not stop the others
+        if (error instanceof ImageProcessingError) gameTable.showMessage(error.message)
+        else gameTable.reportError(error)
+      }
+    }
+    uploading = false
+  }
+
+  async function movePhotoToLocation(photoId: string) {
+    moving = true
+    await gameTable.movePhotoToLocation(photoId)
+    moving = false
   }
 </script>
 
@@ -367,8 +402,9 @@
         <div
           class="table-view is-photo"
           class:is-master={isMaster}
+          class:is-movable={isMaster && openPhoto.source === 'scene'}
           role="dialog"
-          aria-label="Фото сцены: {openPhoto.caption}"
+          aria-label="Фото: {openPhoto.caption || openPhotoIndex + 1}"
           data-testid="photo-viewer"
         >
           {#if openPhotoUrl}<img class="table-view-image" src={openPhotoUrl} alt={openPhoto.caption} />{/if}
@@ -381,7 +417,21 @@
           </div>
           <div class="table-view-close">
             {#if isMaster}
-              {@const shown = data?.scene.shown_photo_id === openPhoto.id}
+              {@const shown =
+                data?.scene.shown_photo_id === openPhoto.id || data?.scene.shown_location_photo_id === openPhoto.id}
+              {#if openPhoto.source === 'scene'}
+                {#key openPhoto.id}
+                  <ConfirmButton
+                    label="Перенести в локацию"
+                    question="Точно перенести?"
+                    tone="default"
+                    title="Фото будет во всех сценах этой локации"
+                    data-testid="photo-move-to-location"
+                    disabled={moving}
+                    onconfirm={() => void movePhotoToLocation(openPhoto.id)}
+                  />
+                {/key}
+              {/if}
               <SecondaryButton
                 aria-pressed={shown}
                 disabled={showing}
@@ -435,9 +485,9 @@
               {profileId}
               {assets}
             />
-          {:else if data && isMaster}
-            <!-- A player sees nothing here: the map may also be hidden, and that is the master's secret -->
-            <p class="table-view-empty">Карта для этой сцены не выбрана</p>
+          {:else if data}
+            <!-- A player reads the same when the map is hidden: that it exists is the master's secret -->
+            <p class="table-view-empty" data-testid="map-empty">Карта для этой сцены не выбрана</p>
           {/if}
           {#if selectedMap}
             <div class="table-view-tag" data-testid="map-tag" data-hidden={data?.scene.map_hidden}>
@@ -485,11 +535,11 @@
           {photos}
           {isMaster}
           {openPhotoId}
-          shownPhotoId={data.scene.shown_photo_id}
+          shownPhotoId={data.scene.shown_photo_id ?? data.scene.shown_location_photo_id}
           {uploading}
           {assets}
           onopen={togglePhoto}
-          onaddphoto={(file) => void addPhoto(file)}
+          onaddphotos={choosePhotos}
         />
       </div>
     {/if}
@@ -503,6 +553,15 @@
     <TableRollsPane {profileId} {fallingRollId} requestElsewhere />
   {/if}
 </section>
+
+{#if chosenPhotos}
+  <TablePhotoTarget
+    count={chosenPhotos.files.length}
+    locationTitle={chosenPhotos.locationTitle}
+    onchoose={(source) => void addPhotos(source)}
+    onclose={() => (chosenPhotos = null)}
+  />
+{/if}
 
 {#if rulesOpen}<RulesDialog {isMaster} onclose={() => (rulesOpen = false)} />{/if}
 
@@ -669,6 +728,13 @@
   .table-view.is-photo.is-master {
     .table-view-tag {
       max-width: calc(100% - 240px);
+    }
+  }
+
+  /* and for «Перенести в локацию» */
+  .table-view.is-photo.is-movable {
+    .table-view-tag {
+      max-width: calc(100% - 420px);
     }
   }
 

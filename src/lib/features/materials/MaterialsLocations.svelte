@@ -49,19 +49,15 @@
   const images = $derived<ViewerImage[]>(
     current
       ? [
-          ...(current.backgroundPath
-            ? [
-                {
-                  key: 'background',
-                  url: assets.url('location-backgrounds', current.backgroundPath),
-                  caption: 'фон',
-                },
-              ]
-            : []),
           ...current.maps.map((map) => ({
             key: map.id,
             url: panel.zoomed ? assets.url('location-maps', map.storage_path) : null,
             caption: map.label,
+          })),
+          ...current.photos.map((photo, index) => ({
+            key: photo.id,
+            url: panel.zoomed ? assets.url('location-photos', photo.storage_path) : null,
+            caption: photo.caption || `фото ${index + 1}`,
           })),
         ]
       : [],
@@ -75,22 +71,30 @@
   // What players see of the open location, or will see once it is opened
   const accessText = $derived.by(() => {
     if (!current) return undefined
-    const total = current.maps.length
-    const open = current.maps.filter((map) => map.is_open_to_players).length
-    if (!total) {
-      return current.isOpen
-        ? 'Игроки видят название, фон и описание'
-        : 'Когда откроешь, игроки увидят название, фон и описание'
+    const { maps, photos } = current
+    if (!maps.length && !photos.length) {
+      return current.isOpen ? 'Игроки видят название и описание' : 'Когда откроешь, игроки увидят название и описание'
     }
-    const count = `${countLabel(open, ['карту', 'карты', 'карт'])} из ${total}`
-    if (current.isOpen) return open ? `Игроки видят ${count}` : 'Карты игроки не видят'
-    return open ? `Когда откроешь, игроки увидят ${count}` : 'Когда откроешь, карты останутся скрыты'
+    const countOpen = (items: { is_open_to_players: boolean }[]) =>
+      items.filter((item) => item.is_open_to_players).length
+    if (countOpen(maps) || countOpen(photos)) {
+      const counts = [
+        ...(maps.length ? [`${countLabel(countOpen(maps), ['карту', 'карты', 'карт'])} из ${maps.length}`] : []),
+        ...(photos.length ? [`${countOpen(photos)} фото из ${photos.length}`] : []),
+      ].join(' и ')
+      return current.isOpen ? `Игроки видят ${counts}` : `Когда откроешь, игроки увидят ${counts}`
+    }
+    const hidden = [...(maps.length ? ['карты'] : []), ...(photos.length ? ['фото'] : [])].join(' и ')
+    return current.isOpen
+      ? `${hidden[0].toUpperCase()}${hidden.slice(1)} игроки не видят`
+      : `Когда откроешь, ${hidden} останутся скрыты`
   })
 
-  function coverUrl(location: MaterialLocation) {
-    return location.backgroundPath
-      ? assets.url('location-backgrounds', location.backgroundPath)
-      : assets.url('location-maps', location.maps[0]?.storage_path)
+  // A photo shows the place better than its plan
+  function coverUrl({ photos, maps }: MaterialLocation) {
+    return photos.length
+      ? assets.url('location-photos', photos[0].storage_path)
+      : assets.url('location-maps', maps[0]?.storage_path)
   }
 </script>
 

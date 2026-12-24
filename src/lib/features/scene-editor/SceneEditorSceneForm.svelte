@@ -27,6 +27,8 @@
     locationTitle: string
     maps: MapItem[]
     photos: PhotoItem[]
+    // They stand after the photos of the scene on the table
+    locationPhotoCount: number
     npcs: NpcOption[]
     isPersisted: boolean
     isActive: boolean
@@ -44,6 +46,7 @@
     onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
     onTogglePhoto: (photoId: string, hidden: boolean) => void
     onDeletePhoto: (photoId: string) => void
+    onMovePhoto: (photoId: string) => void
     onToggleNpc: (npcId: string, selected: boolean, ambush: boolean) => void
   }
   let {
@@ -58,6 +61,7 @@
     locationTitle,
     maps,
     photos,
+    locationPhotoCount,
     npcs,
     isPersisted,
     isActive,
@@ -75,6 +79,7 @@
     onSavePhotoCaption,
     onTogglePhoto,
     onDeletePhoto,
+    onMovePhoto,
     onToggleNpc,
   }: Props = $props()
 
@@ -336,6 +341,17 @@
               <Icon name={photo.hidden ? 'eye-off' : 'eye'} />
             </button>
             <button
+              class="scene-editor-tool is-plain"
+              data-testid="scene-editor-photo-move"
+              type="button"
+              aria-label="Перенести в локацию: {photo.caption || 'фото'}"
+              title="Перенести в локацию: фото будет во всех её сценах"
+              disabled={!locationId || imageBusy}
+              onclick={() => onMovePhoto(photo.id)}
+            >
+              <Icon name="place" />
+            </button>
+            <button
               class="scene-editor-tool"
               data-testid="scene-editor-photo-delete"
               type="button"
@@ -375,6 +391,11 @@
         onRejected={onUploadRejected}
       />
     </div>
+    {#if locationPhotoCount}
+      <StatusMessage data-testid="scene-editor-location-photos" data-count={locationPhotoCount}>
+        Ещё {locationPhotoCount} фото у самой локации, на столе они идут следом. Меняются в «Материалах».
+      </StatusMessage>
+    {/if}
     {#if imageError}
       <StatusMessage tone="error" data-testid="scene-editor-upload-error" data-status="error" role="alert">
         {imageError}

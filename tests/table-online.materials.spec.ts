@@ -56,7 +56,7 @@ function removeLocations(client: Client, prefix: string) {
   cleanup.push(async () => {
     const { data, error } = await client
       .from('locations')
-      .select('id, location_maps(storage_path), location_materials(background_path)')
+      .select('id, location_maps(storage_path)')
       .like('title', `${prefix}%`)
     if (error) return { error }
     for (const location of data) {
@@ -64,8 +64,6 @@ function removeLocations(client: Client, prefix: string) {
       if (removed.error) return removed
       const maps = location.location_maps.map((map) => map.storage_path)
       if (maps.length) await client.storage.from('location-maps').remove(maps)
-      const background = location.location_materials?.background_path
-      if (background) await client.storage.from('location-backgrounds').remove([background])
     }
     return { error: null }
   })
@@ -119,8 +117,6 @@ test('локацию и карту игрок видит только после
   await asMaster.getByTestId('materials-notes-input').fill('Секрет мастера')
   await asMaster.getByTestId('materials-save').click()
   await expect(asMaster.getByTestId('materials-form-saved')).toBeVisible()
-  await asMaster.getByTestId('materials-image-upload-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
-  await expect(asMaster.getByTestId('materials-image-remove')).toBeVisible()
   await asMaster.getByTestId('materials-map-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   await expect(asMaster.getByTestId('materials-map-label')).toHaveCount(1)
   await asMaster.getByTestId('materials-cancel').click()
