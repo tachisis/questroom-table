@@ -234,8 +234,8 @@ test('фото локации в редакторе сцен: перенос, с
   const [kept, removed] = await addPhotos(master, asMaster, location.id, 2)
   await asMaster.reload()
   await asMaster.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${sceneId}"]`).click()
-  const count = asMaster.getByTestId('scene-editor-location-photos')
-  await expect(count).toHaveAttribute('data-count', '2')
+  const locationPhotos = asMaster.getByTestId('scene-editor-location-photo')
+  await expect(locationPhotos).toHaveCount(2)
 
   await asMaster.getByTestId('scene-editor-photo-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   const photo = asMaster.getByTestId('scene-editor-photo')
@@ -252,7 +252,7 @@ test('фото локации в редакторе сцен: перенос, с
   })
   await photo.getByTestId('scene-editor-photo-move').click()
   await expect(photo).toHaveCount(0)
-  await expect(count).toHaveAttribute('data-count', '3')
+  await expect(locationPhotos).toHaveCount(3)
   expect(calls).toBe(2)
   await expect
     .poll(async () => (await must(master.storage.from('scene-photos').list(`scenes/${sceneId}`))).length)

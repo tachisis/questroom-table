@@ -55,7 +55,7 @@ interface MockState {
   photoPatches: number
   photoPatchDelayMs: number
   sceneInserts: number
-  failNextSceneNotes: boolean
+  failSceneNotes: boolean
   failNextReload: boolean
   failDeleteActive: boolean
 }
@@ -128,7 +128,7 @@ function createMockState(): MockState {
     photoPatches: 0,
     photoPatchDelayMs: 0,
     sceneInserts: 0,
-    failNextSceneNotes: false,
+    failSceneNotes: false,
     failNextReload: false,
     failDeleteActive: false,
   }
@@ -213,8 +213,7 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
     }
 
     if (path === 'scene_master_notes' && method === 'POST') {
-      if (state.failNextSceneNotes) {
-        state.failNextSceneNotes = false
+      if (state.failSceneNotes) {
         return json({ code: '400', message: 'Notes write failed' }, 400)
       }
       const body = request.postDataJSON() as { scene_id: string; content: string }
@@ -367,8 +366,7 @@ test('показатели NPC выставляются точками от 1 д
   await sleep.locator('[data-testid="stat-dot"][data-dot="3"]').click()
   await expect(sleep).toHaveAttribute('data-value', '3')
 
-  await asMaster.getByTestId('scene-editor-save-button').click()
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.npcs.find((npc) => npc.name === 'Тестовый NPC')).toMatchObject({ sleep: 3, hunger: 10 })
 })
 
@@ -384,7 +382,7 @@ test('NPC сохраняется с одной кличкой, а без ФИО 
 
   await asMaster.getByTestId('scene-editor-alias-input').fill('Кличка')
   await asMaster.getByTestId('scene-editor-save-button').click()
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.npcs.find((npc) => npc.alias === 'Кличка')).toMatchObject({ name: '' })
 })
 
@@ -415,31 +413,35 @@ test('у сохранённого NPC меняются только настро
 
 test('повторное сохранение после ошибки записи заметок не создаёт дубликат сцены', async ({ asMaster }) => {
   const state = createMockState()
-  state.failNextSceneNotes = true
+  state.failSceneNotes = true
   await setupSceneEditorMocks(asMaster, state)
 
   await asMaster.goto('./#/scene-editor')
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Ночная площадь')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Секретная заметка')
-  await asMaster.getByTestId('scene-editor-save-button').click()
 
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
   expect(state.sceneInserts).toBe(1)
   // Newly created scene is selected and actions are visible even though notes failed
   await expect(asMaster.getByTestId('scene-editor-start-button')).toBeVisible()
 
+  const save = asMaster.getByTestId('scene-editor-save-button')
+  await expect(save).toHaveAttribute('data-save-state', 'error')
   await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'false')
-  await asMaster.getByTestId('scene-editor-save-button').click()
+  // The text typed last may still be on its way
+  await asMaster.waitForTimeout(800)
+  state.failSceneNotes = false
+  await save.click()
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeHidden()
   await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.sceneInserts).toBe(1)
 })
 
 test('ошибка сохранения не пропадает, когда на столе сменилась сцена и список перечитался', async ({ asMaster }) => {
   const state = createMockState()
-  state.failNextSceneNotes = true
+  state.failSceneNotes = true
   await setupSceneEditorMocks(asMaster, state)
   let sendTableState = () => {}
   const errorShown = new Promise<void>((resolve) => (sendTableState = resolve))
@@ -453,7 +455,6 @@ test('ошибка сохранения не пропадает, когда на
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-title-input').fill('Сцена 3')
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
-  await asMaster.getByTestId('scene-editor-save-button').click()
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 
   const reread = asMaster.waitForResponse('**/rest/v1/scenes?**')
@@ -463,7 +464,7 @@ test('ошибка сохранения не пропадает, когда на
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
 })
 
-test('ошибка reloadData после сохранения не скрывается и не пишет «Все изменения сохранены»', async ({ asMaster }) => {
+test('ошибка reloadData после сохранения не скрывается', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
 
@@ -476,7 +477,81 @@ test('ошибка reloadData после сохранения не скрыва�
   await asMaster.getByTestId('scene-editor-save-button').click()
 
   await expect(asMaster.getByTestId('scene-editor-feedback')).toBeVisible()
-  await expect(asMaster.getByTestId('scene-editor-save-state')).not.toContainText('Все изменения сохранены')
+})
+
+test('новая сцена сохраняется сама, а кнопка показывает, есть ли что сохранять', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  const save = asMaster.getByTestId('scene-editor-save-button')
+  await expect(save).toHaveAttribute('data-save-state', 'idle')
+  await expect(save).toBeDisabled()
+  await expect(asMaster.getByTestId('scene-editor-save-note')).toHaveCount(0)
+
+  await asMaster.getByTestId('scene-editor-line-input').fill('Строка')
+  await expect(asMaster.getByTestId('scene-editor-save-note')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await expect(asMaster.getByTestId('scene-editor-discard-button')).toBeVisible()
+  expect(state.sceneInserts).toBe(0)
+
+  // Typed with a pause: the scene is made once, then renamed. The keyboard stays in the field
+  const title = asMaster.getByTestId('scene-editor-title-input')
+  await title.pressSequentially('Новая')
+  await expect(save).toHaveAttribute('data-save-state', 'saved')
+  await expect(save).toBeDisabled()
+  await expect(asMaster.getByTestId('scene-editor-delete-button')).toBeVisible()
+  await expect(asMaster.getByTestId('scene-editor-discard-button')).toHaveCount(0)
+  await asMaster.keyboard.type(' сцена')
+  await expect(title).toHaveValue('Новая сцена')
+  // What is left to save goes with the switch, without questions
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toHaveAttribute('data-tab', 'npcs')
+  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toHaveCount(0)
+  expect(state.sceneInserts).toBe(1)
+  expect(state.scenes[0]).toMatchObject({ title: 'Новая сцена', scene_line_text: 'Строка' })
+})
+
+test('новую сцену после ошибки создания повторяет только кнопка', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let attempts = 0
+  await asMaster.route('**/rest/v1/scenes?*', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    attempts += 1
+    if (attempts > 1) return route.fallback()
+    await route.abort()
+  })
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Сцена')
+  const save = asMaster.getByTestId('scene-editor-save-button')
+  await expect(save).toHaveAttribute('data-save-state', 'error')
+  await asMaster.getByTestId('scene-editor-line-input').fill('Строка')
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await asMaster.waitForTimeout(800)
+  expect(attempts).toBe(1)
+  await save.click()
+  await expect(save).toHaveAttribute('data-save-state', 'saved')
+  expect(attempts).toBe(2)
+})
+
+test('новый NPC сохраняется, когда мастер закончил с ФИО и кличкой', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Новый NPC')
+  await asMaster.waitForTimeout(800)
+  await asMaster.getByTestId('scene-editor-alias-input').fill('Кличка')
+  await asMaster.waitForTimeout(800)
+  await expect(asMaster.getByTestId('scene-editor-title-input')).toHaveValue('Новый NPC')
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await expect(asMaster.getByTestId('scene-editor-npc-alias')).toHaveText('Кличка')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
+  expect(state.npcs.filter((npc) => npc.name === 'Новый NPC')).toHaveLength(1)
+  expect(state.npcNotes.map((note) => note.content)).toContain('Заметка')
 })
 
 test('ошибка сервера не отображается как обрыв связи', async ({ asMaster }) => {
@@ -506,7 +581,7 @@ test('несохранённые правки защищены вопросом 
 
   // Autosave on edit
   await asMaster.getByTestId('scene-editor-line-input').fill('Обновлённая строка сцены')
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(state.scenes[0].scene_line_text).toBe('Обновлённая строка сцены')
 
   // Unsaved draft with missing required title: switching tab or discarding asks confirmation
@@ -623,19 +698,31 @@ test('при смене локации выбирается её первая к
   await expect(asMaster.getByTestId('scene-editor-summary-preview')).toHaveCount(0)
 })
 
+// A map in the location of the first scene, chosen in it
+function chooseMap(state: MockState) {
+  state.maps.push({ ...state.maps[0], id: 'map-1', location_id: 'loc-1', label: 'Вход' })
+  state.scenes[0].selected_map_id = 'map-1'
+}
+
 test('карта скрывается от игроков в настройках конкретной сцены', async ({ asMaster }) => {
   const state = createMockState()
+  chooseMap(state)
   await setupSceneEditorMocks(asMaster, state)
 
   await asMaster.goto('./#/scene-editor')
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
-  await asMaster.getByTestId('scene-editor-map-visibility').check()
+  const visibility = asMaster.getByTestId('scene-editor-map-visibility')
+  await expect(visibility).toHaveAttribute('aria-pressed', 'true')
+  await visibility.click()
+  await expect(visibility).toHaveAttribute('aria-pressed', 'false')
 
   await expect.poll(() => state.scenes.find((scene) => scene.id === 'scene-1')?.map_hidden).toBe(true)
 
-  // Hiding a scene in preparation is kept with another map
+  // Without a map there is nothing to hide. A scene in preparation keeps the choice for the next one
   await asMaster.getByTestId('scene-editor-map-option').first().click()
-  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toBeChecked()
+  await expect(visibility).toHaveCount(0)
+  await asMaster.getByTestId('scene-editor-map-option').nth(1).click()
+  await expect(visibility).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('у сцены на столе другая локация показывает игрокам свою карту, даже если прежняя скрыта', async ({
@@ -643,14 +730,15 @@ test('у сцены на столе другая локация показыва
 }) => {
   const state = createMockState()
   const scene = state.scenes.find((item) => item.id === 'scene-1')!
+  chooseMap(state)
   Object.assign(scene, { status: 'active', map_hidden: true })
   await setupSceneEditorMocks(asMaster, state)
 
   await asMaster.goto('./#/scene-editor')
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
-  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toBeChecked()
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'false')
   await asMaster.getByTestId('scene-editor-location-select').selectOption('loc-2')
-  await expect(asMaster.getByTestId('scene-editor-map-visibility')).not.toBeChecked()
+  await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => state.scenes.find((item) => item.id === 'scene-1')?.map_hidden).toBe(false)
 })
 
@@ -702,7 +790,7 @@ test('новый NPC сохраняется один раз, без повтор
   await asMaster.getByTestId('scene-editor-title-input').fill('Новый NPC')
   await asMaster.getByTestId('scene-editor-save-button').click()
 
-  await expect(asMaster.getByTestId('scene-editor-save-state')).toContainText('Все изменения сохранены')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   await asMaster.waitForTimeout(1000)
   expect(npcWrites).toBe(1)
   await asMaster.getByTestId('scene-editor-tab-scenes').click()

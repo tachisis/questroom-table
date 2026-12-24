@@ -5,10 +5,11 @@
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import SaveButton from '../../ui/SaveButton.svelte'
+  import type { SaveState } from '../../ui/save-state.ts'
   import SelectField from '../../ui/SelectField.svelte'
   import type {
     LocationOption,
-    SaveIndicator,
     SummaryAction,
     SummaryCopy,
     SummaryPreview,
@@ -23,8 +24,9 @@
     composition: string
     preview: SummaryPreview | null
     usage: SummaryUsage | null
-    save: SaveIndicator | null
-    canSave: boolean
+    saveState: SaveState | null
+    // Why the form cannot be saved yet
+    saveBlockedReason: string
     busy: boolean
     showDelete: boolean
     deleteBlockedReason: string
@@ -34,7 +36,9 @@
     copyLocationId: string
     locations: LocationOption[]
     showTableLink: boolean
-    discardLabel: string
+    // A draft has nothing to delete yet: cancelling it stands in the same place
+    showDiscardDraft: boolean
+    showDiscardChanges: boolean
     onSave: () => void
     onDelete: () => void
     onStart: () => void
@@ -49,8 +53,8 @@
     composition,
     preview,
     usage,
-    save,
-    canSave,
+    saveState,
+    saveBlockedReason,
     busy,
     showDelete,
     deleteBlockedReason,
@@ -60,7 +64,8 @@
     copyLocationId = $bindable(),
     locations,
     showTableLink,
-    discardLabel,
+    showDiscardDraft,
+    showDiscardChanges,
     onSave,
     onDelete,
     onStart,
@@ -71,7 +76,6 @@
   }: Props = $props()
 
   const STATUS_LABELS: Record<SummaryStatus, string> = { ...SCENE_STATUS_LABELS, draft: 'черновик', none: '' }
-  const SAVE_ICONS = { saved: 'check', saving: 'spinner', error: 'alert', draft: 'pencil', dirty: 'pencil' } as const
 </script>
 
 <aside class="scene-editor-pane scene-editor-summary" data-testid="scene-editor-summary" aria-label="Сводка и действия">
@@ -129,32 +133,21 @@
 
     <div class="scene-editor-summary-grow"></div>
 
-    {#if save}
-      <p
-        class="scene-editor-summary-save"
-        data-testid="scene-editor-save-state"
-        data-save-state={save.tone}
-        aria-live="polite"
-      >
-        <Icon name={SAVE_ICONS[save.tone]} /><span>{save.text}</span>
-        {#if save.at}<span class="scene-editor-summary-save-time">{save.at}</span>{/if}
-      </p>
-    {/if}
-
-    {#if save || showDelete}
+    {#if saveState || showDelete}
       <div class="scene-editor-summary-actions">
-        {#if save}
-          <SecondaryButton
+        {#if saveState}
+          <SaveButton
+            wide
+            state={saveState}
             data-testid="scene-editor-save-button"
             data-no-blur-save="true"
-            disabled={!canSave || busy}
-            onclick={onSave}
-          >
-            Сохранить
-          </SecondaryButton>
+            disabled={busy}
+            onsave={onSave}
+          />
         {/if}
         {#if showDelete}
           <SecondaryButton
+            wide
             tone={deleteArmed ? 'confirm' : 'danger'}
             data-testid="scene-editor-delete-button"
             data-armed={deleteArmed}
@@ -164,10 +157,25 @@
           >
             {deleteArmed ? 'Точно удалить?' : 'Удалить'}
           </SecondaryButton>
+        {:else if showDiscardDraft}
+          <SecondaryButton
+            wide
+            tone="danger"
+            data-testid="scene-editor-discard-button"
+            data-no-blur-save="true"
+            onclick={onDiscard}
+          >
+            Отменить черновик
+          </SecondaryButton>
         {/if}
       </div>
     {/if}
-    {#if discardLabel}
+    {#if saveBlockedReason}
+      <p class="scene-editor-summary-note" data-testid="scene-editor-save-note">
+        <Icon name="info" /><span>{saveBlockedReason}</span>
+      </p>
+    {/if}
+    {#if showDiscardChanges}
       <button
         class="scene-editor-summary-discard"
         data-testid="scene-editor-discard-button"
@@ -175,7 +183,7 @@
         type="button"
         onclick={onDiscard}
       >
-        {discardLabel}
+        Отменить изменения
       </button>
     {/if}
     {#if showDelete && deleteBlockedReason}
@@ -455,46 +463,13 @@
     min-height: 8px;
   }
 
-  .scene-editor-summary-save {
-    flex: none;
-    min-height: 20px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    color: var(--cyan-text);
-    font: 400 13px/1.3 var(--font-text);
-  }
-
-  .scene-editor-summary-save[data-save-state='saving'] {
-    color: var(--text-2);
-
-    :global(.icon) {
-      animation: scene-editor-spin 0.8s linear infinite;
-    }
-  }
-
-  .scene-editor-summary-save[data-save-state='error'] {
-    color: var(--red-text);
-  }
-
-  .scene-editor-summary-save[data-save-state='draft'],
-  .scene-editor-summary-save[data-save-state='dirty'] {
-    color: var(--text-muted);
-  }
-
-  .scene-editor-summary-save-time {
-    margin-left: auto;
-    color: var(--text-muted);
-    font: 400 12px/1 var(--font-mono);
-  }
-
+  /* One under another: the narrow column has no room for «Отменить черновик» next to «Сохранение» */
   .scene-editor-summary-actions {
+    position: relative;
     flex: none;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .scene-editor-summary-discard {
@@ -567,20 +542,6 @@
     border-radius: 50%;
     background: var(--red);
     box-shadow: 0 0 6px var(--red);
-  }
-
-  @keyframes scene-editor-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .scene-editor-summary-save[data-save-state='saving'] {
-      :global(.icon) {
-        animation: none;
-      }
-    }
   }
 
   @media (hover: hover) {

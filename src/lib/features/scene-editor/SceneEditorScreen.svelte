@@ -7,6 +7,7 @@
   import SceneEditorSceneForm from './SceneEditorSceneForm.svelte'
   import SceneEditorNpcForm from './SceneEditorNpcForm.svelte'
   import SceneEditorHistoryView from './SceneEditorHistoryView.svelte'
+  import type { SaveState } from '../../ui/save-state.ts'
   import SceneEditorSummary from './SceneEditorSummary.svelte'
   import Icon from '../../ui/Icon.svelte'
   import { characterDisplayName as npcDisplayName } from '../characters/display-name.ts'
@@ -57,7 +58,7 @@
   import { ImageProcessingError, prepareImage } from './image-processing.ts'
   import { resetSceneEditorTableStatus, sceneEditorTableStatus } from './table-status.svelte.ts'
   import { initTableState, tableState } from '../../stores/table-state.svelte.ts'
-  import { countLabel, formatClock, formatLongDate, formatRelativeTime, formatShortDate } from './format.ts'
+  import { countLabel, formatLongDate, formatRelativeTime, formatShortDate } from './format.ts'
   import type {
     EditorTab,
     EditorTabItem,
@@ -66,7 +67,6 @@
     NavigatorEntry,
     NpcOption,
     PhotoItem,
-    SaveIndicator,
     SceneStatus,
     SummaryAction,
     SummaryCopy,
@@ -125,8 +125,8 @@
   let loading = $state(true)
   let saving = $state(false)
   let saveError = $state(false)
-  let saveStatus = $state('Загрузка данных…')
-  let lastSavedAt = $state<Date | null>(null)
+  // The answer to creating a draft may be lost after the record is made: only the button tries again
+  let createFailed = false
   let titleError = $state(false)
   let errorMessage = $state('')
   let pendingAction = $state<PendingAction | null>(null)
@@ -281,6 +281,14 @@
       previewUrl: assetPreviewUrls[`location-maps:${map.storage_path}`] ?? null,
     })),
   )
+  const locationPhotoItems = $derived(
+    currentLocationPhotos.map((photo) => ({
+      id: photo.id,
+      caption: photo.caption,
+      previewUrl: assetPreviewUrls[`location-photos:${photo.storage_path}`] ?? null,
+      hidden: !photo.is_open_to_players,
+    })),
+  )
   const photoItems = $derived<PhotoItem[]>(
     currentScenePhotos.map((photo) => ({
       id: photo.id,
@@ -404,13 +412,20 @@
   const summaryUsage = $derived<SummaryUsage | null>(
     formOpen && selectedTab === 'npcs' ? { label: 'Используется', items: usageItems } : null,
   )
-  const saveIndicator = $derived.by<SaveIndicator | null>(() => {
+  const saveState = $derived.by<SaveState | null>(() => {
     if (!formOpen || readOnly) return null
-    if (saving) return { tone: 'saving', text: 'Сохранение…', at: '' }
-    if (saveError) return { tone: 'error', text: 'Ошибка сохранения', at: '' }
-    if (isNewDraft) return { tone: 'draft', text: 'Черновик не сохранён', at: '' }
-    if (isDirty) return { tone: 'dirty', text: saveStatus, at: '' }
-    return { tone: 'saved', text: saveStatus, at: lastSavedAt ? formatClock(lastSavedAt) : '' }
+    // Captions, visibility of photos and NPCs are saved apart from the form
+    if (saving || metadataSavesPending || npcBusy) return 'saving'
+    if (isDirty && !canSave) return 'idle'
+    if (saveError) return 'error'
+    if (isDirty) return 'dirty'
+    return isNewDraft ? 'idle' : 'saved'
+  })
+  const saveBlockedReason = $derived.by(() => {
+    if (!formOpen || readOnly || !isDirty || canSave) return ''
+    if (!hasTitle) return `Сохранится, когда укажешь ${selectedTab === 'npcs' ? 'ФИО или кличку' : 'название'}.`
+    if (selectedTab === 'scenes' && !locationId) return 'Сохранится, когда выберешь локацию.'
+    return 'Показатели должны быть целыми числами от 1 до 10.'
   })
   const deleteBlockedReason = $derived.by(() => {
     if (!data || !selectedId) return ''
@@ -467,6 +482,9 @@
     currentLocationMaps.forEach((map) => assets.push({ bucket: 'location-maps', path: map.storage_path }))
     if (selectedTab === 'scenes' || selectedTab === 'history') {
       currentScenePhotos.forEach((photo) => assets.push({ bucket: 'scene-photos', path: photo.storage_path }))
+    }
+    if (selectedTab === 'scenes') {
+      currentLocationPhotos.forEach((photo) => assets.push({ bucket: 'location-photos', path: photo.storage_path }))
     }
     data.npcs.forEach((npc) => {
       if (npc.portrait_path) assets.push({ bucket: 'portraits', path: npc.portrait_path })
@@ -530,6 +548,12 @@
         if (asksToSave()) pendingAction = { type: 'leave', proceed }
         else proceed()
       }
+      return false
+    }
+    if (!keepsForm && canSaveBeforeLeaving()) {
+      void saveChanges().then(() => {
+        if (!isDestroyed && guardLeave(proceed)) proceed()
+      })
       return false
     }
     if (!asksToSave()) {
@@ -742,7 +766,6 @@
         })
         upsertPhotoInData(photo)
         setAssetPreview(bucket, path, preparedFile)
-        markSaved('Фото загружено')
       } catch (error) {
         if (isWriteRefused(error) && !(await cleanupUploadedAsset(bucket, path)))
           uploadWarning = ORPHANED_UPLOAD_WARNING
@@ -774,7 +797,6 @@
       if (data) data = { ...data, photos: data.photos.filter((item) => item.id !== photo.id) }
       revokeAssetPreview('scene-photos', photo.storage_path)
       await removeSceneEditorAsset(supabase, 'scene-photos', photo.storage_path)
-      markSaved('Фото удалено')
     } catch (error) {
       console.error(error)
       imageUploadError = photoRowDeleted
@@ -809,9 +831,6 @@
       }
       revokeAssetPreview('scene-photos', photo.storage_path)
       if (!isClean) imageUploadError = 'Фото перенесено, но старый файл не удалось удалить из хранилища.'
-      markSaved(
-        moved.is_open_to_players ? 'Фото перенесено в локацию' : 'Фото перенесено в локацию и скрыто от игроков',
-      )
     } catch (error) {
       console.error(error)
       imageUploadError = getErrorMessage(error)
@@ -822,17 +841,11 @@
   }
 
   // ---------- immediate saves: photo captions and visibility, NPC on the scene ----------
-  function markSaved(message = 'Все изменения сохранены') {
-    lastSavedAt = new Date()
-    if (!isDirty && !saving && !saveError) saveStatus = message
-  }
-
   function queueMetadataSave(save: () => Promise<void>): Promise<void> {
     metadataSavesPending += 1
     metadataQueue = metadataQueue.then(async () => {
       try {
         await save()
-        markSaved()
       } catch (error) {
         console.error(error)
         imageUploadError = getErrorMessage(error)
@@ -880,8 +893,6 @@
       // Hiding also puts the NPC into the scene
       else if (ambush || wasSelected) await setNpcAmbush(supabase, sceneId, npcId, ambush)
       else await addSceneEditorSceneNpc(supabase, sceneId, npcId)
-      if (wasSelected && selected) markSaved(ambush ? 'NPC в засаде' : 'NPC выведен из засады')
-      else markSaved(selected ? 'NPC добавлен на сцену' : 'NPC убран со сцены')
     } catch (error) {
       console.error(error)
       if (data) data = { ...data, ...before }
@@ -905,7 +916,6 @@
       data = loaded
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
-        saveStatus = 'Все изменения сохранены'
       }
       if (placeToRestore) {
         const place = placeToRestore
@@ -918,7 +928,6 @@
       if (currentLoad !== loadVersion) return false
       console.error(error)
       errorMessage = getErrorMessage(error)
-      saveStatus = preserveForm ? 'Не удалось обновить список' : 'Не удалось загрузить данные'
       return false
     } finally {
       if (currentLoad === loadVersion) loading = false
@@ -979,6 +988,7 @@
     clearImageUploadState()
     disarmDelete()
     saveError = false
+    createFailed = false
     titleError = false
     errorMessage = ''
     copyError = ''
@@ -1012,8 +1022,6 @@
     draftOpen = false
     selectedId = id
     loadEntryFields(data, id)
-    lastSavedAt = null
-    saveStatus = 'Все изменения сохранены'
   }
 
   function applyDiscardDraft() {
@@ -1023,7 +1031,6 @@
     errorMessage = ''
     if (selectedId !== null && !draftOpen && data) {
       loadEntryFields(data, selectedId)
-      saveStatus = 'Изменения отменены'
       return
     }
     draftOpen = false
@@ -1044,6 +1051,8 @@
       copyLeave = () => void requestSwitch(action)
       return
     }
+    // Nothing to ask about what saves itself
+    if (action.type !== 'discard-draft' && canSaveBeforeLeaving()) await saveChanges()
     if (!hasUnsavedWork) {
       runPendingAction(action)
       return
@@ -1147,7 +1156,6 @@
       // Either could be deleted in «Материалы» meanwhile
       if (!locationTitles.has(locationId)) locationId = ''
       if (!currentLocationMaps.some((map) => map.id === selectedMapId)) selectedMapId = ''
-      if (isDirty) saveStatus = 'Есть несохранённые изменения'
     }
     const created = errand?.location?.id
     if (!created || !locationTitles.has(created)) return
@@ -1264,8 +1272,8 @@
   async function runSaveLoop(): Promise<boolean> {
     saving = true
     saveError = false
+    createFailed = false
     errorMessage = ''
-    saveStatus = 'Сохранение…'
 
     try {
       do {
@@ -1275,17 +1283,13 @@
         await persistSnapshot(snapshot)
       } while (saveQueued || (isDirty && canSave))
 
-      const refreshed = await reloadData({ preserveForm: true })
-      if (refreshed && !isDirty && !saveError) {
-        saveStatus = 'Все изменения сохранены'
-        lastSavedAt = new Date()
-      }
+      await reloadData({ preserveForm: true })
       return true
     } catch (error) {
       console.error(error)
       errorMessage = getErrorMessage(error)
-      saveStatus = 'Ошибка сохранения'
       saveError = true
+      createFailed = selectedId === null
       return false
     } finally {
       saving = false
@@ -1304,7 +1308,6 @@
       else if (selectedTab === 'npcs' && !npcStatsValid) {
         errorMessage = 'Показатели NPC должны быть целыми числами от 1 до 10.'
       }
-      saveStatus = 'Ошибка сохранения'
       saveError = true
       return false
     }
@@ -1329,12 +1332,10 @@
     if (hasTitle) titleError = false
     errorMessage = ''
     if (!isDirty) {
-      if (!saving) saveStatus = 'Все изменения сохранены'
       return
     }
-    if (!saving) saveStatus = 'Есть несохранённые изменения'
-    // Existing entries autosave; new drafts wait for explicit save so partial forms are not inserted prematurely
-    if (selectedId && canSave) {
+    // The name of a new NPC turns into a card with the first save, so it waits until the master leaves it
+    if (canAutosave() && (selectedId || selectedTab === 'scenes')) {
       autosaveTimer = setTimeout(() => {
         void saveChanges()
       }, AUTOSAVE_DELAY_MS)
@@ -1344,7 +1345,20 @@
   function handleFieldBlur(event: FocusEvent) {
     const nextTarget = event.relatedTarget as HTMLElement | null
     if (nextTarget?.closest('[data-no-blur-save="true"]')) return
-    if (selectedId && isDirty && canSave) void saveChanges()
+    if (isNewDraft && selectedTab === 'npcs') {
+      // Between the name and the alias, or in another window while the field keeps its focus
+      if (nextTarget?.closest('[data-draft-name="true"]') || document.activeElement === event.target) return
+    }
+    if (isDirty && canAutosave()) void saveChanges()
+  }
+
+  function canAutosave() {
+    return canSave && !createFailed
+  }
+
+  // A save that has failed is asked about instead
+  function canSaveBeforeLeaving() {
+    return !!activeSavePromise || (isDirty && canAutosave() && !saveError)
   }
 
   function handleLocationChange() {
@@ -1369,8 +1383,7 @@
     clearAutosaveTimer()
     saveError = false
     errorMessage = ''
-    if (selectedId && canSave && isDirty) void saveChanges()
-    else if (isDirty) saveStatus = 'Есть несохранённые изменения'
+    if (canAutosave() && isDirty) void saveChanges()
   }
 
   // ---------- leave dialog ----------
@@ -1419,12 +1432,10 @@
       const sceneId = selectedScene.id
       await startSceneEditorScene(supabase, sceneId)
       upsertSceneInData({ ...selectedScene, status: 'active' })
-      const refreshed = await reloadData({ preserveForm: true })
-      if (refreshed) saveStatus = 'Сцена запущена'
+      await reloadData({ preserveForm: true })
     } catch (error) {
       console.error(error)
       errorMessage = getErrorMessage(error)
-      saveStatus = 'Не удалось запустить сцену'
     } finally {
       saving = false
     }
@@ -1440,12 +1451,10 @@
       upsertSceneInData({ ...selectedScene, status: 'active', completed_at: null })
       applySelectTab('scenes')
       applySelectEntry(sceneId)
-      const refreshed = await reloadData({ preserveForm: true })
-      if (refreshed) saveStatus = 'Сцена восстановлена на стол'
+      await reloadData({ preserveForm: true })
     } catch (error) {
       console.error(error)
       errorMessage = getErrorMessage(error)
-      saveStatus = 'Не удалось восстановить сцену'
     } finally {
       saving = false
     }
@@ -1486,7 +1495,6 @@
       }
       applySelectTab('scenes')
       applySelectEntry(copy.sceneId)
-      saveStatus = 'Копия создана'
       const missing = [
         ...copy.missingNpcs.map((name) => `NPC «${name}»`),
         ...(copy.missingMap ? [`карта «${copy.missingMap}»`] : []),
@@ -1625,7 +1633,7 @@
         locationTitle={locationTitles.get(locationId) ?? ''}
         maps={mapItems}
         photos={photoItems}
-        locationPhotoCount={currentLocationPhotos.length}
+        locationPhotos={locationPhotoItems}
         npcs={npcOptions}
         isPersisted={selectedId !== null}
         isActive={selectedScene?.status === 'active'}
@@ -1704,8 +1712,8 @@
     composition={summaryComposition}
     preview={summaryPreview}
     usage={summaryUsage}
-    save={saveIndicator}
-    {canSave}
+    {saveState}
+    {saveBlockedReason}
     busy={saving || imageUploadBusy}
     showDelete={!!selectedId}
     {deleteBlockedReason}
@@ -1715,11 +1723,8 @@
     bind:copyLocationId
     locations={locationOptions}
     showTableLink={selectedTab === 'scenes' && selectedScene?.status === 'active'}
-    discardLabel={formOpen && !readOnly && (isNewDraft || isDirty)
-      ? isNewDraft
-        ? 'Отменить черновик'
-        : 'Отменить изменения'
-      : ''}
+    showDiscardDraft={isNewDraft}
+    showDiscardChanges={!isNewDraft && isDirty && !saving && (saveError || !canSave)}
     onSave={saveChanges}
     onDelete={requestDelete}
     onStart={startSelectedScene}

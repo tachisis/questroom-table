@@ -50,11 +50,6 @@ export function formatLongDate(iso: string | null | undefined) {
   return `${day}, ${time}`
 }
 
-/** «21:40» */
-export function formatClock(date: Date) {
-  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-}
-
 export const SCENE_STATUS_LABELS = {
   ready: 'готова',
   active: 'на столе',

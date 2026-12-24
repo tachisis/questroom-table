@@ -75,12 +75,6 @@ export interface UsageItem {
   status: SceneStatus
 }
 
-export interface SaveIndicator {
-  tone: 'saved' | 'saving' | 'error' | 'draft' | 'dirty'
-  text: string
-  at: string
-}
-
 export type { NpcStats }
 
 // Right column of the editor

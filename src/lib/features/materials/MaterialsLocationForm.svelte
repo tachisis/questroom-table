@@ -397,7 +397,9 @@
               <Icon name="edit" />Нарисовать карту
             </SecondaryButton>
           </div>
-          <StatusMessage>Новая карта скрыта от игроков.</StatusMessage>
+          <StatusMessage>
+            Загруженную карту сначала видишь только ты. Чтобы открыть её игрокам, нажми глаз рядом с картой.
+          </StatusMessage>
           {#if mapError}
             <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-error">
               {mapError}

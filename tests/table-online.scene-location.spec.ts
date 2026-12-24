@@ -108,8 +108,7 @@ test('новая сцена ждёт, пока мастер создаёт дл�
     'data-map-id',
     '',
   )
-  await page.getByTestId('scene-editor-save-button').click()
-  await expect(page.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  await expect(page.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   const scene = await must(client.from('scenes').select('location_id').eq('title', `${prefix}scene`).single())
   expect(scene.location_id).toBe(location.id)
 
@@ -136,7 +135,7 @@ test('без новой локации сцена остаётся прежне�
   await expect(page.getByTestId('scene-editor-title-input')).toHaveValue('')
   await expect(page.getByTestId('scene-editor-location-select')).toHaveValue(locationId)
   await page.getByTestId('scene-editor-title-input').fill(`${prefix}scene 2`)
-  await expect(page.getByTestId('scene-editor-save-state')).toHaveAttribute('data-save-state', 'saved')
+  await expect(page.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   expect(await must(client.from('scenes').select('title, scene_line_text').eq('id', id).single())).toEqual({
     title: `${prefix}scene 2`,
     scene_line_text: 'Набранная строка',

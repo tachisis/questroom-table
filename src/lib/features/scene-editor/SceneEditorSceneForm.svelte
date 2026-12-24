@@ -29,7 +29,7 @@
     maps: MapItem[]
     photos: PhotoItem[]
     // They stand after the photos of the scene on the table
-    locationPhotoCount: number
+    locationPhotos: Omit<PhotoItem, 'canDelete' | 'deleteReason'>[]
     npcs: NpcOption[]
     isPersisted: boolean
     isActive: boolean
@@ -63,7 +63,7 @@
     locationTitle,
     maps,
     photos,
-    locationPhotoCount,
+    locationPhotos,
     npcs,
     isPersisted,
     isActive,
@@ -94,6 +94,7 @@
   let npcMenu = $state<HTMLElement | null>(null)
   const selectedNpcs = $derived(npcs.filter((npc) => npc.selected))
   const hiddenPhotos = $derived(photos.filter((photo) => photo.hidden).length)
+  const hiddenLocationPhotos = $derived(locationPhotos.filter((photo) => photo.hidden).length)
 
   // Clicks outside the NPC list and Escape close it
   $effect(() => {
@@ -176,19 +177,41 @@
             <i>—</i><span>Без карты</span>
           </button>
           {#each maps as map (map.id)}
-            <button
-              class="scene-editor-map-tile"
-              class:is-selected={selectedMapId === map.id}
-              data-testid="scene-editor-map-option"
-              data-map-id={map.id}
-              type="button"
-              role="radio"
-              aria-checked={selectedMapId === map.id}
-              onclick={() => onSelectMap(map.id)}
-            >
-              {#if map.previewUrl}<img src={map.previewUrl} alt="" />{/if}
-              <i>{map.number}</i><span>{map.label}</span>
-            </button>
+            {@const isSelected = selectedMapId === map.id}
+            {@const isHidden = isSelected && mapHidden}
+            <div class="scene-editor-scene-form-map" class:is-hidden={isHidden}>
+              <button
+                class="scene-editor-map-tile"
+                class:is-selected={isSelected}
+                data-testid="scene-editor-map-option"
+                data-map-id={map.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onclick={() => onSelectMap(map.id)}
+              >
+                {#if map.previewUrl}<img src={map.previewUrl} alt="" />{/if}
+                <i>{map.number}</i><span>{map.label}</span>
+              </button>
+              {#if isSelected}
+                <button
+                  class="scene-editor-tool scene-editor-scene-form-map-visibility"
+                  class:is-cyan={!isHidden}
+                  class:is-plain={isHidden}
+                  data-testid="scene-editor-map-visibility"
+                  type="button"
+                  aria-pressed={!isHidden}
+                  aria-label="{isHidden ? 'Показать игрокам' : 'Скрыть от игроков'}: {map.label}"
+                  title={isHidden ? 'Скрыта от игроков. Нажми, чтобы показать' : 'Видят все. Нажми, чтобы скрыть'}
+                  onclick={() => {
+                    mapHidden = !mapHidden
+                    onFieldInput()
+                  }}
+                >
+                  <Icon name={isHidden ? 'eye-off' : 'eye'} />
+                </button>
+              {/if}
+            </div>
           {/each}
           <button
             class="scene-editor-dashed-tile scene-editor-scene-form-add-map"
@@ -204,18 +227,6 @@
             У локации пока нет карт. Сцена запустится с пустым центром стола; карту можно добавить и потом.
           </StatusMessage>
         {/if}
-        <label class="scene-editor-map-visibility">
-          <input
-            type="checkbox"
-            data-testid="scene-editor-map-visibility"
-            checked={mapHidden}
-            onchange={(event) => {
-              mapHidden = event.currentTarget.checked
-              onFieldInput()
-            }}
-          />
-          <span>Скрыть карту от игроков</span>
-        </label>
       {:else}
         <StatusMessage>
           {locations.length
@@ -406,15 +417,46 @@
         onRejected={onUploadRejected}
       />
     </div>
-    {#if locationPhotoCount}
-      <StatusMessage data-testid="scene-editor-location-photos" data-count={locationPhotoCount}>
-        Ещё {locationPhotoCount} фото у самой локации, на столе они идут следом. Меняются в «Материалах».
-      </StatusMessage>
-    {/if}
     {#if imageError}
       <StatusMessage tone="error" data-testid="scene-editor-upload-error" data-status="error" role="alert">
         {imageError}
       </StatusMessage>
+    {/if}
+    {#if locationPhotos.length}
+      <div class="scene-editor-block-heading">
+        <BlockTitle as="h3" id="scene-editor-location-photo-title">Фото локации</BlockTitle>
+        <FieldLabel><span>{locationPhotos.length} · скрыто <b>{hiddenLocationPhotos}</b></span></FieldLabel>
+      </div>
+      <div class="scene-editor-photos" role="group" aria-labelledby="scene-editor-location-photo-title">
+        {#each locationPhotos as photo (photo.id)}
+          <div
+            class="scene-editor-photo"
+            class:is-hidden={photo.hidden}
+            data-testid="scene-editor-location-photo"
+            data-photo-id={photo.id}
+            data-hidden={photo.hidden}
+          >
+            {#if photo.previewUrl}
+              <img src={photo.previewUrl} alt={photo.caption || 'Фото локации'} />
+            {:else}
+              <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
+            {/if}
+            {#if photo.hidden}
+              <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Скрыто</span>
+            {/if}
+            {#if photo.caption}<p class="scene-editor-photo-caption">{photo.caption}</p>{/if}
+          </div>
+        {/each}
+      </div>
+      <div>
+        <SecondaryButton
+          data-testid="scene-editor-edit-location-photos"
+          data-no-blur-save="true"
+          onclick={onOpenLocation}
+        >
+          <Icon name="pencil" />Изменить в «Материалах»
+        </SecondaryButton>
+      </div>
     {/if}
   </section>
 </div>
@@ -467,6 +509,28 @@
 
   .scene-editor-scene-form-add-map {
     height: 72px;
+  }
+
+  .scene-editor-scene-form-map {
+    position: relative;
+
+    .scene-editor-map-tile {
+      width: 100%;
+    }
+  }
+
+  .scene-editor-scene-form-map.is-hidden {
+    img {
+      opacity: 0.25;
+      filter: grayscale(1);
+    }
+  }
+
+  .scene-editor-scene-form-map-visibility {
+    position: absolute;
+    z-index: 1;
+    top: 6px;
+    right: 6px;
   }
 
   .scene-editor-scene-form-npc-option:focus-visible {
