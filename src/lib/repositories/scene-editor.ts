@@ -52,6 +52,7 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['This map is not on the table', 'Карта на столе уже другая. Фишка осталась на прежнем месте.'],
   ['Players do not see this map', 'Игроки не видят эту карту, указать на ней нельзя.'],
   ['The NPC is not in the scene', 'Этого NPC уже нет в сцене.'],
+  ['MAP_LOCATION_IS_LIVE', 'В локации идёт сцена. Сохранить карту можно, когда она завершится.'],
   ['ACTIVE_SCENE_DEPENDENCY', 'Элемент используется в активной сцене. Сначала заверши сцену или убери его со стола.'],
 ]
 

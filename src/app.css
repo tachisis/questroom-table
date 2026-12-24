@@ -52,6 +52,24 @@
   --stat-mid: #f2c14e;
   --stat-high: #3fd68a;
 
+  /* maps drawn on the site */
+  --map-ground: #1a2027;
+  --map-floor: #2c3742;
+  --map-floor-dark: #212a33;
+  --map-wall: #d3d8da;
+  --map-door: #c98a4b;
+  --map-road: #4b4f52;
+  --map-water: #1d4a63;
+  --map-green: #23402f;
+  --map-paved: #363b41;
+  --map-object: #56626d;
+  --map-object-line: #9aa7b1;
+  --map-stairs: #222b34;
+  --map-tree: #2f5a3f;
+  --map-tree-line: #5d8f6c;
+  --map-label: #eef0ee;
+  --map-label-outline: #11161b;
+
   /* character phone */
   --phone-body: #020305;
   --phone-screen: #0a0e18;

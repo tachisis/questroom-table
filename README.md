@@ -221,6 +221,7 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 | --- | --- |
 | `npm run dev` | дев-сервер с рабочим Supabase из `.env` |
 | `npm run dev:test` | дев-сервер с тестовым Supabase из `.env.test.local` |
+| `npm run dev:local` | дев-сервер с пустой временной базой в Docker: посмотреть ветку с новой миграцией, см. ниже |
 | `npm run test:local` | Playwright-тесты на временной локальной базе в Docker, см. «Тесты» |
 | `npm test` | Playwright-тесты на `questroom-test` (сами поднимают `dev:test` на порту 5174) |
 | `npm run build` | сборка в `dist/` |
@@ -233,6 +234,12 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
 | `npm run backup` | копия рабочей базы и файлов в `~/Backups/questroom-table`, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
+
+### Сайт на временной базе
+
+`npm run dev:local` запускает сайт на пустой базе из миграций текущей ветки. Так смотрят ветку, миграции которой ещё нет в общих проектах: ни рабочая база, ни `questroom-test` не меняются. Нужен запущенный Docker (на Mac — Docker Desktop).
+
+В базе мастер и четыре игрока, пароль у всех `local-test-password`. Адрес сайта печатает сама команда. Ctrl+C останавливает сайт и удаляет базу вместе со всем, что в ней создано. Одновременно с `test:local` команда не работает: база у них одна.
 
 ### Типы базы
 
@@ -408,6 +415,14 @@ src/
         PlayersForm.svelte        новый игрок и правка профиля
         PlayersCreated.svelte, PlayersRemoved.svelte  панели после добавления и убранного игрока
         player-form.ts            проверка имени, пароль, чтение SVG и тексты ошибок
+      map-editor/
+        MapEditor.svelte          редактор карт: окно поверх «Материалов» и редактора сцен
+        MapElementPanel.svelte    свойства выбранного элемента
+        MapDrawing.svelte         рисунок карты в SVG, общий для редактора и картинки
+        drawing.ts                элементы карты и их геометрия
+        drawing-image.ts          картинка карты из рисунка
+        editor-state.svelte.ts    элементы, выбор и отмена
+        tools.ts                  кнопки элементов
       scene-editor/
         SceneEditorScreen.svelte экран редактора сцен
         SceneEditorNavigator.svelte вкладки, поиск, фильтр и список записей
@@ -433,7 +448,7 @@ supabase/
   tests/                 SQL-проверки прав в откатываемых транзакциях
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 scripts/backup.ts        копия рабочей базы и файлов вне репозитория
-scripts/test-local.ts    тесты на временной локальной базе
+scripts/test-local.ts    тесты или сайт (`--site`) на временной локальной базе
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
 tests/                   Playwright: вход, Presence, запуск сцены, телефон и toAppError
 .auth/                   storageState тестовых профилей (игнорируется Git)
@@ -470,6 +485,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/layout.md](docs/layout.md) — общий лэйаут внутренних страниц: шапка с навигацией и нижняя плашка
 - [docs/game-table.md](docs/game-table.md) — игровой стол
 - [docs/map.md](docs/map.md) — карта на столе: приближение, указатель, фишки, засада, данные и права
+- [docs/map-editor.md](docs/map-editor.md) — редактор карт: элементы, управление, сохранение, данные и права
 - [docs/rolls.md](docs/rolls.md) — броски: подписи, запрос от мастера, скрытый бросок, падение куба, данные и права
 - [docs/phone.md](docs/phone.md) — телефон персонажа: переписка, телефонная книжка, уведомления, данные и права
 - [docs/smartphone.md](docs/smartphone.md) — вид игрока для смартфона: переписка, показатели, бросок
