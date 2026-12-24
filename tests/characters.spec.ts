@@ -256,6 +256,7 @@ test('A hidden NPC is marked with an icon instead of a word, and the card photo 
   const photo = (await hidden.locator('[data-shape="card"]').boundingBox())!
   expect(Math.abs(photo.width - photo.height)).toBeLessThan(1)
 })
+
 test('The photo of a dossier is chosen, replaced and removed with an icon', async ({ asMaster: page }) => {
   await openCatalog(page)
   await page.locator('[data-character-id="npc"]').click()
