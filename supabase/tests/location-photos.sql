@@ -49,6 +49,7 @@ declare
   v_scene uuid;
   v_second uuid;
   v_scene_photos uuid[];
+  v_unseen uuid;
   v_copy jsonb;
   v_revision uuid;
   v_shown_at timestamptz;
@@ -165,6 +166,18 @@ begin
   assert not exists (select from public.location_photos), 'closed after the scene';
 
   perform pg_temp.act_as('master');
+  -- The photo of a scene that has not started is still unknown to players: moving does not open it
+  insert into public.scene_photos (scene_id, storage_path, hidden)
+  values (v_second, 'scenes/' || v_second || '/1.webp', false) returning id into v_unseen;
+  update public.location_materials set is_open_to_players = true where location_id = v_location;
+  perform public.move_scene_photo_to_location(v_unseen, 'locations/' || v_location || '/4.webp');
+  perform pg_temp.act_as('player_1');
+  assert not exists (select from public.location_photos where id = v_unseen), 'a photo from a ready scene is closed';
+  assert not public.can_read_questroom_asset('location-photos', 'locations/' || v_location || '/4.webp'), 'and so is its file';
+  perform pg_temp.act_as('master');
+  delete from public.location_photos where id = v_unseen;
+  update public.location_materials set is_open_to_players = false where location_id = v_location;
+
   v_copy := public.copy_scene(v_scene);
   assert (select count(*) from public.location_photos where location_id = v_location) = 4, 'a copy does not repeat them';
   delete from public.location_photos where id = v_photos[1];

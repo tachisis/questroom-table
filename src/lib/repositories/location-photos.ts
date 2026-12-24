@@ -66,8 +66,8 @@ export async function deleteLocationPhoto(
   return removeOldAsset(client, 'location-photos', photo.storage_path)
 }
 
-// The photo keeps its id, caption and visibility. Who may read a file is decided by its folder, so the file is copied
-// first, and the old one goes last. A repeat after a lost answer finds what has been done.
+// The photo keeps its id and caption. Players go on seeing it only if they see it in the active scene now.
+// Who may read a file is decided by its folder, so the file is copied first, and the old one goes last.
 export async function moveScenePhotoToLocation(
   client: Client,
   photo: Pick<Tables<'scene_photos'>, 'id' | 'storage_path'>,
@@ -80,9 +80,14 @@ export async function moveScenePhotoToLocation(
     .upload(path, blob, { contentType: blob.type, upsert: false })
   if (error && !isAlreadyUploaded(error)) throw toSceneEditorError(error)
   try {
-    const moved = await unwrap<LocationPhoto>(
-      client.rpc('move_scene_photo_to_location', { p_photo_id: photo.id, p_storage_path: path }),
-    )
+    const move = () =>
+      unwrap<LocationPhoto>(client.rpc('move_scene_photo_to_location', { p_photo_id: photo.id, p_storage_path: path }))
+    // After a lost answer the photo may have moved already, and the scene has nothing left to press again.
+    // The repeat returns the moved photo, so that its old file is removed as well.
+    const moved = await move().catch((error) => {
+      if (isWriteRefused(error)) throw error
+      return move()
+    })
     return { photo: moved, isClean: await removeOldAsset(client, 'scene-photos', photo.storage_path) }
   } catch (cause) {
     if (isWriteRefused(cause)) await removeSceneEditorAsset(client, 'location-photos', path).catch(console.error)

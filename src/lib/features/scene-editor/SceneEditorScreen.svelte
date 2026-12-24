@@ -982,7 +982,9 @@
       }
       revokeAssetPreview('scene-photos', photo.storage_path)
       if (!isClean) imageUploadError = 'Фото перенесено, но старый файл не удалось удалить из хранилища.'
-      markSaved('Фото перенесено в локацию')
+      markSaved(
+        moved.is_open_to_players ? 'Фото перенесено в локацию' : 'Фото перенесено в локацию и скрыто от игроков',
+      )
     } catch (error) {
       console.error(error)
       imageUploadError = getErrorMessage(error)

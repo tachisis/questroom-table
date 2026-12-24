@@ -154,9 +154,11 @@ begin
   if p_storage_path is null or not starts_with(p_storage_path, 'locations/' || v_scene.location_id || '/') then
     raise exception 'The file belongs to another location' using errcode = '22023';
   end if;
+  -- Before the scene starts players have not seen the photo yet, and it must not open to them by being moved
   insert into public.location_photos (id, location_id, storage_path, caption, is_open_to_players, sort_order)
   values (
-    p_photo_id, v_scene.location_id, p_storage_path, v_photo.caption, not v_photo.hidden,
+    p_photo_id, v_scene.location_id, p_storage_path, v_photo.caption,
+    v_scene.status = 'active' and not v_photo.hidden,
     (select coalesce(max(sort_order), -1) + 1 from public.location_photos where location_id = v_scene.location_id)
   ) returning * into v_moved;
   update public.scenes set shown_location_photo_id = p_photo_id, shown_photo_id = null

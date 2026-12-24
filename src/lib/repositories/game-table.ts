@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables } from '../supabase/database.types.ts'
 import type { LocationPhoto } from './location-photos.ts'
+import { AppError } from '../supabase/errors.ts'
 import { nextOrder } from './locations.ts'
 import { run, setNpcAmbush, toSceneEditorError, unwrap, type SceneEditorAssetBucket } from './scene-editor.ts'
 
@@ -308,7 +309,13 @@ export async function removeSceneNpc(client: Client, sceneId: string, npcId: str
 }
 
 export async function setScenePhotoHidden(client: Client, photoId: string, hidden: boolean): Promise<void> {
-  await run(client.from('scene_photos').update({ hidden }).eq('id', photoId))
+  // No row: the photo has just moved to the location. Silence would leave it open while the master thinks it is hidden.
+  const rows = await unwrap<{ id: string }[]>(
+    client.from('scene_photos').update({ hidden }).eq('id', photoId).select('id'),
+  )
+  if (!rows.length) {
+    throw new AppError('not-found', 'Фото уже перенесли в локацию или удалили. Проверь, видят ли его игроки.')
+  }
 }
 
 export async function createScenePhoto(

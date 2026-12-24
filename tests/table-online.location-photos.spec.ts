@@ -242,9 +242,24 @@ test('фото локации в редакторе сцен: перенос, с
   await expect(photo).toHaveCount(1)
   const moved = (await photo.getAttribute('data-photo-id'))!
   await expect(photo.getByTestId('scene-editor-photo-move')).toBeEnabled()
+  // The answer is lost after the photo has moved: the repeat finds it there and removes the old file
+  let calls = 0
+  await asMaster.route('**/rpc/move_scene_photo_to_location', async (route) => {
+    calls += 1
+    if (calls > 1) return route.fallback()
+    await route.fetch()
+    await route.abort()
+  })
   await photo.getByTestId('scene-editor-photo-move').click()
   await expect(photo).toHaveCount(0)
   await expect(count).toHaveAttribute('data-count', '3')
+  expect(calls).toBe(2)
+  await expect
+    .poll(async () => (await must(master.storage.from('scene-photos').list(`scenes/${sceneId}`))).length)
+    .toBe(0)
+  // Players have not seen the scene yet, so its photo waits for the master to open it
+  const row = await must(master.from('location_photos').select('is_open_to_players').eq('id', moved).single())
+  expect(row.is_open_to_players).toBe(false)
 
   // During the scene photos of the location cannot be deleted, afterwards they leave history as well
   await run(master.rpc('start_scene', { p_scene_id: sceneId }))
@@ -258,4 +273,44 @@ test('фото локации в редакторе сцен: перенос, с
   expect(await photo.evaluateAll((items) => items.map((item) => item.dataset.photoId))).toEqual([kept, moved])
   await expect(photo.first()).toHaveAttribute('data-of-location', 'true')
   await expect(photo.first().locator('img')).toBeVisible()
+})
+
+test('скрыть фото, пока оно переносится в локацию, нельзя молча', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const master = await clientFor(asMaster)
+  const location = await addLocation(master, 1)
+  await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
+  await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
+  await asMaster.getByTestId('photo-target-scene').click()
+  await expect(thumbs(asMaster)).toHaveCount(1)
+  const id = (await thumbs(asMaster).getAttribute('data-photo-id'))!
+
+  // The base has moved the photo, the answer is still on its way
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  let arrived = () => {}
+  const moved = new Promise<void>((resolve) => (arrived = resolve))
+  await asMaster.route('**/rpc/move_scene_photo_to_location', async (route) => {
+    const response = await route.fetch()
+    arrived()
+    await held
+    await route.fulfill({ response })
+  })
+  await thumb(asMaster, id).click()
+  const move = asMaster.getByTestId('photo-move-to-location')
+  await move.click()
+  await move.click()
+  await moved
+  const refused = asMaster.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().includes('/scene_photos'),
+    { timeout: 5_000 },
+  )
+  await asMaster.getByTestId('master-panel-toggle').click()
+  await asMaster.locator(`[data-photo-id="${id}"] [data-testid="master-panel-photo-visibility"]`).click()
+  await refused
+  await expect(asMaster.getByTestId('table-error')).toBeVisible()
+  answer()
+  await expect(thumb(asMaster, id)).toHaveAttribute('data-photo-source', 'location')
+  const row = await must(master.from('location_photos').select('is_open_to_players').eq('id', id).single())
+  expect(row.is_open_to_players).toBe(true)
 })
