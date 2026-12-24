@@ -1290,12 +1290,15 @@
 
     try {
       do {
-        const snapshot = captureForSave()
-        if (savedSnapshot && areSnapshotsEqual(snapshot, savedSnapshot)) continue
-        await persistSnapshot(snapshot)
-      } while (hasFieldsToSave() && canSave)
+        do {
+          const snapshot = captureForSave()
+          if (savedSnapshot && areSnapshotsEqual(snapshot, savedSnapshot)) continue
+          await persistSnapshot(snapshot)
+        } while (hasFieldsToSave() && canSave)
 
-      await reloadData({ preserveForm: true })
+        await reloadData({ preserveForm: true })
+        // Typed while the lists were being read again: its autosave has joined this one
+      } while (hasFieldsToSave() && canSave)
       return true
     } catch (error) {
       console.error(error)

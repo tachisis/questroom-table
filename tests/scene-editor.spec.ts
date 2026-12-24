@@ -579,6 +579,57 @@ test('название, стёртое во время сохранения, н�
   expect(state.scenes[0].scene_line_text).toBe('Строка')
 })
 
+test('уход дописывает правку и срабатывает, даже если запись закончилась раньше шага назад', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.addInitScript(() => {
+    const go = history.go.bind(history)
+    history.go = (delta) => {
+      if (delta && delta < 0) setTimeout(() => go(delta), 1000)
+      else go(delta)
+    }
+  })
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-line-input').fill('Строка')
+  await asMaster.getByTestId('header-materials-link').click()
+  await expect.poll(() => state.scenes[0].scene_line_text).toBe('Строка')
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toHaveCount(0)
+  await expect(asMaster).toHaveURL(/#\/materials$/)
+
+  // History stays as it was: one step back leads to the editor, and it can be left again
+  await asMaster.goBack()
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toBeVisible()
+  await asMaster.getByTestId('header-materials-link').click()
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toHaveCount(0)
+})
+
+test('текст, набранный, пока после записи перечитываются данные, сохраняется сам', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  let finishRead = () => {}
+  const readMayFinish = new Promise<void>((resolve) => (finishRead = resolve))
+  let isReading = false
+  await asMaster.route('**/rest/v1/scenes?*', async (route) => {
+    if (route.request().method() === 'GET') {
+      isReading = true
+      await readMayFinish
+    }
+    await route.fallback()
+  })
+  const line = asMaster.getByTestId('scene-editor-line-input')
+  await line.fill('Раз')
+  await expect.poll(() => isReading).toBe(true)
+  await line.fill('Раз два')
+  // Longer than the autosave delay: its timer has fired by the end of the read
+  await asMaster.waitForTimeout(800)
+  finishRead()
+  await expect.poll(() => state.scenes[0].scene_line_text).toBe('Раз два')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
+})
+
 test('пока запись создаётся, черновик не отменить, а ФИО и кличку NPC не изменить', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
@@ -651,7 +702,7 @@ test('несохранённые правки защищены вопросом 
   await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
   await asMaster.getByTestId('scene-editor-confirm-discard').click()
   await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeHidden()
-  await expect(asMaster.getByTestId('scene-editor-screen')).toBeVisible()
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   await asMaster.locator('a[href="#/table"]').first().click()
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
@@ -864,7 +915,7 @@ test('«Назад» с несохранёнными правками спраш
 
   await asMaster.goto('./#/table')
   await asMaster.getByTestId('header-scene-editor-link').click()
-  await expect(asMaster.getByTestId('scene-editor-screen')).toBeVisible()
+  await expect(asMaster.getByTestId('scene-editor-workspace')).toBeVisible()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
 
