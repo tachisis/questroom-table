@@ -116,7 +116,7 @@ test('локацию и карту игрок видит только после
   await asMaster.getByTestId('materials-description-input').fill('Абзац 1\n\nАбзац 2')
   await asMaster.getByTestId('materials-notes-input').fill('Секрет мастера')
   await asMaster.getByTestId('materials-save').click()
-  await expect(asMaster.getByTestId('materials-form-saved')).toBeVisible()
+  await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
   await asMaster.getByTestId('materials-map-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   await expect(asMaster.getByTestId('materials-map-label')).toHaveCount(1)
   await asMaster.getByTestId('materials-cancel').click()
@@ -126,12 +126,20 @@ test('локацию и карту игрок видит только после
   await expect(card(asPlayer, title)).toHaveCount(0)
   expect(JSON.stringify(await must(player.from('location_materials').select('*')))).not.toContain('Абзац 1')
 
-  // Saved notes are marked on the location itself: the form is closed by then
+  // The notes save themselves
   await asMaster.getByTestId('materials-edit').click()
   await asMaster.getByTestId('materials-notes-input').fill('Секрет мастера, новый')
-  await asMaster.getByTestId('materials-save').click()
-  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'true')
-  await expect(asMaster.getByTestId('saved-mark')).toHaveAttribute('data-visible', 'false')
+  await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
+  const { location_id: id } = await must(
+    master
+      .from('location_materials')
+      .select('location_id, locations!inner(title)')
+      .eq('locations.title', title)
+      .single(),
+  )
+  const notes = await must(master.from('location_master_notes').select('content').eq('location_id', id).single())
+  expect(notes.content).toBe('Секрет мастера, новый')
+  await asMaster.getByTestId('materials-cancel').click()
 
   await asMaster.getByTestId('materials-access-toggle').click()
   await expect(asMaster.getByTestId('materials-access')).toHaveAttribute('data-lit', 'true')
@@ -158,10 +166,11 @@ test('несохранённую локацию закрывают только 
   removeLocations(master, title)
 
   await asMaster.getByTestId('materials-add').click()
-  await asMaster.getByTestId('materials-title-input').fill(title)
+  await asMaster.getByTestId('materials-description-input').fill('Описание')
   await asMaster.getByTestId('materials-tab-world').click()
   await asMaster.getByTestId('materials-leave-stay').click()
-  await expect(asMaster.getByTestId('materials-title-input')).toHaveValue(title)
+  await expect(asMaster.getByTestId('materials-description-input')).toHaveValue('Описание')
+  await asMaster.getByTestId('materials-title-input').fill(title)
   await asMaster.getByTestId('header-table-link').click()
   await asMaster.getByTestId('materials-leave-save').click()
   await expect(asMaster.getByTestId('table-screen')).toBeVisible()
@@ -180,7 +189,7 @@ test('статью мира мастер пишет скрытой и откры
   await asMaster.getByTestId('materials-title-input').fill(title)
   await asMaster.getByTestId('materials-body-input').fill('Текст статьи')
   await asMaster.getByTestId('materials-save').click()
-  await expect(asMaster.getByTestId('materials-form-saved')).toBeVisible()
+  await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
   await asMaster.getByTestId('materials-cancel').click()
   await expect(asMaster.getByTestId('materials-view-title')).toHaveText(title)
   await expect(card(asPlayer, title)).toHaveCount(0)
@@ -203,7 +212,11 @@ test('правила видны игроку поверх стола, поряд
     await asMaster.getByTestId('materials-add').click()
     await asMaster.getByTestId('materials-title-input').fill(prefix + name)
     await asMaster.getByTestId('materials-body-input').fill(`Правило ${name}`)
+    // Only the button makes a new section
+    await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'dirty')
     await asMaster.getByTestId('materials-save').click()
+    await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
+    await asMaster.getByTestId('materials-cancel').click()
     await expect(asMaster.getByTestId('rules-section').filter({ hasText: prefix + name })).toBeVisible()
   }
 

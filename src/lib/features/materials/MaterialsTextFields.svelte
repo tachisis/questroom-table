@@ -13,27 +13,28 @@
     bodyPlaceholder: string
   }
   let { draft, titlePlaceholder, titleError, bodyPlaceholder }: Props = $props()
-  let titleField = $state<HTMLElement>()
-
-  $effect(() => {
-    if (draft.titleMissing) titleField?.querySelector('input')?.focus()
-  })
+  const form = $derived(draft.form)
+  // A new one says what is missing next to its button
+  const isTitleErased = $derived(!form.isNew && !form.draft.title.trim())
 </script>
 
-<label class="materials-field" bind:this={titleField}>
+<label class="materials-field" data-field="title">
   <FieldLabel><span>Заголовок</span><span>обязательно</span></FieldLabel>
   <TextInput
     variant="title"
     placeholder={titlePlaceholder}
     data-testid="materials-title-input"
-    error={draft.titleMissing}
-    aria-invalid={draft.titleMissing}
-    bind:value={draft.title}
-    oninput={() => (draft.titleMissing = false)}
+    error={isTitleErased}
+    bind:value={form.draft.title}
   />
-  {#if draft.titleMissing}<StatusMessage tone="error" role="alert">{titleError}</StatusMessage>{/if}
+  {#if isTitleErased}<StatusMessage tone="error" role="alert">{titleError}</StatusMessage>{/if}
 </label>
-<label class="materials-field">
+<label class="materials-field" data-field="body">
   <FieldLabel>Текст</FieldLabel>
-  <TextArea size="article" placeholder={bodyPlaceholder} data-testid="materials-body-input" bind:value={draft.body} />
+  <TextArea
+    size="article"
+    placeholder={bodyPlaceholder}
+    data-testid="materials-body-input"
+    bind:value={form.draft.body}
+  />
 </label>

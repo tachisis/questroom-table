@@ -234,6 +234,12 @@
 
 /* ---------- form ---------- */
 .character-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
   fieldset {
     display: flex;
     flex-direction: column;
@@ -301,12 +307,15 @@
   overflow: auto;
 }
 
-.character-form-actions {
+/* The button shows the state of the save, so it stays on the screen */
+.character-form-foot {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .character-danger {
@@ -316,15 +325,6 @@
   gap: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
-}
-
-.character-confirm-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 @media (hover: hover) {

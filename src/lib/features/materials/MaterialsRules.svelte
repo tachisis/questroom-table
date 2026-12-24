@@ -14,11 +14,11 @@
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import { describeError } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsListState from './MaterialsListState.svelte'
+  import MaterialsSaveActions from './MaterialsSaveActions.svelte'
   import MaterialsTextFields from './MaterialsTextFields.svelte'
   import RulesText from './RulesText.svelte'
   import { TextDraft } from './text-draft.svelte.ts'
@@ -39,28 +39,26 @@
     const edited = draft
     if (!edited) return
     return guard.watch({
-      isBusy: () => edited.saving,
-      isDirty: () => edited.isDirty,
-      save: () => edited.save(),
-      discard: () => edited.discard(),
+      isBusy: () => edited.form.saving,
+      isDirty: () => edited.form.isDirty,
+      errors: () => [edited.form.error],
+      save: edited.form.save,
+      discard: edited.form.discard,
+      canSaveOnLeave: () => edited.form.canSaveOnLeave,
+      hasRefusedTexts: () => !!edited.form.error,
     })
   })
 
   function editSection(section?: RuleSection) {
     guard.leave(() => {
       error = ''
-      draft = new TextDraft(section, async (id, texts) => {
-        const savedId = await saveRuleSection(supabase, id, texts)
-        await feed.reload()
-        return savedId
+      // Everyone reads a section as soon as it exists: a new one waits for the button
+      draft = new TextDraft(section, {
+        isSeenByPlayers: () => true,
+        write: (id, texts) => saveRuleSection(supabase, id, texts),
+        reload: feed.reload,
       })
     })
-  }
-
-  async function submitSection(event: SubmitEvent) {
-    event.preventDefault()
-    // Typed during the save: the form stays
-    if ((await draft?.save()) && !draft?.isDirty) draft = null
   }
 
   async function apply(change: () => Promise<void>) {
@@ -119,25 +117,20 @@
 
 {#snippet sectionForm()}
   {#if draft}
-    <form class="materials-rules-form" data-testid="rules-section-form" onsubmit={submitSection}>
+    <form
+      class="materials-rules-form"
+      data-testid="rules-section-form"
+      onsubmit={(event) => event.preventDefault()}
+      {@attach draft.form.attach}
+    >
       <MaterialsTextFields
         {draft}
         titlePlaceholder="Например, «Как бросать»"
-        titleError="Без заголовка раздел не сохранить."
+        titleError="Без заголовка раздел не сохраняется."
         bodyPlaceholder="Сохранённый текст сразу увидят все"
       />
-      {#if draft.error}
-        <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">
-          {draft.error}
-        </StatusMessage>
-      {/if}
       <div class="materials-foot-actions">
-        <SecondaryButton data-testid="materials-cancel" disabled={draft.saving} onclick={() => (draft = null)}>
-          Отмена
-        </SecondaryButton>
-        <PrimaryButton type="submit" size="small" data-testid="materials-save" disabled={draft.saving}>
-          <span>{draft.saving ? 'Сохраняем…' : 'Сохранить'}</span>
-        </PrimaryButton>
+        <MaterialsSaveActions form={draft.form} name="materials" onclose={() => guard.leave(() => (draft = null))} />
       </div>
     </form>
   {/if}

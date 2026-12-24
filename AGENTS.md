@@ -19,6 +19,7 @@
 - [Материалы: находки и вещи](docs/finds.md)
 - [Материалы: мир и правила](docs/world-and-rules.md)
 - [Архитектура фронтенда](docs/architecture.md)
+- [Автосохранение форм](docs/autosave.md)
 - [Безопасность данных](docs/security.md)
 - [Выгрузка базы и файлов](docs/backup.md)
 - [Идеи на будущее](docs/ideas.md)
