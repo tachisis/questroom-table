@@ -5,13 +5,15 @@
 
   type Props = {
     as?: 'h1' | 'h2' | 'h3' | 'p'
+    // A long title takes several lines instead of being cut
+    wrap?: boolean
     children?: Snippet
   } & Omit<HTMLAttributes<HTMLHeadingElement>, 'class'>
 
-  let { as = 'h2', children, ...rest }: Props = $props()
+  let { as = 'h2', wrap = false, children, ...rest }: Props = $props()
 </script>
 
-<svelte:element this={as} class="block-title" {...rest}>{@render children?.()}</svelte:element>
+<svelte:element this={as} class="block-title" class:is-wrapping={wrap} {...rest}>{@render children?.()}</svelte:element>
 
 <style>
   .block-title {
@@ -29,5 +31,10 @@
       color: var(--cyan-text);
       font-weight: 500;
     }
+  }
+
+  .block-title.is-wrapping {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 </style>

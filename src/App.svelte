@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
   import { auth, initAuth, initProfileList } from './lib/stores/auth.svelte.ts'
+  import { handouts, initHandouts } from './lib/stores/handouts.svelte.ts'
   import { initPhone, phone } from './lib/stores/phone.svelte.ts'
   import { initPresence } from './lib/stores/presence.svelte.ts'
   import { profiles } from './lib/stores/profiles.svelte.ts'
@@ -15,6 +16,8 @@
   import CompactPlayerScreen from './lib/features/compact/CompactPlayerScreen.svelte'
   import MaterialsScreen from './lib/features/materials/MaterialsScreen.svelte'
   import PlayersScreen from './lib/features/players/PlayersScreen.svelte'
+  import HandoutDialog from './lib/features/handouts/HandoutDialog.svelte'
+  import HandoutNotification from './lib/features/handouts/HandoutNotification.svelte'
   import PhoneLayer from './lib/features/phone/PhoneLayer.svelte'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
@@ -35,7 +38,7 @@
   // The participant whose section is on the screen; null on the login screen
   const presentProfileId = $derived(auth.status === 'signed-in' && !auth.entryPending ? auth.profileId : null)
 
-  // Presence, the phone and the list of players work in every inner section, not only on the table. Untracked: they read their own state
+  // Presence, the phone, handouts and the list of players work in every inner section, not only on the table. Untracked: they read their own state
   $effect(() => {
     const id = presentProfileId
     if (!id) return
@@ -43,7 +46,9 @@
       const stopProfileList = initProfileList(id)
       const stopPresence = initPresence(id)
       const stopPhone = initPhone(id)
+      const stopHandouts = initHandouts(id)
       return () => {
+        stopHandouts()
         stopPhone()
         stopPresence()
         stopProfileList()
@@ -55,7 +60,10 @@
   $effect(() => {
     void router.route
     void phoneAvailable
-    untrack(() => phone.close())
+    untrack(() => {
+      phone.close()
+      handouts.closeViewer()
+    })
   })
 
   // Players leave master-only addresses; wait for the profile so the master is not sent away before the check
@@ -129,7 +137,10 @@
       {/if}
     {/key}
   </InnerLayout>
-  <PhoneLayer available={phoneAvailable} />
+  <PhoneLayer available={phoneAvailable}>
+    {#if auth.profileId && auth.profileId !== 'master'}<HandoutNotification />{/if}
+  </PhoneLayer>
+  {#if auth.profileId && handouts.viewer}<HandoutDialog profileId={auth.profileId} />{/if}
 {/if}
 
 {#snippet tableFooter()}

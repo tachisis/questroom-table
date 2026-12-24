@@ -166,13 +166,15 @@ test('With reduced motion the result of somebody else waits for their die, old r
   asPlayer: page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // One moment for all: a roll a millisecond older than the announced one would count as an old one
+  const now = Date.now()
   const roll = (id: string, daysAgo: number) => ({
     id,
     profile_id: 'master',
     value: 9,
     label: null,
     stat_value: null,
-    created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    created_at: new Date(now - daysAgo * 86_400_000).toISOString(),
   })
   const realtime = await mockRealtime(page)
   let rolls = [roll('old', 1)]

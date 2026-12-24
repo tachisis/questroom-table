@@ -1,10 +1,11 @@
 <script lang="ts">
-  // The player's view for a smartphone: conversations, stats and the d20. Behaviour: docs/smartphone.md
+  // The player's view for a smartphone: conversations, stats, the d20 and handouts. Behaviour: docs/smartphone.md
   import '../phone/phone.css'
   import '../table/table.css'
   import { onDestroy, untrack } from 'svelte'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { gameTable, initGameTable } from '../../stores/game-table.svelte.ts'
+  import { handouts } from '../../stores/handouts.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import BottomTabs, { type BottomTab } from '../../ui/BottomTabs.svelte'
@@ -20,7 +21,8 @@
   import { loadD20Die, prefersReducedMotion } from '../table/dice.ts'
   import { ownRoll } from '../table/own-roll.svelte.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
-  import { openChatHistory, syncChatHistory } from './chat-history-entry.ts'
+  import CompactHandouts from './CompactHandouts.svelte'
+  import { openCompactHistory, syncCompactHistory } from './history-entries.ts'
 
   interface Props {
     profileId: ProfileId
@@ -29,14 +31,19 @@
 
   let { profileId, onlogout }: Props = $props()
 
-  type Tab = 'messages' | 'contacts' | 'stats' | 'roll'
+  type Tab = 'messages' | 'contacts' | 'stats' | 'roll' | 'handouts'
 
-  let section = $state<'phone' | 'stats' | 'roll'>('phone')
+  let section = $state<'phone' | 'stats' | 'roll' | 'handouts'>('phone')
+  let handoutId = $state<string | null>(null)
+  let handoutZoomed = $state(false)
   const assets = new TableAssetUrls()
 
   const playerName = $derived(profiles.nameOf(profileId))
   const request = $derived(gameTable.rollRequests[0])
   const chatOpen = $derived(section === 'phone' && phone.isOpen && phone.screen === 'chat')
+  const handoutOpen = $derived(section === 'handouts' && !!handoutId)
+  // Steps over the tabs, each with an entry of its own for the system «Back»
+  const historyDepth = $derived(chatOpen ? 1 : handoutOpen ? (handoutZoomed ? 2 : 1) : 0)
   const currentTab = $derived<Tab>(
     section !== 'phone' ? section : phone.screen === 'contacts' ? 'contacts' : 'messages',
   )
@@ -49,6 +56,7 @@
     { id: 'messages', icon: 'message', label: 'Переписки', count: phone.unreadCount(`player:${profileId}`) },
     { id: 'contacts', icon: 'person', label: 'Контакты' },
     { id: 'stats', icon: 'sliders', label: 'Показатели', count: gameTable.unseenStatChanges.length },
+    { id: 'handouts', icon: 'document', label: 'Находки', count: handouts.fresh.length },
     { id: 'roll', icon: 'd20', label: 'Бросок', count: request ? 1 : 0 },
   ])
 
@@ -77,12 +85,16 @@
     else if (!phone.isOpen && phone.profileId === profileId) untrack(() => phone.open({ owner: `player:${profileId}` }))
   })
 
-  $effect(() =>
-    untrack(() => openChatHistory({ isChatOpen: () => chatOpen, leaveChat: () => phone.showScreen('messages') })),
-  )
+  function leaveStep() {
+    if (chatOpen) phone.showScreen('messages')
+    else if (handoutZoomed) handoutZoomed = false
+    else handoutId = null
+  }
+
+  $effect(() => untrack(() => openCompactHistory({ depth: () => historyDepth, leaveStep })))
   $effect(() => {
-    void chatOpen
-    untrack(syncChatHistory)
+    void historyDepth
+    untrack(syncCompactHistory)
   })
 
   onDestroy(() => {
@@ -91,7 +103,9 @@
   })
 
   function selectTab(tab: Tab) {
-    if (tab === 'stats' || tab === 'roll') {
+    handoutId = null
+    handoutZoomed = false
+    if (tab === 'stats' || tab === 'roll' || tab === 'handouts') {
       section = tab
       return
     }
@@ -145,6 +159,10 @@
         </SecondaryButton>
       </div>
     </section>
+  {:else if section === 'handouts'}
+    <section class="compact-section compact-phone" aria-label="Находки">
+      <CompactHandouts {profileId} {assets} bind:openId={handoutId} bind:zoomed={handoutZoomed} />
+    </section>
   {/if}
   <!-- Always mounted: a die thrown here lands and is recorded while the player looks at another tab -->
   <section class="compact-section compact-roll" aria-label="Бросок" hidden={section !== 'roll'}>
@@ -158,7 +176,7 @@
     {/if}
   </section>
 
-  {#if !chatOpen}
+  {#if !chatOpen && !handoutOpen}
     <BottomTabs {tabs} current={currentTab} label="Разделы" testIdPrefix="compact-tab" onselect={selectTab} />
   {/if}
 </div>

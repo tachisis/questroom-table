@@ -11,7 +11,7 @@
     // The state now, what follows from it, what the press does
     title: string
     text?: string
-    hint: string
+    hint?: string
     busy: boolean
     // It opens a choice of players: whether that is open. The tooltip would cover it.
     expanded?: boolean
@@ -39,7 +39,7 @@
   <div class="materials-tool-tooltip" id="{uid}-tooltip" role="tooltip" data-testid="{testId}-tooltip">
     <b>{title}</b>
     {#if text}<span>{text}</span>{/if}
-    <em>{hint}</em>
+    {#if hint}<em>{hint}</em>{/if}
   </div>
 </div>
 

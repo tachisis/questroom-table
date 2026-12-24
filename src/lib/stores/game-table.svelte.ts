@@ -48,6 +48,7 @@ import {
   type TableRoll,
   ROLL_LOG_LIMIT,
 } from '../repositories/game-table.ts'
+import { showHandoutOnTable } from '../repositories/handouts.ts'
 import { toAppError } from '../supabase/errors.ts'
 import { supabase } from '../supabase/client.ts'
 import { createReloader as createStoreReloader, type Reloader } from './reloader.ts'
@@ -133,9 +134,15 @@ let lastMapChange: object | null = null
 // that lands after a later «hide» would show the players a name they must not know.
 const pendingReveals = new Map<string, { revealed: boolean }>()
 const revealQueues = new Map<string, Promise<void>>()
-// «Показать всем»: the last showing this participant has seen. Outlives the table, so that a photo they have
-// closed does not open again when they come back from another section.
-let seenPhotoShowing: { profileId: ProfileId; key: string; photoId: string | null } | null = null
+// What the master shows to everyone in the place of the map: one thing at a time
+export interface TableShowing {
+  kind: 'photo' | 'handout'
+  id: string
+  at: string | null
+}
+// The last showing this participant has seen. Outlives the table, so that what they have closed does not open again
+// when they come back from another section.
+let seenShowing: { profileId: ProfileId; showing: TableShowing | null } | null = null
 let errorMessage = $state('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -788,14 +795,17 @@ export const gameTable = {
   },
 
   // Tells whether the showing has started or ended since this participant last saw the table.
-  // Returns the photo of the previous showing, or null when nothing has changed.
-  notePhotoShowing(photoId: string | null, shownAt: string | null): { previousPhotoId: string | null } | null {
+  // Returns the previous showing, or null when nothing has changed.
+  noteShowing(showing: TableShowing | null): { previous: TableShowing | null } | null {
     if (!profileId) return null
-    const seen = seenPhotoShowing?.profileId === profileId ? seenPhotoShowing : null
-    const key = photoId ? `${photoId}:${shownAt}` : ''
-    if (key === (seen?.key ?? '')) return null
-    seenPhotoShowing = { profileId, key, photoId }
-    return { previousPhotoId: seen?.photoId ?? null }
+    const previous = seenShowing?.profileId === profileId ? seenShowing.showing : null
+    if (showing?.id === previous?.id && showing?.at === previous?.at) return null
+    seenShowing = { profileId, showing }
+    return { previous }
+  },
+
+  async showHandout(handoutId: string | null): Promise<boolean> {
+    return write(() => showHandoutOnTable(supabase, handoutId), reloaders.scene)
   },
 
   async showPhoto(photoId: string | null): Promise<boolean> {

@@ -27,3 +27,10 @@
     </div>
   {/snippet}
 </Story>
+<Story name="Длинный переносится">
+  {#snippet template()}
+    <div style="width: 220px">
+      <BlockTitle wrap>Сцена с очень длинным названием</BlockTitle>
+    </div>
+  {/snippet}
+</Story>

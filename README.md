@@ -308,6 +308,7 @@ src/
       profiles.svelte.ts список участников: имена, иконки и порядок для всех экранов
       presence.svelte.ts участники в сети через Presence
       phone.svelte.ts    телефон персонажа: непрочитанные, переписка, отправка
+      handouts.svelte.ts находки: список, новые для игрока, просмотр поверх раздела
       reloader.ts        перечитка по сигналу без устаревших ответов
       table-state.svelte.ts состояние сцены и строка стола через Realtime
       table-map.svelte.ts   фишки на карте и указатель «смотрите сюда»
@@ -361,8 +362,9 @@ src/
       *.stories.svelte   истории Storybook рядом с компонентом
     features/
       compact/
-        chat-history-entry.ts     запись в истории браузера: «Назад» закрывает переписку, а не сайт
-        CompactPlayerScreen.svelte вид игрока для смартфона: переписка, показатели, бросок
+        history-entries.ts        записи в истории браузера: «Назад» закрывает переписку или находку, а не сайт
+        CompactPlayerScreen.svelte вид игрока для смартфона: переписка, показатели, находки, бросок
+        CompactHandouts.svelte    вкладка «Находки» и открытая находка
       login/
         LoginScreen.svelte экран входа: выбор профиля и пароль
       table/
@@ -395,6 +397,11 @@ src/
         RulesText.svelte          правила с оглавлением
         RulesDialog.svelte        они же поверх стола, кнопка «?»
         leave-guard.svelte.ts     вопрос о несохранённых правках
+      handouts/
+        HandoutNotification.svelte уведомление о новой находке
+        HandoutDialog.svelte      находка или список новых поверх раздела
+        HandoutOwnerActions.svelte «Показать», «Передать» и «Забрать» у вещи персонажа
+        HandoutContent.svelte     текст или картинка находки, общие с «Материалами»
       players/
         PlayersScreen.svelte      раздел «Игроки»: карточки, убранные из игры
         PlayersCard.svelte        карточка игрока
@@ -470,7 +477,7 @@ docs/                    спецификации, дизайн-система, 
 - [docs/characters.md](docs/characters.md) — вкладка «Персонажи»: карточки, досье, формы, данные и права, план миграций
 - [docs/materials.md](docs/materials.md) — вкладка «Материалы»: локации, доступ игроков, данные и права
 - [docs/world-and-rules.md](docs/world-and-rules.md) — вкладки «Мир» и «Правила», правила поверх стола, данные и права
-- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готова вкладка «Находки» в «Материалах»
+- [docs/finds.md](docs/finds.md) — находки и вещи персонажа: доступ, показ на столе, данные и права; готово всё, кроме вкладки на смартфоне
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL

@@ -18,7 +18,7 @@ async function openCompact(page: Page, mock: PhoneMock) {
   await expect(view(page)).toHaveAttribute('data-tab', 'messages')
 }
 
-test('Four tabs, no table, nothing wider than the screen', async ({ asPlayer: page }) => {
+test('Five tabs, no table, nothing wider than the screen', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
   mock.add(mock.thread(PLAYER, ANON), 'Очень длинное сообщение '.repeat(12))
   await openCompact(page, mock)
@@ -27,7 +27,7 @@ test('Four tabs, no table, nothing wider than the screen', async ({ asPlayer: pa
 
   for (const size of [PHONE, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(size)
-    for (const id of ['messages', 'contacts', 'stats', 'roll']) {
+    for (const id of ['messages', 'contacts', 'stats', 'handouts', 'roll']) {
       await tab(page, id).click()
       await expect(view(page)).toHaveAttribute('data-tab', id)
       await expect(tab(page, id)).toBeInViewport({ ratio: 1 })
@@ -76,7 +76,7 @@ test('A new message is counted on the tab, the chat takes the whole screen, «Ba
   await thread(page, 'anon').click()
   await page.getByTestId('phone-back').click()
   await expect(thread(page, 'anon')).toBeVisible()
-  await expect.poll(() => page.evaluate(() => window.history.state?.compactChat ?? false)).toBe(false)
+  await expect.poll(() => page.evaluate(() => window.history.state?.compactDepth ?? 0)).toBe(0)
 })
 
 test('The keyboard leaves the newest message and the field in sight', async ({ asPlayer: page }) => {
@@ -228,7 +228,7 @@ test('A conversation opened right after leaving another one stays open', async (
     await Promise.resolve()
     press('phone-thread')
   })
-  await expect.poll(() => page.evaluate(() => window.history.state?.compactChat ?? false)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.history.state?.compactDepth ?? 0)).toBe(1)
   await expect(page.getByTestId('phone-input')).toBeVisible()
   await page.goBack()
   await expect(thread(page, 'anon')).toBeVisible()
@@ -271,7 +271,7 @@ test('After a reload inside a conversation one «Back» leaves the next one', as
   const mock = new PhoneMock()
   mock.add(mock.thread(PLAYER, ANON), 'Раз', { unread: false })
   await openCompact(page, mock)
-  const inChat = () => page.evaluate(() => window.history.state?.compactChat ?? false)
+  const inChat = () => page.evaluate(() => window.history.state?.compactDepth === 1)
   await thread(page, 'anon').click()
   await expect.poll(inChat).toBe(true)
   await page.reload()

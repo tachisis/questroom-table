@@ -63,6 +63,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
   }
 
