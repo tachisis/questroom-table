@@ -127,7 +127,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
   {
     id: 'figures',
     label: 'Фигуры',
-    tools: [objectTool('round', 'Круг', 80, 80), objectTool('box', 'Прямоугольник', 110, 70)],
+    tools: [objectTool('round', 'Круг', 80, 80), objectTool('box', 'Блок', 110, 70)],
   },
 ]
 
