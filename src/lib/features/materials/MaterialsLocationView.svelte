@@ -1,5 +1,6 @@
 <script lang="ts">
   // Sections keep their headings when they are empty, so that it is clear what a location can have
+  import { setLocationPhotoOpen, type LocationPhoto } from '../../repositories/location-photos.ts'
   import {
     setLocationInMaterials,
     setLocationMapOpen,
@@ -28,6 +29,10 @@
 
   function toggleMap({ id, is_open_to_players: isOpen }: LocationMap) {
     void panel.apply(id, () => setLocationMapOpen(supabase, id, !isOpen))
+  }
+
+  function togglePhoto({ id, is_open_to_players: isOpen }: LocationPhoto) {
+    void panel.apply(id, () => setLocationPhotoOpen(supabase, id, !isOpen))
   }
 
   function removeLocation() {
@@ -97,6 +102,40 @@
           </div>
         {:else}
           <p class="materials-void" data-testid="materials-maps-empty">Ни одной карты пока нет</p>
+        {/if}
+      </section>
+      <section class="materials-field">
+        <FieldLabel as="h3">Фото</FieldLabel>
+        {#if location.photos.length}
+          <div class="materials-view-maps">
+            {#each location.photos as photo, index (photo.id)}
+              {@const name = photo.caption || `Фото ${index + 1}`}
+              <div data-testid="materials-photo" data-photo-id={photo.id} data-open={photo.is_open_to_players}>
+                <MaterialsShot
+                  url={assets.url('location-photos', photo.storage_path)}
+                  label="Открыть фото крупно: {name}"
+                  concealed={isMaster && !photo.is_open_to_players}
+                  tag={isMaster && !photo.is_open_to_players ? 'Скрыто от игроков' : undefined}
+                  onclick={() => (panel.zoomed = photo.id)}
+                />
+                <div class="materials-view-map-row">
+                  <span>{photo.caption}</span>
+                  {#if isMaster}
+                    <IconButton
+                      icon={photo.is_open_to_players ? 'eye' : 'eye-off'}
+                      lit={photo.is_open_to_players}
+                      label="{photo.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {name}"
+                      data-testid="materials-photo-access"
+                      aria-disabled={panel.isSaving(photo.id)}
+                      onclick={() => togglePhoto(photo)}
+                    />
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <p class="materials-void" data-testid="materials-photos-empty">Ни одного фото пока нет</p>
         {/if}
       </section>
       {#if isMaster}

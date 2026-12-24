@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The strip of scene photos under the map. Hidden photos reach only the master and look dimmed there.
+  // The strip of photos under the map: first those of the scene, then those of its location. Hidden photos reach only
+  // the master and look dimmed there; the mark of a location photo is for the master as well.
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -15,38 +16,40 @@
     uploading: boolean
     assets: TableAssetUrls
     onopen: (photoId: string) => void
-    onaddphoto: (file: File) => void
+    onaddphotos: (files: File[]) => void
   }
 
-  let { photos, isMaster, openPhotoId, shownPhotoId, uploading, assets, onopen, onaddphoto }: Props = $props()
+  let { photos, isMaster, openPhotoId, shownPhotoId, uploading, assets, onopen, onaddphotos }: Props = $props()
   let fileInput = $state<HTMLInputElement>()
 
-  function pickFile(event: Event) {
+  function pickFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
+    const files = Array.from(input.files ?? [])
     input.value = ''
-    if (file) onaddphoto(file)
+    if (files.length) onaddphotos(files)
   }
 </script>
 
 <div class="photo-strip" data-testid="photo-strip">
   <FieldLabel as="p">
-    <span>Фотографии сцены · <b>{photos.length}</b></span>
+    <span>Фото · <b>{photos.length}</b></span>
   </FieldLabel>
   <HorizontalScroller>
-    <div class="photo-strip-list" aria-label="Фотографии сцены">
+    <div class="photo-strip-list" aria-label="Фото">
       {#each photos as photo, index (photo.id)}
-        {@const url = assets.url('scene-photos', photo.storage_path)}
+        {@const url = assets.url(photo.bucket, photo.storage_path)}
         {@const caption = photo.caption || `Фото ${index + 1}`}
+        {@const isMarked = isMaster && photo.source === 'location'}
         <button
           type="button"
           class="photo-strip-item"
           class:is-open={photo.id === openPhotoId}
           class:is-hidden={photo.hidden}
-          aria-label="Открыть фото: {caption}"
+          aria-label="Открыть фото: {caption}{isMarked ? ', фото локации' : ''}"
           aria-pressed={photo.id === openPhotoId}
           data-testid="photo-thumb"
           data-photo-id={photo.id}
+          data-photo-source={isMaster ? photo.source : undefined}
           data-hidden={photo.hidden}
           onclick={() => onopen(photo.id)}
         >
@@ -63,10 +66,19 @@
               У всех
             </span>
           {/if}
+          {#if isMarked}
+            <span
+              class="photo-strip-location"
+              title="Фото локации: есть во всех её сценах"
+              data-testid="photo-thumb-location"
+            >
+              <Icon name="place" />
+            </span>
+          {/if}
         </button>
       {:else}
         {#if !isMaster}
-          <p class="photo-strip-empty">Фотографий в сцене пока нет.</p>
+          <p class="photo-strip-empty">Фото пока нет.</p>
         {/if}
       {/each}
       {#if isMaster}
@@ -84,10 +96,12 @@
           bind:this={fileInput}
           class="table-visually-hidden"
           type="file"
+          multiple
+          data-testid="photo-add-input"
           accept="image/jpeg,image/png,image/webp"
           tabindex="-1"
           aria-hidden="true"
-          onchange={pickFile}
+          onchange={pickFiles}
         />
       {/if}
     </div>
@@ -190,6 +204,22 @@
     font: 500 11px/1 var(--font-mono);
     letter-spacing: 0.1em;
     text-transform: uppercase;
+
+    :global(.icon) {
+      width: 12px;
+      height: 12px;
+      stroke-width: 2;
+    }
+  }
+
+  .photo-strip-location {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    padding: 4px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    color: var(--cyan-text);
 
     :global(.icon) {
       width: 12px;

@@ -37,6 +37,7 @@ import {
   startTableScene,
   type ActiveSceneData,
   type HiddenRoll,
+  type PhotoSource,
   type ReadyScene,
   type RollLabel,
   type RollRequest,
@@ -49,6 +50,12 @@ import {
   ROLL_LOG_LIMIT,
 } from '../repositories/game-table.ts'
 import { showHandoutOnTable } from '../repositories/handouts.ts'
+import {
+  addLocationPhoto,
+  moveScenePhotoToLocation,
+  setLocationPhotoOpen,
+  showLocationPhoto,
+} from '../repositories/location-photos.ts'
 import { toAppError } from '../supabase/errors.ts'
 import { supabase } from '../supabase/client.ts'
 import { createReloader as createStoreReloader, type Reloader } from './reloader.ts'
@@ -62,6 +69,13 @@ let channelCount = 0
 
 // A row of the roll log. Only the master ever gets hidden ones.
 export type LogRoll = TableRoll & { hidden: boolean }
+
+// Where new photos go, fixed when the files are chosen: the scene may change while they are being uploaded
+export interface PhotoTarget {
+  source: PhotoSource
+  sceneId: string
+  locationId: string
+}
 
 export type StatTarget = { kind: 'character'; profileId: string } | { kind: 'npc'; npcId: string }
 
@@ -764,12 +778,19 @@ export const gameTable = {
 
   async setPhotoHidden(photoId: string, hidden: boolean) {
     const data = sceneData
-    if (!data) return
+    const photo = data?.photos.find((item) => item.id === photoId)
+    if (!data || !photo) return
     sceneData = {
       ...data,
-      photos: data.photos.map((photo) => (photo.id === photoId ? { ...photo, hidden } : photo)),
+      photos: data.photos.map((item) => (item.id === photoId ? { ...item, hidden } : item)),
     }
-    await write(() => setScenePhotoHidden(supabase, photoId, hidden), reloaders.scene)
+    await write(
+      () =>
+        photo.source === 'location'
+          ? setLocationPhotoOpen(supabase, photoId, !hidden)
+          : setScenePhotoHidden(supabase, photoId, hidden),
+      reloaders.scene,
+    )
   },
 
   async setNpcRevealed(npcId: string, revealed: boolean) {
@@ -809,15 +830,29 @@ export const gameTable = {
   },
 
   async showPhoto(photoId: string | null): Promise<boolean> {
-    return write(() => showScenePhoto(supabase, photoId), reloaders.scene)
+    const photo = sceneData?.photos.find((item) => item.id === photoId)
+    return write(
+      () => (photo?.source === 'location' ? showLocationPhoto(supabase, photo.id) : showScenePhoto(supabase, photoId)),
+      reloaders.scene,
+    )
   },
 
-  async addPhoto(file: File) {
+  // Resolves to false if the photo was not saved
+  async addPhoto(file: File, { source, sceneId, locationId }: PhotoTarget): Promise<boolean> {
+    const photos = (sceneData?.photos ?? []).filter((photo) => photo.source === source)
+    return write(async () => {
+      if (source === 'location') await addLocationPhoto(supabase, locationId, file, photos)
+      else await createScenePhoto(supabase, sceneId, file, photos)
+    }, reloaders.scene)
+  },
+
+  // From this scene to its location: it will be in the other scenes there as well
+  async movePhotoToLocation(photoId: string): Promise<boolean> {
     const data = sceneData
-    if (!data) return
-    const sortOrder = Math.max(-1, ...data.photos.map((photo) => photo.sort_order)) + 1
-    await write(async () => {
-      await createScenePhoto(supabase, data.scene.id, file, sortOrder)
+    const photo = data?.photos.find((item) => item.id === photoId)
+    if (!data || photo?.source !== 'scene') return false
+    return write(async () => {
+      await moveScenePhotoToLocation(supabase, photo, data.scene.location_id)
     }, reloaders.scene)
   },
 

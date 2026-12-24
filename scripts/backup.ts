@@ -17,7 +17,15 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { parseEnv } from 'node:util'
 
 const ENV_FILE = '.env'
-const BUCKETS = ['location-maps', 'location-backgrounds', 'scene-photos', 'portraits', 'world-images', 'handout-images']
+const BUCKETS = [
+  'location-maps',
+  'location-backgrounds',
+  'location-photos',
+  'scene-photos',
+  'portraits',
+  'world-images',
+  'handout-images',
+]
 const KEEP = 8
 const NOT_MADE = 'Копия не сделана, прежние копии на месте.'
 const COPY_NAME = /^\d{4}-\d{2}-\d{2}_\d{6}$/

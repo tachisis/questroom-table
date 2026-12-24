@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Tables } from '../supabase/database.types.ts'
+import type { LocationPhoto } from './location-photos.ts'
+import { nextOrder } from './locations.ts'
 import { run, setNpcAmbush, toSceneEditorError, unwrap, type SceneEditorAssetBucket } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
@@ -8,7 +10,17 @@ type Client = SupabaseClient<Database>
 export type TableScene = Tables<'scenes'> & { location_id: string }
 export type TableLocation = Tables<'locations'>
 export type TableMap = Tables<'location_maps'>
-export type TablePhoto = Tables<'scene_photos'>
+// A photo of the scene or of its location: on the table they stand in one strip
+export interface TablePhoto {
+  id: string
+  source: PhotoSource
+  bucket: 'scene-photos' | 'location-photos'
+  storage_path: string
+  caption: string
+  hidden: boolean
+  sort_order: number
+}
+export type PhotoSource = 'scene' | 'location'
 // alias comes from the dossier (computed field public.alias): shown when the full name is empty
 export type TableNpc = Tables<'npcs'> & { alias: string }
 export type TableCharacter = Tables<'characters'> & { alias: string }
@@ -50,7 +62,7 @@ export interface ActiveSceneData {
   location: TableLocation | null
   // Master: every map of the location. Player: RLS leaves the one on the table and maps opened in «Материалы».
   maps: TableMap[]
-  // Master: hidden photos too. Player: RLS leaves visible ones.
+  // Photos of the scene, then of its location. Master: hidden ones too. Player: RLS leaves visible ones.
   photos: TablePhoto[]
   npcIdsOnTable: string[]
   // Master only: the ones among them that players do not see
@@ -86,7 +98,7 @@ export async function loadActiveScene(
     unwrap<TableMap[]>(
       client.from('location_maps').select('*').eq('location_id', scene.location_id).order('sort_order'),
     ),
-    unwrap<TablePhoto[]>(client.from('scene_photos').select('*').eq('scene_id', scene.id).order('sort_order')),
+    listTablePhotos(client, scene.id),
     unwrap<{ npc_id: string }[]>(client.from('scene_npcs').select('npc_id').eq('scene_id', scene.id)),
     isMaster
       ? unwrap<{ npc_id: string }[]>(client.from('scene_npc_ambush').select('npc_id').eq('scene_id', scene.id))
@@ -103,6 +115,31 @@ export async function loadActiveScene(
     ambushNpcIds: ambushes.map((row) => row.npc_id),
     playerNpcs,
   }
+}
+
+// One statement: a photo that moves to the location meanwhile is in one of the lists, neither in both nor in none
+async function listTablePhotos(client: Client, sceneId: string): Promise<TablePhoto[]> {
+  const rows = await unwrap<
+    { scene_photos: Tables<'scene_photos'>[]; locations: { location_photos: LocationPhoto[] } | null }[]
+  >(
+    client
+      .from('scenes')
+      .select('scene_photos!scene_photos_scene_id_fkey(*), locations(location_photos(*))')
+      .eq('id', sceneId),
+  )
+  const inOrder = (a: TablePhoto, b: TablePhoto) => a.sort_order - b.sort_order
+  const ofScene = (rows[0]?.scene_photos ?? []).map((photo): TablePhoto => ({
+    ...photo,
+    source: 'scene',
+    bucket: 'scene-photos',
+  }))
+  const ofLocation = (rows[0]?.locations?.location_photos ?? []).map((photo): TablePhoto => ({
+    ...photo,
+    source: 'location',
+    bucket: 'location-photos',
+    hidden: !photo.is_open_to_players,
+  }))
+  return [...ofScene.sort(inOrder), ...ofLocation.sort(inOrder)]
 }
 
 // Master only: RLS gives players no rows, they get SceneNpc with the scene
@@ -206,13 +243,14 @@ export async function revealHiddenRoll(client: Client, id: string): Promise<Tabl
 
 // Scenes the master can start from the waiting screen, newest first
 export async function listReadyScenes(client: Client): Promise<ReadyScene[]> {
-  const [scenes, locations, maps, photos, sceneNpcs] = await Promise.all([
+  const [scenes, locations, maps, photos, locationPhotos, sceneNpcs] = await Promise.all([
     unwrap<TableScene[]>(
       client.from('scenes').select('*').eq('status', 'ready').order('created_at', { ascending: false }),
     ),
     unwrap<Pick<TableLocation, 'id' | 'title'>[]>(client.from('locations').select('id, title')),
     unwrap<Pick<TableMap, 'location_id'>[]>(client.from('location_maps').select('location_id')),
-    unwrap<Pick<TablePhoto, 'scene_id'>[]>(client.from('scene_photos').select('scene_id')),
+    unwrap<{ scene_id: string }[]>(client.from('scene_photos').select('scene_id')),
+    unwrap<{ location_id: string }[]>(client.from('location_photos').select('location_id')),
     unwrap<{ scene_id: string }[]>(client.from('scene_npcs').select('scene_id')),
   ])
   const titles = new Map(locations.map((location) => [location.id, location.title]))
@@ -222,7 +260,9 @@ export async function listReadyScenes(client: Client): Promise<ReadyScene[]> {
     scene,
     locationTitle: titles.get(scene.location_id) ?? '',
     mapCount: count(maps, (map) => map.location_id === scene.location_id),
-    photoCount: count(photos, (photo) => photo.scene_id === scene.id),
+    photoCount:
+      count(photos, (photo) => photo.scene_id === scene.id) +
+      count(locationPhotos, (photo) => photo.location_id === scene.location_id),
     npcCount: count(sceneNpcs, (row) => row.scene_id === scene.id),
   }))
 }
@@ -275,8 +315,8 @@ export async function createScenePhoto(
   client: Client,
   sceneId: string,
   file: File,
-  sortOrder: number,
-): Promise<TablePhoto> {
+  photos: TablePhoto[],
+): Promise<void> {
   const photoId = crypto.randomUUID()
   const extension = file.type === 'image/webp' ? 'webp' : 'jpg'
   const path = `scenes/${sceneId}/${photoId}.${extension}`
@@ -286,19 +326,15 @@ export async function createScenePhoto(
   if (uploadError) throw toSceneEditorError(uploadError)
 
   try {
-    return await unwrap<TablePhoto>(
-      client
-        .from('scene_photos')
-        .insert({
-          id: photoId,
-          scene_id: sceneId,
-          storage_path: path,
-          caption: '',
-          hidden: false,
-          sort_order: sortOrder,
-        })
-        .select('*')
-        .single(),
+    await run(
+      client.from('scene_photos').insert({
+        id: photoId,
+        scene_id: sceneId,
+        storage_path: path,
+        caption: '',
+        hidden: false,
+        sort_order: nextOrder(photos),
+      }),
     )
   } catch (error) {
     // Without the row nothing points at the file: remove it, ignoring a second failure

@@ -59,6 +59,8 @@ begin
     values (v_location, true, 'archived-check/background.webp');
   insert into public.location_maps (location_id, storage_path, label, is_open_to_players)
     values (v_location, 'archived-check/map.webp', 'Archived check', true) returning id into v_map;
+  insert into public.location_photos (location_id, storage_path, is_open_to_players)
+    values (v_location, 'archived-check/location-photo.webp', true);
   insert into public.scenes (title, location_id, selected_map_id, status)
     values ('Archived check', v_location, v_map, 'active') returning id into v_scene;
   insert into public.npcs (name, revealed) values ('Archived check', true) returning id into v_npc;
@@ -80,7 +82,7 @@ begin
   insert into storage.objects (bucket_id, name) values
     ('scene-photos', 'archived-check/photo.webp'), ('location-maps', 'archived-check/map.webp'),
     ('location-backgrounds', 'archived-check/background.webp'), ('world-images', 'archived-check/article.webp'),
-    ('handout-images', 'archived-check/handout.webp'),
+    ('handout-images', 'archived-check/handout.webp'), ('location-photos', 'archived-check/location-photo.webp'),
     ('portraits', 'archived-check/player-1.webp'), ('portraits', 'archived-check/player-2.webp');
   set local session_replication_role = origin;
   perform set_config('test.handout', v_handout::text, true), set_config('test.npc', v_npc::text, true), set_config('test.map', v_map::text, true);
@@ -159,14 +161,14 @@ begin
   where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('authenticated', oid, 'execute')
     and proname not in (
       'alias', 'archive_player', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
-      'can_read_questroom_asset', 'can_see_handout', 'can_see_location_map', 'can_see_scene_npc', 'complete_active_scene',
+      'can_read_questroom_asset', 'can_see_handout', 'can_see_location_map', 'can_see_location_photo', 'can_see_scene_npc', 'complete_active_scene',
       'copy_scene', 'create_player', 'current_profile_id', 'delete_handout', 'delete_phone_message', 'delete_scene',
       'end_player_sessions', 'is_character_secret_reader', 'is_handout_owner', 'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
       'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_handout_seen', 'mark_phone_thread_read',
-      'move_rule_section', 'place_map_token', 'player_auth_user', 'point_at_map', 'read_character_secrets', 'record_roll',
+      'move_rule_section', 'move_scene_photo_to_location', 'place_map_token', 'player_auth_user', 'point_at_map', 'read_character_secrets', 'record_roll',
       'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_handout', 'save_location',
-      'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_handout_access', 'set_handout_owner', 'set_location_map_access',
-      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_handout_on_table', 'show_own_handout', 'show_scene_photo',
+      'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_handout_access', 'set_handout_owner', 'set_location_map_access', 'set_location_photo_access',
+      'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_handout_on_table', 'show_location_photo', 'show_own_handout', 'show_scene_photo',
       'start_scene', 'stop_handout_show', 'transfer_handout', 'update_player'
     );
   assert v_unknown is null, 'functions not checked for a removed player: ' || v_unknown;
@@ -256,6 +258,7 @@ begin
   assert jsonb_array_length(public.list_scene_npcs()) = 0;
   assert jsonb_array_length(public.read_character_secrets(dossier_2)) = 0;
   assert not public.can_read_questroom_asset('scene-photos', 'archived-check/photo.webp');
+  assert not public.can_read_questroom_asset('location-photos', 'archived-check/location-photo.webp');
   assert not public.can_read_questroom_asset('portraits', 'archived-check/player-1.webp');
   foreach v_call in array array[
     pg_temp.send('player:player_1', 'player:player_2'),

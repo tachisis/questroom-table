@@ -36,6 +36,7 @@ async function mockMaterials(page: Page) {
       locations: {
         title: `Локация ${number}`,
         location_maps: [1, 2, 3].map((map) => createMap(number, map)),
+        location_photos: [],
         location_master_notes: null,
       },
     })),

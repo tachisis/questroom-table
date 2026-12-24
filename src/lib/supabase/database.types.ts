@@ -622,6 +622,45 @@ export type Database = {
           },
         ]
       }
+      location_photos: {
+        Row: {
+          caption: string
+          created_at: string
+          id: string
+          is_open_to_players: boolean
+          location_id: string
+          sort_order: number
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string
+          created_at?: string
+          id?: string
+          is_open_to_players?: boolean
+          location_id: string
+          sort_order?: number
+          storage_path: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          id?: string
+          is_open_to_players?: boolean
+          location_id?: string
+          sort_order?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_photos_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       locations: {
         Row: {
           created_at: string
@@ -1191,6 +1230,7 @@ export type Database = {
           selected_map_id: string | null
           shown_handout_at: string | null
           shown_handout_id: string | null
+          shown_location_photo_id: string | null
           shown_photo_at: string | null
           shown_photo_id: string | null
           status: string
@@ -1208,6 +1248,7 @@ export type Database = {
           selected_map_id?: string | null
           shown_handout_at?: string | null
           shown_handout_id?: string | null
+          shown_location_photo_id?: string | null
           shown_photo_at?: string | null
           shown_photo_id?: string | null
           status?: string
@@ -1224,6 +1265,7 @@ export type Database = {
           selected_map_id?: string | null
           shown_handout_at?: string | null
           shown_handout_id?: string | null
+          shown_location_photo_id?: string | null
           shown_photo_at?: string | null
           shown_photo_id?: string | null
           status?: string
@@ -1231,6 +1273,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "scenes_shown_location_photo_id_fkey"
+            columns: ["shown_location_photo_id"]
+            isOneToOne: false
+            referencedRelation: "location_photos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "scenes_location_id_fkey"
             columns: ["location_id"]
@@ -1389,6 +1438,16 @@ export type Database = {
         Args: { p_is_open: boolean; p_map_id: string }
         Returns: undefined
       }
+      can_see_location_photo: { Args: { p_photo_id: string }; Returns: boolean }
+      move_scene_photo_to_location: {
+        Args: { p_photo_id: string; p_storage_path: string }
+        Returns: Json
+      }
+      set_location_photo_access: {
+        Args: { p_is_open: boolean; p_photo_id: string }
+        Returns: undefined
+      }
+      show_location_photo: { Args: { p_photo_id: string }; Returns: undefined }
       can_see_scene_npc: {
         Args: { p_npc_id: string; p_scene_id: string }
         Returns: boolean

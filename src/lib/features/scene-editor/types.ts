@@ -48,6 +48,8 @@ export interface PhotoItem {
   hidden: boolean
   canDelete: boolean
   deleteReason: string
+  // Of the location, not of the scene itself: only in the history of a scene
+  ofLocation?: boolean
 }
 
 export interface NpcOption {

@@ -362,6 +362,22 @@ button.scene-editor-map-tile {
   }
 }
 
+.scene-editor-location-badge {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  padding: 4px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  color: var(--cyan-text);
+
+  .icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+
 .scene-editor-photo-missing {
   position: absolute;
   inset: 0;

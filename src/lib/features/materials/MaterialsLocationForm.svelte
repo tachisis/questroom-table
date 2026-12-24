@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Texts wait for «Сохранить»; the background and the maps are saved at once (docs/materials.md, section 6)
+  // Texts wait for «Сохранить»; the background, the maps and the photos are saved at once (docs/materials.md, section 6)
   import { untrack } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
   import {
     addLocationMap,
     deleteLocationMap,
     removeOldAsset,
-    reorderMaps,
+    reorderItems,
     replaceLocationBackground,
     saveLocation,
     setLocationMapOpen,
@@ -31,7 +31,9 @@
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { describeError, OLD_FILE_WARNING } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
+  import { LocationPhotosDraft } from './location-photos-draft.svelte.ts'
   import MaterialsImageField from './MaterialsImageField.svelte'
+  import MaterialsPhotosField from './MaterialsPhotosField.svelte'
   import MaterialsShot from './MaterialsShot.svelte'
 
   interface Props {
@@ -83,15 +85,20 @@
   )
   const maps = $derived(location?.maps ?? [])
   const mapsWithEditedLabel = $derived(maps.filter((map) => editedLabels.has(map.id)))
+  const photosDraft = new LocationPhotosDraft(
+    () => location?.photos ?? [],
+    () => reload(),
+  )
   const activeScene = $derived(scenes.find((scene) => scene.status === 'active' && scene.location_id === id))
 
   $effect(() =>
     guard.watch({
-      isBusy: () => saving || backgroundBusy || mapChanges > 0,
-      isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0,
-      errors: () => [error, mapError, backgroundError],
+      isBusy: () => saving || backgroundBusy || mapChanges > 0 || photosDraft.isBusy,
+      isDirty: () => areTextsDirty || mapsWithEditedLabel.length > 0 || photosDraft.isDirty,
+      errors: () => [error, mapError, photosDraft.error, backgroundError],
       save: async () => {
         for (const map of mapsWithEditedLabel) if (!(await saveMapLabel(map))) return false
+        if (!(await photosDraft.save())) return false
         return !areTextsDirty || saveTexts()
       },
       discard: discardEdits,
@@ -109,6 +116,7 @@
   function discardEdits() {
     draft = { ...saved }
     editedLabels.clear()
+    photosDraft.discard()
   }
 
   const storedLabel = (map: LocationMap) => location?.maps.find((item) => item.id === map.id)?.label ?? map.label
@@ -199,7 +207,7 @@
   function moveMap(map: LocationMap, direction: -1 | 1) {
     mapError = ''
     void changeMaps(async () => {
-      for (const changed of reorderMaps(location?.maps ?? [], map.id, direction))
+      for (const changed of reorderItems(location?.maps ?? [], map.id, direction))
         await updateLocationMap(supabase, changed.id, { sort_order: changed.sort_order })
     })
   }
@@ -273,7 +281,7 @@
       </label>
       {#if !id}
         <div class="materials-field">
-          <FieldLabel as="p">Фон и карты</FieldLabel>
+          <FieldLabel as="p">Фон, карты и фото</FieldLabel>
           <StatusMessage icon="info">Появятся после первого сохранения. Форма останется открытой.</StatusMessage>
         </div>
       {:else if location}
@@ -304,7 +312,7 @@
           {#each maps as map, index (map.id)}
             {@const blockedReason = deleteBlockedReason(map)}
             <div
-              class="materials-form-map"
+              class="materials-form-picture"
               data-testid="materials-form-map"
               data-map-id={map.id}
               data-open={map.is_open_to_players}
@@ -329,7 +337,7 @@
                 }}
                 onblur={() => void saveMapLabel(map)}
               />
-              <div class="materials-form-map-actions">
+              <div class="materials-form-picture-actions">
                 <IconButton
                   icon="up"
                   label="Выше: {map.label}"
@@ -389,6 +397,14 @@
             </StatusMessage>
           {/if}
         </div>
+        <MaterialsPhotosField
+          locationId={location.id}
+          photos={location.photos}
+          draft={photosDraft}
+          isLive={!!activeScene}
+          {assets}
+          {onzoom}
+        />
       {/if}
       <label class="materials-field">
         <FieldLabel>
@@ -407,7 +423,7 @@
       <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-form-error">{error}</StatusMessage>
     {:else if justSaved && !areTextsDirty}
       <StatusMessage tone="info" icon="check" role="status" data-testid="materials-form-saved">
-        Сохранено. Теперь можно добавить фон и карты.
+        Сохранено. Теперь можно добавить фон, карты и фото.
       </StatusMessage>
     {/if}
     <div class="materials-foot-actions">
@@ -433,21 +449,3 @@
     </div>
   </footer>
 </div>
-
-<style>
-  .materials-form-map {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-
-    > :global(.status-message) {
-      grid-column: 2 / -1;
-    }
-  }
-
-  .materials-form-map-actions {
-    display: flex;
-    gap: 4px;
-  }
-</style>

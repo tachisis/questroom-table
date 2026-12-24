@@ -204,16 +204,23 @@
 
       <section class="master-panel-section">
         <FieldLabel as="p">
-          <span>Фото сцены · <b>{visiblePhotoCount} из {data.photos.length}</b></span><span>видят игроки</span>
+          <span>Фото · <b>{visiblePhotoCount} из {data.photos.length}</b></span><span>видят игроки</span>
         </FieldLabel>
         <div class="master-panel-list">
           {#each data.photos as photo, index (photo.id)}
-            {@const url = assets.url('scene-photos', photo.storage_path)}
+            {@const url = assets.url(photo.bucket, photo.storage_path)}
             {@const caption = photo.caption || `Фото ${index + 1}`}
-            <div class="master-panel-row" class:is-hidden={photo.hidden} data-photo-id={photo.id}>
+            <div
+              class="master-panel-row"
+              class:is-hidden={photo.hidden}
+              data-photo-id={photo.id}
+              data-photo-source={photo.source}
+            >
               {#if url}<img src={url} alt="" />{:else}<span class="master-panel-avatar is-square"></span>{/if}
               <span class="master-panel-name">
-                <b>{caption}</b><i>{photo.hidden ? 'Скрыто от игроков' : 'Видят все'}</i>
+                <b>{caption}</b><i>
+                  {photo.source === 'location' ? 'Локация · ' : ''}{photo.hidden ? 'скрыто от игроков' : 'видят все'}
+                </i>
               </span>
               <button
                 type="button"
@@ -229,7 +236,7 @@
               </button>
             </div>
           {:else}
-            <p class="master-panel-note">В сцене нет фото</p>
+            <p class="master-panel-note">Фото пока нет</p>
           {/each}
         </div>
       </section>
