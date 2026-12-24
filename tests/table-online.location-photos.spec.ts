@@ -250,6 +250,26 @@ test('фото локации в редакторе сцен: перенос, с
   await expect(first).toHaveAttribute('data-hidden', 'true')
   expect(await isOpen()).toBe(false)
 
+  // Pressed while the lists are being read again after an autosave: the old answer must not come back to the tile
+  let finishRead = () => {}
+  const readMayFinish = new Promise<void>((resolve) => (finishRead = resolve))
+  let reads = 0
+  await asMaster.route('**/rest/v1/location_photos?*', async (route) => {
+    const response = await route.fetch()
+    reads += 1
+    if (reads === 1) await readMayFinish
+    await route.fulfill({ response })
+  })
+  await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await expect.poll(() => reads).toBe(1)
+  await eye.click()
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  finishRead()
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
+  await expect(first).toHaveAttribute('data-hidden', 'false')
+  expect(await isOpen()).toBe(true)
+  await asMaster.unroute('**/rest/v1/location_photos?*')
+
   await asMaster.getByTestId('scene-editor-photo-upload-input').setInputFiles(await drawImage(asMaster, 'midnightblue'))
   const photo = asMaster.getByTestId('scene-editor-photo')
   await expect(photo).toHaveCount(1)

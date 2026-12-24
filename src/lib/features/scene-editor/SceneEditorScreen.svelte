@@ -159,6 +159,8 @@
   let autosaveTimer: ReturnType<typeof setTimeout> | undefined
   let activeSavePromise: Promise<boolean> | null = null
   let loadVersion = 0
+  // Grows with every change put into the lists by hand: a read that began before it is out of date
+  let dataVersion = 0
 
   // ---------- derived data ----------
   // No counts until the data is read: a zero would look like lost scenes
@@ -701,13 +703,19 @@
     return 'Произошла непредвиденная ошибка. Проверь данные и повтори попытку.'
   }
 
+  function patchData(changes: Partial<SceneEditorData>) {
+    if (!data) return
+    dataVersion += 1
+    data = { ...data, ...changes }
+  }
+
   function upsertPhotoInData(photo: SceneEditorPhoto) {
     if (!data) return
     const next = data.photos.some((item) => item.id === photo.id)
       ? data.photos.map((item) => (item.id === photo.id ? photo : item))
       : [...data.photos, photo]
     next.sort((a, b) => a.sort_order - b.sort_order)
-    data = { ...data, photos: next }
+    patchData({ photos: next })
   }
 
   function upsertNpcInData(npc: SceneEditorNpc) {
@@ -715,7 +723,7 @@
     const next = data.npcs.some((item) => item.id === npc.id)
       ? data.npcs.map((item) => (item.id === npc.id ? npc : item))
       : [...data.npcs, npc]
-    data = { ...data, npcs: sortNpcs(next) }
+    patchData({ npcs: sortNpcs(next) })
   }
 
   // The base sorts by ФИО alone, and an NPC with only an alias would come first until it is saved
@@ -729,7 +737,7 @@
   function upsertSceneInData(scene: SceneEditorScene) {
     if (!data) return
     const rest = data.scenes.filter((item) => item.id !== scene.id)
-    data = { ...data, scenes: [scene, ...rest] }
+    patchData({ scenes: [scene, ...rest] })
   }
 
   // ---------- images ----------
@@ -809,7 +817,7 @@
       await metadataQueue
       await deleteSceneEditorPhoto(supabase, photo.id)
       photoRowDeleted = true
-      if (data) data = { ...data, photos: data.photos.filter((item) => item.id !== photo.id) }
+      if (data) patchData({ photos: data.photos.filter((item) => item.id !== photo.id) })
       revokeAssetPreview('scene-photos', photo.storage_path)
       await removeSceneEditorAsset(supabase, 'scene-photos', photo.storage_path)
     } catch (error) {
@@ -839,11 +847,10 @@
       const targetId = data?.scenes.find((scene) => scene.id === photo?.scene_id)?.location_id
       if (!data || !photo || !targetId) return
       const { photo: moved, isClean } = await moveScenePhotoToLocation(supabase, photo, targetId)
-      data = {
-        ...data,
+      patchData({
         photos: data.photos.filter((item) => item.id !== photoId),
         locationPhotos: [...data.locationPhotos.filter((item) => item.id !== photoId), moved],
-      }
+      })
       revokeAssetPreview('scene-photos', photo.storage_path)
       if (!isClean) imageUploadError = 'Фото перенесено, но старый файл не удалось удалить из хранилища.'
     } catch (error) {
@@ -890,12 +897,11 @@
     return queueMetadataSave(async () => {
       await setLocationPhotoOpen(supabase, photoId, isOpen)
       if (!data) return
-      data = {
-        ...data,
+      patchData({
         locationPhotos: data.locationPhotos.map((photo) =>
           photo.id === photoId ? { ...photo, is_open_to_players: isOpen } : photo,
         ),
-      }
+      })
     })
   }
 
@@ -906,25 +912,31 @@
     const wasSelected = sceneNpcIds.has(npcId)
     const wasAmbush = ambushNpcIds.has(npcId)
     if (wasSelected === selected && wasAmbush === ambush) return
-    const before = { sceneNpcs: data.sceneNpcs, ambushes: data.ambushes }
-    const pair = { scene_id: sceneId, npc_id: npcId }
-    const without = (rows: typeof before.sceneNpcs) =>
-      rows.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId))
+    // Only this pair: the lists may be read again while the request is on its way
+    const applyNpc = (isInScene: boolean, isInAmbush: boolean) => {
+      if (!data) return
+      const pair = { scene_id: sceneId, npc_id: npcId }
+      const withPair = (rows: SceneEditorData['sceneNpcs'], isOn: boolean) => {
+        const others = rows.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId))
+        return isOn ? [...others, pair] : others
+      }
+      patchData({
+        sceneNpcs: withPair(data.sceneNpcs, isInScene),
+        ambushes: withPair(data.ambushes, isInScene && isInAmbush),
+      })
+    }
     npcBusy = true
     errorMessage = ''
-    data = {
-      ...data,
-      sceneNpcs: selected ? [...without(before.sceneNpcs), pair] : without(before.sceneNpcs),
-      ambushes: selected && ambush ? [...without(before.ambushes), pair] : without(before.ambushes),
-    }
+    applyNpc(selected, ambush)
     try {
       if (!selected) await removeSceneEditorSceneNpc(supabase, sceneId, npcId)
       // Hiding also puts the NPC into the scene
       else if (ambush || wasSelected) await setNpcAmbush(supabase, sceneId, npcId, ambush)
       else await addSceneEditorSceneNpc(supabase, sceneId, npcId)
+      applyNpc(selected, ambush)
     } catch (error) {
       console.error(error)
-      if (data) data = { ...data, ...before }
+      applyNpc(wasSelected, wasAmbush)
       errorMessage = getErrorMessage(error)
     } finally {
       npcBusy = false
@@ -939,9 +951,14 @@
     // A background refresh, such as a new scene on the table, must not hide why the last save failed
     if (!saveError) errorMessage = ''
     try {
-      const loaded = await loadSceneEditorData(supabase)
-      // A closed editor must not take the waiting scene from the next one
-      if (isDestroyed || currentLoad !== loadVersion) return true
+      let loaded: SceneEditorData
+      let versionBeforeRead: number
+      do {
+        versionBeforeRead = dataVersion
+        loaded = await loadSceneEditorData(supabase)
+        // A closed editor must not take the waiting scene from the next one
+        if (isDestroyed || currentLoad !== loadVersion) return true
+      } while (versionBeforeRead !== dataVersion)
       data = { ...loaded, npcs: sortNpcs(loaded.npcs) }
       if (!preserveForm && !isDirty && !saving) {
         if (selectedId) loadEntryFields(loaded, selectedId)
@@ -1243,7 +1260,7 @@
         if (data) {
           const nextNotes = new Map(data.npcNotes)
           nextNotes.set(selectedId, snapshot.masterNotes)
-          data = { ...data, npcNotes: nextNotes }
+          patchData({ npcNotes: nextNotes })
         }
         savedSnapshot = { ...(savedSnapshot ?? snapshot), masterNotes: snapshot.masterNotes }
         if (masterNotes === snapshot.masterNotes) notesSaved.show()
@@ -1295,7 +1312,7 @@
         if (data) {
           const nextNotes = new Map(data.sceneNotes)
           nextNotes.set(selectedId, snapshot.masterNotes)
-          data = { ...data, sceneNotes: nextNotes }
+          patchData({ sceneNotes: nextNotes })
         }
         savedSnapshot = { ...(savedSnapshot ?? snapshot), masterNotes: snapshot.masterNotes }
         if (masterNotes === snapshot.masterNotes) notesSaved.show()
@@ -1604,11 +1621,11 @@
         }
         await deleteSceneEditorScene(supabase, deletedId)
         filesLeft = !(await removeDeletedSceneFiles(supabase, deletedId, held))
-        data = { ...data, scenes: data.scenes.filter((scene) => scene.id !== deletedId) }
+        patchData({ scenes: data.scenes.filter((scene) => scene.id !== deletedId) })
       } else {
         const portraitPath = data.npcs.find((npc) => npc.id === deletedId)?.portrait_path
         await deleteSceneEditorNpc(supabase, deletedId)
-        data = { ...data, npcs: data.npcs.filter((npc) => npc.id !== deletedId) }
+        patchData({ npcs: data.npcs.filter((npc) => npc.id !== deletedId) })
         if (portraitPath) {
           revokeAssetPreview('portraits', portraitPath)
           if (!(await cleanupUploadedAsset('portraits', portraitPath))) filesLeft = true

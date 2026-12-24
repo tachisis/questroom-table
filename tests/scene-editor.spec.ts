@@ -653,6 +653,58 @@ test('текст, набранный, пока после записи пере�
   await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
 })
 
+for (const answer of ['до', 'после'] as const) {
+  test(`NPC, добавленный во время перечитывания, остаётся в сцене: ответ ${answer} его конца`, async ({ asMaster }) => {
+    const state = createMockState()
+    await setupSceneEditorMocks(asMaster, state)
+    await asMaster.goto('./#/scene-editor')
+    await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+    let finishRead = () => {}
+    const readMayFinish = new Promise<void>((resolve) => (finishRead = resolve))
+    let finishWrite = () => {}
+    const writeMayFinish = new Promise<void>((resolve) => (finishWrite = resolve))
+    let reads = 0
+    let writes = 0
+    await asMaster.route('**/rest/v1/scene_npcs?*', async (route) => {
+      if (route.request().method() === 'GET') {
+        reads += 1
+        // The first read answers with what the base had before the write
+        if (reads === 1) {
+          await readMayFinish
+          return route.fulfill({ json: [] })
+        }
+      }
+      return route.fallback()
+    })
+    await asMaster.route('**/rest/v1/scene_npcs*', async (route) => {
+      if (route.request().method() === 'POST') {
+        writes += 1
+        await writeMayFinish
+      }
+      return route.fallback()
+    })
+    await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка')
+    await expect.poll(() => reads).toBe(1)
+    await asMaster.getByTestId('scene-editor-npc-menu-button').click()
+    await asMaster.getByTestId('scene-editor-npc-option').click()
+    await expect.poll(() => writes).toBe(1)
+    const save = asMaster.getByTestId('scene-editor-save-button')
+    if (answer === 'до') {
+      finishWrite()
+      await expect.poll(() => state.sceneNpcs.length).toBe(1)
+      finishRead()
+      await expect(save).toHaveAttribute('data-save-state', 'saved')
+    } else {
+      finishRead()
+      await asMaster.waitForTimeout(300)
+      finishWrite()
+      await expect.poll(() => state.sceneNpcs.length).toBe(1)
+      await expect(save).toHaveAttribute('data-save-state', 'saved')
+    }
+    await expect(asMaster.getByTestId('scene-editor-npc-pill')).toHaveCount(1)
+  })
+}
+
 test('пока запись создаётся, черновик не отменить, а ФИО и кличку NPC не изменить', async ({ asMaster }) => {
   const state = createMockState()
   await setupSceneEditorMocks(asMaster, state)
