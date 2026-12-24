@@ -163,6 +163,7 @@
             tone="danger"
             data-testid="scene-editor-discard-button"
             data-no-blur-save="true"
+            disabled={busy}
             onclick={onDiscard}
           >
             Отменить черновик

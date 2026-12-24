@@ -557,6 +557,49 @@ test('новый NPC сохраняется, когда мастер закон�
   expect(state.npcNotes.map((note) => note.content)).toContain('Заметка')
 })
 
+test('название, стёртое во время сохранения, не мешает уйти: сайт спрашивает', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let finishSave = () => {}
+  const saveMayFinish = new Promise<void>((resolve) => (finishSave = resolve))
+  await asMaster.route('**/rest/v1/scenes?*', async (route) => {
+    if (route.request().method() === 'PATCH') await saveMayFinish
+    await route.fallback()
+  })
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
+  await asMaster.getByTestId('scene-editor-line-input').fill('Строка')
+  await expect(asMaster.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saving')
+  await asMaster.getByTestId('scene-editor-title-input').fill('')
+  await asMaster.getByTestId('header-materials-link').click()
+  finishSave()
+  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
+  await asMaster.getByTestId('scene-editor-confirm-discard').click()
+  await expect(asMaster.getByTestId('scene-editor-title-input')).toHaveValue('Сцена 1')
+  expect(state.scenes[0].scene_line_text).toBe('Строка')
+})
+
+test('пока запись создаётся, черновик не отменить, а ФИО и кличку NPC не изменить', async ({ asMaster }) => {
+  const state = createMockState()
+  await setupSceneEditorMocks(asMaster, state)
+  let finishSave = () => {}
+  const saveMayFinish = new Promise<void>((resolve) => (finishSave = resolve))
+  await asMaster.route('**/rpc/save_scene_editor_npc', async (route) => {
+    await saveMayFinish
+    await route.fallback()
+  })
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-npcs').click()
+  await asMaster.getByTestId('scene-editor-create-button').click()
+  await asMaster.getByTestId('scene-editor-title-input').fill('Имя NPC')
+  await asMaster.getByTestId('scene-editor-notes-input').click()
+  await expect(asMaster.getByTestId('scene-editor-discard-button')).toBeDisabled()
+  await expect(asMaster.getByTestId('scene-editor-alias-input')).not.toBeEditable()
+  finishSave()
+  await expect(asMaster.getByTestId('scene-editor-npc-card')).toBeVisible()
+  await expect(asMaster.getByTestId('scene-editor-delete-button')).toBeEnabled()
+})
+
 test('ошибка сервера не отображается как обрыв связи', async ({ asMaster }) => {
   const state = createMockState()
   state.failDeleteActive = true

@@ -250,6 +250,69 @@ test('сцена не теряется, если уйти из редактор�
   await expect(page.getByTestId('scene-editor-notes-input')).toHaveValue('Заметка')
 })
 
+test('сцену, на создание которой не пришёл ответ, возвращение из «Материалов» не создаёт ещё раз', async ({
+  asMaster: page,
+}) => {
+  const { client, prefix } = await start(page)
+  await addLocation(client, `${prefix}first`)
+  await page.reload()
+  let creations = 0
+  await page.route('**/rest/v1/scenes?*', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    creations += 1
+    await route.fetch()
+    await route.abort()
+  })
+  await page.getByTestId('scene-editor-create-button').click()
+  await page.getByTestId('scene-editor-title-input').fill(`${prefix}scene`)
+  const save = page.getByTestId('scene-editor-save-button')
+  await expect(save).toHaveAttribute('data-save-state', 'error')
+  await page.getByTestId('scene-editor-new-location').click()
+  await saveNewLocation(page, `${prefix}location`)
+  await page.getByTestId('materials-back-to-scene').click()
+  await expect(page.getByTestId('scene-editor-title-input')).toHaveValue(`${prefix}scene`)
+  await page.waitForTimeout(1000)
+  await expect(save).toHaveAttribute('data-save-state', 'error')
+  await expect(save).toBeEnabled()
+  expect(creations).toBe(1)
+})
+
+test('строка и название идущей сцены доходят до игроков, когда мастер вышел из поля', async ({
+  asMaster: page,
+  asPlayer,
+}) => {
+  const { client, prefix } = await start(page)
+  const id = await addScene(client, `${prefix}scene`, await addLocation(client, `${prefix}location`))
+  const { error } = await client.rpc('start_scene', { p_scene_id: id })
+  expect(error).toBeNull()
+  await page.reload()
+  await openScene(page, id)
+  await asPlayer.goto('./#/table')
+  await expect(asPlayer.getByTestId('scene-title')).toContainText(`${prefix}scene`)
+  const read = () => must(client.from('scenes').select('title, scene_line_text').eq('id', id).single())
+  const notes = async () =>
+    (await client.from('scene_master_notes').select('content').eq('scene_id', id).maybeSingle()).data?.content
+
+  // The notes are still being saved when the master starts on the line
+  await page.getByTestId('scene-editor-notes-input').fill('Заметка')
+  await page.getByTestId('scene-editor-line-input').focus()
+  await page.keyboard.type('Недописанная')
+  await expect.poll(notes).toBe('Заметка')
+  await page.waitForTimeout(1000)
+  expect((await read()).scene_line_text).toBe('')
+  await expect(page.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'dirty')
+  await page.keyboard.type(' фраза')
+  await page.getByTestId('scene-editor-title-input').focus()
+  await expect(asPlayer.getByTestId('scene-line-text')).toContainText('Недописанная фраза')
+
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 2')
+  await page.waitForTimeout(1000)
+  expect((await read()).title).toBe(`${prefix}scene`)
+  await page.getByTestId('scene-editor-notes-input').focus()
+  await expect(asPlayer.getByTestId('scene-title')).toContainText(`${prefix}scene 2`)
+})
+
 test('вкладка, нажатая во время загрузки, не мешает вернуться к сцене', async ({ asMaster: page }) => {
   const { client, prefix } = await start(page)
   await leaveDraftForLocation(page, `${prefix}scene`)
@@ -284,7 +347,15 @@ test('отказ в удалении обновляет сцены локаци�
   await saveNewLocation(page, `${prefix}location`)
   await page.getByTestId('materials-cancel').click()
   const { id } = await must(client.from('locations').select('id').eq('title', `${prefix}location`).single())
-  // A scene made on another device takes the location
+  // A scene made on another device takes the location, and this page has not heard of it before the refusal
+  let isRefused = false
+  await page.route('**/rest/v1/locations?*', async (route) => {
+    if (route.request().method() === 'DELETE') isRefused = true
+    await route.fallback()
+  })
+  await page.route('**/rest/v1/scenes?*', (route) =>
+    route.request().method() === 'GET' && !isRefused ? route.fulfill({ json: [] }) : route.fallback(),
+  )
   const sceneId = await addScene(client, `${prefix}other`, id)
   await page.getByTestId('materials-delete').click()
   await page.getByTestId('materials-delete').click()

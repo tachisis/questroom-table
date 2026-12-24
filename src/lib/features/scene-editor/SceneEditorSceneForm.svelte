@@ -38,6 +38,8 @@
     imageError: string
     npcBusy: boolean
     onFieldInput: () => void
+    // Players see these two while the scene is on the table
+    onSceneTextInput: (field: 'title' | 'sceneLineText') => void
     onFieldBlur: (event: FocusEvent) => void
     onLocationChange: () => void
     onSelectMap: (mapId: string) => void
@@ -72,6 +74,7 @@
     imageError,
     npcBusy,
     onFieldInput,
+    onSceneTextInput,
     onFieldBlur,
     onLocationChange,
     onSelectMap,
@@ -123,7 +126,7 @@
       data-testid="scene-editor-title-input"
       bind:value={title}
       placeholder="Например, «Встреча у ворот»"
-      oninput={onFieldInput}
+      oninput={() => onSceneTextInput('title')}
       onblur={onFieldBlur}
     />
   </label>
@@ -475,7 +478,7 @@
       bind:value={sceneLineText}
       rows="2"
       placeholder="Что игроки прочтут внизу стола, когда сцена начнётся"
-      oninput={onFieldInput}
+      oninput={() => onSceneTextInput('sceneLineText')}
       onblur={onFieldBlur}></textarea>
   </section>
   <section class="scene-editor-block" aria-labelledby="scene-editor-notes-title">

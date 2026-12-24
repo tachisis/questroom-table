@@ -84,6 +84,7 @@
     | { type: 'leave'; proceed: () => void }
 
   const AUTOSAVE_DELAY_MS = 500
+  type HeldField = 'title' | 'sceneLineText'
   const DELETE_CONFIRM_MS = 4000
   const DEFAULT_STATS: NpcStats = { sleep: 10, hunger: 10, physical: 10, mental: 10 }
   const PHOTO_IMAGE_LIMIT = { maxBytes: 51_200, maxDimension: 1920 }
@@ -126,7 +127,10 @@
   let saving = $state(false)
   let saveError = $state(false)
   // The answer to creating a draft may be lost after the record is made: only the button tries again
-  let createFailed = false
+  let createFailed = $state(false)
+  // Players read the title and the line of the scene on the table: what is being typed there waits until the master
+  // leaves the field, even when something else is saved meanwhile
+  let heldField = $state<HeldField | null>(null)
   let titleError = $state(false)
   let errorMessage = $state('')
   let pendingAction = $state<PendingAction | null>(null)
@@ -154,7 +158,6 @@
 
   let autosaveTimer: ReturnType<typeof setTimeout> | undefined
   let activeSavePromise: Promise<boolean> | null = null
-  let saveQueued = false
   let loadVersion = 0
 
   // ---------- derived data ----------
@@ -417,7 +420,7 @@
     // Captions, visibility of photos and NPCs are saved apart from the form
     if (saving || metadataSavesPending || npcBusy) return 'saving'
     if (isDirty && !canSave) return 'idle'
-    if (saveError) return 'error'
+    if (saveError || (isNewDraft && createFailed)) return 'error'
     if (isDirty) return 'dirty'
     return isNewDraft ? 'idle' : 'saved'
   })
@@ -551,7 +554,7 @@
       return false
     }
     if (!keepsForm && canSaveBeforeLeaving()) {
-      void saveChanges().then(() => {
+      void finishSaving().then(() => {
         if (!isDestroyed && guardLeave(proceed)) proceed()
       })
       return false
@@ -665,6 +668,11 @@
       mapHidden,
       stats: { ...stats },
     }
+  }
+
+  function captureForSave(): FormSnapshot {
+    const snapshot = captureSnapshot()
+    return heldField && savedSnapshot ? { ...snapshot, [heldField]: savedSnapshot[heldField] } : snapshot
   }
 
   function areSnapshotsEqual(a: FormSnapshot, b: FormSnapshot): boolean {
@@ -989,6 +997,7 @@
     disarmDelete()
     saveError = false
     createFailed = false
+    heldField = null
     titleError = false
     errorMessage = ''
     copyError = ''
@@ -1052,7 +1061,7 @@
       return
     }
     // Nothing to ask about what saves itself
-    if (action.type !== 'discard-draft' && canSaveBeforeLeaving()) await saveChanges()
+    while (action.type !== 'discard-draft' && canSaveBeforeLeaving()) await finishSaving()
     if (!hasUnsavedWork) {
       runPendingAction(action)
       return
@@ -1116,6 +1125,7 @@
           tab: selectedTab,
           id: sceneId,
           unsaved: sceneId ? (isDirty ? changedFields() : null) : captureSnapshot(),
+          createFailed,
           errand: {
             sceneTitle: title.trim(),
             wantsLocation: request === 'new',
@@ -1138,14 +1148,17 @@
     return Object.fromEntries(Object.entries(current).filter(([key]) => !isSame(key as keyof FormSnapshot)))
   }
 
-  function restorePlace({ id, tab, unsaved, errand }: EditorPlace) {
+  function restorePlace({ id, tab, unsaved, errand, createFailed: hadFailed = false }: EditorPlace) {
     if (!data) return
     // Another tab could be pressed while the data was loading
     if (selectedTab !== tab) applySelectTab(tab)
     if (id) {
       if (!allEntries.some((entry) => entry.id === id)) return
       applySelectEntry(id)
-    } else if (unsaved) applyCreateDraft()
+    } else if (unsaved) {
+      applyCreateDraft()
+      createFailed = hadFailed
+    }
     if (unsaved) {
       title = unsaved.title ?? title
       sceneLineText = unsaved.sceneLineText ?? sceneLineText
@@ -1277,11 +1290,10 @@
 
     try {
       do {
-        saveQueued = false
-        const snapshot = captureSnapshot()
+        const snapshot = captureForSave()
         if (savedSnapshot && areSnapshotsEqual(snapshot, savedSnapshot)) continue
         await persistSnapshot(snapshot)
-      } while (saveQueued || (isDirty && canSave))
+      } while (hasFieldsToSave() && canSave)
 
       await reloadData({ preserveForm: true })
       return true
@@ -1296,7 +1308,17 @@
     }
   }
 
-  async function saveChanges(): Promise<boolean> {
+  // Everything typed, a held field included
+  function saveChanges(): Promise<boolean> {
+    heldField = null
+    return saveReadyChanges()
+  }
+
+  function hasFieldsToSave() {
+    return !!savedSnapshot && !areSnapshotsEqual(captureForSave(), savedSnapshot)
+  }
+
+  async function saveReadyChanges(): Promise<boolean> {
     clearAutosaveTimer()
     if (!formOpen || readOnly) return true
     if (!canSave) {
@@ -1312,10 +1334,8 @@
       return false
     }
 
-    if (activeSavePromise) {
-      saveQueued = true
-      return activeSavePromise
-    }
+    // The running save goes on while there is something left to save
+    if (activeSavePromise) return activeSavePromise
 
     activeSavePromise = runSaveLoop()
     try {
@@ -1335,21 +1355,28 @@
       return
     }
     // The name of a new NPC turns into a card with the first save, so it waits until the master leaves it
-    if (canAutosave() && (selectedId || selectedTab === 'scenes')) {
+    if (hasFieldsToSave() && canAutosave() && (selectedId || selectedTab === 'scenes')) {
       autosaveTimer = setTimeout(() => {
-        void saveChanges()
+        void saveReadyChanges()
       }, AUTOSAVE_DELAY_MS)
     }
+  }
+
+  function handleSceneTextInput(field: HeldField) {
+    if (selectedScene?.status === 'active') heldField = field
+    handleFieldInput()
   }
 
   function handleFieldBlur(event: FocusEvent) {
     const nextTarget = event.relatedTarget as HTMLElement | null
     if (nextTarget?.closest('[data-no-blur-save="true"]')) return
-    if (isNewDraft && selectedTab === 'npcs') {
-      // Between the name and the alias, or in another window while the field keeps its focus
-      if (nextTarget?.closest('[data-draft-name="true"]') || document.activeElement === event.target) return
-    }
-    if (isDirty && canAutosave()) void saveChanges()
+    const isNewNpc = isNewDraft && selectedTab === 'npcs'
+    // Another window is on top, and the field keeps its focus
+    if ((isNewNpc || heldField) && document.activeElement === event.target) return
+    // Between the name and the alias
+    if (isNewNpc && nextTarget?.closest('[data-draft-name="true"]')) return
+    heldField = null
+    if (isDirty && canAutosave()) void saveReadyChanges()
   }
 
   function canAutosave() {
@@ -1359,6 +1386,12 @@
   // A save that has failed is asked about instead
   function canSaveBeforeLeaving() {
     return !!activeSavePromise || (isDirty && canAutosave() && !saveError)
+  }
+
+  // Waits for the running save itself: saveChanges answers at once when the form cannot be saved any more
+  async function finishSaving() {
+    heldField = null
+    await (activeSavePromise ?? saveChanges())
   }
 
   function handleLocationChange() {
@@ -1383,7 +1416,7 @@
     clearAutosaveTimer()
     saveError = false
     errorMessage = ''
-    if (canAutosave() && isDirty) void saveChanges()
+    if (canAutosave() && hasFieldsToSave()) void saveReadyChanges()
   }
 
   // ---------- leave dialog ----------
@@ -1642,6 +1675,7 @@
         imageError={imageUploadError}
         {npcBusy}
         onFieldInput={handleFieldInput}
+        onSceneTextInput={handleSceneTextInput}
         onFieldBlur={handleFieldBlur}
         onLocationChange={handleLocationChange}
         onSelectMap={selectSceneMap}
@@ -1664,6 +1698,7 @@
         bind:stats
         npc={currentNpc}
         portraitUrl={portraitPreviewUrl}
+        isCreating={isNewDraft && saving}
         usageLine={currentNpc && !currentNpc.revealed ? `${usageLine} · скрыт от игроков` : usageLine}
         {titleError}
         onFieldInput={handleFieldInput}

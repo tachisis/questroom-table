@@ -28,6 +28,8 @@
     notesSaved: boolean
     stats: NpcStats
     usageLine: string
+    // The first save turns the name into a card: what is typed during it would be lost
+    isCreating: boolean
     titleError: boolean
     onFieldInput: () => void
     onFieldBlur: (event: FocusEvent) => void
@@ -43,6 +45,7 @@
     notesSaved,
     stats = $bindable<NpcStats>(),
     usageLine,
+    isCreating,
     titleError,
     onFieldInput,
     onFieldBlur,
@@ -83,6 +86,7 @@
         data-testid="scene-editor-title-input"
         bind:value={title}
         placeholder="ФИО NPC"
+        readonly={isCreating}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
@@ -94,6 +98,7 @@
         data-testid="scene-editor-alias-input"
         bind:value={alias}
         placeholder="Если ФИО неизвестно"
+        readonly={isCreating}
         oninput={onFieldInput}
         onblur={onFieldBlur}
       />
