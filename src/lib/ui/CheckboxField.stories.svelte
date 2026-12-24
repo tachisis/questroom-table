@@ -26,6 +26,7 @@
 <Story name="Отмечен со счётчиком" args={{ checked: true, count: 4 }} />
 <Story name="Неактивен" args={{ disabled: true, count: 0 }} />
 <Story name="Один из нескольких" args={{ name: 'story', checked: true }} />
+<Story name="Маленький" args={{ size: 'small', checked: true }} />
 <Story name="Список фильтров">
   {#snippet template()}
     <div style="width: 248px; display: flex; flex-direction: column; gap: 2px">

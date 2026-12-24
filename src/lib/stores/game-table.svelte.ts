@@ -100,6 +100,8 @@ let statHighlights = $state<Partial<Record<StatKey, number>>>({})
 let statHighlightCount = 0
 // Changes the player has seen on the stats. Outlives the views, which replace each other when the window changes
 let seenStatChangeIds = $state<string[]>([])
+// Reasons the player has closed, by the change that brought them. Outlives the views too
+let closedStatReasonIds = $state<string[]>([])
 const statHighlightTimers = new Map<StatKey, ReturnType<typeof setTimeout>>()
 let rolls = $state<TableRoll[]>([])
 let rollsLoaded = $state(false)
@@ -587,6 +589,12 @@ export const gameTable = {
   },
   markStatChangesSeen() {
     if (gameTable.unseenStatChanges.length) seenStatChangeIds = statChanges.map((change) => change.id)
+  },
+  isStatReasonClosed(changeId: string): boolean {
+    return closedStatReasonIds.includes(changeId)
+  },
+  closeStatReason(changeId: string) {
+    closedStatReasonIds.push(changeId)
   },
   // Set while the stat is highlighted; another number means another change
   statHighlight(stat: StatKey): number | undefined {

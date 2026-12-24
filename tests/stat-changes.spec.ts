@@ -3,6 +3,7 @@ import { formatDelta, summarizeStatChanges } from '../src/lib/features/table/sta
 
 // No browser: how single changes add up to what the player reads
 const at = (seconds: number, stat: 'sleep' | 'mental', delta: number, reason = '') => ({
+  id: `${stat}-${seconds}`,
   stat,
   delta,
   reason,
@@ -19,13 +20,24 @@ test('клики подряд складываются, причина берё�
       at(72, 'mental', -1),
     ]),
   ).toEqual([
-    { stat: 'mental', delta: -3, reason: 'вторая' },
-    { stat: 'sleep', delta: 1, reason: '' },
+    { stat: 'mental', delta: -3, reason: 'вторая', reasonId: 'mental-70' },
+    { stat: 'sleep', delta: 1, reason: '', reasonId: 'sleep-62' },
   ])
 })
 
-test('показатель, который вернулся к прежнему значению, не считается изменённым', () => {
-  expect(summarizeStatChanges([at(0, 'sleep', -2), at(3, 'sleep', 2)])).toEqual([])
+test('складываются только последние шаги в одну сторону: шаг назад начинает счёт заново', () => {
+  // Up and down several times and then from 3 to 10: the player reads +7
+  expect(
+    summarizeStatChanges([at(0, 'sleep', -2), at(5, 'sleep', 4), at(10, 'sleep', -5), at(19, 'sleep', 7)]),
+  ).toEqual([{ stat: 'sleep', delta: 7, reason: '', reasonId: 'sleep-19' }])
+  // Added, then taken away: the taking away
+  expect(
+    summarizeStatChanges([at(0, 'sleep', 4), at(3, 'sleep', -1, 'причина'), at(4, 'sleep', -1, 'причина')]),
+  ).toEqual([{ stat: 'sleep', delta: -2, reason: 'причина', reasonId: 'sleep-4' }])
+  // The reason of the way up does not stick to the way down
+  expect(summarizeStatChanges([at(0, 'sleep', 2, 'причина'), at(3, 'sleep', -2)])).toEqual([
+    { stat: 'sleep', delta: -2, reason: '', reasonId: 'sleep-3' },
+  ])
   expect(summarizeStatChanges([])).toEqual([])
 })
 

@@ -22,6 +22,12 @@
     text-transform: uppercase;
     white-space: nowrap;
 
+    /* the empty mark keeps the height and the baseline of the text: the title beside it does not move */
+    &::before {
+      margin-right: -4px;
+      content: '\200b';
+    }
+
     :global(.icon) {
       width: 12px;
       height: 12px;
