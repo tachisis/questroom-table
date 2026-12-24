@@ -378,18 +378,18 @@
               {/if}
             </div>
           {/each}
-          <ImageDropTile
-            shape="row"
-            multiple
-            label="Загрузить карту"
-            hint="новая карта скрыта от игроков"
-            testId="materials-map-upload"
-            busy={mapsLocked}
-            onFiles={uploadMaps}
-            onRejected={(message) => (mapError = message)}
-          />
-          <div>
+          <div class="materials-add-actions">
+            <ImageDropTile
+              shape="button"
+              multiple
+              label="Загрузить карту"
+              testId="materials-map-upload"
+              busy={mapsLocked}
+              onFiles={uploadMaps}
+              onRejected={(message) => (mapError = message)}
+            />
             <SecondaryButton
+              wide
               data-testid="materials-map-draw-new"
               disabled={mapsLocked}
               onclick={() => (drawnMap = 'new')}
@@ -397,6 +397,7 @@
               <Icon name="edit" />Нарисовать карту
             </SecondaryButton>
           </div>
+          <StatusMessage>Новая карта скрыта от игроков.</StatusMessage>
           {#if mapError}
             <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-map-error">
               {mapError}

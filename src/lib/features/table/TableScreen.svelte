@@ -485,9 +485,9 @@
               {profileId}
               {assets}
             />
-          {:else if data && isMaster}
-            <!-- A player sees nothing here: the map may also be hidden, and that is the master's secret -->
-            <p class="table-view-empty">Карта для этой сцены не выбрана</p>
+          {:else if data}
+            <!-- A player reads the same when the map is hidden: that it exists is the master's secret -->
+            <p class="table-view-empty" data-testid="map-empty">Карта для этой сцены не выбрана</p>
           {/if}
           {#if selectedMap}
             <div class="table-view-tag" data-testid="map-tag" data-hidden={data?.scene.map_hidden}>

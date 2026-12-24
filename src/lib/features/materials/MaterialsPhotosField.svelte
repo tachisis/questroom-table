@@ -102,16 +102,18 @@
       {/if}
     </div>
   {/each}
-  <ImageDropTile
-    shape="row"
-    multiple
-    label="Загрузить фото"
-    hint="новое фото скрыто от игроков"
-    testId="materials-photo-upload"
-    busy={draft.isLocked}
-    onFiles={(files) => void draft.upload(locationId, files)}
-    onRejected={(message) => (draft.error = message)}
-  />
+  <div class="materials-add-actions">
+    <ImageDropTile
+      shape="button"
+      multiple
+      label="Загрузить фото"
+      testId="materials-photo-upload"
+      busy={draft.isLocked}
+      onFiles={(files) => void draft.upload(locationId, files)}
+      onRejected={(message) => (draft.error = message)}
+    />
+  </div>
+  <StatusMessage>Новое фото скрыто от игроков.</StatusMessage>
   {#if draft.error}
     <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-photo-error">
       {draft.error}

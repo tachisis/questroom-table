@@ -1,24 +1,26 @@
 <script lang="ts">
   // Dashed tile that takes images by click or drag-and-drop and hands them to the form one by one.
-  // shape: photo (156 : 100), map (16 : 10) or row, a line of 44 px in a narrow form.
+  // shape: photo (156 : 100), map (16 : 10), row, a line of 44 px in a narrow form, or button, which looks like
+  // SecondaryButton to stand next to one; its hint goes outside.
   // format: photo takes JPEG, PNG and WebP; svg takes only SVG.
   import Icon from './Icon.svelte'
+  import SecondaryButton from './SecondaryButton.svelte'
 
   interface Props {
     label: string
-    hint: string
+    hint?: string
     testId: string
     disabled?: boolean
     busy?: boolean
     multiple?: boolean
-    shape?: 'photo' | 'map' | 'row'
+    shape?: 'photo' | 'map' | 'row' | 'button'
     format?: 'photo' | 'svg'
     onFiles: (files: File[]) => void
     onRejected: (message: string) => void
   }
   let {
     label,
-    hint,
+    hint = '',
     testId,
     disabled = false,
     busy = false,
@@ -37,6 +39,7 @@
     svg: { types: ['image/svg+xml'], rejection: 'Это не SVG. Выбери файл в формате SVG.' },
   }
   let isDragging = $state(false)
+  let fileInput = $state<HTMLInputElement>()
   const isOff = $derived(disabled || busy)
 
   function takeFiles(list: FileList | null | undefined) {
@@ -48,40 +51,54 @@
   }
 </script>
 
-<label
-  class="image-drop-tile"
-  class:is-disabled={isOff}
-  class:is-dragging={isDragging}
-  data-shape={shape}
-  data-testid={testId}
-  ondragover={(event) => {
-    // Always prevent the default, or the browser opens the dropped file and leaves the editor
-    event.preventDefault()
-    if (!isOff) isDragging = true
-  }}
-  ondragleave={() => (isDragging = false)}
-  ondrop={(event) => {
-    event.preventDefault()
-    isDragging = false
-    takeFiles(event.dataTransfer?.files)
-  }}
->
+{#snippet input()}
   <input
+    bind:this={fileInput}
     data-testid="{testId}-input"
     type="file"
     accept={FORMATS[format].types.join(',')}
     {multiple}
     disabled={isOff}
+    hidden={shape === 'button'}
     aria-label={label}
     onchange={(event) => {
       takeFiles(event.currentTarget.files)
       event.currentTarget.value = ''
     }}
   />
-  <Icon name={busy ? 'spinner' : 'plus'} />
-  {busy ? 'Загрузка…' : label}
-  <small>{hint}</small>
-</label>
+{/snippet}
+
+<svelte:element
+  this={shape === 'button' ? 'div' : 'label'}
+  role={shape === 'button' ? 'group' : undefined}
+  class={shape === 'button' ? 'image-drop-button' : 'image-drop-tile'}
+  class:is-disabled={isOff}
+  class:is-dragging={isDragging}
+  data-shape={shape}
+  data-testid={testId}
+  ondragover={(event: DragEvent) => {
+    // Always prevent the default, or the browser opens the dropped file and leaves the editor
+    event.preventDefault()
+    if (!isOff) isDragging = true
+  }}
+  ondragleave={() => (isDragging = false)}
+  ondrop={(event: DragEvent) => {
+    event.preventDefault()
+    isDragging = false
+    takeFiles(event.dataTransfer?.files)
+  }}
+>
+  {@render input()}
+  {#if shape === 'button'}
+    <SecondaryButton wide disabled={isOff} onclick={() => fileInput?.click()}>
+      <Icon name={busy ? 'spinner' : 'plus'} />{busy ? 'Загрузка…' : label}
+    </SecondaryButton>
+  {:else}
+    <Icon name={busy ? 'spinner' : 'plus'} />
+    {busy ? 'Загрузка…' : label}
+    {#if hint}<small>{hint}</small>{/if}
+  {/if}
+</svelte:element>
 
 <style>
   .image-drop-tile {
@@ -147,6 +164,17 @@
       width: 16px;
       height: 16px;
     }
+  }
+
+  .image-drop-button {
+    min-width: 0;
+    border-radius: var(--radius-s);
+  }
+
+  .image-drop-button.is-dragging {
+    box-shadow:
+      0 0 0 1px var(--cyan),
+      0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
   }
 
   .image-drop-tile.is-disabled {
