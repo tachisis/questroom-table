@@ -257,6 +257,102 @@ test('несохранённую карту не потерять: спраши�
   expect(await listMaps(await clientFor(asMaster), id)).toHaveLength(1)
 })
 
+test('число и текст из поля достаются своему элементу, пустая подпись не остаётся на карте', async ({ asMaster }) => {
+  const failures: Error[] = []
+  asMaster.on('pageerror', (failure) => failures.push(failure))
+  await asMaster.goto('./#/materials')
+  const { title } = await addLocation(await clientFor(asMaster), 'fields')
+  await openForm(asMaster, title)
+  await asMaster.getByTestId('materials-map-draw-new').click()
+  await chooseTool(asMaster, 'room')
+  await drag(asMaster, [100, 100], [300, 300])
+  await drag(asMaster, [800, 100], [1100, 400])
+  await chooseTool(asMaster, 'select')
+  const width = asMaster.getByTestId('map-editor-width')
+
+  // Straight from the field to another room
+  await press(asMaster, 200, 200)
+  await width.fill('8')
+  await press(asMaster, 950, 250)
+  await expect(width).toHaveValue('6')
+  await press(asMaster, 200, 200)
+  await expect(width).toHaveValue('8')
+  // Esc in the field
+  await width.fill('5')
+  await asMaster.keyboard.press('Escape')
+  await expect(asMaster.getByTestId('map-editor-panel')).toHaveCount(0)
+  await press(asMaster, 200, 200)
+  await expect(width).toHaveValue('5')
+
+  await chooseTool(asMaster, 'label')
+  await press(asMaster, 600, 700)
+  await asMaster.getByTestId('map-editor-text').fill('')
+  await press(asMaster, 1300, 800)
+  await expect(elements(asMaster, 'label')).toHaveCount(0)
+  await asMaster.keyboard.press('Control+z')
+  await expect(elements(asMaster, 'label')).toHaveCount(1)
+  expect(failures).toEqual([])
+})
+
+test('карандаш сразу после правки подписи открывает карту с новой подписью', async ({ asMaster }) => {
+  await asMaster.goto('./#/materials')
+  const client = await clientFor(asMaster)
+  const { id, title } = await addLocation(client, 'label')
+  await openForm(asMaster, title)
+  await asMaster.getByTestId('materials-map-draw-new').click()
+  await chooseTool(asMaster, 'room')
+  await press(asMaster, 500, 500)
+  await asMaster.getByTestId('map-editor-save').click()
+  await expect(asMaster.getByTestId('map-editor')).toHaveCount(0)
+
+  // The label reaches the server later than the pencil is pressed
+  await asMaster.route('**/rest/v1/location_maps?*', async (route) => {
+    if (route.request().method() === 'PATCH') await new Promise((resolve) => setTimeout(resolve, 700))
+    await route.fallback()
+  })
+  await asMaster.getByTestId('materials-map-label').fill('Подвал')
+  await asMaster.getByTestId('materials-map-draw').click()
+  await expect(asMaster.getByTestId('map-editor-name')).toHaveValue('Подвал')
+  await asMaster.getByTestId('map-editor-close').click()
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.getByTestId('scene-editor-tab-locations').click()
+  await asMaster.getByTestId('scene-editor-list-item').filter({ hasText: title }).click()
+  // The preview redraws the list of maps when it arrives
+  await expect(asMaster.getByTestId('scene-editor-map').locator('img')).toBeVisible()
+  await asMaster.getByTestId('scene-editor-map-label').fill('Крыша')
+  await asMaster.getByTestId('scene-editor-map-draw').click()
+  await expect(asMaster.getByTestId('map-editor-name')).toHaveValue('Крыша')
+  await expect(asMaster.getByTestId('map-editor')).toHaveAttribute('data-status', 'ready')
+  await asMaster.getByTestId('map-editor-save').click()
+  await expect(asMaster.getByTestId('map-editor')).toHaveCount(0)
+  expect((await listMaps(client, id)).map((map) => map.label)).toEqual(['Крыша'])
+})
+
+test('два сохранения в одном окне оставляют в хранилище один файл', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const client = await clientFor(asMaster)
+  const { id, title } = await addLocation(client, 'files')
+  await asMaster.getByTestId('header-materials-link').click()
+  await openForm(asMaster, title)
+  await asMaster.getByTestId('materials-description-input').fill('Описание')
+  await asMaster.getByTestId('materials-map-draw-new').click()
+  await chooseTool(asMaster, 'room')
+  await press(asMaster, 500, 500)
+  // «Назад»: the map is saved, the question about the form keeps the window open
+  await asMaster.goBack()
+  await asMaster.getByTestId('materials-leave-save').click()
+  await expect.poll(async () => (await listMaps(client, id)).length).toBe(1)
+  await asMaster.getByTestId('materials-leave-stay').click()
+  await chooseTool(asMaster, 'room')
+  await press(asMaster, 1000, 500)
+  await asMaster.getByTestId('map-editor-save').click()
+  await expect(asMaster.getByTestId('map-editor')).toHaveCount(0)
+  const [map] = await listMaps(client, id)
+  const files = await must(client.storage.from('location-maps').list(`locations/${id}`))
+  expect(files.map((file) => `locations/${id}/${file.name}`)).toEqual([map.storage_path])
+})
+
 test('в редакторе сцен карту рисуют там же, а во время сцены в локации рисунок закрыт', async ({ asMaster }) => {
   await asMaster.goto('./#/materials')
   const client = await clientFor(asMaster)

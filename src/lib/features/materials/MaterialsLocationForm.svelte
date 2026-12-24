@@ -226,6 +226,12 @@
     return true
   }
 
+  // The label may still be on its way to the server: the editor starts from the saved one
+  async function openDrawnMap(map: LocationMap) {
+    await mapQueue
+    if (await saveMapLabel(map)) drawnMap = maps.find((item) => item.id === map.id) ?? null
+  }
+
   function deleteMap(map: LocationMap) {
     if (deleteBlockedReason(map)) {
       explainedMapId = map.id
@@ -338,7 +344,7 @@
                     label="Изменить рисунок: {map.label}"
                     data-testid="materials-map-draw"
                     disabled={!!activeScene || mapsLocked}
-                    onclick={() => (drawnMap = map)}
+                    onclick={() => void openDrawnMap(map)}
                   />
                 {/if}
                 <IconButton

@@ -169,7 +169,8 @@ async function runOnLocalDatabase(args: string[], isSite: boolean): Promise<numb
   if (isSite) {
     console.log(`\nПустая временная база готова: мастер и четыре игрока, пароль у всех ${PASSWORD}.`)
     console.log('Ctrl+C останавливает сайт и удаляет базу со всем, что в ней создано.\n')
-    child = spawn('vite', [], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
+    // Vite refuses a second dev server for the project otherwise, and `npm run dev` may be open
+    child = spawn('vite', ['--bypass-lock'], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
     const code = await waitForExit(child)
     return interrupted ? 0 : code
   }

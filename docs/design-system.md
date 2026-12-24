@@ -129,7 +129,7 @@ Dec 12, 2026 · @Olga · значения сверены с кодом Dec 14, 2
 | `--map-wall` | `#d3d8da` | стена |
 | `--map-door` | `#c98a4b` | закрытая дверь |
 | `--map-road` | `#4b4f52` | дорога |
-| `--map-water`, `--map-green`, `--map-paved` | `#1d4a63`, `#23402f`, `#363b41` | вода, зелень, площадка |
+| `--map-water`, `--map-green`, `--map-paved` | `#1d4a63`, `#23402f`, `#363b41` | вода, зелень, покрытие |
 | `--map-object`, `--map-object-line` | `#56626d`, `#9aa7b1` | предмет и его край |
 | `--map-stairs` | `#222b34` | лестница |
 | `--map-tree`, `--map-tree-line` | `#2f5a3f`, `#5d8f6c` | дерево |

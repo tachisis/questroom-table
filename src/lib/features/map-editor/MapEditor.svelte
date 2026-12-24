@@ -89,6 +89,8 @@
   view.setImage(MAP_WIDTH, MAP_HEIGHT)
   const guard = new LeaveGuard()
   const uncertainPaths: string[] = []
+  // The picture that the next save replaces
+  let storedPath = opened?.storage_path ?? null
 
   let dialog = $state<HTMLDialogElement>()
   let stage = $state<HTMLElement>()
@@ -122,7 +124,10 @@
   onMount(() => {
     dialog?.showModal()
     if (opened) void load()
-    const removeGuard = addBeforeLeaveGuard(guard.allows)
+    const removeGuard = addBeforeLeaveGuard((proceed) => {
+      settleField()
+      return guard.allows(proceed)
+    })
     const askBeforeUnload = (event: BeforeUnloadEvent) => {
       if (guard.isUnsaved) event.preventDefault()
     }
@@ -172,11 +177,12 @@
           locationId,
           label: name,
           elements: elements as unknown as Json,
-          previousPath: opened?.storage_path ?? null,
+          previousPath: storedPath,
         },
         file,
         uncertainPaths,
       )
+      storedPath = saved.storage_path
       editor.markSaved(elements)
       label = savedLabel = name
       onsaved(saved)
@@ -190,6 +196,12 @@
   }
 
   const close = () => guard.leave(onclose)
+
+  // A field gives its value to the chosen element on blur, which must come before the choice changes
+  function settleField() {
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && dialog?.contains(field)) field.blur()
+  }
 
   // ---------- drawing with the pointer ----------
 
@@ -241,6 +253,7 @@
 
   function press(event: PointerEvent) {
     if (gesture || saving || !stage || (event.button !== 0 && event.button !== 1)) return
+    settleField()
     const target = event.target as Element
     const start = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false }
     const from = toMap(event)
@@ -357,6 +370,13 @@
     editor.change(replaceElement(editor.elements, changed), key)
   }
 
+  // One step with clearing the field: undo brings the label back with its text
+  function removeEmptyLabel() {
+    if (editor.selected?.type !== 'label') return
+    editor.change(removeElement(editor.elements, editor.selected.id), `text:${editor.selected.id}`)
+    editor.selectedId = null
+  }
+
   function deleteSelected() {
     if (!editor.selected) return
     editor.change(removeElement(editor.elements, editor.selected.id))
@@ -401,6 +421,7 @@
 
   // One step back at a time, the window closes last
   function stepBack() {
+    settleField()
     if (gesture) {
       gesture = null
       editor.endDrag(true)
@@ -499,7 +520,13 @@
   <header class="map-editor-head">
     <label class="map-editor-name">
       <FieldLabel><span>Название карты</span><span>{locationTitle}</span></FieldLabel>
-      <TextInput variant="title" data-testid="map-editor-name" maxlength={80} disabled={saving} bind:value={label} />
+      <TextInput
+        variant="title"
+        data-testid="map-editor-name"
+        maxlength={80}
+        disabled={saving || status !== 'ready'}
+        bind:value={label}
+      />
     </label>
     <div class="map-editor-actions">
       <IconButton
@@ -683,6 +710,7 @@
               oncopy={copySelected}
               onfront={() => editor.selected && editor.change(bringToFront(editor.elements, editor.selected.id))}
               ondelete={deleteSelected}
+              onempty={removeEmptyLabel}
             />
           {/key}
         {:else}

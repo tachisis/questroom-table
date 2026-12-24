@@ -964,6 +964,18 @@
   // The map that is open in it, 'new' for one that is not there yet
   let drawnMap = $state.raw<LocationMap | 'new' | null>(null)
 
+  // The label may still be on its way to the server: the editor starts from the saved one
+  async function openMapEditor(mapId: string | null) {
+    if (!mapId) {
+      drawnMap = 'new'
+      return
+    }
+    const locationId = selectedId
+    imageUploadError = ''
+    await metadataQueue
+    if (!imageUploadError && selectedId === locationId) drawnMap = data?.maps.find((map) => map.id === mapId) ?? null
+  }
+
   function takeDrawnMap(map: LocationMap) {
     const previousPath = data?.maps.find((item) => item.id === map.id)?.storage_path
     upsertMapInData(map)
@@ -1822,7 +1834,7 @@
         onSaveMapLabel={saveMapLabel}
         onMoveMap={moveMap}
         onDeleteMap={removeSceneEditorMap}
-        onDrawMap={(mapId) => (drawnMap = data?.maps.find((map) => map.id === mapId) ?? 'new')}
+        onDrawMap={(mapId) => void openMapEditor(mapId)}
       />
     {:else if formOpen && selectedTab === 'npcs'}
       <SceneEditorNpcForm

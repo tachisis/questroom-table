@@ -24,8 +24,10 @@
     oncopy: () => void
     onfront: () => void
     ondelete: () => void
+    // The label was left without a text
+    onempty: () => void
   }
-  let { element, onchange, oncopy, onfront, ondelete }: Props = $props()
+  let { element, onchange, oncopy, onfront, ondelete, onempty }: Props = $props()
 
   let labelField = $state<HTMLElement>()
 
@@ -92,7 +94,8 @@
         resize(side, input.value)
         // A refused or rounded value: the field shows what the element has
         void tick().then(() => {
-          if (hasBox(element)) input.value = String(element[side] / CELL)
+          // Another element has fields of its own
+          if (input.isConnected && hasBox(element)) input.value = String(element[side] / CELL)
         })
       }}
     />
@@ -181,6 +184,10 @@
         maxlength={MAX_LABEL_LENGTH}
         value={element.text}
         oninput={(event) => onchange({ ...element, text: event.currentTarget.value }, `text:${element.id}`)}
+        onblur={(event) => {
+          // An empty label cannot be seen or pressed. When the whole page loses the focus, the field keeps it.
+          if (!event.currentTarget.value.trim() && document.activeElement !== event.currentTarget) onempty()
+        }}
       />
     </label>
     {@render choice(
