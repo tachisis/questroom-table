@@ -36,7 +36,7 @@ async function mockMaterials(page: Page) {
         title: `Локация ${number}`,
         location_maps: [1, 2, 3].map((map) => createMap(number, map)),
         location_photos: [],
-        location_master_notes: null as { body: string } | null,
+        location_master_notes: null as { content: string } | null,
       },
     })),
     articles: [1, 2].map((number) => ({
@@ -106,7 +106,7 @@ async function mockMaterials(page: Page) {
     const row = state.locations.find((item) => item.location_id === id)!
     row.description = description
     row.locations.title = title
-    row.locations.location_master_notes = { body: notes }
+    row.locations.location_master_notes = { content: notes }
     if (state.loseCreateAnswer && !p_id) return route.abort()
     await route.fulfill({ json: id })
   })
@@ -154,8 +154,8 @@ test('Text typed while a location is being saved stays in the form', async ({ as
   await editLocation(page)
   const gate = createGate()
   state.gates.texts = gate.opened
+  // Saved by itself: a press would race with that
   await page.getByTestId('materials-description-input').fill('Начало')
-  await page.getByTestId('materials-save').click()
   await expect.poll(() => state.calls).toEqual(['texts'])
   await page.getByTestId('materials-description-input').fill('Начало и конец')
   gate.open()
@@ -174,7 +174,6 @@ test('Text typed while an article is being saved stays in the form', async ({ as
   const gate = createGate()
   state.gates.texts = gate.opened
   await page.getByTestId('materials-body-input').fill('Начало')
-  await page.getByTestId('materials-save').click()
   await expect.poll(() => state.calls).toEqual(['texts'])
   await page.getByTestId('materials-body-input').fill('Начало и конец')
   gate.open()
@@ -444,7 +443,8 @@ test('The save button works only while there is something to save', async ({ asM
   const gate = createGate()
   state.gates.texts = gate.opened
   await description.fill('Описание')
-  await saveButton(page).click()
+  // Players see this location: the text goes when the field is left
+  await page.getByTestId('materials-notes-input').focus()
   await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saving')
   gate.open()
   await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saved')
@@ -458,7 +458,7 @@ test('Players do not get an unfinished text of an open location, not even with t
   state.locations[0].is_open_to_players = true
   await editLocation(page)
   await page.getByTestId('materials-notes-input').fill('Заметка')
-  await expect.poll(() => state.locations[0].locations.location_master_notes?.body).toBe('Заметка')
+  await expect.poll(() => state.locations[0].locations.location_master_notes?.content).toBe('Заметка')
   const gate = createGate()
   state.gates.texts = gate.opened
   await page.getByTestId('materials-notes-input').fill('Заметка 2')
@@ -466,7 +466,7 @@ test('Players do not get an unfinished text of an open location, not even with t
   // Typed while the notes are on their way
   await page.getByTestId('materials-description-input').fill('Недопис')
   gate.open()
-  await expect.poll(() => state.locations[0].locations.location_master_notes?.body).toBe('Заметка 2')
+  await expect.poll(() => state.locations[0].locations.location_master_notes?.content).toBe('Заметка 2')
   await page.waitForTimeout(900)
   expect(state.locations[0].description).toBe('')
   expect(state.calls).toHaveLength(2)
@@ -487,7 +487,7 @@ test('An erased title keeps the old one on the server, and leaving during a save
   await page.getByTestId('materials-description-input').fill('Описание')
   await expect.poll(() => state.calls).toEqual(['texts'])
   await page.getByTestId('materials-title-input').fill('')
-  await page.getByTestId('header-table-link').click()
+  await page.getByTestId('header-characters-link').click()
   gate.open()
   await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   expect(state.locations[0]).toMatchObject({ description: 'Описание', locations: { title: 'Локация 1' } })
@@ -496,7 +496,7 @@ test('An erased title keeps the old one on the server, and leaving during a save
   await expect(page.getByTestId('materials-leave-dialog')).toHaveCount(0)
   await expect(page.getByTestId('materials-form-missing')).toBeVisible()
   await page.getByTestId('materials-title-input').fill('Новое название')
-  await page.getByTestId('header-table-link').click()
+  await page.getByTestId('header-characters-link').click()
   await expect(page.getByTestId('materials-screen')).toHaveCount(0)
   expect(state.locations[0].locations.title).toBe('Новое название')
 })
@@ -571,7 +571,7 @@ test('A new location is not created twice by itself when the answer is lost', as
   await page.waitForTimeout(900)
   expect(state.calls).toEqual(['create'])
   // Leaving does not try by itself either
-  await page.getByTestId('header-table-link').click()
+  await page.getByTestId('header-characters-link').click()
   await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   expect(state.calls).toEqual(['create'])
 })

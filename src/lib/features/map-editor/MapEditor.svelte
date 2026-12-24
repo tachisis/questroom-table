@@ -133,6 +133,8 @@
   onMount(() => {
     dialog?.showModal()
     if (opened) void load()
+    // A new map has nothing to save until something is drawn
+    else editor.open([])
     const removeGuard = addBeforeLeaveGuard((proceed) => {
       settleField()
       return guard.allows(proceed)

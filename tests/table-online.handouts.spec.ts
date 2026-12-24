@@ -204,7 +204,8 @@ test('неудачное сохранение оставляет находку 
   await asMaster.getByTestId('materials-add').click()
   await asMaster.getByTestId('materials-title-input').fill(title)
   await asMaster.getByTestId('materials-body-input').fill('Текст')
-  await asMaster.getByTestId('materials-title-input').focus()
+  // Out of the text field: the notes are still empty
+  await asMaster.getByTestId('materials-notes-input').focus()
   await expect(asMaster.getByTestId('materials-form-error')).toBeVisible()
   await expect(asMaster.getByTestId('materials-body-input')).toHaveValue('Текст')
   await asMaster.getByTestId('materials-tab-world').click()

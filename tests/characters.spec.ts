@@ -364,7 +364,11 @@ test('An open dossier gives players a text only when the field is left', async (
   await page.getByTestId('character-biography').fill('Недопис')
   await page.waitForTimeout(900)
   expect(state.payloads).toEqual([])
-  await page.getByTestId('character-status').selectOption('dead')
+  // A choice in a list does not take the text that is still being typed
+  await page.getByTestId('character-status').selectOption('unknown')
+  await expect.poll(() => state.dossiers[0].status).toBe('unknown')
+  expect(state.dossiers[0].biography).toBe('')
+  await page.getByTestId('character-age').focus()
   await expect.poll(() => state.dossiers[0].biography).toBe('Недопис')
 })
 

@@ -138,8 +138,8 @@ test('локацию и карту игрок видит только после
       .eq('locations.title', title)
       .single(),
   )
-  const notes = await must(master.from('location_master_notes').select('body').eq('location_id', id).single())
-  expect(notes.body).toBe('Секрет мастера, новый')
+  const notes = await must(master.from('location_master_notes').select('content').eq('location_id', id).single())
+  expect(notes.content).toBe('Секрет мастера, новый')
   await asMaster.getByTestId('materials-cancel').click()
 
   await asMaster.getByTestId('materials-access-toggle').click()
