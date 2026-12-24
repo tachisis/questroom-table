@@ -108,6 +108,7 @@ test('новая сцена ждёт, пока мастер создаёт дл�
     'data-map-id',
     '',
   )
+  await page.getByTestId('scene-editor-save-button').click()
   await expect(page.getByTestId('scene-editor-save-button')).toHaveAttribute('data-save-state', 'saved')
   const scene = await must(client.from('scenes').select('location_id').eq('title', `${prefix}scene`).single())
   expect(scene.location_id).toBe(location.id)
@@ -266,13 +267,14 @@ test('сцену, на создание которой не пришёл отв�
   await page.getByTestId('scene-editor-create-button').click()
   await page.getByTestId('scene-editor-title-input').fill(`${prefix}scene`)
   const save = page.getByTestId('scene-editor-save-button')
+  await save.click()
   await expect(save).toHaveAttribute('data-save-state', 'error')
   await page.getByTestId('scene-editor-new-location').click()
   await saveNewLocation(page, `${prefix}location`)
   await page.getByTestId('materials-back-to-scene').click()
   await expect(page.getByTestId('scene-editor-title-input')).toHaveValue(`${prefix}scene`)
   await page.waitForTimeout(1000)
-  await expect(save).toHaveAttribute('data-save-state', 'error')
+  await expect(save).toHaveAttribute('data-save-state', 'dirty')
   await expect(save).toBeEnabled()
   expect(creations).toBe(1)
 })
