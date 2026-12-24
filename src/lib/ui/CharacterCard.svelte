@@ -31,14 +31,29 @@
 </script>
 
 <button class="character-card" class:is-selected={selected} class:is-concealed={concealed} type="button" {...rest}>
-  <CharacterPortrait url={portraitUrl} alt={name} {dead} />
+  <CharacterPortrait url={portraitUrl} alt={name} {dead} shape="card" />
   <span class="character-card-body">
     <strong class="character-card-name">{name}</strong>
     {#if alias}<span class="character-card-alias">{alias}</span>{/if}
     {#if role}<span class="character-card-role">{role}</span>{/if}
     <small class="character-card-kind">
-      {kind === 'npc' ? 'NPC' : 'Игрок'}{concealed ? ' · скрыт' : ''}
-      {#if dead}<i data-testid="character-dead-mark" role="img" aria-label="Мёртв" title="Мёртв">
+      {kind === 'npc' ? 'NPC' : 'Игрок'}
+      {#if concealed}<i
+          class="character-card-concealed"
+          data-testid="character-concealed-mark"
+          role="img"
+          aria-label="Скрыт от игроков"
+          title="Скрыт от игроков"
+        >
+          <Icon name="eye-off" />
+        </i>{/if}
+      {#if dead}<i
+          class="character-card-dead"
+          data-testid="character-dead-mark"
+          role="img"
+          aria-label="Мёртв"
+          title="Мёртв"
+        >
           <Icon name="cross" />
         </i>{/if}
     </small>
@@ -113,7 +128,7 @@
 
   .character-card-kind {
     display: flex;
-    justify-content: space-between;
+    align-items: center;
     gap: 8px;
     margin-top: auto;
     padding-top: 8px;
@@ -124,6 +139,10 @@
 
     i {
       display: flex;
+    }
+
+    .character-card-dead {
+      margin-left: auto;
       color: var(--red-text);
     }
 

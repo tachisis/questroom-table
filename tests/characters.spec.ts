@@ -240,3 +240,41 @@ test('Search ignores «ё», Esc clears it, and a refused filter change keeps th
   await expect(page.locator('[data-filter="dead"] input')).toBeChecked()
   await expect(page.getByTestId('character-card')).toHaveCount(1)
 })
+
+test('A hidden NPC is marked with an icon instead of a word, and the card photo is not tall', async ({
+  asMaster: page,
+}) => {
+  await page.route('**/rest/v1/rpc/list_character_dossiers*', (route) =>
+    route.fulfill({ json: [{ ...npc, revealed: false }, player] }),
+  )
+  await page.route('**/rest/v1/rpc/read_character_secrets*', (route) => route.fulfill({ json: [] }))
+  await page.goto('./#/characters')
+  const hidden = page.locator('[data-testid="character-card"][data-character-id="npc"]')
+  await expect(hidden.getByTestId('character-concealed-mark')).toHaveAttribute('aria-label', 'Скрыт от игроков')
+  await expect(hidden.getByTestId('character-dead-mark')).toBeVisible()
+  await expect(page.getByTestId('character-concealed-mark')).toHaveCount(1)
+  const photo = (await hidden.locator('[data-shape="card"]').boundingBox())!
+  expect(Math.abs(photo.width - photo.height)).toBeLessThan(1)
+})
+test('The photo of a dossier is chosen, replaced and removed with an icon', async ({ asMaster: page }) => {
+  await openCatalog(page)
+  await page.locator('[data-character-id="npc"]').click()
+  await page.getByTestId('character-edit').click()
+  const upload = page.getByTestId('character-portrait-upload')
+  const remove = page.getByTestId('character-portrait-upload-remove')
+  await expect(remove).toHaveCount(0)
+  await expect(page.getByTestId('character-portrait-upload-message')).toBeEmpty()
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('character-portrait-upload-select').click()
+  const buffer = await page.screenshot()
+  await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer })
+  await expect(upload.locator('img')).toBeVisible()
+  // Both buttons stay in one line under the photo
+  const select = (await page.getByTestId('character-portrait-upload-select').boundingBox())!
+  expect((await remove.boundingBox())!.y).toBe(select.y)
+
+  await remove.click()
+  await expect(upload.locator('img')).toHaveCount(0)
+  await expect(remove).toHaveCount(0)
+})
