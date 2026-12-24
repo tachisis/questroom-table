@@ -291,6 +291,12 @@ test('число и текст из поля достаются своему э�
   await expect(elements(asMaster, 'label')).toHaveCount(0)
   await asMaster.keyboard.press('Control+z')
   await expect(elements(asMaster, 'label')).toHaveCount(1)
+  // Esc in the empty field is one step: the window does not ask to be closed
+  await press(asMaster, 600, 700)
+  await asMaster.getByTestId('map-editor-text').fill('')
+  await asMaster.keyboard.press('Escape')
+  await expect(elements(asMaster, 'label')).toHaveCount(0)
+  await expect(asMaster.getByTestId('materials-leave-dialog')).toHaveCount(0)
   expect(failures).toEqual([])
 })
 

@@ -421,7 +421,10 @@
 
   // One step back at a time, the window closes last
   function stepBack() {
+    const { selectedId } = editor
     settleField()
+    // An empty label has gone with its field: that was the step
+    if (editor.selectedId !== selectedId) return
     if (gesture) {
       gesture = null
       editor.endDrag(true)
