@@ -7,6 +7,12 @@ import { run, unwrap } from './scene-editor.ts'
 
 type Client = SupabaseClient<Database>
 
+// Why a handout is new to a player: the master opened it to them or gave it to their character, or its owner shows it
+export interface HandoutNews {
+  kind: 'opened' | 'given' | 'shown'
+  at: string
+}
+
 export interface Handout {
   id: string
   title: string
@@ -20,12 +26,24 @@ export interface Handout {
   readers: ProfileId[]
   // Whose character has it. A player knows this of their own things and of those shown to them.
   owner: ProfileId | null
+  // When the owner got it
+  ownedAt: string | null
   // Whom the owner shows it to: complete for the master and the owner, others find only themselves
   viewers: ProfileId[]
   // When this player got it last, null for the master
   receivedAt: string | null
-  // This player has not opened it yet
-  isNew: boolean
+  // What this player has not looked at yet; null when there is nothing of the kind
+  news: HandoutNews | null
+  // The server still has something to mark as seen, even if it is no news
+  isUnseen: boolean
+  // Somebody among those who have it has opened it. A player knows only of themselves.
+  isSeen: boolean
+}
+
+// The scene on the table and what the master shows there to everyone
+export interface TableHandout {
+  sceneId: string
+  handoutId: string | null
 }
 
 export interface HandoutContent {
@@ -72,11 +90,15 @@ export async function listHandouts(client: Client, self: ProfileId): Promise<Han
 
 function toHandout(row: HandoutRow, self: ProfileId): Handout {
   const { handout_access: access, handout_owners: owner, handout_shows: shows } = row
-  const received = [
-    ...access.map((grant) => ({ ...grant, at: grant.granted_at })),
-    ...(owner ? [{ ...owner, at: owner.received_at }] : []),
-    ...shows.map((grant) => ({ ...grant, at: grant.shown_at })),
-  ].filter((grant) => grant.profile_id === self)
+  const grants = [
+    ...access.map((grant) => ({ ...grant, kind: 'opened' as const, at: grant.granted_at })),
+    ...(owner ? [{ ...owner, kind: 'given' as const, at: owner.received_at }] : []),
+    ...shows.map((grant) => ({ ...grant, kind: 'shown' as const, at: grant.shown_at })),
+  ]
+  const received = grants.filter((grant) => grant.profile_id === self).sort((a, b) => a.at.localeCompare(b.at))
+  const unseen = received.filter((grant) => !grant.seen_at)
+  // Opening a thing to the one who has it gives them nothing
+  const news = unseen.filter(({ kind }) => kind !== 'opened' || owner?.profile_id !== self).at(-1)
   return {
     id: row.id,
     title: row.title,
@@ -86,13 +108,12 @@ function toHandout(row: HandoutRow, self: ProfileId): Handout {
     notes: row.handout_master_notes?.content ?? '',
     readers: access.map((grant) => grant.profile_id),
     owner: owner?.profile_id ?? null,
+    ownedAt: owner?.received_at ?? null,
     viewers: shows.map((grant) => grant.profile_id),
-    receivedAt:
-      received
-        .map((grant) => grant.at)
-        .sort()
-        .at(-1) ?? null,
-    isNew: received.some((grant) => !grant.seen_at),
+    receivedAt: received.at(-1)?.at ?? null,
+    news: news ? { kind: news.kind, at: news.at } : null,
+    isUnseen: unseen.length > 0,
+    isSeen: grants.some((grant) => grant.seen_at),
   }
 }
 
@@ -143,6 +164,33 @@ export async function setHandoutOwner(client: Client, id: string, profileId: Pro
   await run(client.rpc('set_handout_owner', { p_handout_id: id, p_profile_id: profileId }))
 }
 
+// The owner gives it to another player
+export async function transferHandout(client: Client, id: string, profileId: ProfileId): Promise<void> {
+  await run(client.rpc('transfer_handout', { p_handout_id: id, p_to_profile_id: profileId }))
+}
+
+// The owner shows it to these players and to nobody else
+export async function showOwnHandout(client: Client, id: string, profileIds: ProfileId[]): Promise<void> {
+  await run(client.rpc('show_own_handout', { p_handout_id: id, p_profile_ids: profileIds }))
+}
+
+// The master ends the showing of the owner
+export async function stopHandoutShow(client: Client, id: string): Promise<void> {
+  await run(client.rpc('stop_handout_show', { p_handout_id: id }))
+}
+
 export async function markHandoutSeen(client: Client, id: string): Promise<void> {
   await run(client.rpc('mark_handout_seen', { p_handout_id: id }))
+}
+
+export async function getTableHandout(client: Client): Promise<TableHandout | null> {
+  const rows = await unwrap<{ id: string; shown_handout_id: string | null }[]>(
+    client.from('scenes').select('id, shown_handout_id').eq('status', 'active'),
+  )
+  return rows[0] ? { sceneId: rows[0].id, handoutId: rows[0].shown_handout_id } : null
+}
+
+// Large on the table for everyone, and open to every player from now on. null takes it away.
+export async function showHandoutOnTable(client: Client, id: string | null): Promise<void> {
+  await run(client.rpc('show_handout_on_table', { p_handout_id: id }))
 }

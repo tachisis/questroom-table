@@ -5,7 +5,8 @@
   import './table.css'
   import { onDestroy, untrack } from 'svelte'
   import { auth } from '../../stores/auth.svelte.ts'
-  import { gameTable, initGameTable, syncActiveScene } from '../../stores/game-table.svelte.ts'
+  import { gameTable, initGameTable, syncActiveScene, type TableShowing } from '../../stores/game-table.svelte.ts'
+  import { handouts } from '../../stores/handouts.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
   import { initTableMap, syncTableMap, tableMap } from '../../stores/table-map.svelte.ts'
@@ -21,6 +22,7 @@
   import RulesDialog from '../materials/RulesDialog.svelte'
   import { ImageProcessingError, prepareImage } from '../scene-editor/image-processing.ts'
   import TableCharacterPane from './TableCharacterPane.svelte'
+  import TableHandout from './TableHandout.svelte'
   import TableMap from './TableMap.svelte'
   import TableMasterPanel from './TableMasterPanel.svelte'
   import TableNpcStrip from './TableNpcStrip.svelte'
@@ -49,7 +51,9 @@
   const onScreen = $derived(isMaster || !isWindowTooSmall())
   const assets = new TableAssetUrls()
 
+  // What stands in the place of the map here: one of the two at most
   let openPhotoId = $state<string | null>(null)
+  let openHandoutId = $state<string | null>(null)
   let panelOpen = $state(false)
   const masterPanel = new MasterPanelState()
   let settledRollId = $state<string | null>(null)
@@ -59,7 +63,7 @@
   // The location of the scene that has just ended, while the master is asked about it
   let playedLocation = $state<PlayedLocation | null>(null)
   let uploading = $state(false)
-  let showingPhoto = $state(false)
+  let showing = $state(false)
   let endConfirmTimer: ReturnType<typeof setTimeout> | undefined
 
   // The init functions read store state on their first reload: untracked, so a store change does not re-run
@@ -120,12 +124,14 @@
   const openPhoto = $derived(photos.find((photo) => photo.id === openPhotoId))
   const openPhotoIndex = $derived(openPhoto ? photos.indexOf(openPhoto) : -1)
   const openPhotoUrl = $derived(assets.url('scene-photos', openPhoto?.storage_path))
+  // The master shows it before the list of handouts is read again here, or has closed it to this player: the map stays
+  const openHandout = $derived(handouts.find(openHandoutId))
   const rollerName = $derived(profileId ? profiles.nameOf(profileId) : '')
 
   // The scene ended or the photo went away (deleted, or hidden from players): close what depended on it
   $effect(() => {
     if (!sceneActive) {
-      openPhotoId = null
+      closeView()
       panelOpen = false
       endConfirm = false
       return
@@ -134,6 +140,21 @@
     if (data && data.scene.id !== playedLocation?.sceneId) playedLocation = null
     if (openPhotoId && data && !openPhoto) openPhotoId = null
   })
+
+  $effect(() => {
+    // The table does not tell whose it is: a new thing stays new until the player opens it themselves
+    if (openHandout && !openPhoto && onScreen && openHandout.news?.kind !== 'given') handouts.markSeen(openHandout)
+  })
+
+  function closeView() {
+    openPhotoId = null
+    openHandoutId = null
+  }
+
+  function openPhotoView(photoId: string) {
+    openPhotoId = photoId
+    openHandoutId = null
+  }
 
   $effect(() => {
     const sceneId = tableState.activeSceneId
@@ -147,38 +168,52 @@
     masterPanel.notes.sync(sceneId, server && server.sceneId === sceneId ? server.content : '')
   })
 
-  // «Показать всем»: a new showing opens the photo here, its end closes it. In between everyone may close it
+  // «Показать всем»: a new showing opens the photo or the handout here, its end closes it. In between everyone may close it
   // or look at another one. A table opened later joins the showing; coming back from another section does not
   // open the photo again.
   $effect(() => {
     const scene = data?.scene
     if (!scene) return
-    const photoId = scene.shown_photo_id
-    const change = gameTable.notePhotoShowing(photoId, scene.shown_photo_at)
+    const shown: TableShowing | null = scene.shown_photo_id
+      ? { kind: 'photo', id: scene.shown_photo_id, at: scene.shown_photo_at }
+      : scene.shown_handout_id
+        ? { kind: 'handout', id: scene.shown_handout_id, at: scene.shown_handout_at }
+        : null
+    const change = gameTable.noteShowing(shown)
     if (!change) return
-    if (photoId) openPhotoId = photoId
-    else if (untrack(() => openPhotoId) === change.previousPhotoId) openPhotoId = null
+    if (shown?.kind === 'photo') openPhotoView(shown.id)
+    else if (shown) {
+      openPhotoId = null
+      openHandoutId = shown.id
+    } else if (change.previous?.id === untrack(() => openPhotoId ?? openHandoutId)) closeView()
   })
 
-  // «Смотрите сюда» from the master: the map comes back from under a photo
+  // «Смотрите сюда» from the master: the map comes back from under a photo or a handout
   let lastMasterPointId: string | undefined
   $effect(() => {
     if (profileId === 'master') return
     const pointId = tableMap.points.find((point) => point.profileId === 'master')?.id
-    // Once per point: a photo opened while it is still shown stays
+    // Once per point: what is opened while it is still shown stays
     if (!pointId || pointId === lastMasterPointId) return
     lastMasterPointId = pointId
-    openPhotoId = null
+    closeView()
   })
 
   async function showPhotoToEveryone(photoId: string | null) {
-    showingPhoto = true
+    showing = true
     await gameTable.showPhoto(photoId)
-    showingPhoto = false
+    showing = false
+  }
+
+  async function hideHandoutFromEveryone() {
+    showing = true
+    await gameTable.showHandout(null)
+    showing = false
   }
 
   function togglePhoto(photoId: string) {
-    openPhotoId = openPhotoId === photoId ? null : photoId
+    if (openPhotoId === photoId) closeView()
+    else openPhotoView(photoId)
   }
 
   function togglePanel() {
@@ -194,7 +229,7 @@
   function closeOnEscape(event: KeyboardEvent) {
     // Esc under the open phone belongs to the phone
     if (event.key !== 'Escape' || phone.isOpen) return
-    if (openPhotoId) openPhotoId = null
+    if (openPhoto || openHandout) closeView()
     else if (panelOpen) panelOpen = false
   }
 
@@ -349,7 +384,7 @@
               {@const shown = data?.scene.shown_photo_id === openPhoto.id}
               <SecondaryButton
                 aria-pressed={shown}
-                disabled={showingPhoto}
+                disabled={showing}
                 data-testid="photo-show-everyone"
                 data-shown={shown}
                 onclick={() => void showPhotoToEveryone(shown ? null : openPhoto.id)}
@@ -358,7 +393,34 @@
                 {shown ? 'Убрать у всех' : 'Показать всем'}
               </SecondaryButton>
             {/if}
-            <IconButton icon="close" label="Закрыть фото" onclick={() => (openPhotoId = null)} />
+            <IconButton icon="close" label="Закрыть фото" onclick={closeView} />
+          </div>
+        </div>
+      {:else if openHandout}
+        <div
+          class="table-view is-photo"
+          class:is-master={isMaster}
+          role="dialog"
+          aria-label="Находка: {openHandout.title}"
+          data-testid="handout-viewer"
+          data-handout-id={openHandout.id}
+        >
+          <TableHandout handout={openHandout} imageUrl={assets.url('handout-images', openHandout.imagePath)} />
+          <div class="table-view-tag">
+            <em>Находка · <span data-testid="handout-viewer-title">{openHandout.title}</span></em>
+          </div>
+          <div class="table-view-close">
+            {#if isMaster && data?.scene.shown_handout_id === openHandout.id}
+              <SecondaryButton
+                disabled={showing}
+                data-testid="handout-hide-everyone"
+                onclick={() => void hideHandoutFromEveryone()}
+              >
+                <Icon name="screen" />
+                Убрать у всех
+              </SecondaryButton>
+            {/if}
+            <IconButton icon="close" label="Закрыть находку" data-testid="handout-viewer-close" onclick={closeView} />
           </div>
         </div>
       {:else}

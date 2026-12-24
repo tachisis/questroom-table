@@ -5,7 +5,8 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import MaterialsShot from './MaterialsShot.svelte'
+  import HandoutContent from '../handouts/HandoutContent.svelte'
+  import HandoutOwnerActions from '../handouts/HandoutOwnerActions.svelte'
   import type { MaterialsPanel } from './panel.svelte.ts'
 
   interface Props {
@@ -14,11 +15,13 @@
     // «У тебя», «Показывает Игрок 1»
     tag: string
     isMaster: boolean
+    // The thing of the player who looks at it
+    isOwn: boolean
     panel: MaterialsPanel
     // A change of this handout is being saved
     isBusy: boolean
   }
-  let { handout, imageUrl, tag, isMaster, panel, isBusy }: Props = $props()
+  let { handout, imageUrl, tag, isMaster, isOwn, panel, isBusy }: Props = $props()
 
   function removeHandout() {
     const removed = handout
@@ -40,23 +43,8 @@
           {handout.title}
         </h2>
       </div>
-      {#if handout.imagePath}
-        <figure class="materials-handout-figure">
-          <MaterialsShot
-            url={imageUrl}
-            label="Картинка: открыть крупно"
-            ratio="3 / 2"
-            whole
-            data-testid="materials-handout-image"
-            onclick={() => (panel.zoomed = 'image')}
-          />
-          {#if handout.caption}
-            <figcaption data-testid="materials-handout-caption">{handout.caption}</figcaption>
-          {/if}
-        </figure>
-      {:else}
-        <p class="materials-text materials-handout-paper" data-testid="materials-handout-body">{handout.body}</p>
-      {/if}
+      <HandoutContent {handout} {imageUrl} onzoom={() => (panel.zoomed = 'image')} />
+      {#if isOwn}{#key handout.id}<HandoutOwnerActions {handout} isMaster={false} />{/key}{/if}
       {#if isMaster}
         <section class="materials-field">
           <FieldLabel as="h3">
@@ -83,27 +71,3 @@
     </footer>
   {/if}
 </article>
-
-<style>
-  .materials-handout-paper {
-    padding: 20px 24px;
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
-    font: 400 16px/1.7 var(--font-text);
-    text-wrap: pretty;
-  }
-
-  .materials-handout-figure {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-
-    figcaption {
-      color: var(--text-2);
-      font: 400 14px/1.45 var(--font-text);
-      overflow-wrap: anywhere;
-      white-space: pre-line;
-    }
-  }
-</style>

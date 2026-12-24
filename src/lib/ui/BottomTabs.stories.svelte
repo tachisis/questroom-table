@@ -19,3 +19,4 @@
 
 <Story name="Со счётчиками" />
 <Story name="Без счётчиков" args={{ tabs: tabs.map((tab) => ({ ...tab, count: 0 })), current: 'roll' }} />
+<Story name="Пять вкладок" args={{ tabs: [...tabs, { id: 'handouts', icon: 'document', label: 'Находки' }] }} />

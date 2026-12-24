@@ -45,6 +45,7 @@ const KNOWN_SERVER_MESSAGES: [string, string][] = [
   ['Location not found', 'Локация не найдена: её уже удалили.'],
   ['Missing location title', 'У локации должно быть название.'],
   ['Map not found', 'Карта не найдена: её уже удалили.'],
+  ['There is no active scene on the table', 'Сначала запусти сцену.'],
   ['The handout is gone', 'Находка не найдена: её уже удалили.'],
   ['Only players in the game can get a handout', 'Кого-то из выбранных игроков уже нет в игре. Выбери ещё раз.'],
   ['Section not found', 'Раздел не найден: его уже удалили.'],

@@ -24,6 +24,7 @@
   import { formatClock } from './format.ts'
   import type { MasterPanelState, MasterPanelTab } from './master-panel-state.svelte.ts'
   import { characterDisplayName } from '../characters/display-name.ts'
+  import TableHandouts from './TableHandouts.svelte'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
   interface Props {
@@ -41,6 +42,7 @@
   const TABS: { id: MasterPanelTab; label: string }[] = [
     { id: 'scene', label: 'Сцена' },
     { id: 'stats', label: 'Показатели' },
+    { id: 'handouts', label: 'Находки' },
     { id: 'notes', label: 'Заметки' },
   ]
 
@@ -286,6 +288,8 @@
           {lastChange || 'Изменения видны игрокам сразу'}
         </p>
       </section>
+    {:else if tab === 'handouts'}
+      <TableHandouts shownId={data.scene.shown_handout_id} {assets} />
     {:else}
       <section class="master-panel-section is-grow">
         <FieldLabel as="p">
@@ -342,11 +346,13 @@
 
   .master-panel-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(4, auto);
+    gap: 6px;
 
     :global(.tab-button) {
+      padding: 0 6px;
       border-radius: 0;
+      letter-spacing: 0.06em;
     }
   }
 

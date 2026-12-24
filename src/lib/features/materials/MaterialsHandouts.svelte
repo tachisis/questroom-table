@@ -1,10 +1,9 @@
 <script lang="ts">
   // «Находки»: notes and things that the master hands out (docs/finds.md)
   import { untrack, type Snippet } from 'svelte'
-  import { markHandoutSeen, setHandoutOwner, setHandoutReaders, type Handout } from '../../repositories/handouts.ts'
+  import { setHandoutOwner, setHandoutReaders, showHandoutOnTable, type Handout } from '../../repositories/handouts.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
-  import type { MaterialsFeed } from '../../stores/materials-feed.svelte.ts'
-  import { profiles } from '../../stores/profiles.svelte.ts'
+  import { handouts } from '../../stores/handouts.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { OLD_FILE_WARNING } from './describe-error.ts'
@@ -21,20 +20,18 @@
 
   interface Props {
     self: ProfileId
-    feed: MaterialsFeed<Handout[]>
     guard: LeaveGuard
     assets: TableAssetUrls
     tabs: Snippet
   }
-  let { self, feed, guard, assets, tabs }: Props = $props()
+  let { self, guard, assets, tabs }: Props = $props()
   const isMaster = $derived(self === 'master')
 
   const panel = new MaterialsPanel(
     untrack(() => guard),
-    untrack(() => feed.reload),
+    handouts.reload,
   )
-  const handouts = $derived(feed.data ?? [])
-  const current = $derived(handouts.find((handout) => handout.id === panel.id))
+  const current = $derived(handouts.find(panel.id))
   const viewerOpen = $derived(panel.zoomed !== null && !!current?.imagePath)
 
   // The open choice of players: of the readers or of the owner, under the header or in the list
@@ -50,15 +47,8 @@
     picker = null
   })
 
-  // What the player has opened is no longer new. A failure is not repeated until something changes.
-  let lastSeen = ''
   $effect(() => {
-    if (isMaster || panel.mode !== 'view' || !current?.isNew) return
-    const { id, receivedAt } = current
-    const key = `${id} ${receivedAt} ${panel.openings}`
-    if (key === lastSeen) return
-    lastSeen = key
-    void markHandoutSeen(supabase, id).then(feed.reload, console.error)
+    if (panel.mode === 'view' && current) handouts.markSeen(current)
   })
 
   const imageUrl = (handout: Handout | undefined) => assets.url('handout-images', handout?.imagePath)
@@ -83,6 +73,11 @@
     void panel.apply(`${id} owner`, () => setHandoutOwner(supabase, id, profileId))
   }
 
+  function toggleShowing(id: string, isShown: boolean) {
+    closePicker()
+    if (handouts.table) void panel.apply(`${id} table`, () => showHandoutOnTable(supabase, isShown ? null : id))
+  }
+
   function toItem(handout: Handout): MaterialsItem {
     const isOpen = activeOnly(handout.readers).length > 0
     const tag = playerTag(handout, self)
@@ -94,7 +89,7 @@
       isOpen,
       isConcealed: !isOpen && !handout.owner,
       tags: isMaster ? masterTags(handout) : tag ? [tag] : [],
-      isNew: !isMaster && handout.isNew,
+      isNew: handouts.fresh.includes(handout),
       eye: {
         label: 'Кому открыть',
         title: `${describeReaders(handout)}. Нажми, чтобы выбрать, кому открыть`,
@@ -118,9 +113,9 @@
 <MaterialsBrowser
   {isMaster}
   {panel}
-  items={handouts.map(toItem)}
-  loaded={feed.data !== null}
-  failed={feed.failed}
+  items={(handouts.data ?? []).map(toItem)}
+  loaded={handouts.data !== null}
+  failed={handouts.failed}
   texts={{
     loading: 'Загружаем находки…',
     error: 'Находки не загрузились',
@@ -133,17 +128,19 @@
   }}
   emptyIcon="document"
   onpick={(id) => togglePicker('row', id)}
-  onretry={feed.retry}
+  onretry={handouts.retry}
   {tabs}
 >
   {#snippet row(item)}
-    {@const handout = picker?.kind === 'row' && picker.id === item.id && handouts.find(({ id }) => id === item.id)}
+    {@const handout = picker?.kind === 'row' && picker.id === item.id && handouts.find(item.id)}
     {#if handout}{@render readersPicker(handout, true)}{/if}
   {/snippet}
   {#snippet tools()}
     {#if isMaster && current}
       {@const { id, owner } = current}
       {@const isOpen = activeOnly(current.readers).length > 0}
+      {@const table = handouts.table}
+      {@const isShown = table?.handoutId === id}
       <MaterialsTool
         icon={isOpen ? 'eye' : 'eye-off'}
         label="Кому открыть"
@@ -154,6 +151,17 @@
         expanded={picker?.kind === 'readers'}
         testId="materials-access"
         onpress={() => togglePicker('readers', id)}
+      />
+      <MaterialsTool
+        icon="screen"
+        label={isShown ? 'Убрать у всех' : 'Показать на столе'}
+        lit={isShown}
+        title={isShown ? 'На столе у всех' : table ? 'Показать на столе' : 'Сначала запусти сцену'}
+        text={table && !isShown ? 'Откроется всем игрокам и останется у них' : undefined}
+        hint={isShown ? 'Нажми, чтобы убрать у всех' : undefined}
+        busy={!table || panel.isSaving(id) || panel.isSaving(`${id} table`)}
+        testId="materials-show"
+        onpress={() => toggleShowing(id, isShown)}
       />
       <MaterialsTool
         icon="backpack"
@@ -187,6 +195,7 @@
         imageUrl={imageUrl(current)}
         tag={playerTag(current, self)}
         {isMaster}
+        isOwn={current.owner === self}
         {panel}
         isBusy={isBusy(current.id, 'readers') || isBusy(current.id, 'owner')}
       />
@@ -198,7 +207,7 @@
       {guard}
       {assets}
       onsaved={async (id, hasLeftover) => {
-        await feed.reload()
+        await handouts.reload()
         panel.id = id
         if (hasLeftover) panel.warnAfterForm(OLD_FILE_WARNING)
       }}
