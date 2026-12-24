@@ -60,10 +60,7 @@
   .text-input.is-title {
     color: var(--text-strong);
     font: 500 20px/1.2 var(--font-display);
-
-    /* Capitals throughout, yet a capital letter stands out: the text is saved as it is typed */
-    font-variant-caps: small-caps;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.02em;
   }
 
   /* The placeholder takes the input's baseline, so a smaller placeholder font sat low;
