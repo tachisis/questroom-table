@@ -139,11 +139,13 @@ if (!readRows(data, '"public"."profiles"').length || !readRows(data, '"auth"."us
 const objects = readRows(data, '"storage"."objects"')
 const unknown = objects.find((object) => !BUCKETS.includes(object.bucket_id))
 if (unknown) fail(`Новое хранилище «${unknown.bucket_id}»: добавь его в BUCKETS в scripts/backup.ts.`)
+// The dashboard keeps an emptied folder alive with this empty object: there is nothing to check in it
+const pictures = objects.filter((object) => !/(^|\/)\.emptyFolderPlaceholder$/.test(object.name))
 for (const bucket of BUCKETS)
-  if (objects.some((object) => object.bucket_id === bucket))
+  if (pictures.some((object) => object.bucket_id === bucket))
     run('supabase', ['storage', 'cp', '-r', `ss:///${bucket}`, files, remote, '-j', '4', '--experimental'])
 
-const missing = objects.filter((object) => {
+const missing = pictures.filter((object) => {
   const path = join(files, object.bucket_id, object.name)
   return !existsSync(path) || !statSync(path).size
 })
@@ -157,5 +159,5 @@ const copies = readdirSync(root)
   .sort()
 for (const old of copies.slice(0, -KEEP)) rmSync(join(root, old), { recursive: true })
 
-console.log(`Готово. База и файлы (${objects.length}). Копий на диске: ${Math.min(copies.length, KEEP)}.`)
+console.log(`Готово. База и файлы (${pictures.length}). Копий на диске: ${Math.min(copies.length, KEEP)}.`)
 console.log('Внутри адреса и хэши паролей: храни копию только в личном облаке, не в репозитории.')
