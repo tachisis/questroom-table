@@ -18,6 +18,7 @@
   import type { MaterialsItem } from './MaterialsList.svelte'
   import MaterialsRecipients from './MaterialsRecipients.svelte'
   import MaterialsTool from './MaterialsTool.svelte'
+  import { renderMarkdownExcerpt } from './markdown.ts'
   import { MaterialsPanel } from './panel.svelte.ts'
   import { activeOnly, describeOwner, describeReaders, masterTags, playerTag } from './recipients.ts'
 
@@ -88,7 +89,7 @@
       id: handout.id,
       title: handout.title,
       url: imageUrl(handout),
-      excerpt: handout.body ?? '',
+      excerpt: handout.body ? renderMarkdownExcerpt(handout.body) : '',
       isOpen,
       isConcealed: !isOpen && !handout.owner,
       tags: isMaster ? masterTags(handout) : tag ? [tag] : [],

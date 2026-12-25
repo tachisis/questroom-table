@@ -109,7 +109,7 @@
           <TextArea
             size="article"
             aria-label="Текст"
-            placeholder="Что в ней написано или как она выглядит"
+            placeholder="Текст находки; можно использовать Markdown"
             data-testid="materials-body-input"
             bind:value={form.draft.body}
           />

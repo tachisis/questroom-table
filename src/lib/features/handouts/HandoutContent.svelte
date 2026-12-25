@@ -2,6 +2,7 @@
   // What a handout holds: a text, or a picture with its caption. The picture opens large.
   import type { Handout } from '../../repositories/handouts.ts'
   import MaterialsShot from '../materials/MaterialsShot.svelte'
+  import MarkdownText from '../materials/MarkdownText.svelte'
 
   interface Props {
     handout: Handout
@@ -26,11 +27,11 @@
     {/if}
   </figure>
 {:else}
-  <p class="handout-content-paper" data-testid="materials-handout-body">{handout.body}</p>
+  <MarkdownText text={handout.body ?? ''} class="handout-content-paper" testId="materials-handout-body" />
 {/if}
 
 <style>
-  .handout-content-paper {
+  :global(.handout-content-paper) {
     margin: 0;
     padding: 20px 24px;
     background: var(--surface-input);
@@ -38,8 +39,6 @@
     color: var(--text);
     font: 400 16px/1.7 var(--font-text);
     overflow-wrap: anywhere;
-    text-wrap: pretty;
-    white-space: pre-wrap;
   }
 
   .handout-content-figure {
@@ -57,7 +56,7 @@
   }
 
   @media (width <= 600px) {
-    .handout-content-paper {
+    :global(.handout-content-paper) {
       padding: 14px 16px;
     }
   }

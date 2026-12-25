@@ -30,7 +30,7 @@
   {#if isTitleErased}<StatusMessage tone="error" role="alert">{titleError}</StatusMessage>{/if}
 </label>
 <label class="materials-field" data-field="body">
-  <FieldLabel>Текст</FieldLabel>
+  <FieldLabel><span>Текст</span><span>Markdown: **жирный**, *курсив*, списки, ссылки</span></FieldLabel>
   <TextArea
     size="article"
     placeholder={bodyPlaceholder}
