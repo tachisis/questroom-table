@@ -121,9 +121,9 @@
     gameTable.activeScene && gameTable.activeScene.scene.id === tableState.activeSceneId ? gameTable.activeScene : null,
   )
   const selectedMapId = $derived(data?.scene.selected_map_id ?? tableState.activeMapId)
-  const selectedMap = $derived(
-    data?.scene.map_hidden && !isMaster ? undefined : data?.maps.find((map) => map.id === selectedMapId),
-  )
+  // RLS gives a player only an open map
+  const selectedMap = $derived(data?.maps.find((map) => map.id === selectedMapId))
+  const mapHidden = $derived(!!selectedMap && !selectedMap.is_open_to_players)
   // After initTableMap, which starts without a map
   $effect(() => {
     void profileId
@@ -280,14 +280,7 @@
     }
     // The next scene is already on the table
     if (sceneActive && data && data.scene.id !== played.scene.id) return
-    const { id: sceneId, selected_map_id: mapId, map_hidden: mapHidden } = played.scene
-    const map = mapHidden ? undefined : played.maps.find((item) => item.id === mapId)
-    playedLocation = {
-      sceneId,
-      id: location.id,
-      title: location.title,
-      map: map && !map.is_open_to_players ? { id: map.id, label: map.label } : null,
-    }
+    playedLocation = { sceneId: played.scene.id, id: location.id, title: location.title }
   }
 
   // A player has one open request at most
@@ -480,7 +473,7 @@
               map={selectedMap}
               url={mapUrl}
               view={tableMapView}
-              hiddenFromPlayers={data?.scene.map_hidden ?? false}
+              hiddenFromPlayers={mapHidden}
               {isMaster}
               {profileId}
               {assets}
@@ -490,9 +483,9 @@
             <p class="table-view-empty" data-testid="map-empty">Карта для этой сцены не выбрана</p>
           {/if}
           {#if selectedMap}
-            <div class="table-view-tag" data-testid="map-tag" data-hidden={data?.scene.map_hidden}>
+            <div class="table-view-tag" data-testid="map-tag" data-hidden={mapHidden}>
               <b aria-hidden="true"></b><em>
-                Карта · <span>{selectedMap.label}</span>{#if data?.scene.map_hidden}{' · '}скрыта от игроков{/if}
+                Карта · <span>{selectedMap.label}</span>{#if mapHidden}{' · '}скрыта от игроков{/if}
               </em>
             </div>
           {/if}

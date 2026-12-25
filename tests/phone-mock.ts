@@ -239,7 +239,6 @@ export async function mockActiveScene(page: Page) {
     id: 'scene-phone',
     location_id: 'location-phone',
     selected_map_id: null,
-    map_hidden: false,
     title: 'Сцена 1',
     status: 'active',
     scene_line_text: '',

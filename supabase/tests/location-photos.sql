@@ -103,6 +103,8 @@ begin
     (v_scene, 'scenes/' || v_scene || '/3.webp', '', false, 2);
   select array_agg(id order by sort_order) into v_scene_photos from public.scene_photos where scene_id = v_scene;
   perform public.start_scene(v_scene);
+  -- The start opens the location, the master closes it again
+  update public.location_materials set is_open_to_players = false where location_id = v_location;
   perform pg_temp.act_as('player_1');
   assert (select array_agg(id) from public.location_photos) = v_photos[1:1], 'on the table';
   assert public.can_read_questroom_asset('location-photos', v_path), 'its file';
@@ -186,6 +188,7 @@ begin
 
   -- The next scene of the same location has the same photos
   perform public.start_scene(v_second);
+  update public.location_materials set is_open_to_players = false where location_id = v_location;
   perform public.show_location_photo(v_scene_photos[1]);
   perform pg_temp.act_as('player_1');
   assert (select count(*) from public.location_photos) = 2, 'open photos in the next scene';

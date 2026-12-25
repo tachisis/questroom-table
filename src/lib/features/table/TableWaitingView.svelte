@@ -10,6 +10,11 @@
   import OnlinePlayers from '../../ui/OnlinePlayers.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import SceneStartDialog, {
+    askBeforeSceneStart,
+    MAP_LEFT_HIDDEN,
+    type SceneStartQuestion,
+  } from './SceneStartDialog.svelte'
   import { formatSceneDate, formatSceneMeta } from './format.ts'
 
   interface Props {
@@ -23,6 +28,7 @@
   let pickedSceneId = $state<string | null>(null)
   let showAll = $state(false)
   let starting = $state(false)
+  let question = $state.raw<SceneStartQuestion | null>(null)
 
   const scenes = $derived(gameTable.readyScenes)
   const shownScenes = $derived(showAll ? scenes : scenes.slice(0, RECENT_COUNT))
@@ -32,10 +38,24 @@
     if (!picked || starting) return
     starting = true
     try {
-      if (await gameTable.startScene(picked.scene.id)) pickedSceneId = null
+      question = await askBeforeSceneStart(picked.scene.id)
+      if (!question) await startScene(picked.scene.id)
+    } catch (error) {
+      gameTable.reportError(error)
     } finally {
       starting = false
     }
+  }
+
+  async function startScene(sceneId: string) {
+    const started = await gameTable.startScene(sceneId)
+    if (started) pickedSceneId = null
+    return started
+  }
+
+  function reportHiddenMap(error: unknown) {
+    console.error(error)
+    gameTable.showMessage(MAP_LEFT_HIDDEN)
   }
 </script>
 
@@ -116,6 +136,16 @@
     </div>
   </div>
 </div>
+
+{#if question}
+  {@const { sceneId, parts } = question}
+  <SceneStartDialog
+    {parts}
+    onstart={() => startScene(sceneId)}
+    onmapfailed={reportHiddenMap}
+    onclose={() => (question = null)}
+  />
+{/if}
 
 <style>
   .waiting-view {

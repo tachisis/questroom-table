@@ -1,6 +1,7 @@
 // Everything the game table shows besides table_state (see table-state.svelte.ts) and Presence.
 // Realtime events are a signal to re-read through the repository (docs/architecture.md).
 import type { ProfileId } from '../repositories/profiles.ts'
+import { setLocationMapOpen } from '../repositories/locations.ts'
 import {
   addSceneNpc,
   adjustPlayerStat,
@@ -143,9 +144,12 @@ const pendingNpcs = new Map<string, { sceneId: string; npcId: string; onTable: b
 // Adding and removing one NPC go one at a time: a parallel insert can overtake the delete before it and be lost
 // The result: whether the change has reached the server.
 const npcQueues = new Map<string, Promise<boolean>>()
-// Map switches go one at a time as well: with two quick clicks the last one wins
+// Map switches and the access of maps go one at a time, in one queue: the last click wins, and a map hidden right
+// after it was chosen must not be opened by the switch
 let mapQueue: Promise<boolean> | undefined
-let lastMapChange: object | null = null
+// Until the server has them: the last map chosen, and the last access asked for each map
+let pendingMap: { sceneId: string; mapId: string } | null = null
+const pendingMapAccess = new Map<string, { isOpen: boolean }>()
 // NPCs the master has just opened or hidden, until the server has the choice. One at a time as well: an «open»
 // that lands after a later «hide» would show the players a name they must not know.
 const pendingReveals = new Map<string, { revealed: boolean }>()
@@ -201,6 +205,19 @@ function withPendingNpcs(data: ActiveSceneData): ActiveSceneData {
     else ambushes.delete(npcId)
   }
   return { ...data, npcIdsOnTable: [...ids], ambushNpcIds: [...ambushes] }
+}
+
+// The same for the map on the table and the access of maps
+function withPendingMaps(data: ActiveSceneData): ActiveSceneData {
+  const mapId = pendingMap?.sceneId === data.scene.id ? pendingMap.mapId : data.scene.selected_map_id
+  return {
+    ...data,
+    scene: { ...data.scene, selected_map_id: mapId },
+    maps: data.maps.map((map) => ({
+      ...map,
+      is_open_to_players: pendingMapAccess.get(map.id)?.isOpen ?? map.is_open_to_players,
+    })),
+  }
 }
 
 // A change skipped for a newer one is done only when the newer one is: waits until the queue has nothing more
@@ -310,6 +327,18 @@ async function write(action: () => Promise<void>, ...affected: Reloader[]): Prom
   return ok
 }
 
+async function queueMapChange(change: () => Promise<boolean>) {
+  const queued = (mapQueue ?? Promise.resolve(true)).then(change)
+  mapQueue = queued
+  await queued
+  if (mapQueue === queued) mapQueue = undefined
+}
+
+// Before the re-read, so that it shows the server's version; a newer click keeps its own value
+function settleMapAccess(mapId: string, access: { isOpen: boolean }) {
+  if (pendingMapAccess.get(mapId) === access) pendingMapAccess.delete(mapId)
+}
+
 // The table and the smartphone view over it share one connection: the second to come joins, the last one to leave
 // closes it. A joined view must not reset what the other one shows.
 let connection: { profileId: ProfileId; views: number; close: () => void } | null = null
@@ -363,7 +392,7 @@ function openGameTable(currentProfileId: ProfileId) {
   readyScenesLoaded = false
   // statQueues stay: a write still on its way must finish before a new one to the same stat
   pendingStats = {}
-  // pendingNpcs and pendingReveals stay too: a «hide» still waiting for its turn must reach the server
+  // pendingNpcs, pendingReveals and the pending maps stay too: a «hide» still waiting for its turn must reach the server
   errorMessage = ''
 
   reloaders = {
@@ -374,7 +403,7 @@ function openGameTable(currentProfileId: ProfileId) {
       },
       ({ sceneId, data }) => {
         if (sceneId !== activeSceneId) return
-        sceneData = data && withPendingNpcs(data)
+        sceneData = data && withPendingMaps(withPendingNpcs(data))
         sceneLoaded = true
       },
     ),
@@ -727,20 +756,57 @@ export const gameTable = {
     return write(() => completeTableScene(supabase), reloaders.readyScenes)
   },
 
+  // A map is chosen on the table to be seen: a closed one opens to players, in «Материалы» too
   async selectMap(mapId: string) {
     const data = sceneData
     if (!data) return
-    sceneData = { ...data, scene: { ...data.scene, selected_map_id: mapId, map_hidden: false } }
-    const change = {}
-    lastMapChange = change
-    const queued = (mapQueue ?? Promise.resolve(true)).then(async () => {
+    const sceneId = data.scene.id
+    const change = { sceneId, mapId }
+    const access = { isOpen: true }
+    pendingMap = change
+    pendingMapAccess.set(mapId, access)
+    sceneData = withPendingMaps(data)
+    await queueMapChange(async () => {
+      const settle = () => {
+        if (pendingMap === change) pendingMap = null
+        settleMapAccess(mapId, access)
+      }
       // A newer click is already waiting
-      if (lastMapChange !== change) return true
-      return write(() => selectSceneMap(supabase, data.scene.id, mapId), reloaders.scene)
+      if (pendingMap !== change) {
+        settle()
+        return true
+      }
+      return write(async () => {
+        try {
+          await selectSceneMap(supabase, sceneId, mapId)
+          // Asked even for a map that looks open: that may be only a click the server has not seen.
+          // Hidden again meanwhile, or no longer the chosen one, it does not open even for a moment.
+          if (pendingMap === change && pendingMapAccess.get(mapId)?.isOpen !== false)
+            await setLocationMapOpen(supabase, mapId, true)
+        } finally {
+          settle()
+        }
+      }, reloaders.scene)
     })
-    mapQueue = queued
-    await queued
-    if (mapQueue === queued) mapQueue = undefined
+  },
+
+  // The same access as in «Материалы» and in the scene editor
+  async setMapOpen(mapId: string, isOpen: boolean) {
+    if (!sceneData) return
+    const access = { isOpen }
+    pendingMapAccess.set(mapId, access)
+    sceneData = withPendingMaps(sceneData)
+    await queueMapChange(() =>
+      write(async () => {
+        try {
+          // «Hide» always goes to the server, «open» only while nothing newer hides the map
+          if (!isOpen || pendingMapAccess.get(mapId)?.isOpen !== false)
+            await setLocationMapOpen(supabase, mapId, isOpen)
+        } finally {
+          settleMapAccess(mapId, access)
+        }
+      }, reloaders.scene),
+    )
   },
 
   // The master's own map switch and changes of this NPC made so far have reached the server; false if one has failed

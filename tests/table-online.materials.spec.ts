@@ -238,7 +238,10 @@ test('правила видны игроку поверх стола, поряд
   await expect(asPlayer.getByTestId('rules-button')).toBeFocused()
 })
 
-test('после сцены стол предлагает мастеру открыть её локацию и карту', async ({ asMaster, asPlayer }) => {
+test('после сцены стол предлагает мастеру открыть локацию, которую он скрыл во время неё', async ({
+  asMaster,
+  asPlayer,
+}) => {
   await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/materials')])
   const master = await clientFor(asMaster)
   const prefix = `e2e-${Date.now()}-`
@@ -255,6 +258,8 @@ test('после сцены стол предлагает мастеру отк�
     )
     await run(master.rpc('start_scene', { p_scene_id: scene.id }))
     await expect(asMaster.getByTestId('table-map-image')).toBeVisible()
+    // The start has opened it
+    await run(master.from('location_materials').update({ is_open_to_players: false }).eq('location_id', location.id))
     await asMaster.getByTestId('end-scene-button').click()
     await asMaster.getByTestId('end-scene-button').click()
     await expect(asMaster.getByTestId('waiting-view')).toBeVisible()
@@ -265,11 +270,10 @@ test('после сцены стол предлагает мастеру отк�
   await expect(asMaster.getByTestId('table-open-location')).toHaveCount(0)
 
   await playScene('scene 2')
-  await expect(asMaster.getByTestId('table-open-location-map')).toBeVisible()
   await asMaster.getByTestId('table-open-location-confirm').click()
   await expect(asMaster.getByTestId('table-open-location')).toHaveCount(0)
   await card(asPlayer, `${prefix}location`).click()
-  await expect(asPlayer.getByTestId('materials-map')).toHaveCount(1)
+  await expect(asPlayer.getByTestId('materials-map')).toHaveCount(0)
 })
 
 test('сцену копируют с фото, а после удаления локации — с другой локацией', async ({ asMaster }) => {
@@ -447,7 +451,7 @@ test('закрытую карту игрок не видит в «Материа
   )
   const reread = asPlayer.waitForResponse(/\/rest\/v1\/location_materials\?/)
   await run(master.rpc('start_scene', { p_scene_id: scene.id }))
-  expect(JSON.stringify(await (await reread).json())).toContain(location.mapId)
+  expect(JSON.stringify(await (await reread).json())).not.toContain(location.mapId)
   await asPlayer.waitForLoadState('networkidle')
   await expect(asPlayer.getByTestId('materials-map')).toHaveCount(0)
 
@@ -470,6 +474,7 @@ test('новые название локации и подпись карты д
       .select('id')
       .single(),
   )
+  await run(master.rpc('set_location_map_access', { p_map_id: location.mapId!, p_is_open: true }))
   await run(master.rpc('start_scene', { p_scene_id: scene.id }))
   await expect(asPlayer.getByTestId('table-map-image')).toBeVisible()
   await asPlayer.waitForLoadState('networkidle')

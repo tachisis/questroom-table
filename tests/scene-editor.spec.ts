@@ -10,6 +10,7 @@ interface MockState {
     label: string
     storage_path: string
     sort_order: number
+    is_open_to_players: boolean
     created_at: string
   }[]
   npcs: {
@@ -30,7 +31,6 @@ interface MockState {
     id: string
     location_id: string
     selected_map_id: string | null
-    map_hidden: boolean
     title: string
     status: string
     scene_line_text: string
@@ -74,6 +74,7 @@ function createMockState(): MockState {
         label: 'Пирс',
         storage_path: 'locations/loc-2/map-2.webp',
         sort_order: 0,
+        is_open_to_players: false,
         created_at: now,
       },
     ],
@@ -98,7 +99,6 @@ function createMockState(): MockState {
         id: 'scene-1',
         location_id: 'loc-1',
         selected_map_id: null,
-        map_hidden: false,
         title: 'Сцена 1',
         status: 'ready',
         scene_line_text: 'Ворота скрипят',
@@ -110,7 +110,6 @@ function createMockState(): MockState {
         id: 'scene-2',
         location_id: 'loc-2',
         selected_map_id: null,
-        map_hidden: false,
         title: 'Прошлая встреча',
         status: 'completed',
         scene_line_text: 'Туман над водой',
@@ -194,7 +193,6 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
         id: `scene-new-${state.sceneInserts}`,
         location_id: body.location_id ?? 'loc-1',
         selected_map_id: body.selected_map_id ?? null,
-        map_hidden: body.map_hidden ?? false,
         title: body.title ?? 'Новая сцена',
         status: 'ready',
         scene_line_text: body.scene_line_text ?? '',
@@ -298,6 +296,13 @@ async function setupSceneEditorMocks(page: Page, state: MockState) {
       const npcId = url.searchParams.get('npc_id')?.replace('eq.', '')
       state.sceneNpcs = state.sceneNpcs.filter((row) => !(row.scene_id === sceneId && row.npc_id === npcId))
       return json([])
+    }
+
+    if (path === 'rpc/set_location_map_access' && method === 'POST') {
+      const body = request.postDataJSON() as { p_map_id: string; p_is_open: boolean }
+      const map = state.maps.find((item) => item.id === body.p_map_id)
+      if (map) map.is_open_to_players = body.p_is_open
+      return route.fulfill({ status: 204 })
     }
 
     if (path === 'rpc/restore_scene' && method === 'POST') {
@@ -886,7 +891,7 @@ function chooseMap(state: MockState) {
   state.scenes[0].selected_map_id = 'map-1'
 }
 
-test('карта скрывается от игроков в настройках конкретной сцены', async ({ asMaster }) => {
+test('глаз карты меняет её общий доступ, а не сцену', async ({ asMaster }) => {
   const state = createMockState()
   chooseMap(state)
   await setupSceneEditorMocks(asMaster, state)
@@ -894,26 +899,29 @@ test('карта скрывается от игроков в настройка�
   await asMaster.goto('./#/scene-editor')
   await asMaster.locator('[data-testid="scene-editor-list-item"][data-entry-id="scene-1"]').click()
   const visibility = asMaster.getByTestId('scene-editor-map-visibility')
+  await expect(visibility).toHaveAttribute('aria-pressed', 'false')
+  await visibility.click()
+  await expect(visibility).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => state.maps.find((map) => map.id === 'map-1')?.is_open_to_players).toBe(true)
+
+  // The access belongs to the map: the eye stays when the scene has another one or none
+  await asMaster.getByTestId('scene-editor-map-option').first().click()
   await expect(visibility).toHaveAttribute('aria-pressed', 'true')
   await visibility.click()
-  await expect(visibility).toHaveAttribute('aria-pressed', 'false')
-
-  await expect.poll(() => state.scenes.find((scene) => scene.id === 'scene-1')?.map_hidden).toBe(true)
-
-  // Without a map there is nothing to hide. A scene in preparation keeps the choice for the next one
-  await asMaster.getByTestId('scene-editor-map-option').first().click()
-  await expect(visibility).toHaveCount(0)
+  await expect.poll(() => state.maps.find((map) => map.id === 'map-1')?.is_open_to_players).toBe(false)
+  // A scene in preparation does not open the map it takes
   await asMaster.getByTestId('scene-editor-map-option').nth(1).click()
+  await expect.poll(() => state.scenes.find((scene) => scene.id === 'scene-1')?.selected_map_id).toBe('map-1')
   await expect(visibility).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('у сцены на столе другая локация показывает игрокам свою карту, даже если прежняя скрыта', async ({
-  asMaster,
-}) => {
+test('у сцены на столе другая локация показывает игрокам свою карту', async ({ asMaster }) => {
   const state = createMockState()
-  const scene = state.scenes.find((item) => item.id === 'scene-1')!
   chooseMap(state)
-  Object.assign(scene, { status: 'active', map_hidden: true })
+  Object.assign(
+    state.scenes.find((item) => item.id === 'scene-1')!,
+    { status: 'active' },
+  )
   await setupSceneEditorMocks(asMaster, state)
 
   await asMaster.goto('./#/scene-editor')
@@ -921,7 +929,8 @@ test('у сцены на столе другая локация показыва
   await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'false')
   await asMaster.getByTestId('scene-editor-location-select').selectOption('loc-2')
   await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => state.scenes.find((item) => item.id === 'scene-1')?.map_hidden).toBe(false)
+  await expect.poll(() => state.maps.find((map) => map.location_id === 'loc-2')?.is_open_to_players).toBe(true)
+  expect(state.maps.find((map) => map.id === 'map-1')?.is_open_to_players).toBe(false)
 })
 
 test('удаление сцены срабатывает только со второго нажатия', async ({ asMaster }) => {
