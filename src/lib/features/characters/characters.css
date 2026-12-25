@@ -327,6 +327,39 @@
   border-top: 1px solid var(--line);
 }
 
+/* ---------- smartphone ---------- */
+.is-compact {
+  /* one column; the dossier lies over the list, which keeps its place in the scroll */
+  .character-catalog,
+  .character-catalog:has(.character-dossier) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .character-pane {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  /* The filter pane above already says where we are */
+  .character-list-head:not(:has(button)) {
+    display: none;
+  }
+
+  .character-grid {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 8px;
+  }
+
+  .character-dossier {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: var(--surface-panel), var(--bg);
+  }
+}
+
 @media (hover: hover) {
   .character-relations-editor {
     summary:hover {

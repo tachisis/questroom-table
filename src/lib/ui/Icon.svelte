@@ -3,6 +3,7 @@
   // sit in :where(), so any parent rule such as `.secondary-button svg` wins over them.
   export const ICON_PATHS = {
     plus: 'M12 5v14M5 12h14',
+    more: 'M5 12v.01M12 12v.01M19 12v.01',
     minus: 'M5 12h14',
     search: 'M20 20l-4.5-4.5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z',
     chevron: 'M6 9l6 6 6-6',

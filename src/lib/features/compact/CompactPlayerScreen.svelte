@@ -3,16 +3,15 @@
   import '../phone/phone.css'
   import '../table/table.css'
   import { onDestroy, untrack } from 'svelte'
+  import { router } from '../../router/router.svelte.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
-  import { gameTable, initGameTable } from '../../stores/game-table.svelte.ts'
-  import { handouts } from '../../stores/handouts.svelte.ts'
+  import { gameTable } from '../../stores/game-table.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
-  import BottomTabs, { type BottomTab } from '../../ui/BottomTabs.svelte'
-  import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
+  import TabButton from '../../ui/TabButton.svelte'
   import { MIN_H, MIN_W } from '../../viewport/viewport.svelte.ts'
   import PhoneScreens from '../phone/PhoneScreens.svelte'
   import TableCharacterPane from '../table/TableCharacterPane.svelte'
@@ -21,8 +20,10 @@
   import { loadD20Die, prefersReducedMotion } from '../table/dice.ts'
   import { ownRoll } from '../table/own-roll.svelte.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import CompactBar from './CompactBar.svelte'
   import CompactHandouts from './CompactHandouts.svelte'
-  import { openCompactHistory, syncCompactHistory } from './history-entries.ts'
+  import CompactRequest from './CompactRequest.svelte'
+  import { compactNav, useCompactSteps, type CompactTab } from './compact-nav.svelte.ts'
 
   interface Props {
     profileId: ProfileId
@@ -31,39 +32,22 @@
 
   let { profileId, onlogout }: Props = $props()
 
-  type Tab = 'messages' | 'contacts' | 'stats' | 'roll' | 'handouts'
-
-  let section = $state<'phone' | 'stats' | 'roll' | 'handouts'>('phone')
+  // The phone is one section of the screen; its lists are «Переписки» and «Контакты»
+  const section = $derived(compactNav.tab === 'messages' ? 'phone' : compactNav.tab)
   let handoutId = $state<string | null>(null)
   let handoutZoomed = $state(false)
   const assets = new TableAssetUrls()
 
   const playerName = $derived(profiles.nameOf(profileId))
-  const request = $derived(gameTable.rollRequests[0])
   const chatOpen = $derived(section === 'phone' && phone.isOpen && phone.screen === 'chat')
   const handoutOpen = $derived(section === 'handouts' && !!handoutId)
-  // Steps over the tabs, each with an entry of its own for the system «Back»
   const historyDepth = $derived(chatOpen ? 1 : handoutOpen ? (handoutZoomed ? 2 : 1) : 0)
-  const currentTab = $derived<Tab>(
-    section !== 'phone' ? section : phone.screen === 'contacts' ? 'contacts' : 'messages',
-  )
+  const currentTab = $derived(section === 'phone' && phone.screen === 'contacts' ? 'contacts' : compactNav.tab)
+  const phoneList = $derived(section === 'phone' && (phone.screen === 'messages' || phone.screen === 'contacts'))
+  const unread = $derived(phone.unreadCount(`player:${profileId}`))
 
   $effect(() => {
     if (section === 'stats') gameTable.markStatChangesSeen()
-  })
-
-  const tabs = $derived<BottomTab<Tab>[]>([
-    { id: 'messages', icon: 'message', label: 'Переписки', count: phone.unreadCount(`player:${profileId}`) },
-    { id: 'contacts', icon: 'person', label: 'Контакты' },
-    { id: 'stats', icon: 'sliders', label: 'Показатели', count: gameTable.unseenStatChanges.length },
-    { id: 'handouts', icon: 'document', label: 'Находки', count: handouts.fresh.length },
-    { id: 'roll', icon: 'd20', label: 'Бросок', count: request ? 1 : 0 },
-  ])
-
-  // Untracked: the first reads look at the store's own state
-  $effect(() => {
-    const id = profileId
-    return untrack(() => initGameTable(id))
   })
 
   $effect(ownRoll.open)
@@ -71,11 +55,6 @@
   // Ahead of the press of the button, but not before the player looks at it
   $effect(() => {
     if (section === 'roll' && !prefersReducedMotion()) loadD20Die().catch(() => {})
-  })
-
-  // Dice of others do not fall here, and must not fall later on the table either
-  $effect(() => {
-    if (gameTable.arrivedRoll) gameTable.dismissArrivedRoll()
   })
 
   // The phone is open for as long as its tabs are. App may close it from outside: after a window that has just
@@ -91,27 +70,24 @@
     else handoutId = null
   }
 
-  $effect(() => untrack(() => openCompactHistory({ depth: () => historyDepth, leaveStep })))
-  $effect(() => {
-    void historyDepth
-    untrack(syncCompactHistory)
-  })
+  useCompactSteps(
+    () => true,
+    () => historyDepth,
+    leaveStep,
+  )
 
   onDestroy(() => {
     phone.close()
     assets.dispose()
   })
 
-  function selectTab(tab: Tab) {
+  function selectTab(tab: CompactTab) {
     handoutId = null
     handoutZoomed = false
-    if (tab === 'stats' || tab === 'roll' || tab === 'handouts') {
-      section = tab
-      return
-    }
-    section = 'phone'
+    compactNav.tab = tab
+    if (tab !== 'messages') return
     if (!phone.isOpen) phone.open({ owner: `player:${profileId}` })
-    phone.showScreen(tab)
+    phone.showScreen('messages')
   }
 
   function refreshWhenVisible() {
@@ -131,25 +107,47 @@
       </StatusMessage>
     </div>
   {/if}
-  {#if request && section !== 'roll'}
-    <div class="compact-request" role="status" data-testid="compact-roll-request">
-      <div class="compact-request-text">
-        <FieldLabel as="p" tone="alert"><span>Мастер просит бросок</span></FieldLabel>
-        <p>{request.label}</p>
-      </div>
-      <SecondaryButton data-testid="compact-roll-request-open" onclick={() => selectTab('roll')}>
-        <Icon name="d20" />К броску
-      </SecondaryButton>
-    </div>
-  {/if}
+  {#if section !== 'roll'}<CompactRequest onopen={() => selectTab('roll')} />{/if}
 
   {#if section === 'phone'}
     <section class="compact-section compact-phone" aria-label="Телефон персонажа">
+      {#if phoneList}
+        <div class="compact-phone-lists">
+          <TabButton
+            selected={phone.screen === 'messages'}
+            aria-pressed={phone.screen === 'messages'}
+            count={unread || undefined}
+            data-testid="compact-phone-messages"
+            onclick={() => phone.showScreen('messages')}
+          >
+            Переписки
+          </TabButton>
+          <TabButton
+            selected={phone.screen === 'contacts'}
+            aria-pressed={phone.screen === 'contacts'}
+            data-testid="compact-phone-contacts"
+            onclick={() => phone.showScreen('contacts')}
+          >
+            Контакты
+          </TabButton>
+        </div>
+      {/if}
       {#if phone.isOpen}<PhoneScreens {assets} ownerLabel="Телефон · {playerName}" hideTabs />{/if}
     </section>
   {:else if section === 'stats'}
     <section class="compact-section compact-stats table-scroll" aria-label="Показатели">
       <TableCharacterPane isMaster={false} {profileId} {assets} compact />
+    </section>
+  {:else if section === 'more'}
+    <section class="compact-section compact-more table-scroll" aria-label="Ещё">
+      <nav class="table-pane compact-more-sections" aria-label="Остальные разделы">
+        <SecondaryButton wide data-testid="compact-section-characters" onclick={() => router.navigateTo('characters')}>
+          <Icon name="person" />Персонажи
+        </SecondaryButton>
+        <SecondaryButton wide data-testid="compact-section-materials" onclick={() => router.navigateTo('materials')}>
+          <Icon name="document" />Материалы
+        </SecondaryButton>
+      </nav>
       <div class="table-pane">
         <p class="compact-hint">
           Полный стол с картой и фото открывается на экране от {MIN_W} × {MIN_H} px: на компьютере или большом планшете.
@@ -176,9 +174,7 @@
     {/if}
   </section>
 
-  {#if !chatOpen && !handoutOpen}
-    <BottomTabs {tabs} current={currentTab} label="Разделы" testIdPrefix="compact-tab" onselect={selectTab} />
-  {/if}
+  <CompactBar {profileId} onselect={selectTab} />
 </div>
 
 <style>
@@ -193,32 +189,6 @@
     flex: none;
     padding: 10px 14px;
     background: var(--phone-chrome);
-  }
-
-  .compact-request {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    background: var(--surface-selected);
-    box-shadow: inset 0 0 0 1px var(--red);
-  }
-
-  .compact-request-text {
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    > p:last-child {
-      margin: 0;
-      color: var(--text-strong);
-      font: 500 16px/1.2 var(--font-display);
-      letter-spacing: 0.06em;
-      overflow-wrap: anywhere;
-    }
   }
 
   .compact-section {
@@ -237,7 +207,22 @@
     background: var(--phone-screen);
   }
 
-  .compact-stats {
+  .compact-phone-lists {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--phone-chrome);
+  }
+
+  /* The switch above already names the list */
+  .compact-phone-lists ~ :global(.phone-header) {
+    display: none;
+  }
+
+  .compact-stats,
+  .compact-more {
     gap: 16px;
     padding: 12px;
 
@@ -278,20 +263,8 @@
       padding: 4px 14px;
     }
 
-    .compact-request {
-      padding: 4px 14px;
-    }
-
-    .compact-request-text {
-      > :global(.field-label) {
-        display: none;
-      }
-
-      > p:last-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
+    .compact-phone-lists {
+      display: none;
     }
 
     .compact-phone {

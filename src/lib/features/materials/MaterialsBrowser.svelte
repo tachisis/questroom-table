@@ -5,6 +5,8 @@
   import Icon, { type IconName } from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
+  import { useCompactSteps } from '../compact/compact-nav.svelte.ts'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import MaterialsCard from './MaterialsCard.svelte'
   import MaterialsList, { isConcealed, type MaterialsItem } from './MaterialsList.svelte'
@@ -65,6 +67,16 @@
   const isViewing = $derived(panel.mode === 'view' && !!current)
   const isReading = $derived(panel.mode === 'form' || isViewing)
   let main = $state<HTMLElement>()
+
+  // On a smartphone what is open takes the place of the cards, and «Back» returns to them (docs/smartphone.md)
+  useCompactSteps(
+    () => !isMaster && isWindowTooSmall(),
+    () => (isReading ? (panel.zoomed !== null ? 2 : 1) : 0),
+    () => {
+      if (panel.zoomed !== null) panel.zoomed = null
+      else panel.close()
+    },
+  )
 
   $effect(() => {
     // Opened again later, it must not bring the view back

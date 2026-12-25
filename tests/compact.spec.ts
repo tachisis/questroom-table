@@ -27,7 +27,7 @@ test('Five tabs, no table, nothing wider than the screen', async ({ asPlayer: pa
 
   for (const size of [PHONE, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(size)
-    for (const id of ['messages', 'contacts', 'stats', 'handouts', 'roll']) {
+    for (const id of ['messages', 'stats', 'handouts', 'more', 'roll']) {
       await tab(page, id).click()
       await expect(view(page)).toHaveAttribute('data-tab', id)
       await expect(tab(page, id)).toBeInViewport({ ratio: 1 })
@@ -38,6 +38,8 @@ test('Five tabs, no table, nothing wider than the screen', async ({ asPlayer: pa
     await expect(page.getByTestId('character-stat')).toHaveCount(4)
     // Notes stay on the table: the smartphone would overwrite the text of the other device
     await expect(page.getByTestId('character-notes')).toHaveCount(0)
+    await tab(page, 'more').click()
+    await expect(page.getByTestId('compact-section-characters')).toBeInViewport({ ratio: 1 })
     await page.getByTestId('logout-button').scrollIntoViewIfNeeded()
     await expect(page.getByTestId('logout-button')).toBeInViewport({ ratio: 1 })
   }
@@ -97,7 +99,8 @@ test('A contact opens a conversation', async ({ asPlayer: page }) => {
   const mock = new PhoneMock()
   mock.contacts = [party('npc', 'contact:1', 'Имя NPC')]
   await openCompact(page, mock)
-  await tab(page, 'contacts').click()
+  await page.getByTestId('compact-phone-contacts').click()
+  await expect(view(page)).toHaveAttribute('data-tab', 'contacts')
   await page.locator('[data-testid="phone-contact"][data-contact="contact:1"]').click()
   await page.getByTestId('phone-input').fill('Привет')
   await page.getByTestId('phone-send').click()
@@ -131,6 +134,47 @@ test('«Нет связи с сервером» covers the view and fits the scr
   expect(panel.x + panel.width).toBeLessThanOrEqual(PHONE.width)
 })
 
+test('«Персонажи» open from «Ещё»: the dossier takes the screen, «Back» returns to the list', async ({
+  asPlayer: page,
+}) => {
+  const mock = new PhoneMock()
+  await openCompact(page, mock)
+  await tab(page, 'more').click()
+  await page.getByTestId('compact-section-characters').click()
+  await expect(page.getByTestId('inner-header')).toHaveCount(0)
+
+  const card = page.locator(`[data-testid="character-card"]`).first()
+  await expect(card).toBeInViewport()
+  for (const size of [PHONE, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size)
+    await card.click()
+    await expect(page.getByTestId('character-dossier')).toBeInViewport()
+    // The bar gives its place to what is open
+    await expect(tab(page, 'more')).toHaveCount(0)
+    const box = (await page.getByTestId('character-close').boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+    await page.goBack()
+    await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+    await expect(tab(page, 'more')).toBeInViewport({ ratio: 1 })
+  }
+
+  // The close button leaves no extra step in the history, and «Back» then returns to «Ещё»
+  await page.setViewportSize(PHONE)
+  await card.click()
+  await page.getByTestId('character-close').click()
+  await expect.poll(() => page.evaluate(() => window.history.state?.compactDepth ?? 0)).toBe(0)
+  await page.goBack()
+  await expect(view(page)).toHaveAttribute('data-tab', 'more')
+
+  // Another tab of the bar leads out of a section
+  await page.getByTestId('compact-section-materials').click()
+  await expect(page.getByTestId('materials-screen')).toBeVisible()
+  await expect(page.getByTestId('materials-tab-handouts')).toHaveCount(0)
+  await tab(page, 'stats').click()
+  await expect(view(page)).toHaveAttribute('data-tab', 'stats')
+  await expect(page.getByTestId('materials-screen')).toHaveCount(0)
+})
+
 // A tablet turned from landscape to portrait and back: the section stays under the view
 const table = (page: Page) => page.getByTestId('table-screen')
 
@@ -153,15 +197,16 @@ test('A roll label typed on the table goes to the view and back, open rules do n
   await expect(table(page).getByTestId('roll-label-text')).toHaveValue('прыжок через забор')
 })
 
-test('A section opened before keeps its place under the view', async ({ asPlayer: page }) => {
+test('A section stays the same one when the window changes its size', async ({ asPlayer: page }) => {
   await page.goto('./#/characters')
   const search = page.getByTestId('character-search')
-  await search.fill('Персонаж')
+  await search.fill('а')
   await page.setViewportSize(PHONE)
-  await expect(view(page)).toBeVisible()
-  await expect(search).toBeHidden()
+  await expect(view(page)).toHaveCount(0)
+  await expect(search).toHaveValue('а')
   await page.setViewportSize(TABLET)
-  await expect(search).toHaveValue('Персонаж')
+  await expect(page.getByTestId('inner-header')).toBeVisible()
+  await expect(search).toHaveValue('а')
 })
 
 test('A die in the air survives a change of the window and is recorded once', async ({ asPlayer: page }) => {
@@ -260,8 +305,8 @@ test('A refused phone is asked again after a pause, not in a loop', async ({ asP
     asked += 1
     return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Not found' } })
   })
-  await tab(page, 'contacts').click()
-  await tab(page, 'messages').click()
+  await page.getByTestId('compact-phone-contacts').click()
+  await page.getByTestId('compact-phone-messages').click()
   await expect(page.getByTestId('phone-connection')).toBeVisible()
   await page.waitForTimeout(2000)
   expect(asked).toBeLessThan(5)
