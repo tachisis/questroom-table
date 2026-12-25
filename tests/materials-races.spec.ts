@@ -264,22 +264,21 @@ test('Quick moves of a map count from the new order even when a signal replaces 
     .toEqual(['Карта 2', 'Карта 3', 'Карта 1'])
 })
 
-test('A small window hides the form and does not lose its text', async ({ asMaster: page }) => {
+test('A small window keeps the open form, its text and its question', async ({ asMaster: page }) => {
   const { state } = await mockMaterials(page)
   state.failTexts = true
   await editLocation(page)
   await page.getByTestId('materials-description-input').fill('Недописанное')
   await expect(page.getByTestId('materials-form-error')).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
-  await expect(page.getByTestId('materials-form')).toBeHidden()
+  await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
 
-  // A modal dialog is above the page, but not above the notice
   await listItem(page, 1).click()
   await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
-  await expect(page.getByTestId('materials-leave-dialog')).toBeHidden()
+  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
 })

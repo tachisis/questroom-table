@@ -24,6 +24,7 @@
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import RevealButton from '../../ui/RevealButton.svelte'
   import SearchField from '../../ui/SearchField.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
@@ -61,12 +62,13 @@
   const portraits = $state<Record<string, string>>({})
   const current = $derived(catalog.find((c) => c.id === selected))
   // On a smartphone the dossier takes the place of the list, and «Back» returns to it (docs/smartphone.md)
-  const compact = $derived(!master && isWindowTooSmall())
+  const compact = $derived(isWindowTooSmall())
   let filtersOpen = $state(false)
   useCompactSteps(
     () => compact,
-    () => (current ? 1 : 0),
-    () => selectCharacter(''),
+    () => (current || isEditing ? 1 : 0),
+    // A form of a new character has no dossier under it: «Back» closes the form
+    () => (current ? selectCharacter('') : guard.leave(closeForm)),
   )
   // Case-insensitive and «ё» = «е», so «федор» finds what the master typed
   function normalize(value: string) {
@@ -277,7 +279,7 @@
 <section class="character-catalog" data-testid="character-catalog">
   <aside
     class="character-pane character-filters"
-    inert={compact && !!current}
+    inert={compact && (!!current || isEditing)}
     onfocusin={({ target }) => {
       // With the keyboard up open filters would leave no room for what the search finds
       if (compact && target instanceof HTMLInputElement && target.type !== 'checkbox') filtersOpen = false
@@ -321,11 +323,11 @@
       </fieldset>
     {/if}
   </aside>
-  <div class="character-pane character-list" inert={compact && !!current}>
+  <div class="character-pane character-list" inert={compact && (!!current || isEditing)}>
     <span class="iridescent-border" aria-hidden="true"></span>
     <header class="character-list-head">
       <BlockTitle as="h1">Досье / Список персонажей</BlockTitle>
-      {#if master}<PrimaryButton
+      {#if master && !compact}<PrimaryButton
           size="small"
           data-testid="character-add"
           disabled={busy || loading}
@@ -382,7 +384,7 @@
       <header class="character-dossier-head">
         <FieldLabel as="h2">{isEditing ? (current ? 'Редактирование' : 'Новый персонаж') : 'Досье'}</FieldLabel>
         <div class="character-dossier-actions">
-          {#if master && !isEditing && current}
+          {#if master && !compact && !isEditing && current}
             <IconButton
               icon="edit"
               label="Редактировать досье"
@@ -429,10 +431,21 @@
               <StatusMessage tone={current.revealed ? 'info' : 'hint'} data-testid="character-access">
                 {current.revealed ? 'Игроки видят это досье.' : 'Скрыт от игроков.'}
               </StatusMessage>
-              <SecondaryButton data-testid="character-reveal" disabled={busy} onclick={() => void toggleRevealed()}>
-                <Icon name={current.revealed ? 'eye-off' : 'eye'} />
-                {current.revealed ? 'Скрыть' : 'Открыть игрокам'}
-              </SecondaryButton>
+              {#if compact}
+                {#key current.id}
+                  <RevealButton
+                    isOpen={current.revealed}
+                    {busy}
+                    testId="character-reveal"
+                    onpress={() => void toggleRevealed()}
+                  />
+                {/key}
+              {:else}
+                <SecondaryButton data-testid="character-reveal" disabled={busy} onclick={() => void toggleRevealed()}>
+                  <Icon name={current.revealed ? 'eye-off' : 'eye'} />
+                  {current.revealed ? 'Скрыть' : 'Открыть игрокам'}
+                </SecondaryButton>
+              {/if}
             </div>
           {/if}
           <div class="character-dossier-intro">

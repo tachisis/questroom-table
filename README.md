@@ -196,7 +196,6 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 | Красный крестик в **Actions** | открой запуск и посмотри, какой шаг красный. `format:check` или `check` — в `game.ts` пропала кавычка, запятая или скобка: сравни со [старым файлом](https://github.com/tachisis/questroom-table/blob/main/src/game/game.ts). Шаг публикации — не включён GitHub Pages |
 | Игрок не добавляется | не поставлена функция: последняя команда шага 5 |
 | `npx` не найден | установи Node.js и открой терминал заново |
-| Мастер не может войти с телефона | мастеру нужно окно от 1280 × 720, с телефона играют только игроки |
 
 ## Запуск локально
 
@@ -221,7 +220,7 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
    npm run dev
    ```
 
-   Сайт откроется на http://localhost:5173/questroom-table/. На окне меньше 1280 × 720 игрок увидит вид для смартфона, а мастер войти не сможет.
+   Сайт откроется на http://localhost:5173/questroom-table/. На окне меньше 1280 × 720 откроется вид для смартфона, у мастера свой.
 
 ## Команды
 

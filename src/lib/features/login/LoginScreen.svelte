@@ -5,7 +5,6 @@
   import { toAppError, type AppErrorKind } from '../../supabase/errors.ts'
   import type { Profile, ProfileId } from '../../repositories/profiles.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
-  import { isWindowTooSmall, MIN_H, MIN_W } from '../../viewport/viewport.svelte.ts'
   import OuterLayout from '../../layout/OuterLayout.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -32,8 +31,6 @@
 
   const crowded = $derived(profiles.players.length > ROW_LENGTH)
   const locked = $derived(['loading', 'ok', 'server'].includes(phase))
-  // A small screen has only the player's view (docs/smartphone.md)
-  const masterBlocked = $derived(isWindowTooSmall() && selected === 'master')
   const bad = $derived(phase === 'error' || phase === 'server')
   const message = $derived.by(() => {
     if (phase === 'error')
@@ -52,12 +49,6 @@
       }
     if (phase === 'loading') return { text: checking ? 'Подключаемся к серверу…' : 'Проверяем пароль…' }
     if (phase === 'ok') return { tone: 'info' as const, text: 'Загружаем стол…' }
-    if (masterBlocked)
-      return {
-        tone: 'info' as const,
-        icon: 'screen' as const,
-        text: `Мастеру нужно окно от ${MIN_W} × ${MIN_H} px: компьютер или большой планшет.`,
-      }
     if (!selected && removedFromGame)
       return { tone: 'error' as const, text: 'Этого игрока больше нет в игре. Если это ошибка, напиши мастеру.' }
     if (!selected) return { text: 'Выбери профиль, затем введи пароль.' }
@@ -94,7 +85,6 @@
 
   async function submitPassword(e: SubmitEvent) {
     e.preventDefault()
-    if (masterBlocked) return
     if (phase === 'server') return loadProfiles()
     if (!selected || !password || locked) return
 
@@ -142,7 +132,7 @@
 
   // Success: short pause on «Доступ открыт», glitch flash, then the addressed section.
   $effect(() => {
-    if (phase !== 'ok' || masterBlocked) return
+    if (phase !== 'ok') return
     const flash = setTimeout(() => (leaving = true), 900)
     const enter = setTimeout(completeSignInTransition, 1500)
     return () => {
@@ -201,7 +191,7 @@
       {@render emptyTile('is-master')}
     {/if}
 
-    {#if selected && !masterBlocked}
+    {#if selected}
       <div class="password-field">
         <div class="password-label">
           <label for="pwd">Пароль</label>
@@ -252,7 +242,7 @@
         id="msg"
         aria-live="polite"
         tone={message.tone ?? 'hint'}
-        icon={message.tone === 'error' ? 'alert' : message.icon}
+        icon={message.tone === 'error' ? 'alert' : undefined}
       >
         {message.text}
       </StatusMessage>
@@ -264,7 +254,7 @@
       data-testid="login-submit"
       loading={phase === 'loading'}
       ok={phase === 'ok'}
-      disabled={phase !== 'server' && (!selected || !password || locked || masterBlocked)}
+      disabled={phase !== 'server' && (!selected || !password || locked)}
     >
       {#if phase === 'ok'}
         <Icon name="check" /><span>Доступ открыт</span>

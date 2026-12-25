@@ -2,6 +2,7 @@
   // The player's view for a smartphone: conversations, stats, the d20 and handouts. Behaviour: docs/smartphone.md
   import '../phone/phone.css'
   import '../table/table.css'
+  import './compact.css'
   import { onDestroy, untrack } from 'svelte'
   import { SOURCE_URL } from '../../../game/game.ts'
   import { router } from '../../router/router.svelte.ts'
@@ -12,9 +13,7 @@
   import Icon from '../../ui/Icon.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
-  import TabButton from '../../ui/TabButton.svelte'
   import { MIN_H, MIN_W } from '../../viewport/viewport.svelte.ts'
-  import PhoneScreens from '../phone/PhoneScreens.svelte'
   import TableCharacterPane from '../table/TableCharacterPane.svelte'
   import TableOwnDie from '../table/TableOwnDie.svelte'
   import TableRollsPane from '../table/TableRollsPane.svelte'
@@ -23,6 +22,7 @@
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import CompactBar from './CompactBar.svelte'
   import CompactHandouts from './CompactHandouts.svelte'
+  import CompactPhone from './CompactPhone.svelte'
   import CompactRequest from './CompactRequest.svelte'
   import { compactNav, useCompactSteps, type CompactTab } from './compact-nav.svelte.ts'
 
@@ -44,7 +44,6 @@
   const handoutOpen = $derived(section === 'handouts' && !!handoutId)
   const historyDepth = $derived(chatOpen ? 1 : handoutOpen ? (handoutZoomed ? 2 : 1) : 0)
   const currentTab = $derived(section === 'phone' && phone.screen === 'contacts' ? 'contacts' : compactNav.tab)
-  const phoneList = $derived(section === 'phone' && (phone.screen === 'messages' || phone.screen === 'contacts'))
   const unread = $derived(phone.unreadCount(`player:${profileId}`))
 
   $effect(() => {
@@ -103,30 +102,7 @@
   {#if section !== 'roll'}<CompactRequest onopen={() => selectTab('roll')} />{/if}
 
   {#if section === 'phone'}
-    <section class="compact-section compact-phone" aria-label="Телефон персонажа">
-      {#if phoneList}
-        <div class="compact-phone-lists">
-          <TabButton
-            selected={phone.screen === 'messages'}
-            aria-pressed={phone.screen === 'messages'}
-            count={unread || undefined}
-            data-testid="compact-phone-messages"
-            onclick={() => phone.showScreen('messages')}
-          >
-            Переписки
-          </TabButton>
-          <TabButton
-            selected={phone.screen === 'contacts'}
-            aria-pressed={phone.screen === 'contacts'}
-            data-testid="compact-phone-contacts"
-            onclick={() => phone.showScreen('contacts')}
-          >
-            Контакты
-          </TabButton>
-        </div>
-      {/if}
-      {#if phone.isOpen}<PhoneScreens {assets} ownerLabel="Телефон · {playerName}" hideTabs />{/if}
-    </section>
+    <CompactPhone {assets} label="Телефон персонажа" ownerLabel="Телефон · {playerName}" {unread} />
   {:else if section === 'stats'}
     <section class="compact-section compact-stats table-scroll" aria-label="Показатели">
       <TableCharacterPane isMaster={false} {profileId} {assets} compact />
@@ -174,64 +150,19 @@
 </div>
 
 <style>
-  .compact-player {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    color: var(--text);
-  }
-
   .compact-error {
     flex: none;
     padding: 10px 14px;
     background: var(--phone-chrome);
   }
 
-  .compact-section {
-    position: relative;
-    min-height: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .compact-section[hidden] {
-    display: none;
-  }
-
-  .compact-phone {
-    background: var(--phone-screen);
-  }
-
-  .compact-phone-lists {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px 14px;
-    background: var(--phone-chrome);
-  }
-
-  /* The switch above already names the list */
-  .compact-phone-lists ~ :global(.phone-header) {
-    display: none;
-  }
-
-  .compact-stats,
-  .compact-more {
+  .compact-stats {
     gap: 16px;
     padding: 12px;
 
     > :global(*) {
       flex: none;
     }
-  }
-
-  .compact-hint {
-    margin: 0;
-    color: var(--text-2);
-    font: 400 13px/1.45 var(--font-text);
-    text-align: center;
   }
 
   .compact-roll-scroll {
@@ -257,16 +188,6 @@
   @container compact-view (max-height: 280px) {
     .compact-error {
       padding: 4px 14px;
-    }
-
-    .compact-phone-lists {
-      display: none;
-    }
-
-    .compact-phone {
-      :global(.phone-contact-offer) {
-        display: none;
-      }
     }
   }
 </style>
