@@ -175,6 +175,32 @@ test('«Персонажи» open from «Ещё»: the dossier takes the screen,
   await expect(page.getByTestId('materials-screen')).toHaveCount(0)
 })
 
+test('A name typed letter by letter stays in the search, the only match waits for a tap', async ({
+  asPlayer: page,
+}) => {
+  await openCompact(page, new PhoneMock())
+  await tab(page, 'more').click()
+  await page.getByTestId('compact-section-characters').click()
+  const cards = page.getByTestId('character-card')
+  const search = page.getByTestId('character-search')
+  await search.pressSequentially('Персонаж 1 и ещё')
+  await expect(search).toHaveValue('Персонаж 1 и ещё')
+  await expect(search).toBeFocused()
+  await search.fill('Персонаж 1')
+  await expect(cards).toHaveCount(1)
+  await expect(page.getByTestId('character-dossier')).toHaveCount(0)
+})
+
+test('The table does not load under the tabs after a section', async ({ asPlayer: page }) => {
+  await openCompact(page, new PhoneMock())
+  await tab(page, 'more').click()
+  await page.getByTestId('compact-section-characters').click()
+  await expect(page.getByTestId('character-catalog')).toBeVisible()
+  await tab(page, 'stats').click()
+  await expect(view(page)).toHaveAttribute('data-tab', 'stats')
+  await expect(page.getByTestId('table-screen')).toHaveCount(0)
+})
+
 // A tablet turned from landscape to portrait and back: the section stays under the view
 const table = (page: Page) => page.getByTestId('table-screen')
 

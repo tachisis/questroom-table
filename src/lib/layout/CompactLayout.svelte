@@ -2,6 +2,7 @@
   // The player's view on a small screen: a still background and one column without the header and the ticker.
   // Rules: docs/smartphone.md
   import type { Snippet } from 'svelte'
+  import { useVisibleArea } from '../viewport/visible-area.svelte.ts'
   import ConnectionLostOverlay from './ConnectionLostOverlay.svelte'
 
   interface Props {
@@ -12,31 +13,14 @@
 
   let { connectionLost, onretry, children }: Props = $props()
 
-  // The part of the page above the on-screen keyboard: Safari and Chrome shrink only the visual viewport and
-  // leave dvh as it was. Not while the page is zoomed: then the visual viewport is just a piece of it.
-  let visible = $state<{ top: number; height: number } | null>(null)
-
-  $effect(() => {
-    const view = window.visualViewport
-    if (!view) return
-    const measure = () => {
-      visible = Math.abs(view.scale - 1) < 0.01 ? { top: view.offsetTop, height: view.height } : null
-    }
-    measure()
-    view.addEventListener('resize', measure)
-    view.addEventListener('scroll', measure)
-    return () => {
-      view.removeEventListener('resize', measure)
-      view.removeEventListener('scroll', measure)
-    }
-  })
+  const visible = useVisibleArea()
 </script>
 
 <main
   class="app compact-layout"
   data-testid="compact-layout"
-  style:height={visible && `${visible.height}px`}
-  style:top={visible && `${visible.top}px`}
+  style:height={visible.current && `${visible.current.height}px`}
+  style:top={visible.current && `${visible.current.top}px`}
 >
   <div class="scene-image" aria-hidden="true"></div>
   <div class="scene-layer vignette" aria-hidden="true"></div>

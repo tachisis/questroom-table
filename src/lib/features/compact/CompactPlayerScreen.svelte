@@ -89,15 +89,7 @@
     if (!phone.isOpen) phone.open({ owner: `player:${profileId}` })
     phone.showScreen('messages')
   }
-
-  function refreshWhenVisible() {
-    if (document.visibilityState !== 'visible') return
-    gameTable.refresh()
-    phone.refresh()
-  }
 </script>
-
-<svelte:document onvisibilitychange={refreshWhenVisible} />
 
 <div class="compact-player" data-testid="compact-player" data-tab={currentTab}>
   {#if gameTable.errorMessage}

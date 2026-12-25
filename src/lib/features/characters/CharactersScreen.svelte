@@ -100,6 +100,9 @@
       void loadSecrets()
     })
   }
+  // A single match opens by itself, but not on a smartphone: the dossier would take the screen while the name is
+  // still being typed
+  const onlyMatch = () => (!compact && hits.length === 1 ? hits[0].id : '')
   function applyFilters(key?: string) {
     guard.leave(() => {
       const hadSearch = !!search
@@ -113,13 +116,13 @@
       if (!key) {
         // The query changed: one match opens, an open card that still matches stays, a cleared query closes
         if (!search) selected = ''
-        else if (hits.length === 1) selected = hits[0].id
+        else if (onlyMatch()) selected = onlyMatch()
         else if (!hits.some((c) => c.id === selected)) selected = ''
       } else if (key === 'all' && hadSearch) {
         selected = ''
       } else if (!(search ? hits : filtered).some((c) => c.id === selected)) {
         // A filter changed: the dossier stays open while its card is still in the result
-        selected = hits.length === 1 ? hits[0].id : ''
+        selected = onlyMatch()
       }
       if (selected !== before) void loadSecrets()
     })

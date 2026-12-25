@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
+  import { useVisibleArea } from '../viewport/visible-area.svelte.ts'
   import ConnectionLostOverlay from './ConnectionLostOverlay.svelte'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
@@ -37,9 +38,11 @@
 
   const isTooSmall = $derived(isWindowTooSmall() && !compact)
 
+  // A section of the smartphone view does not count: the table under its tabs must not load after it
   $effect.pre(() => {
-    if (!isTooSmall) hasFitted = true
+    if (!isWindowTooSmall()) hasFitted = true
   })
+  const visible = useVisibleArea()
 
   let section = $state<HTMLElement>()
 
@@ -56,6 +59,8 @@
   class:is-compact={!!compact}
   class:is-replaced={isReplaced}
   inert={isReplaced}
+  style:height={compact && visible.current && `${visible.current.height}px`}
+  style:top={compact && visible.current && `${visible.current.top}px`}
 >
   <div class="scene-image" aria-hidden="true"></div>
   <div class="scene-layer vignette" aria-hidden="true"></div>
@@ -72,7 +77,7 @@
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
   {/if}
 
-  {#if hasFitted}
+  {#if hasFitted || compact}
     <!-- Takes focus back when the phone closes and what opened it is gone -->
     <div class="inner-layout-content" class:is-covered={isTooSmall} inert={isTooSmall} tabindex="-1">
       <div class="inner-layout-section" bind:this={section} inert={connectionLost}>
@@ -136,7 +141,9 @@
   /* The smartphone: a column as high as the visible part of the screen */
   .inner-layout.is-compact {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
     display: flex;
     flex-direction: column;
     min-width: 0;

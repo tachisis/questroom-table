@@ -110,6 +110,13 @@
     untrack(compactNav.reset)
   })
 
+  // While the screen of a smartphone is off, events do not arrive
+  function refreshWhenVisible() {
+    if (!compactProfileId || document.visibilityState !== 'visible') return
+    gameTable.refresh()
+    phone.refresh()
+  }
+
   function openCompactTab(tab: CompactTab) {
     compactNav.tab = tab
     router.navigateTo('table')
@@ -121,6 +128,8 @@
     if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
   }
 </script>
+
+<svelte:document onvisibilitychange={refreshWhenVisible} />
 
 {#if auth.status === 'checking'}
   <main class="app" aria-hidden="true">
