@@ -10,6 +10,7 @@
   import MaterialsArticleView from './MaterialsArticleView.svelte'
   import MaterialsBrowser from './MaterialsBrowser.svelte'
   import MaterialsImageViewer from './MaterialsImageViewer.svelte'
+  import { renderMarkdownExcerpt } from './markdown.ts'
   import { MaterialsPanel } from './panel.svelte.ts'
 
   interface Props {
@@ -45,7 +46,7 @@
     id: article.id,
     title: article.title,
     url: imageUrl(article),
-    excerpt: article.image_path ? '' : article.body,
+    excerpt: article.image_path ? '' : renderMarkdownExcerpt(article.body),
     isOpen: article.is_open_to_players,
   }))}
   loaded={feed.data !== null}

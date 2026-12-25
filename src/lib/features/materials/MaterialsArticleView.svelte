@@ -4,6 +4,7 @@
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import MaterialsShot from './MaterialsShot.svelte'
+  import MarkdownText from './MarkdownText.svelte'
   import type { MaterialsPanel } from './panel.svelte.ts'
 
   interface Props {
@@ -41,7 +42,7 @@
         />
       {/if}
       {#if article.body}
-        <p class="materials-text materials-article-body" data-testid="materials-article-body">{article.body}</p>
+        <MarkdownText text={article.body} class="materials-article-body" testId="materials-article-body" />
       {:else}
         <p class="materials-void" data-testid="materials-article-empty">Текст пока не добавлен</p>
       {/if}
@@ -62,7 +63,7 @@
 
 <style>
   /* Read at length, so larger than any other text of the section */
-  .materials-article-body {
+  :global(.materials-article-body) {
     font: 400 16px/1.7 var(--font-text);
     text-wrap: pretty;
   }
