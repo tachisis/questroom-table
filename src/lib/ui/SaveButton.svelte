@@ -1,8 +1,10 @@
 <script lang="ts">
   // «Сохранить» of a form that saves itself: the button is also where the state of the save is shown.
   // Pressable only while there is something to save: dirty, or error to try again.
+  // primary: the first save, the one that makes a new record.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
+  import PrimaryButton from './PrimaryButton.svelte'
   import SecondaryButton from './SecondaryButton.svelte'
   import type { SaveState } from './save-state.ts'
 
@@ -11,9 +13,10 @@
     state: SaveState
     onsave: () => void
     wide?: boolean
+    primary?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'onclick' | 'children'>
 
-  let { state, onsave, disabled = false, wide = false, ...rest }: Props = $props()
+  let { state, onsave, disabled = false, wide = false, primary = false, ...rest }: Props = $props()
 
   const VIEWS: Record<SaveState, { label: string; icon?: IconName }> = {
     idle: { label: 'Сохранить' },
@@ -26,19 +29,37 @@
   const isPressable = $derived(state === 'dirty' || state === 'error')
 </script>
 
-<SecondaryButton
-  {wide}
-  data-save-state={state}
-  tone={state === 'error' ? 'danger' : 'default'}
-  title={state === 'error' ? 'Нажми, чтобы сохранить ещё раз' : undefined}
-  {...rest}
-  disabled={disabled || !isPressable}
-  onclick={onsave}
->
+{#snippet content()}
   <span class="save-button-content" data-state={state}>
     {#if view.icon}<Icon name={view.icon} />{/if}{view.label}
   </span>
-</SecondaryButton>
+{/snippet}
+
+{#if primary}
+  <PrimaryButton
+    size="small"
+    {wide}
+    data-save-state={state}
+    title={state === 'error' ? 'Нажми, чтобы сохранить ещё раз' : undefined}
+    {...rest}
+    disabled={disabled || !isPressable}
+    onclick={onsave}
+  >
+    {@render content()}
+  </PrimaryButton>
+{:else}
+  <SecondaryButton
+    {wide}
+    data-save-state={state}
+    tone={state === 'error' ? 'danger' : 'default'}
+    title={state === 'error' ? 'Нажми, чтобы сохранить ещё раз' : undefined}
+    {...rest}
+    disabled={disabled || !isPressable}
+    onclick={onsave}
+  >
+    {@render content()}
+  </SecondaryButton>
+{/if}
 <span class="save-button-status" role="status">{view.icon ? view.label : ''}</span>
 
 <style>
