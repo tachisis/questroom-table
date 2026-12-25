@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   // «Мир»: articles that the master opens to players (docs/world-and-rules.md)
   import { onMount, untrack, type Snippet } from 'svelte'
   import { listWorldArticles, setWorldArticleOpen, type WorldArticle } from '../../repositories/world.ts'
@@ -55,7 +56,8 @@
     loading: 'Загружаем статьи…',
     error: 'Статьи не загрузились',
     empty: isMaster ? 'Статей пока нет' : 'Здесь появится то, что вы узнаете о мире',
-    emptyHint: isMaster ? 'Напиши первую. Игроки не увидят её, пока ты её не откроешь.' : undefined,
+    emptyHint:
+      isMaster && !isWindowTooSmall() ? 'Напиши первую. Игроки не увидят её, пока ты её не откроешь.' : undefined,
     add: 'Добавить статью',
     list: 'Все статьи',
   }}

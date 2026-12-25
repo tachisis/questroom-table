@@ -5,6 +5,7 @@
   import Icon, { type IconName } from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import RevealButton from '../../ui/RevealButton.svelte'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { useCompactSteps } from '../compact/compact-nav.svelte.ts'
   import StatusMessage from '../../ui/StatusMessage.svelte'
@@ -62,6 +63,9 @@
     form,
   }: Props = $props()
 
+  // On a smartphone the master reads and opens to players, editing is for a big window (docs/smartphone.md)
+  const isCompact = $derived(isWindowTooSmall())
+  const canEdit = $derived(isMaster && !isCompact)
   const current = $derived(items.find((item) => item.id === panel.id))
   // What the master closed or removed takes its view with it
   const isViewing = $derived(panel.mode === 'view' && !!current)
@@ -70,7 +74,7 @@
 
   // On a smartphone what is open takes the place of the cards, and «Back» returns to them (docs/smartphone.md)
   useCompactSteps(
-    () => !isMaster && isWindowTooSmall(),
+    () => isCompact,
     () => (isReading ? (panel.zoomed !== null ? 2 : 1) : 0),
     () => {
       if (panel.zoomed !== null) panel.zoomed = null
@@ -129,7 +133,14 @@
       <div class="materials-tools">
         {#if isViewing}{@render tools?.()}{/if}
         {#if isMaster && isViewing && current}
-          {#if onaccess}
+          {#if onaccess && isCompact}
+            <RevealButton
+              isOpen={current.isOpen}
+              busy={panel.isSaving(current.id)}
+              testId="materials-access"
+              onpress={() => toggleAccess(current)}
+            />
+          {:else if onaccess}
             <MaterialsTool
               icon={current.isOpen ? 'eye' : 'eye-off'}
               label={current.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}
@@ -142,16 +153,18 @@
               onpress={() => toggleAccess(current)}
             />
           {/if}
-          <IconButton
-            icon="edit"
-            label="Редактировать"
-            data-testid="materials-edit"
-            onclick={() => panel.edit(current.id)}
-          />
+          {#if canEdit}
+            <IconButton
+              icon="edit"
+              label="Редактировать"
+              data-testid="materials-edit"
+              onclick={() => panel.edit(current.id)}
+            />
+          {/if}
         {/if}
         <IconButton icon="close" label="Закрыть" data-testid="materials-close" onclick={panel.close} />
       </div>
-    {:else if isMaster && items.length}
+    {:else if canEdit && items.length}
       {@render addButton()}
     {/if}
   </header>
@@ -159,6 +172,10 @@
     <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-view-message">
       {panel.error}
     </StatusMessage>
+  {/if}
+  <!-- What the tooltip of the eye says in a big window -->
+  {#if isMaster && isCompact && isViewing && accessText}
+    <StatusMessage data-testid="materials-access-note">{accessText}</StatusMessage>
   {/if}
   <MaterialsListState
     loadingText={texts.loading}
@@ -168,7 +185,7 @@
     {loaded}
     {failed}
     empty={!items.length && !isReading}
-    action={isMaster ? addButton : undefined}
+    action={canEdit ? addButton : undefined}
     {onretry}
   >
     {#if panel.mode === 'form'}

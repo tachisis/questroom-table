@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { onMount, untrack, type Snippet } from 'svelte'
   import {
     listLocationScenes,
@@ -122,7 +123,8 @@
     loading: 'Загружаем локации…',
     error: 'Локации не загрузились',
     empty: isMaster ? 'Локаций пока нет' : 'Здесь появятся места, которые откроет мастер',
-    emptyHint: isMaster ? 'Добавь первую. Игроки не увидят её, пока ты её не откроешь.' : undefined,
+    emptyHint:
+      isMaster && !isWindowTooSmall() ? 'Добавь первую. Игроки не увидят её, пока ты её не откроешь.' : undefined,
     add: 'Добавить локацию',
     list: 'Все локации',
   }}

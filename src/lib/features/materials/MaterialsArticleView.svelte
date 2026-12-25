@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { deleteWorldArticle, type WorldArticle } from '../../repositories/world.ts'
   import { supabase } from '../../supabase/client.ts'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
@@ -48,7 +49,7 @@
       {/if}
     </div>
   </div>
-  {#if isMaster}
+  {#if isMaster && !isWindowTooSmall()}
     <footer class="materials-foot">
       <StatusMessage>Удалённая статья пропадёт у всех, вернуть её нельзя.</StatusMessage>
       <ConfirmButton
