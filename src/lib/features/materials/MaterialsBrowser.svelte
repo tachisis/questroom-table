@@ -173,6 +173,10 @@
       {panel.error}
     </StatusMessage>
   {/if}
+  <!-- What the tooltip of the eye says in a big window -->
+  {#if isMaster && isCompact && isViewing && accessText}
+    <StatusMessage data-testid="materials-access-note">{accessText}</StatusMessage>
+  {/if}
   <MaterialsListState
     loadingText={texts.loading}
     errorTitle={texts.error}

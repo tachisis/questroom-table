@@ -66,8 +66,9 @@
   let filtersOpen = $state(false)
   useCompactSteps(
     () => compact,
-    () => (current ? 1 : 0),
-    () => selectCharacter(''),
+    () => (current || isEditing ? 1 : 0),
+    // A form of a new character has no dossier under it: «Back» closes the form
+    () => (current ? selectCharacter('') : guard.leave(closeForm)),
   )
   // Case-insensitive and «ё» = «е», so «федор» finds what the master typed
   function normalize(value: string) {
@@ -278,7 +279,7 @@
 <section class="character-catalog" data-testid="character-catalog">
   <aside
     class="character-pane character-filters"
-    inert={compact && !!current}
+    inert={compact && (!!current || isEditing)}
     onfocusin={({ target }) => {
       // With the keyboard up open filters would leave no room for what the search finds
       if (compact && target instanceof HTMLInputElement && target.type !== 'checkbox') filtersOpen = false
@@ -322,7 +323,7 @@
       </fieldset>
     {/if}
   </aside>
-  <div class="character-pane character-list" inert={compact && !!current}>
+  <div class="character-pane character-list" inert={compact && (!!current || isEditing)}>
     <span class="iridescent-border" aria-hidden="true"></span>
     <header class="character-list-head">
       <BlockTitle as="h1">Досье / Список персонажей</BlockTitle>

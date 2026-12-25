@@ -29,6 +29,7 @@
   </SecondaryButton>
 {:else}
   <ConfirmButton
+    ignoreDoubleTap
     tone="default"
     label="Открыть игрокам"
     question="Точно открыть?"

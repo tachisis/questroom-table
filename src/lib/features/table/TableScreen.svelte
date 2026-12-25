@@ -237,7 +237,8 @@
 
   // The button that opens the panel closes it by itself
   function closePanelOutside(event: PointerEvent) {
-    if (!panelOpen || !(event.target instanceof Element)) return
+    // Under the smartphone view the table is hidden: taps there are not taps past the panel
+    if (!panelOpen || isWindowTooSmall() || !(event.target instanceof Element)) return
     if (!event.target.closest('.master-panel, [data-toggles-panel]')) panelOpen = false
   }
 

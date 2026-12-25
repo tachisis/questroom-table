@@ -150,8 +150,10 @@ test('смартфон мастера: пишет игроку, читает з�
     await expect(asMaster.getByTestId('materials-delete')).toHaveCount(0)
 
     const access = asMaster.getByTestId('materials-access')
-    await access.click()
+    // A double tap only asks
+    await access.dblclick()
     await expect(access).toHaveAttribute('data-confirm', 'true')
+    await asMaster.waitForTimeout(700)
     expect(await isOpen()).toBe(false)
     await access.click()
     await expect(access).toHaveAttribute('data-lit', 'true')

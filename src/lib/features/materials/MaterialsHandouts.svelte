@@ -169,6 +169,7 @@
           </SecondaryButton>
         {:else}
           <ConfirmButton
+            ignoreDoubleTap
             tone="default"
             label={table ? 'На стол' : 'Нет сцены'}
             question="Точно всем?"
