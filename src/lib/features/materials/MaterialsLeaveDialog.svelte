@@ -44,7 +44,7 @@
 
 <style>
   .materials-leave-dialog {
-    max-width: none;
+    max-width: calc(100% - 24px);
     margin: auto;
     padding: 0;
     border: 0;

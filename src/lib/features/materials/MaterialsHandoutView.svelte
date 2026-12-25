@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { deleteHandout, type Handout } from '../../repositories/handouts.ts'
   import { supabase } from '../../supabase/client.ts'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
@@ -59,7 +60,7 @@
       {/if}
     </div>
   </div>
-  {#if isMaster}
+  {#if isMaster && !isWindowTooSmall()}
     <footer class="materials-foot">
       <StatusMessage>Удалённая находка пропадёт у всех, вернуть её нельзя.</StatusMessage>
       <ConfirmButton

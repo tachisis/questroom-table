@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   // Sections keep their headings when they are empty, so that it is clear what a location can have
   import { setLocationPhotoOpen, type LocationPhoto } from '../../repositories/location-photos.ts'
   import {
@@ -15,6 +16,7 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
+  import RevealButton from '../../ui/RevealButton.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import MaterialsShot from './MaterialsShot.svelte'
@@ -94,14 +96,24 @@
                 <div class="materials-view-map-row">
                   <span>{map.label}</span>
                   {#if isMaster}
-                    <IconButton
-                      icon={map.is_open_to_players ? 'eye' : 'eye-off'}
-                      lit={map.is_open_to_players}
-                      label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
-                      data-testid="materials-map-access"
-                      aria-disabled={panel.isSaving(map.id)}
-                      onclick={() => toggleMap(map)}
-                    />
+                    {#if isWindowTooSmall()}
+                      <RevealButton
+                        isOpen={map.is_open_to_players}
+                        about={map.label}
+                        busy={panel.isSaving(map.id)}
+                        testId="materials-map-access"
+                        onpress={() => toggleMap(map)}
+                      />
+                    {:else}
+                      <IconButton
+                        icon={map.is_open_to_players ? 'eye' : 'eye-off'}
+                        lit={map.is_open_to_players}
+                        label="{map.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {map.label}"
+                        data-testid="materials-map-access"
+                        aria-disabled={panel.isSaving(map.id)}
+                        onclick={() => toggleMap(map)}
+                      />
+                    {/if}
                   {/if}
                 </div>
               </div>
@@ -128,14 +140,24 @@
                 <div class="materials-view-map-row">
                   <span>{photo.caption}</span>
                   {#if isMaster}
-                    <IconButton
-                      icon={photo.is_open_to_players ? 'eye' : 'eye-off'}
-                      lit={photo.is_open_to_players}
-                      label="{photo.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {name}"
-                      data-testid="materials-photo-access"
-                      aria-disabled={panel.isSaving(photo.id)}
-                      onclick={() => togglePhoto(photo)}
-                    />
+                    {#if isWindowTooSmall()}
+                      <RevealButton
+                        isOpen={photo.is_open_to_players}
+                        about={name}
+                        busy={panel.isSaving(photo.id)}
+                        testId="materials-photo-access"
+                        onpress={() => togglePhoto(photo)}
+                      />
+                    {:else}
+                      <IconButton
+                        icon={photo.is_open_to_players ? 'eye' : 'eye-off'}
+                        lit={photo.is_open_to_players}
+                        label="{photo.is_open_to_players ? 'Скрыть от игроков' : 'Показать игрокам'}: {name}"
+                        data-testid="materials-photo-access"
+                        aria-disabled={panel.isSaving(photo.id)}
+                        onclick={() => togglePhoto(photo)}
+                      />
+                    {/if}
                   {/if}
                 </div>
               </div>
@@ -176,7 +198,7 @@
       {/if}
     </div>
   </div>
-  {#if isMaster}
+  {#if isMaster && !isWindowTooSmall()}
     <footer class="materials-foot">
       <StatusMessage icon={deleteBlockedReason ? 'lock' : undefined} data-testid="materials-delete-note">
         {#if deleteBlockedReason}

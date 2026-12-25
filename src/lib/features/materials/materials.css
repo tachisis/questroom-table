@@ -47,8 +47,14 @@
     padding: 12px;
   }
 
+  /* The master has up to three buttons beside the tabs: they go to a row of their own */
   .materials-head {
+    flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .materials-tools {
+    margin-left: auto;
   }
 
   .materials-tabs {

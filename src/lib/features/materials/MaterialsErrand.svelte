@@ -4,6 +4,7 @@
   import Icon from '../../ui/Icon.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { editorPlace } from '../scene-editor/editor-place.svelte.ts'
 
   const errand = $derived(editorPlace.errand)
@@ -17,7 +18,8 @@
   })
 </script>
 
-{#if errand}
+<!-- The editor is for a big window, and so is the way back to it -->
+{#if errand && !isWindowTooSmall()}
   <div class="materials-errand">
     <NoticeBox tone="info" role="status" data-testid="materials-errand" data-has-location={!!errand.location}>
       {text}

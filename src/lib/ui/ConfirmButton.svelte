@@ -12,11 +12,23 @@
     about?: string
     label: string
     onconfirm: () => void
+    // For a touch screen: the second tap of a double tap does not confirm, the question stays
+    ignoreDoubleTap?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'onclick' | 'aria-label'>
 
-  let { question = 'Точно удалить?', tone = 'danger', about, label, onconfirm, ...rest }: Props = $props()
+  let {
+    question = 'Точно удалить?',
+    tone = 'danger',
+    about,
+    label,
+    onconfirm,
+    ignoreDoubleTap = false,
+    ...rest
+  }: Props = $props()
 
   const CONFIRM_MS = 4000
+  const DOUBLE_TAP_MS = 600
+  let askedAt = 0
 
   let confirming = $state(false)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -25,6 +37,8 @@
   onDestroy(() => clearTimeout(timer))
 
   function press() {
+    if (ignoreDoubleTap && confirming && performance.now() - askedAt < DOUBLE_TAP_MS) return
+    askedAt = performance.now()
     clearTimeout(timer)
     confirming = !confirming
     if (confirming) timer = setTimeout(() => (confirming = false), CONFIRM_MS)
