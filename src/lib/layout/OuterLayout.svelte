@@ -1,11 +1,15 @@
 <script lang="ts">
-  // Animated layout for the login screen.
+  // Animated layout for the login screen and the page «О проекте».
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import GameLogo from '../ui/GameLogo.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
 
-  let { leaving = false, children }: { leaving?: boolean; children?: Snippet } = $props()
+  let {
+    leaving = false,
+    aboutLink = true,
+    children,
+  }: { leaving?: boolean; aboutLink?: boolean; children?: Snippet } = $props()
 </script>
 
 <main class="app" class:is-window-too-small={isWindowTooSmall()} class:is-leaving={leaving}>
@@ -25,7 +29,7 @@
     {@render children?.()}
   </div>
 
-  <NewsTicker />
+  <NewsTicker {aboutLink} />
 </main>
 
 <style>

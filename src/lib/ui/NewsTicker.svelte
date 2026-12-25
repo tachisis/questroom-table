@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { GAME, SOURCE_URL } from '../../game/game.ts'
+  import { GAME } from '../../game/game.ts'
   import Icon from './Icon.svelte'
+
+  // The page «О проекте» has no link to itself
+  let { aboutLink = true }: { aboutLink?: boolean } = $props()
 
   // Place from the device time zone, no geolocation prompt. Unknown zone → "GMT+1".
   const CITY_BY_TIME_ZONE: Record<string, string> = {
@@ -62,16 +65,11 @@
       {/each}
     </div>
   </div>
-  <a
-    class="ticker-source"
-    href={SOURCE_URL}
-    target="_blank"
-    rel="noreferrer"
-    aria-label="Исходный код сайта"
-    data-testid="ticker-source"
-  >
-    <Icon name="code" /><span>Исходный код</span>
-  </a>
+  {#if aboutLink}
+    <a class="ticker-about" href="#/about" target="_blank" aria-label="О проекте" data-testid="ticker-about">
+      <Icon name="info" /><span>О проекте</span>
+    </a>
+  {/if}
   <div class="ticker-clock">{time}</div>
 </div>
 
@@ -150,7 +148,7 @@
     }
   }
 
-  .ticker-source {
+  .ticker-about {
     flex: none;
     display: flex;
     align-items: center;
@@ -188,7 +186,7 @@
         display: none;
       }
 
-      .ticker-source {
+      .ticker-about {
         padding: 0;
 
         span {
@@ -210,7 +208,7 @@
   }
 
   @media (hover: hover) {
-    .ticker-source:hover {
+    .ticker-about:hover {
       color: var(--text-strong);
     }
 

@@ -5,7 +5,6 @@
   import '../table/table.css'
   import './compact.css'
   import { onDestroy, untrack } from 'svelte'
-  import { SOURCE_URL } from '../../../game/game.ts'
   import { router } from '../../router/router.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import Icon from '../../ui/Icon.svelte'
@@ -64,8 +63,8 @@
         <SecondaryButton wide data-testid="logout-button" onclick={onlogout}>
           <Icon name="logout" />Выйти
         </SecondaryButton>
-        <SecondaryButton wide href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="compact-source">
-          <Icon name="code" />Исходный код
+        <SecondaryButton wide href="#/about" target="_blank" data-testid="compact-about">
+          <Icon name="info" />О проекте
         </SecondaryButton>
       </div>
     </section>
