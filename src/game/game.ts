@@ -38,5 +38,9 @@ export const GAME: Game = {
   ],
 }
 
+// The repository with the code of this very site: AGPL-3.0 (LICENSE, section 13) requires to offer it to everyone who
+// uses the site. For another game put the address of your own copy here.
+export const SOURCE_URL = 'https://github.com/tachisis/questroom-table'
+
 // Where the site lives on GitHub Pages: the name of the repository between slashes
 export const SITE_PATH = '/questroom-table/'

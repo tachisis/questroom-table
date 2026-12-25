@@ -1,4 +1,5 @@
 // Login screen, session entry and route behavior against the test Supabase project.
+import { SOURCE_URL } from '../src/game/game.ts'
 import { test, expect } from './fixtures.ts'
 import type { Page } from '@playwright/test'
 import { PLAYER_ID, PLAYER_PASSWORD } from './test-profiles.ts'
@@ -41,6 +42,28 @@ async function editStoredSession(page: Page, fields: Record<string, string | num
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), ...fields }))
   }, fields)
 }
+
+test('страница «О проекте» открывается без входа из бегущей строки, в том числе на узком экране', async ({ page }) => {
+  await page.goto('./')
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect(page.getByTestId('ticker-about')).toBeInViewport({ ratio: 1 })
+    const opened = page.waitForEvent('popup')
+    await page.getByTestId('ticker-about').click()
+    const about = await opened
+    await about.setViewportSize(size)
+    await expect(about.getByTestId('about-screen')).toBeVisible()
+    await expect(about.getByTestId('about-source')).toHaveAttribute('href', SOURCE_URL)
+    await about.getByTestId('about-back').scrollIntoViewIfNeeded()
+    await expect(about.getByTestId('about-back')).toBeInViewport({ ratio: 1 })
+    await about.getByTestId('about-back').click()
+    await expect(about.getByTestId('password-input').or(about.getByTestId('profile-tile').first())).toBeVisible()
+    await about.close()
+  }
+})
 
 test('вход с верным паролем открывает стол', async ({ page }) => {
   await login(page)
@@ -170,6 +193,8 @@ test('маленькое окно: мастер входит, а после бо
   await expect(asMaster.getByTestId('compact-master')).toBeVisible()
   await expect(table(asMaster)).toBeHidden()
   await expect(asMaster.getByTestId('compact-player')).toHaveCount(0)
+  await asMaster.getByTestId('compact-tab-more').click()
+  await expect(asMaster.getByTestId('compact-about')).toHaveAttribute('href', '#/about')
   await asMaster.setViewportSize({ width: 1280, height: 800 })
   await expect(table(asMaster)).toBeVisible()
 })

@@ -42,6 +42,9 @@ test('Five tabs, no table, nothing wider than the screen', async ({ asPlayer: pa
     await expect(page.getByTestId('compact-section-characters')).toBeInViewport({ ratio: 1 })
     await page.getByTestId('logout-button').scrollIntoViewIfNeeded()
     await expect(page.getByTestId('logout-button')).toBeInViewport({ ratio: 1 })
+    await page.getByTestId('compact-about').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('compact-about')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('compact-about')).toHaveAttribute('href', '#/about')
   }
 })
 

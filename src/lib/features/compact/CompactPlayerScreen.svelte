@@ -123,6 +123,9 @@
         <SecondaryButton wide data-testid="logout-button" onclick={onlogout}>
           <Icon name="logout" />Выйти
         </SecondaryButton>
+        <SecondaryButton wide href="#/about" target="_blank" data-testid="compact-about">
+          <Icon name="info" />О проекте
+        </SecondaryButton>
       </div>
     </section>
   {:else if section === 'handouts'}

@@ -8,6 +8,7 @@
   import { profiles } from './lib/stores/profiles.svelte.ts'
   import { initRouter, router } from './lib/router/router.svelte.ts'
   import { isWindowTooSmall } from './lib/viewport/viewport.svelte.ts'
+  import AboutScreen from './lib/features/about/AboutScreen.svelte'
   import LoginScreen from './lib/features/login/LoginScreen.svelte'
   import SceneEditorScreen from './lib/features/scene-editor/SceneEditorScreen.svelte'
   import SceneEditorTableBar from './lib/features/scene-editor/SceneEditorTableBar.svelte'
@@ -41,7 +42,11 @@
   })
 
   // The participant whose section is on the screen; null on the login screen
-  const presentProfileId = $derived(auth.status === 'signed-in' && !auth.entryPending ? auth.profileId : null)
+  // The page «О проекте» is not a section: whoever reads it is not «в сети» and runs nothing of the table
+  const isAbout = $derived(router.route === 'about')
+  const presentProfileId = $derived(
+    auth.status === 'signed-in' && !auth.entryPending && !isAbout ? auth.profileId : null,
+  )
 
   // Presence, the phone, handouts and the list of players work in every inner section, not only on the table. Untracked: they read their own state
   $effect(() => {
@@ -93,7 +98,7 @@
   // there InnerLayout shows its notice and keeps what was typed
   const isMasterOnlySection = $derived(router.route === 'scene-editor' || router.route === 'players')
   const compactProfileId = $derived(
-    isWindowTooSmall() && !(auth.profileId === 'master' && isMasterOnlySection) ? auth.profileId : null,
+    isWindowTooSmall() && !isAbout && !(auth.profileId === 'master' && isMasterOnlySection) ? auth.profileId : null,
   )
   const compactPlayerId = $derived(compactProfileId === 'master' ? null : compactProfileId)
   // A saved address of such a section must not leave the master of a smartphone at the notice
@@ -147,7 +152,9 @@
 
 <svelte:document onvisibilitychange={refreshWhenVisible} />
 
-{#if auth.status === 'checking'}
+{#if isAbout}
+  <AboutScreen />
+{:else if auth.status === 'checking'}
   <main class="app" aria-hidden="true">
     <div class="scene-image"></div>
     <div class="scene-layer vignette"></div>
