@@ -4,6 +4,9 @@
   import { setHandoutOwner, setHandoutReaders, showHandoutOnTable, type Handout } from '../../repositories/handouts.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
   import { handouts } from '../../stores/handouts.svelte.ts'
+  import ConfirmButton from '../../ui/ConfirmButton.svelte'
+  import SecondaryButton from '../../ui/SecondaryButton.svelte'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { supabase } from '../../supabase/client.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { OLD_FILE_WARNING } from './describe-error.ts'
@@ -120,9 +123,10 @@
     loading: 'Загружаем находки…',
     error: 'Находки не загрузились',
     empty: isMaster ? 'Находок пока нет' : 'Здесь появится то, что ты найдёшь',
-    emptyHint: isMaster
-      ? 'Добавь первую: записку, фотографию или ключ. Игроки не увидят её, пока ты её не откроешь.'
-      : undefined,
+    emptyHint:
+      isMaster && !isWindowTooSmall()
+        ? 'Добавь первую: записку, фотографию или ключ. Игроки не увидят её, пока ты её не откроешь.'
+        : undefined,
     add: 'Добавить находку',
     list: 'Все находки',
   }}
@@ -152,17 +156,41 @@
         testId="materials-access"
         onpress={() => togglePicker('readers', id)}
       />
-      <MaterialsTool
-        icon="screen"
-        label={isShown ? 'Убрать у всех' : 'Показать на столе'}
-        lit={isShown}
-        title={isShown ? 'На столе у всех' : table ? 'Показать на столе' : 'Сначала запусти сцену'}
-        text={table && !isShown ? 'Откроется всем игрокам и останется у них' : undefined}
-        hint={isShown ? 'Нажми, чтобы убрать у всех' : undefined}
-        busy={!table || panel.isSaving(id) || panel.isSaving(`${id} table`)}
-        testId="materials-show"
-        onpress={() => toggleShowing(id, isShown)}
-      />
+      {#if isWindowTooSmall()}
+        <!-- Every player sees it at once, so a touch screen asks twice -->
+        {#if isShown}
+          <SecondaryButton
+            disabled={panel.isSaving(`${id} table`)}
+            data-testid="materials-show"
+            data-lit="true"
+            onclick={() => toggleShowing(id, isShown)}
+          >
+            Убрать у всех
+          </SecondaryButton>
+        {:else}
+          <ConfirmButton
+            tone="default"
+            label={table ? 'На стол' : 'Нет сцены'}
+            question="Точно всем?"
+            disabled={!table || panel.isSaving(id) || panel.isSaving(`${id} table`)}
+            data-testid="materials-show"
+            data-lit="false"
+            onconfirm={() => toggleShowing(id, isShown)}
+          />
+        {/if}
+      {:else}
+        <MaterialsTool
+          icon="screen"
+          label={isShown ? 'Убрать у всех' : 'Показать на столе'}
+          lit={isShown}
+          title={isShown ? 'На столе у всех' : table ? 'Показать на столе' : 'Сначала запусти сцену'}
+          text={table && !isShown ? 'Откроется всем игрокам и останется у них' : undefined}
+          hint={isShown ? 'Нажми, чтобы убрать у всех' : undefined}
+          busy={!table || panel.isSaving(id) || panel.isSaving(`${id} table`)}
+          testId="materials-show"
+          onpress={() => toggleShowing(id, isShown)}
+        />
+      {/if}
       <MaterialsTool
         icon="backpack"
         label={owner ? 'У кого лежит' : 'Кому дать'}

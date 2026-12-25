@@ -3,7 +3,8 @@
 import { untrack } from 'svelte'
 import { openCompactHistory, syncCompactHistory } from './history-entries.ts'
 
-export type CompactTab = 'messages' | 'stats' | 'handouts' | 'roll' | 'more'
+// The master's bar has the two sections instead of stats, handouts and the roll
+export type CompactTab = 'messages' | 'stats' | 'handouts' | 'roll' | 'characters' | 'materials' | 'more'
 
 let tab = $state<CompactTab>('messages')
 // Something is open over the tabs: a conversation, a handout, a dossier. The bar is hidden then

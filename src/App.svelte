@@ -15,6 +15,7 @@
   import CompactLayout from './lib/layout/CompactLayout.svelte'
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
   import CompactBar from './lib/features/compact/CompactBar.svelte'
+  import CompactMasterScreen from './lib/features/compact/CompactMasterScreen.svelte'
   import CompactPlayerScreen from './lib/features/compact/CompactPlayerScreen.svelte'
   import CompactRequest from './lib/features/compact/CompactRequest.svelte'
   import { compactNav, type CompactTab } from './lib/features/compact/compact-nav.svelte.ts'
@@ -88,8 +89,19 @@
     })
   }
 
-  // A player on a small screen gets the reduced view of docs/smartphone.md, the master the notice of InnerLayout
-  const compactProfileId = $derived(isWindowTooSmall() && auth.profileId !== 'master' ? auth.profileId : null)
+  // A small screen has a reduced view of docs/smartphone.md. The master's other sections are for a big window only:
+  // there InnerLayout shows its notice and keeps what was typed
+  const isMasterOnlySection = $derived(router.route === 'scene-editor' || router.route === 'players')
+  const compactProfileId = $derived(
+    isWindowTooSmall() && !(auth.profileId === 'master' && isMasterOnlySection) ? auth.profileId : null,
+  )
+  const compactPlayerId = $derived(compactProfileId === 'master' ? null : compactProfileId)
+  // A saved address of such a section must not leave the master of a smartphone at the notice
+  let hasBeenBig = false
+  $effect(() => {
+    if (!isWindowTooSmall()) hasBeenBig = true
+    else if (!hasBeenBig && auth.profileId === 'master' && isMasterOnlySection) router.replaceRoute('table')
+  })
   // «Персонажи» and «Материалы» are the same screens as in a big window, without its header
   const compactSection = $derived(
     compactProfileId !== null && (router.route === 'materials' || router.route === 'characters'),
@@ -97,13 +109,13 @@
   // The counters of the bar and the request of a roll work over a section too. Untracked: the first reads look at
   // the store's own state
   $effect(() => {
-    const id = compactProfileId
+    const id = compactPlayerId
     if (!id) return
     return untrack(() => initGameTable(id))
   })
   // Dice of others do not fall on a smartphone, and must not fall later on the table either
   $effect(() => {
-    if (compactProfileId && gameTable.arrivedRoll) gameTable.dismissArrivedRoll()
+    if (compactPlayerId && gameTable.arrivedRoll) gameTable.dismissArrivedRoll()
   })
   $effect(() => {
     void auth.profileId
@@ -113,11 +125,15 @@
   // While the screen of a smartphone is off, events do not arrive
   function refreshWhenVisible() {
     if (!compactProfileId || document.visibilityState !== 'visible') return
-    gameTable.refresh()
+    if (compactPlayerId) gameTable.refresh()
     phone.refresh()
   }
 
   function openCompactTab(tab: CompactTab) {
+    if (tab === 'characters' || tab === 'materials') {
+      router.navigateTo(tab)
+      return
+    }
     compactNav.tab = tab
     router.navigateTo('table')
   }
@@ -142,7 +158,11 @@
   {#if compactProfileId && !compactSection}
     <CompactLayout connectionLost={auth.connectionError !== null} onretry={retrySession}>
       {#key `${compactProfileId}-${sectionVersion}`}
-        <CompactPlayerScreen profileId={compactProfileId} onlogout={logout} />
+        {#if compactProfileId === 'master'}
+          <CompactMasterScreen onlogout={logout} />
+        {:else}
+          <CompactPlayerScreen profileId={compactProfileId} onlogout={logout} />
+        {/if}
       {/key}
     </CompactLayout>
   {/if}
@@ -184,7 +204,7 @@
 {/if}
 
 {#snippet compactTop()}
-  <CompactRequest onopen={() => openCompactTab('roll')} />
+  {#if compactPlayerId}<CompactRequest onopen={() => openCompactTab('roll')} />{/if}
 {/snippet}
 
 {#snippet compactBottom()}

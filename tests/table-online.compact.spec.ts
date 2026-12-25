@@ -101,3 +101,77 @@ test('смартфон игрока: открытая мастером лока�
     await master.from('rule_sections').delete().eq('title', rulesTitle)
   }
 })
+
+test('смартфон мастера: пишет игроку, читает записи и открывает их со второго нажатия, правки нет', async ({
+  asMaster,
+  asPlayer,
+}) => {
+  await asMaster.setViewportSize({ width: 390, height: 844 })
+  await asPlayer.setViewportSize({ width: 390, height: 844 })
+  await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+  await expect(asMaster.getByTestId('compact-master')).toBeVisible()
+  await expect(asPlayer.getByTestId('compact-player')).toBeVisible()
+  const master = await clientFor(asMaster)
+  const text = `e2e-${Date.now()}-compact`
+  let locationId = ''
+
+  try {
+    // A new message takes the whole screen, «Back» leaves it
+    await asMaster.getByTestId('compact-phone-compose').click()
+    await expect(asMaster.getByTestId('compact-tab-more')).toHaveCount(0)
+    await asMaster.goBack()
+    await expect(asMaster.getByTestId('phone-compose')).toHaveCount(0)
+    await asMaster.getByTestId('compact-phone-compose').click()
+    await asMaster.getByTestId('phone-compose-to').selectOption(PLAYER_ID)
+    await asMaster.getByTestId('phone-compose-text').fill(text)
+    await asMaster.getByTestId('phone-compose-send').click()
+    await expect(asMaster.getByTestId('phone-feed')).toContainText(text)
+    await expect(asPlayer.getByTestId('compact-tab-messages-count')).toBeVisible()
+    await asMaster.getByTestId('phone-back').click()
+
+    const location = await master.rpc('save_location', {
+      p_id: null,
+      p_title: text,
+      p_description: 'Описание локации',
+      p_notes: 'Секрет мастера',
+    })
+    expect(location.error).toBeNull()
+    locationId = location.data!
+    const isOpen = async () =>
+      (await master.from('location_materials').select('is_open_to_players').eq('location_id', locationId).single())
+        .data!.is_open_to_players
+
+    await asMaster.getByTestId('compact-tab-materials').click()
+    await expect(asMaster.getByTestId('materials-screen')).toBeVisible()
+    await expect(asMaster.getByTestId('materials-add')).toHaveCount(0)
+    await asMaster.getByTestId('materials-card').filter({ hasText: text }).click()
+    await expect(asMaster.getByTestId('materials-view')).toContainText('Секрет мастера')
+    await expect(asMaster.getByTestId('materials-edit')).toHaveCount(0)
+    await expect(asMaster.getByTestId('materials-delete')).toHaveCount(0)
+
+    const access = asMaster.getByTestId('materials-access')
+    await access.click()
+    await expect(access).toHaveAttribute('data-confirm', 'true')
+    expect(await isOpen()).toBe(false)
+    await access.click()
+    await expect(access).toHaveAttribute('data-lit', 'true')
+    await expect.poll(isOpen).toBe(true)
+    await access.click()
+    await expect(access).toHaveAttribute('data-lit', 'false')
+    await expect.poll(isOpen).toBe(false)
+    expect(await asMaster.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+    await asMaster.goBack()
+    await expect(asMaster.getByTestId('materials-view')).toHaveCount(0)
+    await asMaster.getByTestId('compact-tab-characters').click()
+    await expect(asMaster.getByTestId('character-card').first()).toBeVisible()
+    await expect(asMaster.getByTestId('character-add')).toHaveCount(0)
+    await asMaster.getByTestId('character-card').first().click()
+    await expect(asMaster.getByTestId('character-dossier')).toBeVisible()
+    await expect(asMaster.getByTestId('character-edit')).toHaveCount(0)
+  } finally {
+    if (locationId) await master.from('locations').delete().eq('id', locationId)
+    const sent = await master.from('phone_messages').select('id').eq('body', text)
+    for (const { id } of sent.data ?? []) await master.rpc('delete_phone_message', { p_id: id })
+  }
+})

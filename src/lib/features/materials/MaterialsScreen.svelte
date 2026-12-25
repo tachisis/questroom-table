@@ -26,9 +26,9 @@
     { id: 'rules', label: 'Правила' },
   ] as const
   let tab = $state<(typeof TABS)[number]['id']>(handouts.takeMaterialsTabRequest() ? 'handouts' : 'locations')
-  // On a smartphone the handouts have a tab of their own in the bottom bar
-  const shownTabs = $derived(TABS.filter((item) => item.id !== 'handouts' || item.id === tab || !isCompact))
-  const isCompact = $derived(!isMaster && isWindowTooSmall())
+  const isCompact = $derived(isWindowTooSmall())
+  // On a player's smartphone the handouts have a tab of their own in the bottom bar
+  const shownTabs = $derived(TABS.filter((item) => item.id !== 'handouts' || item.id === tab || isMaster || !isCompact))
   const guard = new LeaveGuard()
   const assets = new TableAssetUrls()
 
@@ -77,7 +77,7 @@
   {:else if tab === 'world'}
     <MaterialsArticles {isMaster} {guard} {assets} {tabs} />
   {:else}
-    <MaterialsRules {isMaster} {guard} {tabs} />
+    <MaterialsRules isMaster={isMaster && !isCompact} {guard} {tabs} />
   {/if}
   {#if guard.pending}<MaterialsLeaveDialog {guard} />{/if}
 </section>

@@ -158,19 +158,16 @@ test('маленькое окно: игрок входит, ввод и сесс
   await expect(table(page)).toBeHidden()
 })
 
-test('маленькое окно: мастер не входит, а на столе видит заглушку', async ({ page, asMaster }) => {
+test('маленькое окно: мастер входит, а после большого окна получает вид для смартфона', async ({ page, asMaster }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
   await tile(page, 'master').click()
-  await expect(page.getByTestId('password-input')).toHaveCount(0)
-  await expect(page.getByTestId('login-submit')).toBeDisabled()
-  await tile(page, PLAYER_ID).click()
   await expect(page.getByTestId('password-input')).toBeFocused()
 
   await asMaster.goto('./#/table')
   await expect(table(asMaster)).toBeVisible()
   await asMaster.setViewportSize({ width: 1279, height: 800 })
-  await expect(asMaster.getByTestId('small-window-notice')).toBeVisible()
+  await expect(asMaster.getByTestId('compact-master')).toBeVisible()
   await expect(table(asMaster)).toBeHidden()
   await expect(asMaster.getByTestId('compact-player')).toHaveCount(0)
   await asMaster.setViewportSize({ width: 1280, height: 800 })
