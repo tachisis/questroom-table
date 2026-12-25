@@ -12,7 +12,6 @@ export interface FormSnapshot {
   masterNotes: string
   locationId: string
   selectedMapId: string
-  mapHidden: boolean
   stats: NpcStats
 }
 
@@ -46,6 +45,8 @@ export interface MapItem {
   number: number
   label: string
   previewUrl: string | null
+  // One access everywhere: here, in «Материалы» and on the table
+  hidden: boolean
 }
 
 export interface PhotoItem {

@@ -20,7 +20,6 @@
     title: string
     locationId: string
     selectedMapId: string
-    mapHidden: boolean
     sceneLineText: string
     masterNotes: string
     notesSaved: boolean
@@ -49,6 +48,7 @@
     onUploadRejected: (message: string) => void
     onSavePhotoCaption: (photoId: string, caption: string) => Promise<void>
     onTogglePhoto: (photoId: string, hidden: boolean) => void
+    onToggleMap: (mapId: string, isOpen: boolean) => void
     onToggleLocationPhoto: (photoId: string, isOpen: boolean) => void
     onDeletePhoto: (photoId: string) => void
     onMovePhoto: (photoId: string) => void
@@ -58,7 +58,6 @@
     title = $bindable(''),
     locationId = $bindable(''),
     selectedMapId,
-    mapHidden = $bindable(),
     sceneLineText = $bindable(''),
     masterNotes = $bindable(''),
     notesSaved,
@@ -85,6 +84,7 @@
     onUploadRejected,
     onSavePhotoCaption,
     onTogglePhoto,
+    onToggleMap,
     onToggleLocationPhoto,
     onDeletePhoto,
     onMovePhoto,
@@ -183,8 +183,7 @@
           </button>
           {#each maps as map (map.id)}
             {@const isSelected = selectedMapId === map.id}
-            {@const isHidden = isSelected && mapHidden}
-            <div class="scene-editor-scene-form-map" class:is-hidden={isHidden}>
+            <div class="scene-editor-scene-form-map" class:is-hidden={map.hidden}>
               <button
                 class="scene-editor-map-tile"
                 class:is-selected={isSelected}
@@ -198,24 +197,21 @@
                 {#if map.previewUrl}<img src={map.previewUrl} alt="" />{/if}
                 <i>{map.number}</i><span>{map.label}</span>
               </button>
-              {#if isSelected}
-                <button
-                  class="scene-editor-tool scene-editor-scene-form-map-visibility"
-                  class:is-cyan={!isHidden}
-                  class:is-plain={isHidden}
-                  data-testid="scene-editor-map-visibility"
-                  type="button"
-                  aria-pressed={!isHidden}
-                  aria-label="{isHidden ? 'Показать игрокам' : 'Скрыть от игроков'}: {map.label}"
-                  title={isHidden ? 'Скрыта от игроков. Нажми, чтобы показать' : 'Видят все. Нажми, чтобы скрыть'}
-                  onclick={() => {
-                    mapHidden = !mapHidden
-                    onFieldInput()
-                  }}
-                >
-                  <Icon name={isHidden ? 'eye-off' : 'eye'} />
-                </button>
-              {/if}
+              <button
+                class="scene-editor-tool scene-editor-scene-form-map-visibility"
+                class:is-cyan={!map.hidden}
+                class:is-plain={map.hidden}
+                data-testid="scene-editor-map-visibility"
+                type="button"
+                aria-pressed={!map.hidden}
+                aria-label="{map.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}: {map.label}"
+                title={map.hidden
+                  ? 'Скрыта от игроков. Нажми, чтобы показать на столе и в «Материалах»'
+                  : 'Видят все. Нажми, чтобы скрыть на столе и в «Материалах»'}
+                onclick={() => onToggleMap(map.id, map.hidden)}
+              >
+                <Icon name={map.hidden ? 'eye-off' : 'eye'} />
+              </button>
             </div>
           {/each}
           <button

@@ -14,8 +14,8 @@ begin
   set local session_replication_role = replica;
   update public.scenes set status = 'completed' where status = 'active';
   insert into public.locations (title) values ('Profile check') returning id into v_location;
-  insert into public.location_maps (location_id, storage_path, label)
-    values (v_location, 'profile-check/map.webp', 'Profile check') returning id into v_map;
+  insert into public.location_maps (location_id, storage_path, label, is_open_to_players)
+    values (v_location, 'profile-check/map.webp', 'Profile check', true) returning id into v_map;
   insert into public.scenes (title, location_id, selected_map_id, status)
     values ('Profile check', v_location, v_map, 'active') returning id into v_scene;
   insert into public.npcs (name) values ('Profile check') returning id into v_npc;

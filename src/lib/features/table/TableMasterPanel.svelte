@@ -48,6 +48,7 @@
 
   // Scene tab
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
+  const selectedMap = $derived(data.maps.find((map) => map.id === data.scene.selected_map_id))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
   let npcMenuOpen = $state(false)
   let npcMenu = $state<HTMLElement>()
@@ -127,6 +128,31 @@
                 <i>{String(index + 1).padStart(2, '0')}</i><span>{map.label || `Карта ${index + 1}`}</span>
               </button>
             {/each}
+          </div>
+        {/if}
+        {#if selectedMap}
+          {@const { id, label, storage_path: path } = selectedMap}
+          {@const url = assets.url('location-maps', path)}
+          {@const hidden = !selectedMap.is_open_to_players}
+          <div class="master-panel-list">
+            <div class="master-panel-row" class:is-hidden={hidden}>
+              {#if url}<img src={url} alt="" />{:else}<span class="master-panel-avatar is-square"></span>{/if}
+              <span class="master-panel-name">
+                <b>{label}</b><i>На столе · {hidden ? 'скрыта от игроков' : 'видят все'}</i>
+              </span>
+              <button
+                type="button"
+                class="master-panel-eye"
+                class:is-hidden={hidden}
+                aria-pressed={!hidden}
+                aria-label="Показывать игрокам карту на столе: {label}"
+                title={hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
+                data-testid="master-panel-map-visibility"
+                onclick={() => void gameTable.setMapOpen(id, hidden)}
+              >
+                <Icon name={hidden ? 'eye-off' : 'eye'} />
+              </button>
+            </div>
           </div>
         {/if}
       </section>
