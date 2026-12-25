@@ -1,6 +1,7 @@
 <script lang="ts">
   // A handout in the place of the map: a long text scrolls, a picture fits in whole with its caption under it
   import type { Handout } from '../../repositories/handouts.ts'
+  import MarkdownText from '../materials/MarkdownText.svelte'
 
   let { handout, imageUrl }: { handout: Handout; imageUrl: string | null } = $props()
 </script>
@@ -14,7 +15,7 @@
   <!-- The keyboard scrolls it as well -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="table-handout-text table-scroll" role="group" aria-label={handout.title} tabindex="0">
-    <p data-testid="table-handout-body">{handout.body}</p>
+    <MarkdownText text={handout.body ?? ''} class="table-handout-body" testId="table-handout-body" />
   </div>
 {/if}
 
@@ -52,14 +53,13 @@
     inset: 56px 0 0;
     padding: 8px 24px 32px;
 
-    p {
+    :global(.table-handout-body) {
       max-width: 620px;
       margin: 0 auto;
       color: var(--text);
       font: 400 18px/1.65 var(--font-text);
       overflow-wrap: anywhere;
       text-wrap: pretty;
-      white-space: pre-wrap;
     }
   }
 

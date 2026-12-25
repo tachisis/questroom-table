@@ -10,6 +10,7 @@
   import MaterialsCard from '../materials/MaterialsCard.svelte'
   import MaterialsImageViewer from '../materials/MaterialsImageViewer.svelte'
   import MaterialsListState from '../materials/MaterialsListState.svelte'
+  import { renderMarkdownExcerpt } from '../materials/markdown.ts'
   import { activeOnly, describeViewers, playerTag } from '../materials/recipients.ts'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import type { ProfileId } from '../../repositories/profiles.ts'
@@ -109,7 +110,7 @@
             <MaterialsCard
               title={handout.title}
               url={assets.url('handout-images', handout.imagePath)}
-              excerpt={handout.body ?? ''}
+              excerpt={handout.body ? renderMarkdownExcerpt(handout.body) : ''}
               emptyIcon="document"
               isNew={handouts.fresh.includes(handout)}
               tags={things && activeOnly(handout.viewers).length ? [describeViewers(handout)] : []}

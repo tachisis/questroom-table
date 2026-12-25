@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte'
   import type { RuleSection } from '../../repositories/world.ts'
   import FieldLabel from '../../ui/FieldLabel.svelte'
+  import MarkdownText from './MarkdownText.svelte'
 
   interface Props {
     sections: RuleSection[]
@@ -71,7 +72,7 @@
             <h2 tabindex="-1">{section.title}</h2>
             {@render actions?.(section, index)}
           </header>
-          {#if section.body}<p>{section.body}</p>{/if}
+          {#if section.body}<MarkdownText text={section.body} class="rules-section-body" />{/if}
         {/if}
       </section>
     {/each}
@@ -168,12 +169,9 @@
       text-transform: uppercase;
     }
 
-    p {
+    :global(.rules-section-body) {
       margin: 12px 0 0;
-      color: var(--text);
       font: 400 15px/1.6 var(--font-text);
-      overflow-wrap: anywhere;
-      white-space: pre-wrap;
     }
   }
 
