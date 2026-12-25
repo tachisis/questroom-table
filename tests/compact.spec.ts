@@ -183,6 +183,10 @@ test('A name typed letter by letter stays in the search, the only match waits fo
   await page.getByTestId('compact-section-characters').click()
   const cards = page.getByTestId('character-card')
   const search = page.getByTestId('character-search')
+  // Typing closes the filters: with the keyboard up they would leave no room for the cards
+  await page.getByTestId('character-filters-toggle').click()
+  await search.click()
+  await expect(page.getByTestId('character-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
   await search.pressSequentially('Персонаж 1 и ещё')
   await expect(search).toHaveValue('Персонаж 1 и ещё')
   await expect(search).toBeFocused()

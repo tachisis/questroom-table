@@ -275,7 +275,14 @@
   </CheckboxField>
 {/snippet}
 <section class="character-catalog" data-testid="character-catalog">
-  <aside class="character-pane character-filters" inert={compact && !!current}>
+  <aside
+    class="character-pane character-filters"
+    inert={compact && !!current}
+    onfocusin={({ target }) => {
+      // With the keyboard up open filters would leave no room for what the search finds
+      if (compact && target instanceof HTMLInputElement && target.type !== 'checkbox') filtersOpen = false
+    }}
+  >
     <span class="iridescent-border" aria-hidden="true"></span>
     <BlockTitle>Персонажи</BlockTitle>
     <SearchField
