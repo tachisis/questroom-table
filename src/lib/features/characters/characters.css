@@ -327,6 +327,71 @@
   border-top: 1px solid var(--line);
 }
 
+/* ---------- smartphone ---------- */
+.is-compact {
+  /* one column; the dossier lies over the list, which keeps its place in the scroll */
+  .character-catalog,
+  .character-catalog:has(.character-dossier) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .character-pane {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  /* The filter pane above already says where we are */
+  .character-list-head:not(:has(button)) {
+    display: none;
+  }
+
+  .character-filter-list {
+    flex-flow: row wrap;
+    column-gap: 16px;
+
+    > :not(legend) {
+      min-width: 120px;
+      flex: 1 0 auto;
+    }
+  }
+
+  .character-grid {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 8px;
+  }
+
+  .character-dossier {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: var(--surface-panel), var(--bg);
+  }
+}
+
+/* A smartphone on its side: the list keeps as much height as it can */
+@container compact-view (max-height: 500px) {
+  .is-compact {
+    .character-filters > h2 {
+      display: none;
+    }
+
+    /* Open filters take the screen instead of leaving the list a strip */
+    .character-catalog:has(.character-filter-list) {
+      grid-template-rows: minmax(0, 1fr);
+
+      .character-list {
+        display: none;
+      }
+    }
+
+    .character-filters {
+      overflow: hidden auto;
+    }
+  }
+}
+
 @media (hover: hover) {
   .character-relations-editor {
     summary:hover {

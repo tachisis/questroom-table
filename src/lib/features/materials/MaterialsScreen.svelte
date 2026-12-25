@@ -6,6 +6,7 @@
   import { handouts } from '../../stores/handouts.svelte.ts'
   import TabButton from '../../ui/TabButton.svelte'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsArticles from './MaterialsArticles.svelte'
   import MaterialsErrand from './MaterialsErrand.svelte'
@@ -25,6 +26,9 @@
     { id: 'rules', label: 'Правила' },
   ] as const
   let tab = $state<(typeof TABS)[number]['id']>(handouts.takeMaterialsTabRequest() ? 'handouts' : 'locations')
+  // On a smartphone the handouts have a tab of their own in the bottom bar
+  const shownTabs = $derived(TABS.filter((item) => item.id !== 'handouts' || item.id === tab || !isCompact))
+  const isCompact = $derived(!isMaster && isWindowTooSmall())
   const guard = new LeaveGuard()
   const assets = new TableAssetUrls()
 
@@ -46,7 +50,7 @@
 
 {#snippet tabs()}
   <div class="materials-tabs" role="tablist" aria-label="Разделы материалов">
-    {#each TABS as item (item.id)}
+    {#each shownTabs as item (item.id)}
       <TabButton
         role="tab"
         selected={tab === item.id}

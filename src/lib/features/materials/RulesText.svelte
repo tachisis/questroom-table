@@ -182,6 +182,19 @@
     outline-offset: 4px;
   }
 
+  /* A smartphone: the contents stand above the text */
+  :global(.is-compact) {
+    .rules-text {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 12px;
+
+      nav {
+        max-height: 30cqh;
+      }
+    }
+  }
+
   @media (hover: hover) {
     .rules-text {
       li button:hover {
