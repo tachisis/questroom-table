@@ -32,6 +32,51 @@
   }
 }
 
+/* A smartphone: what is open stands alone, the list is behind «Back» */
+.is-compact {
+  .materials-screen:has(.materials-list) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .materials-list {
+      display: none;
+    }
+  }
+
+  .materials-pane {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .materials-head {
+    gap: 8px;
+  }
+
+  .materials-tabs {
+    gap: 6px;
+
+    .tab-button {
+      padding: 0 10px;
+    }
+  }
+
+  .materials-column {
+    padding: 4px 8px 16px;
+  }
+
+  .materials-heading {
+    font-size: 22px;
+  }
+
+  .materials-grid {
+    gap: 8px;
+  }
+
+  .materials-viewer .materials-viewer-stage:not(.is-single) {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 4px;
+  }
+}
+
 .materials-pane {
   position: relative;
   min-width: 0;

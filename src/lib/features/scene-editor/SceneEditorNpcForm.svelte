@@ -163,7 +163,11 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+
+    /* Margins, not gap: the texts stuck together in the master's browser */
+    > :global(:not(:first-child)) {
+      margin-top: 10px;
+    }
 
     p {
       margin: 0;

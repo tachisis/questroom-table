@@ -138,6 +138,7 @@
         {#if saveState}
           <SaveButton
             wide
+            primary={showDiscardDraft}
             state={saveState}
             data-testid="scene-editor-save-button"
             data-no-blur-save="true"

@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import NewsTicker from '../ui/NewsTicker.svelte'
   import { isWindowTooSmall } from '../viewport/viewport.svelte.ts'
+  import { useVisibleArea } from '../viewport/visible-area.svelte.ts'
   import ConnectionLostOverlay from './ConnectionLostOverlay.svelte'
   import InnerHeader from './InnerHeader.svelte'
   import SmallWindowNotice from './SmallWindowNotice.svelte'
@@ -14,6 +15,7 @@
     activeRoute,
     connectionLost,
     isReplaced = false,
+    compact,
     footer,
     children,
   }: {
@@ -25,6 +27,8 @@
     connectionLost: boolean
     // Another layout is on the screen: only the opened section stays, hidden
     isReplaced?: boolean
+    // A section on a smartphone: no header and ticker, the bar of the smartphone view under it
+    compact?: { top: Snippet; bottom: Snippet }
     // replaces the news ticker at the bottom, as the scene editor's table bar does
     footer?: Snippet
     children?: Snippet
@@ -32,9 +36,13 @@
   // A section opens in a window of enough size and then stays under the notice: what is typed in it is not lost
   let hasFitted = $state(false)
 
+  const isTooSmall = $derived(isWindowTooSmall() && !compact)
+
+  // A section of the smartphone view does not count: the table under its tabs must not load after it
   $effect.pre(() => {
     if (!isWindowTooSmall()) hasFitted = true
   })
+  const visible = useVisibleArea()
 
   let section = $state<HTMLElement>()
 
@@ -47,16 +55,21 @@
 
 <main
   class="app inner-layout"
-  class:is-window-too-small={isWindowTooSmall()}
+  class:is-window-too-small={isTooSmall}
+  class:is-compact={!!compact}
   class:is-replaced={isReplaced}
   inert={isReplaced}
+  style:height={compact && visible.current && `${visible.current.height}px`}
+  style:top={compact && visible.current && `${visible.current.top}px`}
 >
   <div class="scene-image" aria-hidden="true"></div>
   <div class="scene-layer vignette" aria-hidden="true"></div>
 
   {#if isReplaced}
     <!-- Nothing of its own -->
-  {:else if isWindowTooSmall()}
+  {:else if compact}
+    <div class="inner-layout-compact-top">{@render compact.top()}</div>
+  {:else if isTooSmall}
     <div class="inner-layout-small-window">
       <SmallWindowNotice />
     </div>
@@ -64,9 +77,9 @@
     <InnerHeader {onlogout} {profileName} {isMaster} {activeRoute} />
   {/if}
 
-  {#if hasFitted}
+  {#if hasFitted || compact}
     <!-- Takes focus back when the phone closes and what opened it is gone -->
-    <div class="inner-layout-content" class:is-covered={isWindowTooSmall()} inert={isWindowTooSmall()} tabindex="-1">
+    <div class="inner-layout-content" class:is-covered={isTooSmall} inert={isTooSmall} tabindex="-1">
       <div class="inner-layout-section" bind:this={section} inert={connectionLost}>
         {@render children?.()}
       </div>
@@ -78,7 +91,9 @@
 
   {#if isReplaced}
     <!-- Nothing of its own -->
-  {:else if footer && !isWindowTooSmall()}
+  {:else if compact}
+    <div class="inner-layout-compact-bottom">{@render compact.bottom()}</div>
+  {:else if footer && !isTooSmall}
     {@render footer()}
   {:else}
     <NewsTicker />
@@ -121,6 +136,41 @@
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 12px 16px;
+  }
+
+  /* The smartphone: a column as high as the visible part of the screen */
+  .inner-layout.is-compact {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100dvh;
+    min-height: 0;
+    container: compact-view / size;
+
+    > .inner-layout-compact-top,
+    > .inner-layout-compact-bottom {
+      position: relative;
+      z-index: 3;
+      flex: none;
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    > .inner-layout-content {
+      position: relative;
+      inset: auto;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 8px;
+    }
   }
 
   .inner-layout.is-window-too-small {

@@ -1,18 +1,35 @@
 <script lang="ts">
   // Main action, one per screen. The caller passes the label and icon; while loading the button shows «Подключение».
-  // size: large (full panel width, login), medium (default), small
+  // size: large (full panel width, login), medium (default), small. wide: takes the width of its column
   import type { HTMLButtonAttributes } from 'svelte/elements'
 
   interface Props extends HTMLButtonAttributes {
     size?: 'large' | 'medium' | 'small'
     loading?: boolean
     ok?: boolean
+    wide?: boolean
   }
 
-  let { size = 'medium', loading = false, ok = false, type = 'button', children, ...rest }: Props = $props()
+  let {
+    size = 'medium',
+    loading = false,
+    ok = false,
+    wide = false,
+    type = 'button',
+    children,
+    ...rest
+  }: Props = $props()
 </script>
 
-<button class="primary-button" data-size={size} class:is-loading={loading} class:is-success={ok} {type} {...rest}>
+<button
+  class="primary-button"
+  data-size={size}
+  class:is-loading={loading}
+  class:is-success={ok}
+  class:is-wide={wide}
+  {type}
+  {...rest}
+>
   <span class="iridescent-border is-red" aria-hidden="true"></span>
   {#if loading}
     <span class="spinner" aria-hidden="true"></span><span class="loading-dots">
@@ -55,6 +72,10 @@
       stroke-linejoin: round;
       transition: transform 0.25s;
     }
+  }
+
+  .primary-button.is-wide {
+    width: 100%;
   }
 
   .primary-button[data-size='large'] {

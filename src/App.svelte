@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
   import { auth, initAuth, initProfileList } from './lib/stores/auth.svelte.ts'
+  import { gameTable, initGameTable } from './lib/stores/game-table.svelte.ts'
   import { handouts, initHandouts } from './lib/stores/handouts.svelte.ts'
   import { initPhone, phone } from './lib/stores/phone.svelte.ts'
   import { initPresence } from './lib/stores/presence.svelte.ts'
@@ -13,7 +14,10 @@
   import InnerLayout from './lib/layout/InnerLayout.svelte'
   import CompactLayout from './lib/layout/CompactLayout.svelte'
   import CharactersScreen from './lib/features/characters/CharactersScreen.svelte'
+  import CompactBar from './lib/features/compact/CompactBar.svelte'
   import CompactPlayerScreen from './lib/features/compact/CompactPlayerScreen.svelte'
+  import CompactRequest from './lib/features/compact/CompactRequest.svelte'
+  import { compactNav, type CompactTab } from './lib/features/compact/compact-nav.svelte.ts'
   import MaterialsScreen from './lib/features/materials/MaterialsScreen.svelte'
   import PlayersScreen from './lib/features/players/PlayersScreen.svelte'
   import HandoutDialog from './lib/features/handouts/HandoutDialog.svelte'
@@ -86,12 +90,46 @@
 
   // A player on a small screen gets the reduced view of docs/smartphone.md, the master the notice of InnerLayout
   const compactProfileId = $derived(isWindowTooSmall() && auth.profileId !== 'master' ? auth.profileId : null)
+  // «Персонажи» and «Материалы» are the same screens as in a big window, without its header
+  const compactSection = $derived(
+    compactProfileId !== null && (router.route === 'materials' || router.route === 'characters'),
+  )
+  // The counters of the bar and the request of a roll work over a section too. Untracked: the first reads look at
+  // the store's own state
+  $effect(() => {
+    const id = compactProfileId
+    if (!id) return
+    return untrack(() => initGameTable(id))
+  })
+  // Dice of others do not fall on a smartphone, and must not fall later on the table either
+  $effect(() => {
+    if (compactProfileId && gameTable.arrivedRoll) gameTable.dismissArrivedRoll()
+  })
+  $effect(() => {
+    void auth.profileId
+    untrack(compactNav.reset)
+  })
+
+  // While the screen of a smartphone is off, events do not arrive
+  function refreshWhenVisible() {
+    if (!compactProfileId || document.visibilityState !== 'visible') return
+    gameTable.refresh()
+    phone.refresh()
+  }
+
+  function openCompactTab(tab: CompactTab) {
+    compactNav.tab = tab
+    router.navigateTo('table')
+  }
+
   const isSceneEditor = $derived(router.route === 'scene-editor' && auth.profileId === 'master')
   async function retrySession() {
     await auth.verifySession()
     if (!auth.connectionError && auth.status === 'signed-in') sectionVersion += 1
   }
 </script>
+
+<svelte:document onvisibilitychange={refreshWhenVisible} />
 
 {#if auth.status === 'checking'}
   <main class="app" aria-hidden="true">
@@ -101,16 +139,18 @@
 {:else if auth.status === 'signed-out' || auth.entryPending}
   <LoginScreen />
 {:else}
-  {#if compactProfileId}
+  {#if compactProfileId && !compactSection}
     <CompactLayout connectionLost={auth.connectionError !== null} onretry={retrySession}>
       {#key `${compactProfileId}-${sectionVersion}`}
         <CompactPlayerScreen profileId={compactProfileId} onlogout={logout} />
       {/key}
     </CompactLayout>
   {/if}
-  <!-- Stays under the compact view: a turned tablet loses neither the typed text nor the place in the section -->
+  <!-- Stays under the compact view: a turned tablet loses neither the typed text nor the place in the section.
+       A section of the smartphone view is this one too -->
   <InnerLayout
-    isReplaced={compactProfileId !== null}
+    isReplaced={compactProfileId !== null && !compactSection}
+    compact={compactSection ? { top: compactTop, bottom: compactBottom } : undefined}
     profileName={auth.profileId ? profiles.nameOf(auth.profileId) || undefined : undefined}
     isMaster={auth.profileId === 'master'}
     activeRoute={router.route}
@@ -142,6 +182,14 @@
   </PhoneLayer>
   {#if auth.profileId && handouts.viewer}<HandoutDialog profileId={auth.profileId} />{/if}
 {/if}
+
+{#snippet compactTop()}
+  <CompactRequest onopen={() => openCompactTab('roll')} />
+{/snippet}
+
+{#snippet compactBottom()}
+  {#if compactProfileId}<CompactBar profileId={compactProfileId} inSection onselect={openCompactTab} />{/if}
+{/snippet}
 
 {#snippet tableFooter()}
   <TableSceneLine />

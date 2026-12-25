@@ -31,6 +31,8 @@
   import { takeRequestedCharacter } from './requested-character.ts'
   import { LeaveGuard } from '../materials/leave-guard.svelte.ts'
   import MaterialsLeaveDialog from '../materials/MaterialsLeaveDialog.svelte'
+  import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
+  import { useCompactSteps } from '../compact/compact-nav.svelte.ts'
   import CharactersForm from './CharactersForm.svelte'
   import './characters.css'
 
@@ -58,6 +60,14 @@
   let request = 0
   const portraits = $state<Record<string, string>>({})
   const current = $derived(catalog.find((c) => c.id === selected))
+  // On a smartphone the dossier takes the place of the list, and «Back» returns to it (docs/smartphone.md)
+  const compact = $derived(!master && isWindowTooSmall())
+  let filtersOpen = $state(false)
+  useCompactSteps(
+    () => compact,
+    () => (current ? 1 : 0),
+    () => selectCharacter(''),
+  )
   // Case-insensitive and «ё» = «е», so «федор» finds what the master typed
   function normalize(value: string) {
     return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
@@ -90,6 +100,9 @@
       void loadSecrets()
     })
   }
+  // A single match opens by itself, but not on a smartphone: the dossier would take the screen while the name is
+  // still being typed
+  const onlyMatch = () => (!compact && hits.length === 1 ? hits[0].id : '')
   function applyFilters(key?: string) {
     guard.leave(() => {
       const hadSearch = !!search
@@ -103,13 +116,13 @@
       if (!key) {
         // The query changed: one match opens, an open card that still matches stays, a cleared query closes
         if (!search) selected = ''
-        else if (hits.length === 1) selected = hits[0].id
+        else if (onlyMatch()) selected = onlyMatch()
         else if (!hits.some((c) => c.id === selected)) selected = ''
       } else if (key === 'all' && hadSearch) {
         selected = ''
       } else if (!(search ? hits : filtered).some((c) => c.id === selected)) {
         // A filter changed: the dossier stays open while its card is still in the result
-        selected = hits.length === 1 ? hits[0].id : ''
+        selected = onlyMatch()
       }
       if (selected !== before) void loadSecrets()
     })
@@ -262,7 +275,14 @@
   </CheckboxField>
 {/snippet}
 <section class="character-catalog" data-testid="character-catalog">
-  <aside class="character-pane character-filters">
+  <aside
+    class="character-pane character-filters"
+    inert={compact && !!current}
+    onfocusin={({ target }) => {
+      // With the keyboard up open filters would leave no room for what the search finds
+      if (compact && target instanceof HTMLInputElement && target.type !== 'checkbox') filtersOpen = false
+    }}
+  >
     <span class="iridescent-border" aria-hidden="true"></span>
     <BlockTitle>Персонажи</BlockTitle>
     <SearchField
@@ -276,20 +296,32 @@
         applyFilters()
       }}
     />
-    <fieldset class="character-filter-list" disabled={loading}>
-      <FieldLabel as="legend">Показать</FieldLabel>
-      {@render filterOption('all', 'Все персонажи', catalog.length, !active.length)}
-      {#each filters as key}
-        {@render filterOption(
-          key,
-          categories[key],
-          catalog.filter((c) => belongs(c, key)).length,
-          active.includes(key),
-        )}
-      {/each}
-    </fieldset>
+    {#if compact}
+      <SecondaryButton
+        wide
+        data-testid="character-filters-toggle"
+        aria-expanded={filtersOpen}
+        onclick={() => (filtersOpen = !filtersOpen)}
+      >
+        <Icon name={filtersOpen ? 'up' : 'down'} />Фильтры{active.length ? ` · ${active.length}` : ''}
+      </SecondaryButton>
+    {/if}
+    {#if !compact || filtersOpen}
+      <fieldset class="character-filter-list" disabled={loading}>
+        <FieldLabel as="legend">Показать</FieldLabel>
+        {@render filterOption('all', 'Все персонажи', catalog.length, !active.length)}
+        {#each filters as key}
+          {@render filterOption(
+            key,
+            categories[key],
+            catalog.filter((c) => belongs(c, key)).length,
+            active.includes(key),
+          )}
+        {/each}
+      </fieldset>
+    {/if}
   </aside>
-  <div class="character-pane character-list">
+  <div class="character-pane character-list" inert={compact && !!current}>
     <span class="iridescent-border" aria-hidden="true"></span>
     <header class="character-list-head">
       <BlockTitle as="h1">Досье / Список персонажей</BlockTitle>
