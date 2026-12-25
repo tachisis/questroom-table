@@ -17,3 +17,4 @@
 <Story name="Сохранение" args={{ state: 'saving' }} />
 <Story name="Сохранено" args={{ state: 'saved' }} />
 <Story name="Ошибка" args={{ state: 'error' }} />
+<Story name="Новая запись" args={{ primary: true }} />

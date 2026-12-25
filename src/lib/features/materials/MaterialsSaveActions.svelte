@@ -35,7 +35,13 @@
   {:else}
     <SecondaryButton data-testid="{name}-cancel" onclick={onclose}>Закрыть</SecondaryButton>
   {/if}
-  <SaveButton state={form.state} disabled={!form.canSave} data-testid="{name}-save" onsave={() => void form.save()} />
+  <SaveButton
+    primary={form.isNew}
+    state={form.state}
+    disabled={!form.canSave}
+    data-testid="{name}-save"
+    onsave={() => void form.save()}
+  />
 </div>
 
 <style>

@@ -44,6 +44,7 @@ async function mockMap(page: Page, { npcCount = 1 } = {}) {
   }))
   const state = {
     mapId: MAPS[0],
+    openMaps: [...MAPS],
     ambushes: [] as string[],
     tokens: [] as Token[],
     calls: [] as string[],
@@ -56,7 +57,6 @@ async function mockMap(page: Page, { npcCount = 1 } = {}) {
     id: SCENE_ID,
     location_id: 'location-1',
     selected_map_id: state.mapId,
-    map_hidden: false,
     title: 'Сцена 1',
     status: 'active',
     scene_line_text: '',
@@ -76,6 +76,7 @@ async function mockMap(page: Page, { npcCount = 1 } = {}) {
         label: id,
         storage_path: `${id}.svg`,
         sort_order,
+        is_open_to_players: state.openMaps.includes(id),
       })),
     scene_photos: () => [],
     scene_npcs: () => npcs.map(({ id }) => ({ npc_id: id })),
@@ -116,6 +117,12 @@ async function mockMap(page: Page, { npcCount = 1 } = {}) {
     await pass(`select ${mapId}`)
     state.mapId = mapId
     return route.fulfill({ json: [scene()] })
+  })
+  await page.route('**/rest/v1/rpc/set_location_map_access', async (route) => {
+    const { p_map_id: id, p_is_open: isOpen } = route.request().postDataJSON()
+    await pass(`${isOpen ? 'open' : 'hide'} ${id}`)
+    state.openMaps = [...state.openMaps.filter((item) => item !== id), ...(isOpen ? [id] : [])]
+    return route.fulfill({ status: 204 })
   })
   await page.route(/\/rest\/v1\/map_tokens(\?|$)/, async (route) => {
     const query = new URL(route.request().url()).searchParams
@@ -341,6 +348,56 @@ test('A token placed right after a map switch lands on the new map, the last of 
   await expect.poll(() => state.places.map(({ mapId }) => mapId)).toEqual([MAPS[1]])
   expect(state.mapId).toBe(MAPS[1])
   await expect(page.getByTestId('table-error')).toHaveCount(0)
+})
+
+test('A closed map chosen and hidden at once does not open', async ({ asMaster: page }) => {
+  const { state } = await mockMap(page)
+  state.openMaps = [MAPS[0]]
+  await openMap(page)
+  const gate = createGate()
+  state.gates['select map-2'] = gate.opened
+  await page.getByTestId('master-panel-toggle').click()
+  await page.getByTestId('master-panel-map').nth(1).click()
+  const eye = page.getByTestId('master-panel-map-visibility')
+  await expect(eye).toHaveAttribute('aria-pressed', 'true')
+  await eye.click()
+  gate.open()
+  await expect.poll(() => state.calls).toEqual(['select map-2', 'hide map-2'])
+  await expect(eye).toHaveAttribute('aria-pressed', 'false')
+  expect(state.openMaps).toEqual([MAPS[0]])
+})
+
+test('The last press on the eye of the map wins', async ({ asMaster: page }) => {
+  const { state } = await mockMap(page)
+  state.openMaps = []
+  await openMap(page)
+  const gate = createGate()
+  state.gates['open map-1'] = gate.opened
+  await page.getByTestId('master-panel-toggle').click()
+  const eye = page.getByTestId('master-panel-map-visibility')
+  await eye.click()
+  await eye.click()
+  await expect(eye).toHaveAttribute('aria-pressed', 'false')
+  expect(state.calls).toEqual(['open map-1'])
+  gate.open()
+  await expect.poll(() => state.calls).toEqual(['open map-1', 'hide map-1'])
+  await expect(eye).toHaveAttribute('aria-pressed', 'false')
+  expect(state.openMaps).toEqual([])
+})
+
+test('The last of quickly chosen closed maps opens, the skipped ones stay closed', async ({ asMaster: page }) => {
+  const { state } = await mockMap(page)
+  state.openMaps = []
+  await openMap(page)
+  const gate = createGate()
+  state.gates['select map-2'] = gate.opened
+  await page.getByTestId('master-panel-toggle').click()
+  const tiles = page.getByTestId('master-panel-map')
+  for (const index of [1, 0, 1, 0]) await tiles.nth(index).click()
+  gate.open()
+  await expect.poll(() => state.calls).toEqual(['select map-2', 'select map-1', 'open map-1'])
+  await expect(page.getByTestId('master-panel-map-visibility')).toHaveAttribute('aria-pressed', 'true')
+  expect(state.openMaps).toEqual([MAPS[0]])
 })
 
 test('A map switched or a token removed under the hand cancels the drag', async ({ asPlayer: page }) => {

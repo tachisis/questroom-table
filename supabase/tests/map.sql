@@ -34,6 +34,8 @@ begin
     returning id into v_map;
   insert into public.location_maps (location_id, label, storage_path) values (v_location, 'Map 2', 'map-check/2.webp')
     returning id into v_second_map;
+  perform public.set_location_map_access(v_map, true);
+  perform public.set_location_map_access(v_second_map, true);
   insert into public.scenes (title, location_id, selected_map_id) values ('Map check', v_location, v_map)
     returning id into v_scene;
   insert into public.npcs (name, occupation) values ('Secret name', 'Secret job') returning id into v_npc;
@@ -118,7 +120,7 @@ begin
 
   -- A hidden map hides the tokens and cannot be pointed at
   perform pg_temp.act_as(v_master);
-  update public.scenes set map_hidden = true where id = v_scene;
+  perform public.set_location_map_access(v_map, false);
   begin
     perform public.point_at_map(v_map, gen_random_uuid(), 0.5, 0.5);
     raise exception 'Pointed at a hidden map';
@@ -135,7 +137,7 @@ begin
 
   -- A completed scene keeps places and ambushes for the restored one
   perform pg_temp.act_as(v_master);
-  update public.scenes set map_hidden = false where id = v_scene;
+  perform public.set_location_map_access(v_map, true);
   perform public.set_npc_ambush(v_scene, v_npc, true);
   perform public.complete_active_scene();
   perform pg_temp.act_as(v_player);
