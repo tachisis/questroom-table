@@ -42,7 +42,7 @@
     onmapfailed,
     onclose,
   }: Props = $props()
-  let withMap = $state(false)
+  let withMap = $state(true)
   let busy = $state(false)
 
   async function start() {

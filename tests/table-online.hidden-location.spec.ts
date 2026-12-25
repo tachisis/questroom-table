@@ -98,7 +98,6 @@ test('запуск со стола предупреждает, что локац
   expect(await access(client, scene)).toEqual({ location: false, map: false })
 
   await asMaster.getByTestId('start-scene-button').click()
-  await asMaster.getByTestId('scene-start-map').click()
   await asMaster.getByTestId('scene-start-confirm').click()
   await expect(asMaster.getByTestId('table-map-image')).toBeVisible()
   await expect(asMaster.getByTestId('scene-start')).toHaveCount(0)
@@ -116,6 +115,7 @@ test('запуск и восстановление из редактора сц�
   await entry.click()
 
   await asMaster.getByTestId('scene-editor-start-button').click()
+  await asMaster.getByTestId('scene-start-map').click()
   await asMaster.getByTestId('scene-start-confirm').click()
   await expect(asMaster.getByTestId('scene-start')).toHaveCount(0)
   expect(await statusOf(client, scene.sceneId)).toBe('active')
@@ -128,6 +128,7 @@ test('запуск и восстановление из редактора сц�
   await entry.click()
   await asMaster.getByTestId('scene-editor-restore-button').click()
   await expect(asMaster.getByTestId('scene-start-location')).toBeVisible()
+  await asMaster.getByTestId('scene-start-map').click()
   await asMaster.getByTestId('scene-start-confirm').click()
   await expect.poll(() => statusOf(client, scene.sceneId)).toBe('active')
   expect(await access(client, scene)).toEqual({ location: true, map: false })
@@ -160,6 +161,7 @@ test('глаз карты один: стол, «Материалы» и реда
   const noMap = asPlayer.getByTestId('map-empty')
 
   await pickOnTable(asMaster, scene.sceneId)
+  await asMaster.getByTestId('scene-start-map').click()
   await asMaster.getByTestId('scene-start-confirm').click()
   await expect(noMap).toBeVisible()
   await expect(asMaster.getByTestId('map-tag')).toHaveAttribute('data-hidden', 'true')
@@ -201,7 +203,6 @@ test('карта, открытая в окне запуска из редакт�
     await route.continue()
   })
   await asMaster.getByTestId('scene-editor-start-button').click()
-  await asMaster.getByTestId('scene-start-map').click()
   await asMaster.getByTestId('scene-start-confirm').click()
   await expect(asMaster.getByTestId('scene-start')).toHaveCount(0)
   await expect(asMaster.getByTestId('scene-editor-map-visibility')).toHaveAttribute('aria-pressed', 'true')
