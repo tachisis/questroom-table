@@ -1,6 +1,6 @@
 // Brings a new release of Questroom Table into a copy of the repository (README, «Обновления копии»): fetches it, merges
-// it into the local main and lists what the owner still has to do with the database. It never pushes and never touches
-// Supabase. `npm run update` takes the newest release, `npm run update -- v1.2.0` a given one.
+// it into a branch of its own, so that the owner can try it before main, and lists what is to be done with the database.
+// It never pushes and never touches Supabase. `npm run update` takes the newest release, `npm run update -- v1.2.0` a given one.
 // No dependencies: a copy can run it without `npm install`.
 import { spawnSync } from 'node:child_process'
 
@@ -94,6 +94,13 @@ if (!git('merge-base', 'HEAD', ref).ok)
     'У этой копии нет общей истории с Questroom Table: она сделана не через Import repository. Сама команда её не обновит.',
   )
 
+const update = `update-${target}`
+if (git('rev-parse', '--verify', '--quiet', `refs/heads/${update}`).ok)
+  fail(
+    `Этот релиз уже лежит в ветке ${update}: открой её (git switch ${update}) и проверь, потом действуй по README, «Обновления копии».\n` +
+      `Начать заново: git branch -D ${update}`,
+  )
+
 // What the release brings, counted from the last common commit
 const changed = (filter: string, path: string) =>
   lines(git('diff', '--name-only', `--diff-filter=${filter}`, `HEAD...${ref}`, '--', path).out)
@@ -102,19 +109,24 @@ const functions = [...new Set(changed('ACMRD', 'supabase/functions').map((file) 
 const missing = new Set(releases.filter((tag) => compareVersions(tag, target) <= 0 && !has(tag)))
 const notes = releaseNotes(git('show', `${ref}:docs/updates.md`).out, missing)
 
+const created = git('switch', '--create', update)
+if (!created.ok) fail(`Не вышло создать ветку ${update}:\n${created.error}`)
 const merged = git('merge', '--no-ff', '-m', `Обновление до ${target}`, ref)
 if (!merged.ok) {
   const conflicts = lines(git('diff', '--name-only', '--diff-filter=U').out)
-  if (!conflicts.length) fail(`Не вышло влить ${target}:\n${merged.error || merged.out}`)
+  if (!conflicts.length) {
+    git('switch', 'main')
+    git('branch', '-D', update)
+    fail(`Не вышло влить ${target}:\n${merged.error || merged.out}`)
+  }
   console.log(`\nРелиз ${target} скачан, но в этих файлах твои правки пересеклись с новыми:`)
   console.log(conflicts.map((file) => `  ${file}`).join('\n'))
   console.log(
     'Открой каждый и найди строки <<<<<<<, ======= и >>>>>>>. Выше ======= твой вариант, ниже новый.\n' +
       'Оставь свои тексты, добавь то новое, чего у тебя не было, и сотри эти три строки.\n' +
-      'Потом: git add <файл>, и в конце git commit --no-edit. Передумал обновляться: git merge --abort',
+      `Потом: git add <файл>, и в конце git commit --no-edit. Передумал: git merge --abort, git switch main, git branch -d ${update}`,
   )
-} else
-  console.log(`\nРелиз ${target} влит в твою копию на этом компьютере. На GitHub и в базе пока ничего не менялось.`)
+} else console.log(`\nРелиз ${target} влит в новую ветку ${update}. Ветка main, GitHub и база пока не менялись.`)
 
 console.log('\nЧто сделать с базой до публикации:')
 if (!migrations.length && !functions.length) console.log('  ничего: новых миграций и функций нет.')
@@ -122,7 +134,8 @@ for (const file of migrations) console.log(`  миграция ${file.split('/')
 for (const name of functions) console.log(`  функция ${name}`)
 if (notes) console.log(`\nИз описания релизов (docs/updates.md). Прочитай до того, как менять базу:\n\n${notes}`)
 console.log(
-  '\nПорядок действий — в README, «Обновления копии». Сайт обновится, когда ты отправишь изменения на GitHub.',
+  '\nСначала проверь эту версию у себя: npm ci, потом npm run dev:local (нужен Docker Desktop).\n' +
+    'Что делать дальше — в README, «Обновления копии».',
 )
 // Conflicts are not done yet
 if (!merged.ok) process.exitCode = 1
