@@ -1,6 +1,7 @@
 <script lang="ts">
   // The strip of photos under the map: first those of the scene, then those of its location. Hidden photos reach only
   // the master and look dimmed there; the mark of a location photo is for the master as well.
+  import HiddenFileInput from '../../ui/HiddenFileInput.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import { gameTable } from '../../stores/game-table.svelte.ts'
@@ -32,14 +33,7 @@
     onopen,
     onaddphotos,
   }: Props = $props()
-  let fileInput = $state<HTMLInputElement>()
-
-  function pickFiles(event: Event) {
-    const input = event.currentTarget as HTMLInputElement
-    const files = Array.from(input.files ?? [])
-    input.value = ''
-    if (files.length) onaddphotos(files)
-  }
+  let fileInput = $state<HiddenFileInput>()
 </script>
 
 <div class="photo-strip" data-testid="photo-strip">
@@ -98,22 +92,19 @@
           type="button"
           class="photo-strip-add"
           disabled={uploading || offline}
-          onclick={() => fileInput?.click()}
+          onclick={() => fileInput?.open()}
           data-testid="photo-add"
         >
           <Icon name="plus" />
           {uploading ? 'Загружаем…' : 'Добавить фото'}
         </button>
-        <input
+        <HiddenFileInput
           bind:this={fileInput}
-          class="table-visually-hidden"
-          type="file"
+          label="Добавить фото"
           multiple
           data-testid="photo-add-input"
-          accept="image/jpeg,image/png,image/webp"
-          tabindex="-1"
           aria-hidden="true"
-          onchange={pickFiles}
+          onfiles={onaddphotos}
         />
       {/if}
     </div>

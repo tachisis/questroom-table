@@ -19,7 +19,7 @@
   import TextInput from '../../ui/TextInput.svelte'
   import { describeError } from '../materials/describe-error.ts'
   import { LeaveGuard } from '../materials/leave-guard.svelte.ts'
-  import MaterialsLeaveDialog from '../materials/MaterialsLeaveDialog.svelte'
+  import LeaveDialog from '../../ui/LeaveDialog.svelte'
   import { MAX_ZOOM, MIN_ZOOM, MapView } from '../table/map-view.svelte.ts'
   import {
     bringToFront,
@@ -802,7 +802,13 @@
 </dialog>
 
 {#if guard.pending}
-  <MaterialsLeaveDialog {guard} text="Карта изменилась. Сохранить её?" />
+  <LeaveDialog
+    text="Карта изменилась. Сохранить её?"
+    saving={guard.saving}
+    onsave={() => void guard.save()}
+    ondiscard={() => guard.discard()}
+    onstay={() => guard.stay()}
+  />
 {/if}
 
 {#snippet toolButton(item: Tool)}

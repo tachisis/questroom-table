@@ -234,7 +234,7 @@ test('последний клик по NPC сохраняется, даже ес
   const option = asMaster.locator(`[data-testid="master-panel-npc-option"][data-npc-id="${npcId}"]`)
   for (const selected of ['false', 'true', 'false']) {
     await option.click()
-    await expect(option).toHaveAttribute('aria-selected', selected)
+    await expect(option).toHaveAttribute('aria-checked', selected)
   }
 
   await held[0].route.abort()

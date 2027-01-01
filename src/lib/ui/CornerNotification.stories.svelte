@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte'
   import { defineMeta } from '@storybook/svelte'
-  import WideStoryFrame from '../../../.storybook/WideStoryFrame.svelte'
+  import CornerStoryFrame from '../../../.storybook/CornerStoryFrame.svelte'
   import CornerNotification from './CornerNotification.svelte'
   import Icon from './Icon.svelte'
 
@@ -9,7 +9,7 @@
     title: 'Компоненты/CornerNotification',
     id: 'components-cornernotification',
     component: CornerNotification,
-    decorators: [() => ({ Component: WideStoryFrame })],
+    decorators: [() => ({ Component: CornerStoryFrame })],
     render: template,
     args: {
       label: 'Уведомление о находке',

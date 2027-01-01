@@ -514,7 +514,7 @@
       </div>
     {/each}
   {/if}
-  <p class="table-visually-hidden" aria-live="polite">
+  <p class="visually-hidden" aria-live="polite">
     {#each tableMap.points as point (point.id)}{profiles.nameOf(point.profileId)} указывает место на карте.{/each}
   </p>
 

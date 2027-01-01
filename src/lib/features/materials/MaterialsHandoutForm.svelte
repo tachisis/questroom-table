@@ -1,5 +1,6 @@
 <script lang="ts">
   // Unlike a location, a handout has nothing to show before its content: the picture is a part of what is saved
+  import HiddenFileInput from '../../ui/HiddenFileInput.svelte'
   import { onDestroy, untrack } from 'svelte'
   import type { Handout } from '../../repositories/handouts.ts'
   import BlockTitle from '../../ui/BlockTitle.svelte'
@@ -44,7 +45,7 @@
   const isNew = form.isNew
   onDestroy(() => draft.dispose())
   let isZoomed = $state(false)
-  let input = $state<HTMLInputElement>()
+  let input = $state<HiddenFileInput>()
   const imageUrl = $derived(
     typeof form.draft.picture === 'string' ? assets.url('handout-images', form.draft.picture) : draft.previewUrl,
   )
@@ -122,21 +123,13 @@
               onclick={() => (isZoomed = true)}
             />
             <div>
-              <input
-                class="materials-visually-hidden"
-                type="file"
-                tabindex="-1"
-                accept="image/jpeg,image/png,image/webp"
-                aria-label="Заменить картинку"
-                data-testid="materials-image-replace-input"
+              <HiddenFileInput
                 bind:this={input}
-                onchange={(event) => {
-                  const file = event.currentTarget.files?.[0]
-                  event.currentTarget.value = ''
-                  if (file) void draft.choosePicture(file)
-                }}
+                label="Заменить картинку"
+                data-testid="materials-image-replace-input"
+                onfiles={([file]) => void draft.choosePicture(file)}
               />
-              <SecondaryButton disabled={draft.preparing} onclick={() => input?.click()}>
+              <SecondaryButton disabled={draft.preparing} onclick={() => input?.open()}>
                 {draft.preparing ? 'Готовим…' : 'Заменить'}
               </SecondaryButton>
             </div>

@@ -334,7 +334,7 @@ test('вкладка, нажатая во время загрузки, не ме
   // The same for a saved scene with what could not be saved
   const id = await addScene(client, `${prefix}saved`, await addLocation(client, `${prefix}location`))
   await page.getByTestId('scene-editor-discard-button').click()
-  await page.getByTestId('scene-editor-confirm-discard').click()
+  await page.getByTestId('leave-dialog-discard').click()
   await page.reload()
   await openScene(page, id)
   await page.getByTestId('scene-editor-title-input').fill('')

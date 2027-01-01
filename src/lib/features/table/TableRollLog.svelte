@@ -62,7 +62,7 @@
               <div class="rolls-log-row">
                 <span class="rolls-log-time">
                   {formatClock(roll.created_at)}
-                  {#if roll.hidden}<Icon name="eye-off" /><span class="table-visually-hidden">скрытый</span>{/if}
+                  {#if roll.hidden}<Icon name="eye-off" /><span class="visually-hidden">скрытый</span>{/if}
                 </span>
                 <span class="rolls-log-entry">
                   <b class:is-master={roll.profile_id === 'master'} class:is-self={roll.profile_id === profileId}>

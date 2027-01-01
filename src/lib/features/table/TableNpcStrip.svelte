@@ -61,20 +61,20 @@ Portraits of the NPCs on the table. Until the master opens an NPC, players see �
             </span>
           {/if}
           {#if isMaster}
-            <button
-              type="button"
-              class="npc-strip-eye"
-              disabled={offline}
-              aria-pressed={npc.revealed}
-              aria-label="Игроки знают: {name}"
-              title={npc.revealed
-                ? 'Игроки видят имя и досье. Скрыть'
-                : `Этот NPC ещё не появлялся в игре, поэтому игроки видят «Неизвестный». Открыть имя и досье${isLimited ? ' всем игрокам, и тем, кто не играет в этой сцене' : ''}`}
-              data-testid="npc-strip-reveal"
-              onclick={() => onreveal(npc.id, !npc.revealed)}
-            >
-              <Icon name={npc.revealed ? 'eye' : 'eye-off'} />
-            </button>
+            <span class="npc-strip-eye">
+              <IconButton
+                icon={npc.revealed ? 'eye' : 'eye-off'}
+                label="Игроки знают: {name}"
+                lit={npc.revealed}
+                aria-pressed={npc.revealed}
+                disabled={offline}
+                title={npc.revealed
+                  ? 'Игроки видят имя и досье. Скрыть'
+                  : `Этот NPC ещё не появлялся в игре, поэтому игроки видят «Неизвестный». Открыть имя и досье${isLimited ? ' всем игрокам, и тем, кто не играет в этой сцене' : ''}`}
+                data-testid="npc-strip-reveal"
+                onclick={() => onreveal(npc.id, !npc.revealed)}
+              />
+            </span>
           {/if}
         </li>
       {/each}
@@ -184,35 +184,5 @@ Portraits of the NPCs on the table. Until the master opens an NPC, players see �
     position: absolute;
     top: 0;
     right: 0;
-    width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: color-mix(in srgb, var(--bg) 80%, transparent);
-    color: var(--cyan-text);
-    cursor: pointer;
-  }
-
-  .npc-strip-eye::after {
-    position: absolute;
-    inset: 0 -6px -12px -12px;
-    content: '';
-  }
-
-  .npc-strip-eye[aria-pressed='false'] {
-    color: var(--text-muted);
-  }
-
-  .npc-strip-eye:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: -2px;
-  }
-
-  @media (hover: hover) {
-    .npc-strip-eye:hover {
-      color: var(--text-strong);
-    }
   }
 </style>

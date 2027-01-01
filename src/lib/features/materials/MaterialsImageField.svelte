@@ -1,5 +1,6 @@
 <script lang="ts">
   // The picture of an article. Saved at once, apart from the texts of the form.
+  import HiddenFileInput from '../../ui/HiddenFileInput.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import ImageDropTile from '../../ui/ImageDropTile.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
@@ -35,7 +36,7 @@
   }: Props = $props()
 
   const LIMITS = { maxBytes: 71_680, maxDimension: 1700 }
-  let input = $state<HTMLInputElement>()
+  let input = $state<HiddenFileInput>()
 
   async function replaceImage(file: File | null) {
     if (busy) return
@@ -58,21 +59,13 @@
     <div class="materials-image-field">
       <MaterialsShot {url} label="{label}: открыть крупно" onclick={onzoom} />
       <div>
-        <input
-          class="materials-visually-hidden"
-          data-testid="materials-image-replace-input"
-          type="file"
-          tabindex="-1"
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Заменить изображение"
+        <HiddenFileInput
           bind:this={input}
-          onchange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (file) void replaceImage(file)
-          }}
+          label="Заменить изображение"
+          data-testid="materials-image-replace-input"
+          onfiles={([file]) => void replaceImage(file)}
         />
-        <SecondaryButton disabled={busy} onclick={() => input?.click()}>
+        <SecondaryButton disabled={busy} onclick={() => input?.open()}>
           {busy ? 'Загрузка…' : 'Заменить'}
         </SecondaryButton>
         <SecondaryButton

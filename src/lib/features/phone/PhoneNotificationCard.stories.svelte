@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/svelte'
-  import WideStoryFrame from '../../../../.storybook/WideStoryFrame.svelte'
+  import CornerStoryFrame from '../../../../.storybook/CornerStoryFrame.svelte'
   import PhoneNotificationCard from './PhoneNotificationCard.svelte'
   import { STORY_ASSETS, STORY_PARTIES } from './phone-story-data.ts'
   import './phone.css'
@@ -9,7 +9,7 @@
     title: 'Телефон/PhoneNotificationCard',
     id: 'phone-phonenotificationcard',
     component: PhoneNotificationCard,
-    decorators: [() => ({ Component: WideStoryFrame })],
+    decorators: [() => ({ Component: CornerStoryFrame })],
     args: {
       party: STORY_PARTIES.npc,
       assets: STORY_ASSETS,

@@ -48,15 +48,3 @@
   font: 400 13px/1.45 var(--font-text);
   white-space: pre-line;
 }
-
-.table-visually-hidden {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

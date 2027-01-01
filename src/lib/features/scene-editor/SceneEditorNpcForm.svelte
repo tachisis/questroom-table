@@ -136,7 +136,7 @@
       <span class="scene-editor-private"><Icon name="lock" />видишь только ты</span>
     </FieldLabel>
   </div>
-  <label class="scene-editor-visually-hidden" for="scene-editor-npc-notes">Заметки мастера об NPC</label>
+  <label class="visually-hidden" for="scene-editor-npc-notes">Заметки мастера об NPC</label>
   <TextArea
     size="tall"
     id="scene-editor-npc-notes"
