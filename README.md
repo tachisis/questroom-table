@@ -294,7 +294,7 @@ git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.
 | `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
-| `npm run backup` | копия рабочей базы и файлов в папку `backups` рядом с репозиторием, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
+| `npm run backup` | копия рабочей базы и файлов в `~/Backups/questroom-table` (другая папка — `BACKUP_DIR`), нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
 | `npm run update` | забрать новый релиз Questroom Table в отдельную ветку копии сайта ([«Обновления копии»](#обновления-копии)) |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
 

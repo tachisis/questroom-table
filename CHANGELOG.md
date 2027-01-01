@@ -12,7 +12,7 @@
 
 ### Изменено
 
-- `npm run backup` складывает копии в папку `backups` рядом с репозиторием, а не в `~/Backups/questroom-table`.
+- Папку для копий `npm run backup` можно задать для своего компьютера строкой `BACKUP_DIR` в `.env.local`.
 
 ### Исправлено
 
