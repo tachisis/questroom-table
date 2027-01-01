@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ts from 'typescript'
+import { PLAYWRIGHT_CLI, SUPABASE_CLI, VITE_CLI } from './tools.ts'
 
 const PROJECT = 'questroom-table-test-local'
 const PASSWORD = 'local-test-password'
@@ -77,10 +78,12 @@ function waitForExit(started: ChildProcess): Promise<number> {
 // The CLI reports its progress to stderr. Its stdout is a table of local keys, but for an AI agent also the error,
 // so it is shown only after a failure
 async function runSupabase(command: string, args: string[], isCleanup = false): Promise<string> {
-  const started = spawn('supabase', [command, '--workdir', workdir, ...args], {
+  const started = spawn(process.execPath, [SUPABASE_CLI, command, '--workdir', workdir, ...args], {
     stdio: ['inherit', 'pipe', 'inherit'],
     env: cliEnvironment,
     detached: isCleanup,
+    // A detached process gets a console window of its own on Windows
+    windowsHide: true,
   })
   // No signal may stop the cleanup halfway: neither Ctrl+C (detached) nor one passed on from this process
   child = isCleanup ? undefined : started
@@ -170,7 +173,10 @@ async function runOnLocalDatabase(args: string[], isSite: boolean): Promise<numb
     console.log(`\nПустая временная база готова: мастер и четыре игрока, пароль у всех ${PASSWORD}.`)
     console.log('Ctrl+C останавливает сайт и удаляет базу со всем, что в ней создано.\n')
     // Vite refuses a second dev server for the project otherwise, and `npm run dev` may be open
-    child = spawn('vite', ['--bypass-lock'], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
+    child = spawn(process.execPath, [VITE_CLI, '--bypass-lock'], {
+      stdio: 'inherit',
+      env: testEnvironment(key, profileIds),
+    })
     const code = await waitForExit(child)
     return interrupted ? 0 : code
   }
@@ -178,7 +184,10 @@ async function runOnLocalDatabase(args: string[], isSite: boolean): Promise<numb
   // Table tests depend on the project `read`: without --no-deps one chosen file would bring all of `read` along.
   // One worker then keeps the table tests apart from the others.
   const chosen = args.length ? ['--no-deps', '--workers=1', ...args] : []
-  child = spawn('playwright', ['test', ...chosen], { stdio: 'inherit', env: testEnvironment(key, profileIds) })
+  child = spawn(process.execPath, [PLAYWRIGHT_CLI, 'test', ...chosen], {
+    stdio: 'inherit',
+    env: testEnvironment(key, profileIds),
+  })
   return waitForExit(child)
 }
 

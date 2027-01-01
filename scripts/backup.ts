@@ -15,6 +15,7 @@ import {
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { PRODUCTION_SUPABASE_URL } from '../src/game/game.ts'
+import { SUPABASE_CLI } from './tools.ts'
 
 const BUCKETS = ['location-maps', 'location-photos', 'scene-photos', 'portraits', 'world-images', 'handout-images']
 const KEEP = 8
@@ -30,9 +31,9 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function run(command: string, args: string[]) {
-  const { status, error } = spawnSync(command, args, { stdio: 'inherit' })
-  if (error || status !== 0) fail(`Не вышло: ${command} ${args.join(' ')}\n${NOT_MADE}`)
+function runSupabase(args: string[], cwd?: string) {
+  const { status, error } = spawnSync(process.execPath, [SUPABASE_CLI, ...args], { stdio: 'inherit', cwd })
+  if (error || status !== 0) fail(`Не вышло: supabase ${args.join(' ')}\n${NOT_MADE}`)
 }
 
 const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co\/?$/.exec(PRODUCTION_SUPABASE_URL)?.[1]
@@ -78,9 +79,9 @@ mkdirSync(files, { recursive: true })
 
 console.log(`Проект ${ref}, копия в ${join(root, name)}`)
 const remote = `--remote=${ref}`
-run('supabase', ['db', 'dump', remote, '-f', join(draft, 'roles.sql'), '--role-only'])
-run('supabase', ['db', 'dump', remote, '-f', join(draft, 'schema.sql')])
-run('supabase', [
+runSupabase(['db', 'dump', remote, '-f', join(draft, 'roles.sql'), '--role-only'])
+runSupabase(['db', 'dump', remote, '-f', join(draft, 'schema.sql')])
+runSupabase([
   ...['db', 'dump', remote, '-f', join(draft, 'data.sql'), '--data-only', '--use-copy'],
   ...['-x', 'storage.buckets_vectors', '-x', 'storage.vector_indexes'],
 ])
@@ -97,7 +98,7 @@ if (statSync(schema).size) writeFileSync(schema, revokes.join('') + readFileSync
 // schema.sql has only our own schema. The rules of Storage and Realtime live in schemas of the platform: without them
 // a restored site opens no pictures and shows nobody online
 const platform = join(draft, 'platform.sql')
-run('supabase', ['db', 'dump', remote, '-f', platform, '-s', 'storage,realtime'])
+runSupabase(['db', 'dump', remote, '-f', platform, '-s', 'storage,realtime'])
 // A semicolon inside a quoted string or name does not end the statement
 const policies = readFileSync(platform, 'utf8').match(/^CREATE POLICY (?:'[^']*'|"[^"]*"|[^'";])*;$/gm) ?? []
 writeFileSync(join(draft, 'policies.sql'), policies.map((policy) => `${policy}\n`).join(''))
@@ -138,7 +139,8 @@ if (unknown) fail(`Новое хранилище «${unknown.bucket_id}»: до�
 const pictures = objects.filter((object) => !/(^|\/)\.emptyFolderPlaceholder$/.test(object.name))
 for (const bucket of BUCKETS)
   if (pictures.some((object) => object.bucket_id === bucket))
-    run('supabase', ['storage', 'cp', '-r', `ss:///${bucket}`, files, remote, '-j', '4', '--experimental'])
+    // A relative destination, from inside the draft: the CLI reads the drive of `C:\…` as the scheme of an address
+    runSupabase(['storage', 'cp', '-r', `ss:///${bucket}`, 'files', remote, '-j', '4', '--experimental'], draft)
 
 const missing = pictures.filter((object) => {
   const path = join(files, object.bucket_id, object.name)
