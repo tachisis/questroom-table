@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/GameLogo',
+    id: 'components-gamelogo',
     component: GameLogo,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { variant: { control: 'inline-radio', options: ['default', 'header'] } },

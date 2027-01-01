@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/DialogPanel',
+    id: 'components-dialogpanel',
     component: DialogPanel,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

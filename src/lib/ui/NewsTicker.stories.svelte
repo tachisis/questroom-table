@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/NewsTicker',
+    id: 'components-newsticker',
     component: NewsTicker,
     decorators: [() => ({ Component: StoryFrame })],
     parameters: { layout: 'fullscreen' },

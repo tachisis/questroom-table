@@ -9,6 +9,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/PlayerPicker',
+    id: 'components-playerpicker',
     component: PlayerPicker,
     decorators: [() => ({ Component: StoryFrame })],
     args: { players, title: 'Кому', chosen: [], onchange: () => {} },

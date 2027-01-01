@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/TextArea',
+    id: 'components-textarea',
     component: TextArea,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

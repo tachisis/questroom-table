@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/ConnectionWait',
+    id: 'components-connectionwait',
     component: ConnectionWait,
     decorators: [() => ({ Component: StoryFrame })],
   })

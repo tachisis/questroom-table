@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Стол/TableMapToken',
+    id: 'table-tablemaptoken',
     component: TableMapToken,
     decorators: [() => ({ Component: StoryFrame })],
     args: { name: 'Игрок 1', kind: 'player', 'aria-label': 'Фишка' },

@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/TabButton',
+    id: 'components-tabbutton',
     component: TabButton,
     decorators: [() => ({ Component: StoryFrame })],
   })

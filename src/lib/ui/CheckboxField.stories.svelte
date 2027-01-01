@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/CheckboxField',
+    id: 'components-checkboxfield',
     component: CheckboxField,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

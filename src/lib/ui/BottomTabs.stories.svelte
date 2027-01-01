@@ -11,6 +11,7 @@
   ]
   const { Story } = defineMeta({
     title: 'Компоненты/BottomTabs',
+    id: 'components-bottomtabs',
     component: BottomTabs,
     decorators: [() => ({ Component: StoryFrame })],
     args: { tabs, current: 'messages', label: 'Разделы', testIdPrefix: 'story-tab', onselect: () => {} },

@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Раскладка/InnerHeader',
+    id: 'layout-innerheader',
     component: InnerHeader,
     decorators: [() => ({ Component: WideStoryFrame })],
     parameters: { layout: 'fullscreen' },

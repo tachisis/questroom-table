@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/TextInput',
+    id: 'components-textinput',
     component: TextInput,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

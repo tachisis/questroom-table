@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneContactForm',
+    id: 'phone-phonecontactform',
     component: PhoneContactForm,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     args: { savedName: '', onsave: () => Promise.resolve(true), onclose: () => {} },

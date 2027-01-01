@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/StatusMessage',
+    id: 'components-statusmessage',
     component: StatusMessage,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/NoticeBox',
+    id: 'components-noticebox',
     component: NoticeBox,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { tone: { control: 'inline-radio', options: ['error', 'info'] } },

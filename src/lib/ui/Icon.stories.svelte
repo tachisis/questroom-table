@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/Icon',
+    id: 'components-icon',
     component: Icon,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { name: { control: 'select', options: Object.keys(ICON_PATHS) } },

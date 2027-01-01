@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/CornerLoader',
+    id: 'components-cornerloader',
     component: CornerLoader,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

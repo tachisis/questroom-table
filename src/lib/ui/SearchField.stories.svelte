@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/SearchField',
+    id: 'components-searchfield',
     component: SearchField,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/HorizontalScroller',
+    id: 'components-horizontalscroller',
     component: HorizontalScroller,
     decorators: [() => ({ Component: StoryFrame })],
   })

@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/ImageUpload',
+    id: 'components-imageupload',
     component: ImageUpload,
     decorators: [() => ({ Component: StoryFrame })],
     args: { label: 'Добавить изображение', helperText: 'JPG, PNG или WebP', onFileSelect: () => {} },

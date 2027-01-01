@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/BlockTitle',
+    id: 'components-blocktitle',
     component: BlockTitle,
     decorators: [() => ({ Component: StoryFrame })],
   })

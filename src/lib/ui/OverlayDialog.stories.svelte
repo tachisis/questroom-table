@@ -4,6 +4,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/OverlayDialog',
+    id: 'components-overlaydialog',
     component: OverlayDialog,
     args: { title: 'Записка', width: 640, testId: 'story-dialog', onclose: () => {} },
   })

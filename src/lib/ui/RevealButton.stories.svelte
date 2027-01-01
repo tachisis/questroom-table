@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/RevealButton',
+    id: 'components-revealbutton',
     component: RevealButton,
     decorators: [() => ({ Component: StoryFrame })],
     args: { isOpen: false, busy: false, testId: 'reveal', onpress: () => {} },

@@ -7,6 +7,7 @@
   const icons = Object.keys(PROFILE_ICONS)
   const { Story } = defineMeta({
     title: 'Компоненты/ProfileIcon',
+    id: 'components-profileicon',
     component: ProfileIcon,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { icon: { control: 'select', options: icons } },

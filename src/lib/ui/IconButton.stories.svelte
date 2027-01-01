@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/IconButton',
+    id: 'components-iconbutton',
     component: IconButton,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: {

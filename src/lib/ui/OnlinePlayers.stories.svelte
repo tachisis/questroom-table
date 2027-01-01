@@ -11,6 +11,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/OnlinePlayers',
+    id: 'components-onlineplayers',
     component: OnlinePlayers,
     decorators: [() => ({ Component: StoryFrame })],
   })

@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/ImageDropTile',
+    id: 'components-imagedroptile',
     component: ImageDropTile,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

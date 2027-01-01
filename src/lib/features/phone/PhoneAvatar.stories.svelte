@@ -13,6 +13,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneAvatar',
+    id: 'phone-phoneavatar',
     component: PhoneAvatar,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     argTypes: { size: { control: 'inline-radio', options: ['medium', 'large'] } },

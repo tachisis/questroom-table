@@ -9,6 +9,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/MessageBubble',
+    id: 'phone-messagebubble',
     component: MessageBubble,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     render: template,
