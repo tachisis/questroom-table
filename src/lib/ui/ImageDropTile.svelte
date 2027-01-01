@@ -1,8 +1,13 @@
+<!--
+@component
+Dashed tile that takes images by click or drag-and-drop and hands them to the form one by one. `shape`: photo (156:100), map (16:10), row (a 44 px line in a narrow form) or button, which looks like SecondaryButton; its hint goes outside. `format`: photo takes JPEG, PNG and WebP, svg only SVG.
+
+**Use for:** adding pictures to a set or a list of them.
+
+**Not for:** one picture with a preview, replace and remove (ImageUpload).
+-->
+
 <script lang="ts">
-  // Dashed tile that takes images by click or drag-and-drop and hands them to the form one by one.
-  // shape: photo (156 : 100), map (16 : 10), row, a line of 44 px in a narrow form, or button, which looks like
-  // SecondaryButton to stand next to one; its hint goes outside.
-  // format: photo takes JPEG, PNG and WebP; svg takes only SVG.
   import Icon from './Icon.svelte'
   import SecondaryButton from './SecondaryButton.svelte'
 

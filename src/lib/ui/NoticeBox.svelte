@@ -1,13 +1,20 @@
+<!--
+@component
+Framed message across a pane: an error (red) or information (cyan), with an icon and optional actions on the right, such as «Обновить».
+
+**Use for:** why something is unavailable, or a load error with a button.
+
+**Not for:** one line next to an action (StatusMessage); a lost connection over an open section (ConnectionStrip).
+-->
+
 <script lang="ts">
-  // Framed message across a pane: an error (red) or information (cyan), with an icon
-  // and optional actions on the right, such as «Обновить».
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
 
   type Props = {
     tone?: 'error' | 'info'
-    // by default an exclamation mark for errors and «i» for information
+    /** by default an exclamation mark for errors and «i» for information */
     icon?: IconName
     actions?: Snippet
     children?: Snippet

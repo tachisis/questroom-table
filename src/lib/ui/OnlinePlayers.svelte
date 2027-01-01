@@ -1,5 +1,13 @@
+<!--
+@component
+«За столом · K из N»: every participant as a pill with a Presence dot, in the order of the list.
+
+**Use for:** showing who is online.
+
+**Not for:** choosing players (PlayerPicker); tags of characters (PillList).
+-->
+
 <script lang="ts">
-  // «За столом · K из N»: every participant as a pill with a Presence dot, in the order of the list
   interface Props {
     online: string[]
     profileId?: string | null

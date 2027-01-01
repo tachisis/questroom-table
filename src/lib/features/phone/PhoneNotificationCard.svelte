@@ -1,5 +1,13 @@
+<!--
+@component
+The card in the corner of the page: who wrote and how many messages wait. PhoneNotification decides when to show it.
+
+**Use for:** new messages of the phone.
+
+**Not for:** other notifications (CornerNotification).
+-->
+
 <script lang="ts">
-  // The card in the corner of the page: who wrote and how many messages wait. PhoneNotification decides when to show it.
   import type { PhoneParty } from '../../repositories/phone.ts'
   import CornerNotification from '../../ui/CornerNotification.svelte'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
@@ -14,9 +22,9 @@
     time: string
     onopen: () => void
     onhide: () => void
-    // Folded: only the phone icon with the counter
+    /** Folded: only the phone icon with the counter */
     collapsed?: boolean
-    // The pointer or the focus is on the card: it must not fold under the hand
+    /** The pointer or the focus is on the card: it must not fold under the hand */
     onhold?: (held: boolean) => void
   }
 

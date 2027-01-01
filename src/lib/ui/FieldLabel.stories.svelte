@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/FieldLabel',
+    id: 'components-fieldlabel',
     component: FieldLabel,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { tone: { control: 'inline-radio', options: ['muted', 'info', 'alert'] } },

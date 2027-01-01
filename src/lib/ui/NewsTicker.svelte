@@ -1,3 +1,12 @@
+<!--
+@component
+Running «urgent news» of the game world, with the clock and a link to «О проекте».
+
+**Use for:** the bottom bar, placed by the layouts.
+
+**Not for:** real messages to the user (CornerNotification, NoticeBox).
+-->
+
 <script lang="ts">
   import { GAME } from '../../game/game.ts'
   import Icon from './Icon.svelte'

@@ -7,6 +7,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/PrimaryButton',
+    id: 'components-primarybutton',
     component: PrimaryButton,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

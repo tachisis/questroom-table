@@ -1,15 +1,22 @@
+<!--
+@component
+A notification in the corner of the page: a card, or an icon with a counter when folded. The parent decides when to show it and where it stands (NotificationFold, PhoneLayer).
+
+**Use for:** something new arrived while the user does something else.
+
+**Not for:** a status next to an action (StatusMessage); a lost connection (ConnectionStrip).
+-->
+
 <script lang="ts">
-  // A notification in the corner of the page: a card, or an icon with a counter when folded. The parent decides when
-  // to show it and where it stands (NotificationFold, PhoneLayer).
   import type { Snippet } from 'svelte'
   import CountBadge from './CountBadge.svelte'
   import type { IconName } from './Icon.svelte'
   import IconButton from './IconButton.svelte'
 
   interface Props {
-    // What it is, for a screen reader
+    /** What it is, for a screen reader */
     label: string
-    // The folded icon and what a screen reader says about it
+    /** The folded icon and what a screen reader says about it */
     icon: IconName
     foldedLabel: string
     title: string
@@ -17,9 +24,9 @@
     time?: string
     count: number
     folded?: boolean
-    // Stands on the left, 44 px and larger
+    /** Stands on the left, 44 px and larger */
     picture: Snippet
-    // The beginning of data-testid
+    /** The beginning of data-testid */
     testId: string
     onopen: () => void
     onhide: () => void

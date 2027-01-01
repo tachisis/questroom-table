@@ -288,6 +288,7 @@ git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.
 | `npm run preview` | собрать сайт с тестовой базой и посмотреть сборку |
 | `npm run storybook` | Storybook с общими компонентами на http://localhost:6006 |
 | `npm run build-storybook` | собрать Storybook в `storybook-static/` |
+| `npx storybook tools docs list` | компоненты с описаниями для агентов; `docs show --id <id>` — пропсы и примеры одного |
 | `npm run format` / `format:check` | отформатировать / проверить Prettier |
 | `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |

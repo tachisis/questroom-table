@@ -1,5 +1,13 @@
+<!--
+@component
+One-line text field, 40 px (small: 32 px). The title variant is for the name of a scene, location or character.
+
+**Use for:** one line of text.
+
+**Not for:** several lines (TextArea); search (SearchField); choosing from a list (SelectField).
+-->
+
 <script lang="ts">
-  // One-line text field, 40 px (small: 32 px). The title variant is for the name of a scene, location or character.
   import type { HTMLInputAttributes } from 'svelte/elements'
 
   type Props = {

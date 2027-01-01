@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/CountBadge',
+    id: 'components-countbadge',
     component: CountBadge,
     decorators: [() => ({ Component: StoryFrame })],
   })

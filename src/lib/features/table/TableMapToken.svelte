@@ -1,5 +1,13 @@
+<!--
+@component
+Round token of a character or an NPC with the name under it. The parent places it by the centre of the circle.
+
+**Use for:** the map of the table and its «Не на карте» tray (`compact`).
+
+**Not for:** a person in a list or a form (Pill, CharacterPortrait).
+-->
+
 <script lang="ts">
-  // Round token of a character or an NPC with the name under it. The parent places it by the centre of the circle.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon from '../../ui/Icon.svelte'
 
@@ -8,12 +16,12 @@
     kind: 'player' | 'npc'
     portraitUrl?: string | null
     own?: boolean
-    // An NPC the master has not opened yet
+    /** An NPC the master has not opened yet */
     unknown?: boolean
-    // Only the master sees such a token
+    /** Only the master sees such a token */
     ambush?: boolean
     selected?: boolean
-    // In the tray: smaller and without the name
+    /** In the tray: smaller and without the name */
     compact?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'name'>
 

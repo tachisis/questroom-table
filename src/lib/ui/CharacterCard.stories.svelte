@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/CharacterCard',
+    id: 'components-charactercard',
     component: CharacterCard,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

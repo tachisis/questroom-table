@@ -1,6 +1,13 @@
+<!--
+@component
+Header of a phone screen: «back» with a counter, then the title with the line of the owner. `children` replaces the title, as in a conversation.
+
+**Use for:** every screen of the phone.
+
+**Not for:** headers of the site (InnerHeader, BlockTitle).
+-->
+
 <script lang="ts">
-  // Header of a phone screen, under the camera when the phone has a body: «back» with a counter, then the title with the owner's line.
-  // children replaces the title, as in a conversation.
   import { onMount, tick, type Snippet } from 'svelte'
   import CountBadge from '../../ui/CountBadge.svelte'
   import IconButton from '../../ui/IconButton.svelte'

@@ -1,3 +1,12 @@
+<!--
+@component
+Bottom bar of sections with an icon, a label and a counter.
+
+**Use for:** switching the sections of a small screen: the phone of a character and the smartphone view.
+
+**Not for:** tabs inside a pane of the full-size site (TabButton).
+-->
+
 <script lang="ts" module>
   import type { IconName } from './Icon.svelte'
 
@@ -17,9 +26,9 @@
   interface Props {
     tabs: BottomTab<Id>[]
     current: string
-    // Name of the bar for screen readers
+    /** Name of the bar for screen readers */
     label: string
-    // data-testid of a tab is this and its id: phone-tab-messages
+    /** data-testid of a tab is this and its id: phone-tab-messages */
     testIdPrefix: string
     onselect: (id: Id) => void
   }

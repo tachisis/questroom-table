@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/ConnectionStrip',
+    id: 'components-connectionstrip',
     component: ConnectionStrip,
     decorators: [() => ({ Component: StoryFrame })],
     args: { text: 'Читать можно, а сохранить получится, когда связь вернётся.' },

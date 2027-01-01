@@ -1,6 +1,13 @@
+<!--
+@component
+A line of a phone list: avatar, name and a note, on the right the time and the counter or an action (children). With `onclick` the whole line is a button.
+
+**Use for:** conversations and contacts of the phone.
+
+**Not for:** lists outside the phone.
+-->
+
 <script lang="ts">
-  // A line of a phone list: avatar, name and a note, on the right the time and the counter or an action (children).
-  // With onclick the whole line is a button.
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
   import type { PhoneParty } from '../../repositories/phone.ts'
@@ -12,7 +19,7 @@
     party: PhoneParty
     assets: Pick<TableAssetUrls, 'url'>
     name: string
-    // Two people in the name: it may take two lines
+    /** Two people in the name: it may take two lines */
     pair?: boolean
     note: string
     time?: string

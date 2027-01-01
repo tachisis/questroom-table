@@ -1,7 +1,13 @@
+<!--
+@component
+A row that scrolls sideways and shows it: an arrow stands at every edge that hides more. Usually the children are the content. A field that scrolls by itself is passed as `field` (null until it is mounted) together with its text in `content`: its inner width has no events of its own.
+
+**Use for:** a row that may not fit: portraits, photos, tokens.
+
+**Not for:** content that can wrap to the next line (PillList).
+-->
+
 <script lang="ts">
-  // A row that scrolls sideways and shows it: an arrow stands at every edge that hides more. A press scrolls the row.
-  // Usually the children are the content. A field that scrolls by itself is passed as `field` (null until it is
-  // mounted) together with its text in `content`: its inner width has no events of its own.
   import type { Snippet } from 'svelte'
   import Icon from './Icon.svelte'
 

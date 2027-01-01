@@ -1,6 +1,13 @@
+<!--
+@component
+Photo of a character, or a silhouette without one. Dead characters are grey with a red haze at the bottom. `shape`: portrait is the whole 3:4 photo of a dossier, card a shorter 1:1 crop for a grid of cards.
+
+**Use for:** the photo in a dossier or a card.
+
+**Not for:** a picture the user uploads or replaces (ImageUpload); a clickable catalog card (CharacterCard).
+-->
+
 <script lang="ts">
-  // Character photo; without a photo — a silhouette. Dead characters are grey with a red haze at the bottom.
-  // shape: portrait is the whole 3:4 photo of a dossier, card a shorter 1:1 crop for a grid of cards.
   type Props = {
     url?: string | null
     alt?: string

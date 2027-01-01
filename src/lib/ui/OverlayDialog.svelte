@@ -1,6 +1,13 @@
+<!--
+@component
+A window over the whole page; the section under it stays as it is. Mounted while it is open. Esc, the cross and a press outside close it. With `onback`, Esc and the arrow lead one step back first.
+
+**Use for:** reading or choosing something without leaving the section.
+
+**Not for:** a panel that is the screen itself (DialogPanel); a yes/no before removing (ConfirmButton).
+-->
+
 <script lang="ts">
-  // A window over the whole page: the section under it stays as it is. Mounted while it is open.
-  // Esc, the cross and a press outside close it. With onback, Esc and the arrow lead one step back first.
   import { onDestroy, onMount, type Snippet } from 'svelte'
   import BlockTitle from './BlockTitle.svelte'
   import IconButton from './IconButton.svelte'
@@ -8,14 +15,14 @@
   interface Props {
     title: string
     closeLabel?: string
-    // px, never wider than the page
+    /** px, never wider than the page */
     width?: number
-    // Always of the full height; otherwise as high as the content
+    /** Always of the full height; otherwise as high as the content */
     tall?: boolean
-    // The beginning of data-testid
+    /** The beginning of data-testid */
     testId: string
     onback?: () => void
-    // Something open inside the window closes first: true when Esc has done that, wherever the focus is
+    /** Something open inside the window closes first: true when Esc has done that, wherever the focus is */
     onescape?: () => boolean
     onclose: () => void
     children: Snippet

@@ -1,5 +1,13 @@
+<!--
+@component
+Bottom bar of the phone. In the phone of the master «Новое сообщение» stands between the two sections.
+
+**Use for:** the phone only.
+
+**Not for:** any other bar of sections (BottomTabs).
+-->
+
 <script lang="ts">
-  // Bottom bar of the phone. In the master's phone «Новое сообщение» stands between the two sections.
   import BottomTabs, { type BottomTab } from '../../ui/BottomTabs.svelte'
 
   type Target = 'messages' | 'compose' | 'contacts'

@@ -1,6 +1,13 @@
+<!--
+@component
+Stroke icons on a 24 × 24 grid. Size, stroke width and color come from the parent: the defaults sit in `:where()`, so a parent rule such as `.secondary-button svg` wins over them.
+
+**Use for:** every icon of the interface. A new one is added to `ICON_PATHS`, not drawn inline.
+
+**Not for:** the icon of a participant (ProfileIcon).
+-->
+
 <script lang="ts" module>
-  // Stroke icons on a 24 × 24 grid. Size, stroke width and color come from the parent: the defaults below
-  // sit in :where(), so any parent rule such as `.secondary-button svg` wins over them.
   export const ICON_PATHS = {
     plus: 'M12 5v14M5 12h14',
     more: 'M5 12v.01M12 12v.01M19 12v.01',

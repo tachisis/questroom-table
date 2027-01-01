@@ -1,14 +1,19 @@
+<!--
+@component
+Multi-line field. `size`: medium (72 px and up), tall (132), article (320, larger text), fill (the free height of a flex column, scrolls inside), message (a chat line that grows up to five lines).
+
+**Use for:** notes, biography, secrets, article text, a message.
+
+**Not for:** one line (TextInput).
+-->
+
 <script lang="ts">
-  // Multi-line field for notes, biography and secrets. Sizes: medium (72 px and up), tall (132 px and up),
-  // article (320 px and up, larger text for long reading),
-  // fill, which takes the free height of a flex column and scrolls inside,
-  // and message: a rounded line of a chat, 44 px, that grows with the text up to five lines.
   import type { HTMLTextareaAttributes } from 'svelte/elements'
 
   type Props = {
     value?: string | null
     size?: 'medium' | 'tall' | 'article' | 'fill' | 'message'
-    // The field itself, for focus
+    /** The field itself, for focus */
     element?: HTMLTextAreaElement
   } & Omit<HTMLTextareaAttributes, 'class' | 'value'>
 

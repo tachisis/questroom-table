@@ -1,11 +1,19 @@
+<!--
+@component
+One picture: preview, drag and drop, choosing and removing. The parent uploads and saves the file.
+
+**Use for:** the single picture of a record, such as a portrait.
+
+**Not for:** adding several files or a tile among thumbnails (ImageDropTile); showing a portrait only (CharacterPortrait).
+-->
+
 <script lang="ts">
-  // One picture: preview, drag and drop, choosing and removing. The parent uploads and saves the file.
   import IconButton from './IconButton.svelte'
   import SecondaryButton from './SecondaryButton.svelte'
 
   interface Props {
     label: string
-    // Limits or why the upload is off; empty when there is nothing to explain
+    /** Limits or why the upload is off; empty when there is nothing to explain */
     helperText?: string
     testId?: string
     imageSrc?: string | null

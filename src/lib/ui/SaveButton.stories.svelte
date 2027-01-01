@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/SaveButton',
+    id: 'components-savebutton',
     component: SaveButton,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { state: { control: 'inline-radio', options: ['idle', 'dirty', 'saving', 'saved', 'error'] } },

@@ -1,11 +1,20 @@
+<!--
+@component
+«✓ Сохранено» in the corner of a field that saves itself. When to show it is decided by SavedNotice. `waiting`: the text is in the browser and goes to the server when the connection is back.
+
+**Use for:** a single autosaved field, such as notes.
+
+**Not for:** a form with a save button (SaveButton).
+-->
+
 <script lang="ts">
-  // «✓ Сохранено» in the corner of a field that saves itself. When to show it: SavedNotice.
-  // The element is always there, so that a screen reader announces the text when it appears.
   import Icon from './Icon.svelte'
+
+  // The element is always there, so that a screen reader announces the text when it appears
 
   interface Props {
     visible: boolean
-    // The text is in the browser and goes to the server when the connection is back
+    /** The text is in the browser and goes to the server when the connection is back */
     waiting?: boolean
   }
 

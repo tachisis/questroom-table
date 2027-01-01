@@ -1,12 +1,19 @@
+<!--
+@component
+Four neon corner brackets around the parent, which must be `position: relative`. red is for the logo, red-dim for the roll result, cyan for the waiting screen. `flicker` makes the corners blink now and then.
+
+**Use for:** framing a special element of the scene.
+
+**Not for:** loading (CornerLoader); an ordinary block or window (DialogPanel).
+-->
+
 <script lang="ts">
-  // Four neon corner brackets around the parent, which must be position: relative.
-  // red — logo, red-dim — the roll result, cyan — the waiting screen. flicker makes the corners blink now and then.
   type Props = {
     tone?: 'red' | 'red-dim' | 'cyan'
-    // bracket side and line width, px
+    /** bracket side and line width, px */
     size?: number
     thickness?: number
-    // glow radius, px; 0 turns it off
+    /** glow radius, px; 0 turns it off */
     glow?: number
     flicker?: boolean
   }

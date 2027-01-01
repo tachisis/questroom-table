@@ -1,5 +1,13 @@
+<!--
+@component
+Stands in the place of «Повторить» without a connection: the site goes on by itself when it is back.
+
+**Use for:** instead of a retry button while there is no network.
+
+**Not for:** loading that is in progress (CornerLoader).
+-->
+
 <script lang="ts">
-  // Stands in the place of «Повторить» without a connection: the site goes on by itself when it is back
   import StatusMessage from './StatusMessage.svelte'
 </script>
 

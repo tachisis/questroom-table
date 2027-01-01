@@ -1,5 +1,13 @@
+<!--
+@component
+The icon of a participant in one color; the parent sets size and color. A missing or unknown key is shown as the fallback icon. `svg` is the own icon of a player and wins over the key.
+
+**Use for:** showing whose profile it is.
+
+**Not for:** interface icons (Icon).
+-->
+
 <script lang="ts">
-  // The icon of a participant, in one color. The parent sets the size and the color.
   import Icon from './Icon.svelte'
   import { ownIconMask, PROFILE_ICONS } from './profile-icons.ts'
 

@@ -1,5 +1,13 @@
+<!--
+@component
+Red counter of new items. Above 99 shows «99+», zero shows nothing. The parent places it.
+
+**Use for:** a number of unread or new things on an icon, tab or row.
+
+**Not for:** an ordinary count inside a label (the `count` prop of TabButton or CheckboxField).
+-->
+
 <script lang="ts">
-  // Red counter of new items; the parent places it. Above 99 shows «99+», zero shows nothing.
   import type { HTMLAttributes } from 'svelte/elements'
 
   type Props = { count: number } & Omit<HTMLAttributes<HTMLSpanElement>, 'class'>

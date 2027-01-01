@@ -1,8 +1,13 @@
+<!--
+@component
+Round tag for a person: NPC on the table (red, selected) or a linked character (cyan). `avatar` adds a 24 px circle with the portrait or a letter, `remove` a × button, `toggle` an icon button for a state of the person, e.g. an NPC in ambush. The root is `<li>`: put it inside PillList.
+
+**Use for:** a short list of people that can be removed or switched.
+
+**Not for:** choosing players (PlayerPicker); switching views (TabButton).
+-->
+
 <script lang="ts">
-  // Round tag for a person: NPC on the table (red, selected) or a linked character (cyan).
-  // avatar adds a 24 px circle with the portrait or a letter; remove adds a × button on the right.
-  // toggle adds an icon button before it for a state of the person, e.g. an NPC in ambush.
-  // Goes inside PillList: the root is <li>.
   import type { Snippet } from 'svelte'
   import type { HTMLLiAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'

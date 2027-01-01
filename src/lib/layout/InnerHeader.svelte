@@ -1,3 +1,12 @@
+<!--
+@component
+Header of the inner pages: menu, profile and «Выйти».
+
+**Use for:** only inside InnerLayout.
+
+**Not for:** a heading inside a section (BlockTitle).
+-->
+
 <script lang="ts">
   import { GAME } from '../../game/game.ts'
   import GameLogo from '../ui/GameLogo.svelte'

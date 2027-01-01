@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/SavedMark',
+    id: 'components-savedmark',
     component: SavedMark,
     decorators: [() => ({ Component: StoryFrame })],
     args: { visible: true },

@@ -1,6 +1,13 @@
+<!--
+@component
+The main action, one per area of the screen. The caller passes the label and icon; while loading the button shows «Подключение». `size`: large (full panel width, login), medium, small. `wide` takes the width of its column.
+
+**Use for:** the one main action: «Войти», «Бросить d20», «Запустить сцену».
+
+**Not for:** secondary actions (SecondaryButton); saving a form (SaveButton); an icon alone (IconButton).
+-->
+
 <script lang="ts">
-  // Main action, one per screen. The caller passes the label and icon; while loading the button shows «Подключение».
-  // size: large (full panel width, login), medium (default), small. wide: takes the width of its column
   import type { HTMLButtonAttributes } from 'svelte/elements'
 
   interface Props extends HTMLButtonAttributes {

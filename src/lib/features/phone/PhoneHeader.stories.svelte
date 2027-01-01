@@ -9,6 +9,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneHeader',
+    id: 'phone-phoneheader',
     component: PhoneHeader,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     args: { title: 'Переписки', subtitle: 'Телефон · Игрок 1' },

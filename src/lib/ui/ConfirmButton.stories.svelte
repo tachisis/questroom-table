@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/ConfirmButton',
+    id: 'components-confirmbutton',
     component: ConfirmButton,
     decorators: [() => ({ Component: StoryFrame })],
     argTypes: { tone: { control: 'inline-radio', options: ['default', 'danger'] } },

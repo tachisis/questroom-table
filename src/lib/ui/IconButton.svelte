@@ -1,10 +1,13 @@
+<!--
+@component
+Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work.
+
+**Use for:** close, edit, back, send and show/hide where an icon is enough.
+
+**Not for:** an action that needs words (SecondaryButton, PrimaryButton); showing to players on a touch screen (RevealButton).
+-->
+
 <script lang="ts">
-  // Button with one icon: close, edit, back, send. label is required: it is the only name a screen reader gets.
-  // size: medium is a 32 px square, large a 44 px circle.
-  // aria-disabled instead of disabled keeps the button pressable, so that it can explain why it does not work.
-  // lit: a switch that is on (cyan) or off (muted), such as the eye of what players see.
-  // pulse: a soft ring that reminds of the button while it is worth pressing.
-  // tone: default has a frame, plain and danger are the icon alone, primary is filled with red.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
 

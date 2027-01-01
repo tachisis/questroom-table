@@ -1,5 +1,13 @@
+<!--
+@component
+A stat of 1–10 as dots: 1–3 red, 4–6 mid, 7–10 high.
+
+**Use for:** showing or setting a stat of an NPC or a character.
+
+**Not for:** a count of things (CountBadge).
+-->
+
 <script lang="ts" module>
-  // 1–3 red, 4–6 --stat-mid, 7–10 --stat-high (see the design system)
   export function getStatTone(value: number): 'low' | 'mid' | 'high' {
     return value <= 3 ? 'low' : value <= 6 ? 'mid' : 'high'
   }
@@ -12,7 +20,7 @@
 
   type Props = {
     value: number
-    // stat name for screen readers
+    /** stat name for screen readers */
     label: string
     size?: 'medium' | 'small'
     disabled?: boolean

@@ -1,18 +1,26 @@
+<!--
+@component
+A small action that needs a second press on the same button: the first one asks, and the question goes away in 4 s.
+
+**Use for:** removing or another action that is hard to undo. Ask on the button itself, not with `window.confirm`.
+
+**Not for:** a harmless action (SecondaryButton); showing something to players on a touch screen (RevealButton).
+-->
+
 <script lang="ts">
-  // A small action that needs a second press on the same button: the first one asks, and the question goes away in 4 s.
   import { onDestroy } from 'svelte'
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import SecondaryButton from './SecondaryButton.svelte'
 
   type Props = {
-    // The question shown after the first press
+    /** The question shown after the first press */
     question?: string
     tone?: 'default' | 'danger'
-    // What the action is about, for a screen reader: «из книжки: Имя NPC»
+    /** What the action is about, for a screen reader: «из книжки: Имя NPC» */
     about?: string
     label: string
     onconfirm: () => void
-    // For a touch screen: the second tap of a double tap does not confirm, the question stays
+    /** For a touch screen: the second tap of a double tap does not confirm, the question stays */
     ignoreDoubleTap?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'onclick' | 'aria-label'>
 

@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneTabs',
+    id: 'phone-phonetabs',
     component: PhoneTabs,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     argTypes: { current: { control: 'inline-radio', options: ['messages', 'contacts'] } },

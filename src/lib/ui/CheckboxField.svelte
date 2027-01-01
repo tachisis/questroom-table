@@ -1,19 +1,24 @@
+<!--
+@component
+Checkbox row: custom 18 px box, label and an optional counter on the right. With `onchange` the box is controlled: it shows `checked` and reports the requested value, so a parent may refuse the change. Without it, `bind:checked`. `name` turns it into a radio button of the group with this name.
+
+**Use for:** filters and yes/no choices in a form.
+
+**Not for:** choosing players (PlayerPicker); a long list with one value (SelectField).
+-->
+
 <script lang="ts">
-  // name turns it into a radio button, one of the group with this name: a round box.
-  // Checkbox row: custom 18 px box, label and an optional counter on the right.
-  // With onchange the box is controlled: it shows `checked` and reports the requested value,
-  // so a parent may refuse the change. Without onchange it toggles `checked` itself (bind:checked).
   import type { Snippet } from 'svelte'
   import type { HTMLLabelAttributes } from 'svelte/elements'
   import Icon from './Icon.svelte'
 
   type Props = {
     checked?: boolean
-    // Some of the things it stands for are on, some are off: a dash instead of the check mark
+    /** Some of the things it stands for are on, some are off: a dash instead of the check mark */
     indeterminate?: boolean
     disabled?: boolean
     name?: string
-    // small: 32 px rows instead of 40
+    /** small: 32 px rows instead of 40 */
     size?: 'medium' | 'small'
     count?: number | string
     onchange?: (checked: boolean) => void

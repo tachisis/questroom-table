@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/SelectField',
+    id: 'components-selectfield',
     component: SelectField,
     decorators: [() => ({ Component: StoryFrame })],
     render: template,

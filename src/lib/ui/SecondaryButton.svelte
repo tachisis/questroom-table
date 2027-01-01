@@ -1,6 +1,13 @@
+<!--
+@component
+Compact secondary action: 32 px, no caps. A link when `href` is given. `tone`: default, danger (destructive), confirm (second press of a destructive action).
+
+**Use for:** save-as, cancel, «+ Новая сцена», «Выйти» and other actions beside the main one.
+
+**Not for:** the main action (PrimaryButton); removing with a question (ConfirmButton); an icon alone (IconButton).
+-->
+
 <script lang="ts">
-  // Compact secondary action: 32 px, Plex Sans 13, no caps. Renders a link when href is given.
-  // tone: default, danger (destructive action), confirm (second press of a destructive action)
   import type { Snippet } from 'svelte'
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements'
 

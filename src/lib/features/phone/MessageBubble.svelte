@@ -1,6 +1,13 @@
+<!--
+@component
+One message: incoming on the left, outgoing on the right in red. The master may delete a sent one for everyone: the first press asks, the second deletes (the parent keeps which message is asked about).
+
+**Use for:** messages of a conversation in the phone.
+
+**Not for:** notices and errors (StatusMessage, NoticeBox).
+-->
+
 <script lang="ts">
-  // One message: incoming on the left, outgoing on the right in red. The master may delete a sent one for everyone:
-  // the first press asks, the second deletes (the parent keeps which message is being asked about).
   import type { PhoneMessage } from '../../repositories/phone.ts'
   import IconButton from '../../ui/IconButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'

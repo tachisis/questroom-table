@@ -1,3 +1,12 @@
+<!--
+@component
+Name of the game in a neon frame.
+
+**Use for:** the logo of the login screen (default) and of the header (`variant="header"`).
+
+**Not for:** any other heading (BlockTitle).
+-->
+
 <script lang="ts">
   import { GAME } from '../../game/game.ts'
   import CornerFrame from './CornerFrame.svelte'

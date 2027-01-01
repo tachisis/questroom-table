@@ -1,5 +1,13 @@
+<!--
+@component
+Wrapping row of Pill items.
+
+**Use for:** the container of every Pill.
+
+**Not for:** a row that scrolls sideways (HorizontalScroller).
+-->
+
 <script lang="ts">
-  // Wrapping row of Pill items
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 

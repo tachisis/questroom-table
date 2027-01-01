@@ -1,10 +1,18 @@
+<!--
+@component
+«Нет связи» over a section that stays open: what works, what does not and when it will. The parent gives it a place.
+
+**Use for:** the connection is lost and the loaded data stays on screen.
+
+**Not for:** any other error or notice (NoticeBox); the place of a «Повторить» button (ConnectionWait).
+-->
+
 <script lang="ts">
-  // «Нет связи» over a section that stays open: what works, what does not and when it will. The parent gives it a place
   import Icon from './Icon.svelte'
 
   interface Props {
     text: string
-    // The whole text in several lines, for a touch screen: it has no hover to show what is cut
+    /** The whole text in several lines, for a touch screen: it has no hover to show what is cut */
     wrap?: boolean
   }
 

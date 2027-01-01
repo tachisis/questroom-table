@@ -1,6 +1,13 @@
+<!--
+@component
+Portraits of the NPCs on the table. Until the master opens an NPC, players see «Неизвестный»; the master sees the name and opens or hides it with the eye.
+
+**Use for:** the table only.
+
+**Not for:** lists of characters elsewhere (CharacterCard, PillList).
+-->
+
 <script lang="ts">
-  // Portraits of the NPCs on the table, next to the photos. Until the master opens an NPC, players see
-  // «Неизвестный» under the portrait; the master sees the name and opens or hides it with the eye.
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import IconButton from '../../ui/IconButton.svelte'
@@ -12,7 +19,7 @@
     npcs: SceneNpc[]
     isMaster: boolean
     offline?: boolean
-    // The scene is not for everyone, but the eye opens the NPC to everyone
+    /** The scene is not for everyone, but the eye opens the NPC to everyone */
     isLimited?: boolean
     assets: Pick<TableAssetUrls, 'url'>
     onleaveambush: (npcId: string) => void

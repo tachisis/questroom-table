@@ -1,6 +1,13 @@
+<!--
+@component
+Tab or toggle chip, 32 px; `count` adds a number. The parent sets `role` and `aria-selected` or `aria-pressed`.
+
+**Use for:** sections of a pane and players on the table.
+
+**Not for:** the bottom bar of a small screen (BottomTabs); an action (SecondaryButton).
+-->
+
 <script lang="ts">
-  // Tab or toggle chip, 32 px: editor sections, master panel tabs, players on the table.
-  // The parent sets role and aria-selected or aria-pressed; count adds a number after the label.
   import type { Snippet } from 'svelte'
   import type { HTMLButtonAttributes } from 'svelte/elements'
 

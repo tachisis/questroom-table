@@ -6,6 +6,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/Pill',
+    id: 'components-pill',
     component: Pill,
     decorators: [() => ({ Component: StoryFrame })],
   })

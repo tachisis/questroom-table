@@ -7,6 +7,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneRow',
+    id: 'phone-phonerow',
     component: PhoneRow,
     decorators: [() => ({ Component: PhoneStoryFrame })],
     args: {

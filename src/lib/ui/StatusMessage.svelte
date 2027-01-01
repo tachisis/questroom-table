@@ -1,5 +1,13 @@
+<!--
+@component
+One line next to an action: a hint, a status or an error, optionally with an icon.
+
+**Use for:** short feedback or an empty state under a field or a list.
+
+**Not for:** a framed message with actions (NoticeBox); the state of a save (SaveButton, SavedMark).
+-->
+
 <script lang="ts">
-  // One line of text next to an action: a hint, a status or an error, optionally with an icon on the left.
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'

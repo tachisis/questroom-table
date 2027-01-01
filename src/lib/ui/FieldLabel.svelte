@@ -1,15 +1,22 @@
+<!--
+@component
+Mono caption: name on the left, optional context on the right. A `<b>` inside is highlighted in cyan: «выбрано · <b>3</b>».
+
+**Use for:** the caption of a field, legend or term.
+
+**Not for:** the heading of a block (BlockTitle).
+-->
+
 <script lang="ts">
-  // Mono caption above a field or a block: name on the left, optional context on the right.
-  // A <b> inside is highlighted in cyan: «выбрано · <b>3</b>».
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 
   type Props = {
     as?: 'span' | 'label' | 'p' | 'h2' | 'h3' | 'dt' | 'legend' | 'small'
     for?: string
-    // info: the whole label in cyan («Ожидание» on the waiting screen); alert: in red
+    /** info: the whole label in cyan («Ожидание» on the waiting screen); alert: in red */
     tone?: 'muted' | 'info' | 'alert'
-    // long text may wrap; by default the label stays on one line
+    /** long text may wrap; by default the label stays on one line */
     wrap?: boolean
     children?: Snippet
   } & Omit<HTMLAttributes<HTMLElement>, 'class'>

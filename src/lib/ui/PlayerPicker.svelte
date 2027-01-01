@@ -1,6 +1,13 @@
+<!--
+@component
+Whom an action goes to: any number of players with «Все» on top, or exactly one (`single`). Controlled: shows `chosen` and reports the new list.
+
+**Use for:** every choice of players: a roll, stats, access to a material. Do not build rows of CheckboxField for players by hand.
+
+**Not for:** other yes/no choices (CheckboxField); choosing one NPC (SelectField).
+-->
+
 <script lang="ts">
-  // Whom an action goes to: any number of players, with «Все» on top, or exactly one (single).
-  // Controlled: shows `chosen` and reports the new list.
   import BlockTitle from './BlockTitle.svelte'
   import CheckboxField from './CheckboxField.svelte'
   import FieldLabel from './FieldLabel.svelte'
@@ -11,11 +18,11 @@
     chosen: string[]
     onchange: (ids: string[]) => void
     single?: boolean
-    // With single: the first row, which chooses nobody
+    /** With single: the first row, which chooses nobody */
     noneLabel?: string
-    // data-testid of every row; data-profile-id tells them apart: a player, 'all' or 'none'
+    /** data-testid of every row; data-profile-id tells them apart: a player, 'all' or 'none' */
     itemTestId?: string
-    // A narrow block of its own: the title of a block and one column, two only for many players with short names
+    /** A narrow block of its own: the title of a block and one column, two only for many players with short names */
     asBlock?: boolean
   }
 

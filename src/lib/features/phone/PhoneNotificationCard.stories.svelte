@@ -7,6 +7,7 @@
 
   const { Story } = defineMeta({
     title: 'Телефон/PhoneNotificationCard',
+    id: 'phone-phonenotificationcard',
     component: PhoneNotificationCard,
     decorators: [() => ({ Component: WideStoryFrame })],
     args: {

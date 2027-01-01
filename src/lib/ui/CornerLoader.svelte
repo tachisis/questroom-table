@@ -1,5 +1,13 @@
+<!--
+@component
+Four corners of a square light up in turn, clockwise, with a line of text below.
+
+**Use for:** a list or a screen is loading. The site has no skeletons.
+
+**Not for:** a button that waits for its own action (PrimaryButton `loading`, SaveButton); no network (ConnectionWait).
+-->
+
 <script lang="ts">
-  // A list or a screen is loading: four corners of a square light up in turn, clockwise, with a line of text below
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 

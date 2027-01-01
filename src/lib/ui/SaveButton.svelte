@@ -1,7 +1,13 @@
+<!--
+@component
+«Сохранить» of a form that saves itself; the button also shows the state of the save. Pressable only while there is something to save. `primary`: the first save, the one that makes a new record.
+
+**Use for:** every form with autosave (`SaveState`).
+
+**Not for:** a field that saves itself without a button (SavedMark); other actions (PrimaryButton, SecondaryButton).
+-->
+
 <script lang="ts">
-  // «Сохранить» of a form that saves itself: the button is also where the state of the save is shown.
-  // Pressable only while there is something to save: dirty, or error to try again.
-  // primary: the first save, the one that makes a new record.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'
   import PrimaryButton from './PrimaryButton.svelte'
@@ -9,7 +15,7 @@
   import type { SaveState } from './save-state.ts'
 
   type Props = {
-    // idle: a new form with nothing typed yet
+    /** idle: a new form with nothing typed yet */
     state: SaveState
     onsave: () => void
     wide?: boolean

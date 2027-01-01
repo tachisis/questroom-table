@@ -1,12 +1,19 @@
+<!--
+@component
+Panel of a dialog over the scene. `as` picks the element: form on the login screen, section elsewhere. Inside it, `.title` and `.sub` are the panel heading and description.
+
+**Use for:** a standalone panel that is the main content of the screen or of a blocking question.
+
+**Not for:** a window that opens over a section and closes by Esc or a cross (OverlayDialog).
+-->
+
 <script lang="ts">
-  // Dialog panel over the scene. `as` picks the element: form on the login screen, section elsewhere.
-  // Inside it, .title and .sub are the panel heading and description.
   import type { HTMLAttributes } from 'svelte/elements'
 
   interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class'> {
     as?: 'section' | 'form'
     err?: boolean
-    // Tighter spacing, when the content barely fits into the window
+    /** Tighter spacing, when the content barely fits into the window */
     compact?: boolean
     class?: string
   }

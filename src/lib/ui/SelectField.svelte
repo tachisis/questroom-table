@@ -1,6 +1,13 @@
+<!--
+@component
+Dropdown with a chevron; the options come as children. medium is 40 px, small 32 px. `icon` adds a leading icon, `highlighted` paints the field red (a chosen item).
+
+**Use for:** one value out of a list.
+
+**Not for:** choosing players (PlayerPicker); two or three views (TabButton).
+-->
+
 <script lang="ts">
-  // Dropdown with a chevron. Options come as children. medium is 40 px, small is 32 px;
-  // icon adds a leading icon, highlighted paints the field red (a chosen item, as the NPC picker on the table).
   import type { Snippet } from 'svelte'
   import type { HTMLSelectAttributes } from 'svelte/elements'
   import Icon, { type IconName } from './Icon.svelte'

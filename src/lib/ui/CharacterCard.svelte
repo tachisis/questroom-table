@@ -1,6 +1,13 @@
+<!--
+@component
+Catalog card of a character: portrait, name, alias, role and type. The whole card is one button. `name` is the full name or, without it, the alias; `alias` is shown separately only next to a full name.
+
+**Use for:** a grid of characters.
+
+**Not for:** only the picture (CharacterPortrait); a name in a row of tags (Pill).
+-->
+
 <script lang="ts">
-  // Catalog card: portrait, name, alias, role and type. The whole card is one button.
-  // name is the full name or, without it, the alias; alias is shown separately only next to a full name.
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import CharacterPortrait from './CharacterPortrait.svelte'
   import Icon from './Icon.svelte'
@@ -11,7 +18,7 @@
     role?: string | null
     kind: 'npc' | 'player'
     dead?: boolean
-    // An NPC the players do not see yet: only the master gets such cards
+    /** An NPC the players do not see yet: only the master gets such cards */
     concealed?: boolean
     selected?: boolean
     portraitUrl?: string | null

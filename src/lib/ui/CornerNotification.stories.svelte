@@ -7,6 +7,7 @@
 
   const { Story } = defineMeta({
     title: 'Компоненты/CornerNotification',
+    id: 'components-cornernotification',
     component: CornerNotification,
     decorators: [() => ({ Component: WideStoryFrame })],
     render: template,

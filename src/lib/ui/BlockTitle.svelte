@@ -1,11 +1,19 @@
+<!--
+@component
+Title of a pane or a block: Oswald 16, caps. A `<b>` inside is highlighted in cyan: «Заметки · <b>Игрок 1</b>».
+
+**Use for:** the heading over a block of a pane. `wrap` lets a long title take several lines instead of being cut.
+
+**Not for:** a caption of one field or value (FieldLabel); the title and text inside a DialogPanel (its `.title` and `.sub` classes).
+-->
+
 <script lang="ts">
-  // Title of a pane or a block (Oswald 16, caps); a <b> inside is highlighted in cyan: «Заметки · <b>Игрок 1</b>»
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 
   type Props = {
     as?: 'h1' | 'h2' | 'h3' | 'p'
-    // A long title takes several lines instead of being cut
+    /** A long title takes several lines instead of being cut */
     wrap?: boolean
     children?: Snippet
   } & Omit<HTMLAttributes<HTMLHeadingElement>, 'class'>

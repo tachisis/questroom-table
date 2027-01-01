@@ -5,6 +5,7 @@
 
   const { Story } = defineMeta({
     title: 'Стол/TableNpcStrip',
+    id: 'table-tablenpcstrip',
     component: TableNpcStrip,
     decorators: [() => ({ Component: StoryFrame })],
     args: {

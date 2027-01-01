@@ -1,5 +1,13 @@
+<!--
+@component
+Portrait of a side of a conversation, or its letter: «А» for the anonym, «?» for an unknown sender. `size`: 40 px in the phone, 44 px in the notification.
+
+**Use for:** the phone and its notification.
+
+**Not for:** portraits of dossiers (CharacterPortrait).
+-->
+
 <script lang="ts">
-  // Portrait of a side of the conversation, or its letter: «А» for the anonym, «?» for an unknown sender
   import type { PhoneParty } from '../../repositories/phone.ts'
   import type { TableAssetUrls } from '../table/table-assets.svelte.ts'
   import { partyLetter } from './phone-names.ts'
@@ -7,7 +15,7 @@
   interface Props {
     party: PhoneParty
     assets: Pick<TableAssetUrls, 'url'>
-    // 40 px in the phone, 44 px in the notification
+    /** 40 px in the phone, 44 px in the notification */
     size?: 'medium' | 'large'
   }
 

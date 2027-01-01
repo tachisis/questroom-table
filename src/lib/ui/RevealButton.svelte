@@ -1,13 +1,20 @@
+<!--
+@component
+Opens something to players or hides it, in words. Opening takes a second press, hiding does not.
+
+**Use for:** a touch screen, where an eye has no tooltip and one stray tap would show a secret.
+
+**Not for:** the full-size site, where it is an IconButton with `lit`.
+-->
+
 <script lang="ts">
-  // Opens something to players or hides it, in words: for a touch screen, where an eye has no tooltip and one stray
-  // tap would show a secret. Opening takes a second press, hiding does not.
   import ConfirmButton from './ConfirmButton.svelte'
   import Icon from './Icon.svelte'
   import SecondaryButton from './SecondaryButton.svelte'
 
   interface Props {
     isOpen: boolean
-    // What it is about, for a screen reader: «карта: Первый этаж»
+    /** What it is about, for a screen reader: «карта: Первый этаж» */
     about?: string
     busy?: boolean
     testId: string

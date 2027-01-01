@@ -1,5 +1,13 @@
+<!--
+@component
+A player saves an unknown number under any name, renames it or takes it out of the contacts.
+
+**Use for:** the phone only.
+
+**Not for:** other forms (TextInput and SaveButton).
+-->
+
 <script lang="ts">
-  // A player saves an unknown number under any name, renames it or takes it out of the contacts
   import { onMount } from 'svelte'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
@@ -7,12 +15,12 @@
   import TextInput from '../../ui/TextInput.svelte'
 
   interface Props {
-    // Empty: the number is not saved yet
+    /** Empty: the number is not saved yet */
     savedName: string
-    // What was typed before the form left the screen with the window
+    /** What was typed before the form left the screen with the window */
     draft?: string
     ondraft?: (name: string) => void
-    // An empty name removes the contact; false: not saved, the form stays open
+    /** An empty name removes the contact; false: not saved, the form stays open */
     onsave: (name: string) => Promise<boolean>
     onclose: () => void
   }

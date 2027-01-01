@@ -1,6 +1,13 @@
+<!--
+@component
+Search box with a magnifier and a clear button; Esc clears it. `onsearch` gets every change, typed or cleared, so the parent filters at once.
+
+**Use for:** filtering a list while typing.
+
+**Not for:** ordinary text input (TextInput).
+-->
+
 <script lang="ts">
-  // Search box with a magnifier and a clear button; Esc clears it too. onsearch gets every change,
-  // typed or cleared, so the parent can filter at once.
   import type { HTMLInputAttributes } from 'svelte/elements'
   import Icon from './Icon.svelte'
 
