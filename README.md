@@ -252,6 +252,8 @@ git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.
 
 Нужен Node.js 22 (как в CI).
 
+На Windows `npm run dev:local`, `npm run test:local` и `npm run backup` ещё никто не проходил целиком: там проверено только, что они запускаются и доходят до Docker.
+
 1. Установить зависимости. Заодно включится pre-commit-хук: Prettier форматирует файлы в коммите, Stylelint проверяет CSS.
 
    ```sh
