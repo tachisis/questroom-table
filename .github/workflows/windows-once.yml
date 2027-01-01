@@ -75,17 +75,33 @@ jobs:
         id: spawn
         continue-on-error: true
         run: |
-          cat > "$RUNNER_TEMP/probe.cjs" <<'JS'
-          const { spawnSync } = require('node:child_process')
+          cat > probe.mjs <<'JS'
+          import { spawnSync } from 'node:child_process'
+          import * as tools from './scripts/tools.ts'
           let failed = false
-          for (const name of ['supabase', 'vite', 'playwright', 'git', 'docker']) {
-            const { status, error } = spawnSync(name, ['--version'], { encoding: 'utf8' })
+          for (const [name, path] of Object.entries(tools)) {
+            const { status, error } = spawnSync(process.execPath, [path, '--version'], { encoding: 'utf8' })
             console.log(name, error ? `ERROR ${error.code}` : `exit ${status}`)
-            if (error) failed = true
+            if (error || status !== 0) failed = true
           }
           process.exit(failed ? 1 : 0)
           JS
-          npm exec -c "node \"$RUNNER_TEMP/probe.cjs\""
+          status=0
+          node probe.mjs || status=$?
+          rm probe.mjs
+          exit $status
+      - name: storage-destination
+        id: storage
+        continue-on-error: true
+        run: |
+          # A made-up token: the CLI only checks its shape
+          export SUPABASE_ACCESS_TOKEN="sbp_$(printf '%040d' 0)"
+          mkdir -p "$RUNNER_TEMP/draft/files"
+          cli="$PWD/node_modules/supabase/dist/supabase.js"
+          cd "$RUNNER_TEMP/draft"
+          # There is no server: the command must get as far as asking it, not reject the destination
+          node "$cli" storage cp -r ss:///portraits files --local --experimental 2>&1 | tee out.log || true
+          ! grep -q StorageUnsupportedOperationError out.log
       - name: dev-local
         id: devlocal
         continue-on-error: true
@@ -169,4 +185,4 @@ jobs:
       - name: summary
         if: always()
         run: |
-          echo "::notice title=results::install=${{ steps.install.outcome }} format=${{ steps.format.outcome }} lint=${{ steps.lint.outcome }} types=${{ steps.types.outcome }} build=${{ steps.build.outcome }} storybook=${{ steps.storybook.outcome }} dev=${{ steps.dev.outcome }} spawn=${{ steps.spawn.outcome }} devlocal=${{ steps.devlocal.outcome }} testlocal=${{ steps.testlocal.outcome }} backup=${{ steps.backup.outcome }} hook=${{ steps.hook.outcome }} npx=${{ steps.npx.outcome }} cyrillic=${{ steps.cyrillic.outcome }} update=${{ steps.update.outcome }}"
+          echo "::notice title=results::install=${{ steps.install.outcome }} format=${{ steps.format.outcome }} lint=${{ steps.lint.outcome }} types=${{ steps.types.outcome }} build=${{ steps.build.outcome }} storybook=${{ steps.storybook.outcome }} dev=${{ steps.dev.outcome }} spawn=${{ steps.spawn.outcome }} devlocal=${{ steps.devlocal.outcome }} testlocal=${{ steps.testlocal.outcome }} backup=${{ steps.backup.outcome }} storage=${{ steps.storage.outcome }} hook=${{ steps.hook.outcome }} npx=${{ steps.npx.outcome }} cyrillic=${{ steps.cyrillic.outcome }} update=${{ steps.update.outcome }}"
