@@ -30,6 +30,7 @@
   class="map-tile"
   class:is-selected={selected}
   class:is-concealed={concealed}
+  title={label}
   {onclick}
   {...rest}
 >

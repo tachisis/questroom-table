@@ -54,6 +54,10 @@ Modal question about unsaved edits: «Сохранить», «Отменить �
     event.preventDefault()
     if (!saving) onstay()
   }}
+  onclose={() => {
+    // Chrome closes on a repeated Escape despite preventDefault: the question still stands while this is mounted
+    if (dialog?.isConnected) dialog.showModal()
+  }}
 >
   <DialogPanel err={error}>
     <h2 id="{id}-title" class="dialog-title">Правки не сохранены</h2>

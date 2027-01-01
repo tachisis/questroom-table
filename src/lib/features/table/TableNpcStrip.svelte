@@ -155,10 +155,11 @@ Portraits of the NPCs on the table. Until the master opens an NPC, players see Â
     }
   }
 
+  /* inset: the portrait clips its overflow, which would cut the focus ring and the hit area */
   .npc-strip-mask {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 6px;
+    left: 6px;
   }
 
   .npc-strip-name {
@@ -182,7 +183,7 @@ Portraits of the NPCs on the table. Until the master opens an NPC, players see Â
 
   .npc-strip-eye {
     position: absolute;
-    top: 0;
-    right: 0;
+    top: 6px;
+    right: 6px;
   }
 </style>
