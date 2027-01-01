@@ -18,7 +18,7 @@ npm run backup
 
 ## Что в копии
 
-Папка `~/Backups/questroom-table/<проект>/<дата_время>`. Другое место задаёт переменная `BACKUP_DIR`.
+Папка `backups/<проект>/<дата_время>` рядом с папкой репозитория, не внутри неё: для репозитория в `~/Projects/questroom/questroom-table` это `~/Projects/questroom/backups`. Другое место задаёт переменная `BACKUP_DIR`. Копии, сделанные раньше в `~/Backups/questroom-table`, остаются там, пока их не перенести.
 
 | Файл | Что внутри |
 | --- | --- |
@@ -48,7 +48,7 @@ mkdir ~/restore-check && cd ~/restore-check
 npx supabase init
 npx supabase start
 
-COPY=~/Backups/questroom-table/<проект>/<дата_время>
+COPY=<папка backups>/<проект>/<дата_время>
 cat $COPY/roles.sql $COPY/schema.sql $COPY/policies.sql $COPY/data.sql |
   docker exec -i supabase_db_restore-check psql -U postgres --single-transaction -v ON_ERROR_STOP=1 -q -o /dev/null
 

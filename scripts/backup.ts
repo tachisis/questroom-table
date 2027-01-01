@@ -12,7 +12,6 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { PRODUCTION_SUPABASE_URL } from '../src/game/game.ts'
 import { SUPABASE_CLI } from './tools.ts'
@@ -44,7 +43,7 @@ if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0)
 // Only this user may read the copy: it holds emails and password hashes
 process.umask(0o077)
 // One folder per project, so a copy of another project never pushes out the copies of this one
-const root = join(resolve(process.env.BACKUP_DIR ?? join(homedir(), 'Backups', 'questroom-table')), ref)
+const root = join(resolve(process.env.BACKUP_DIR ?? join(import.meta.dirname, '..', '..', 'backups')), ref)
 // The repository is public. Checked before the folder is made, so the links are resolved on the part that exists
 let existing = root
 while (!existsSync(existing)) existing = dirname(existing)
