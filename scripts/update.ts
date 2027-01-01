@@ -44,6 +44,7 @@ function releaseNotes(text: string, missing: Set<string>): string {
       return missing.has(`v${title}`)
     })
     .map((part) => part.trim())
+    .reverse() // the file has the newest first, but they are carried out from the oldest
     .join('\n\n')
 }
 
@@ -66,7 +67,9 @@ if (!git('var', 'GIT_COMMITTER_IDENT').ok)
 if (git('rev-parse', '--abbrev-ref', '@{upstream}').ok) {
   const pulled = git('pull', '--ff-only')
   if (!pulled.ok)
-    fail(`Не вышло забрать изменения из твоего репозитория. Сделай git pull и разберись с ошибкой:\n${pulled.error}`)
+    fail(
+      `Не вышло забрать изменения из твоего репозитория. Выполни git pull --no-rebase --no-edit (или нажми Pull в GitHub Desktop) и запусти команду снова. Ошибка:\n${pulled.error}`,
+    )
 }
 
 const fetched = git('fetch', '--no-tags', '--prune', UPSTREAM, `+refs/tags/v*:${REFS}/v*`)

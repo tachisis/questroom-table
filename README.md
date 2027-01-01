@@ -217,10 +217,12 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.0
 ```
 
+Если команда напишет `CONFLICT`, открой названные файлы и найди строки `<<<<<<<`, `=======` и `>>>>>>>`: выше `=======` твой вариант, ниже новый. Оставь свои тексты, добавь новое и сотри эти три строки. Потом `git add <файл>` и `git commit --no-edit`. Передумал — `git merge --abort`.
+
 ### Каждый раз
 
 1. **Забери релиз:** `npm run update`. Команда вливает новый релиз в копию на компьютере и пишет, какие в нём новые миграции, менялась ли функция и что сказано в [docs/updates.md](docs/updates.md). Она ничего не отправляет на GitHub и не трогает базу. Нужен конкретный релиз — `npm run update -- v1.2.0`.
-2. **Сделай копию базы:** `npm run backup` ([docs/backup.md](docs/backup.md)). Нужны Docker Desktop, `npm install` и вход `npx supabase@3.7.0 login`.
+2. **Сделай копию базы:** `npm run backup` ([docs/backup.md](docs/backup.md)). Нужны Docker Desktop, `npm ci` и вход `npx supabase@3.7.0 login`.
 3. **Обнови базу.** Если в описании релиза не сказано иначе:
 
    ```sh
