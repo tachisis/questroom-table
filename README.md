@@ -181,6 +181,7 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 
 ### Что дальше
 
+- **Получать новые функции:** [«Обновления копии»](#обновления-копии).
 - **Поменять тексты или фон:** правь файлы на GitHub, как в шаге 3. После каждого сохранения сайт обновляется сам за несколько минут.
 - **Supabase засыпает.** На бесплатном тарифе проект, которым не пользуются около недели, ставится на паузу. Supabase предупредит письмом. Перед игрой зайди в панель и, если нужно, запусти проект снова.
 - **Копии.** Автоматических копий на бесплатном тарифе нет. Как делать свои — в [docs/backup.md](docs/backup.md), для этого нужна установка из раздела «Запуск локально».
@@ -198,6 +199,41 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 | Красный крестик в **Actions** | открой запуск и посмотри, какой шаг красный. `format:check` или `check` — в `game.ts` пропала кавычка, запятая или скобка: сравни со [старым файлом](https://github.com/tachisis/questroom-table/blob/main/src/game/game.ts). `npm run build` — не заданы переменные из шага 7: добавь их и снова запусти **Deploy**. Шаг публикации — не включён GitHub Pages |
 | Игрок не добавляется | не поставлена функция: последняя команда шага 5 |
 | `npx` не найден | установи Node.js и открой терминал заново |
+
+## Обновления копии
+
+Сайт дорабатывают, и новое выходит [релизами](https://github.com/tachisis/questroom-table/releases). Сама копия не обновляется: ты забираешь релиз, когда удобно, лучше не перед самой игрой. Игроки, карты и переписка остаются на месте.
+
+Чтобы обновления вливались без конфликтов, меняй в копии только папку `src/game/` и цвета в `src/app.css`, а миграции не трогай.
+
+### Один раз: приготовить компьютер
+
+1. Установи [Git](https://git-scm.com/downloads) и [GitHub Desktop](https://desktop.github.com/). Node.js у тебя уже стоит с шага 1.
+2. В GitHub Desktop войди в свой GitHub и выбери **File → Clone repository** → твоя копия. Это папка репозитория на компьютере, которая, в отличие от ZIP, умеет обновляться.
+3. Открой терминал в этой папке (`cd` и перетащить папку, как в шаге 5).
+4. Только для копий, сделанных до релиза 1.2.0 (в папке `scripts` нет файла `update.ts`): забери этот релиз командой ниже, а дальше действуй с пункта 2 следующего раздела.
+
+```sh
+git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.0
+```
+
+### Каждый раз
+
+1. **Забери релиз:** `npm run update`. Команда вливает новый релиз в копию на компьютере и пишет, какие в нём новые миграции, менялась ли функция и что сказано в [docs/updates.md](docs/updates.md). Она ничего не отправляет на GitHub и не трогает базу. Нужен конкретный релиз — `npm run update -- v1.2.0`.
+2. **Сделай копию базы:** `npm run backup` ([docs/backup.md](docs/backup.md)). Нужны Docker Desktop, `npm install` и вход `npx supabase@3.7.0 login`.
+3. **Обнови базу.** Если в описании релиза не сказано иначе:
+
+   ```sh
+   npx supabase@3.7.0 link --project-ref <Project ID>
+   npx supabase@3.7.0 db push --remote --dry-run     # какие миграции ещё не применены
+   npx supabase@3.7.0 db push --remote
+   npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Project ID>
+   ```
+
+   Последняя команда нужна, только если менялась функция. Если какую-то миграцию нужно применить после публикации, `db push` не подходит: он применит все сразу. Тогда действуй, как описано в разделе [«Миграции»](#миграции).
+4. **Опубликуй:** в GitHub Desktop нажми **Push origin**. Через несколько минут сайт обновится сам; проверь зелёную галочку в **Actions** и попроси игроков перезагрузить страницу.
+
+Если команда сообщила о пересекающихся правках, чаще всего это `src/game/game.ts`: оставь свои тексты и добавь новые строки из обновления. Пока конфликт не решён, ничего не отправляй.
 
 ## Запуск локально
 
@@ -244,6 +280,7 @@ npx supabase@3.7.0 functions deploy manage-players --use-api --project-ref <Proj
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
 | `npm run backup` | копия рабочей базы и файлов в `~/Backups/questroom-table`, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
+| `npm run update` | забрать новый релиз Questroom Table в копию сайта ([«Обновления копии»](#обновления-копии)) |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
 
 ### Сайт на временной базе
@@ -464,6 +501,7 @@ supabase/
   tests/                 SQL-проверки прав в откатываемых транзакциях
 scripts/check-secrets.ts проверка собранного dist/ на секреты
 scripts/backup.ts        копия рабочей базы и файлов вне репозитория
+scripts/update.ts        новый релиз в копию сайта и список новых миграций
 scripts/test-local.ts    тесты или сайт (`--site`) на временной локальной базе
 stylelint/               правила Stylelint проекта; подключены в stylelint.config.mjs
 tests/                   Playwright: вход, Presence, запуск сцены, телефон и toAppError
@@ -527,6 +565,7 @@ Questroom Table — свободная программа под [GNU Affero Gen
 - [docs/design-system.md](docs/design-system.md) — дизайн-система
 - [docs/architecture.md](docs/architecture.md) — слои фронтенда, репозитории, `AppError`
 - [docs/security.md](docs/security.md) — RLS, гранты, Storage, Realtime, секреты: чек-лист по SQL
+- [docs/updates.md](docs/updates.md) — что сделать с базой копии при переходе на новый релиз
 - [docs/backup.md](docs/backup.md) — копия рабочей базы и файлов: как сделать, проверить и восстановить
 - [docs/ideas.md](docs/ideas.md) — идеи на будущее: что одобрено, а что только предложено
 - [docs/decisions.md](docs/decisions.md) — журнал решений
