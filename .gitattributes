@@ -1,0 +1,2 @@
+# LF on every system: with CRLF, the default of Git for Windows, `npm run format:check` fails on all files
+* text=auto eol=lf

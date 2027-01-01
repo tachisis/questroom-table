@@ -131,7 +131,7 @@ npx supabase functions deploy manage-players --project-ref <ref>
 | адрес проекта | кнопка **Connect** вверху страницы | `https://<Project ID>.supabase.co` |
 | publishable key | **Project Settings → API Keys** | начинается с `sb_publishable_` |
 
-5. В своём репозитории снова открой `src/game/game.ts` и впиши адрес проекта в `PRODUCTION_SUPABASE_URL`, между кавычками. С ним сайт не запустится на компьютере, только в интернете: так никто случайно не испортит настоящую игру.
+5. В своём репозитории снова открой `src/game/game.ts` и впиши адрес проекта в `PRODUCTION_SUPABASE_URL`, между кавычками. С ним сайт не запустится на компьютере, только в интернете: так никто случайно не испортит настоящую игру. Строкой ниже, в `BACKUP_FOLDER`, впиши папку на своём компьютере для копий базы, например `'~/Backups/my-game'`.
 
 **Ключ `sb_secret_…` или `service_role` никуда не копируй и никому не показывай:** он открывает всю базу в обход паролей.
 
@@ -252,6 +252,8 @@ git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.
 
 Нужен Node.js 22 (как в CI).
 
+На Windows `npm run dev:local`, `npm run test:local` и `npm run backup` ещё никто не проходил целиком: там проверено только, что они запускаются и доходят до Docker.
+
 1. Установить зависимости. Заодно включится pre-commit-хук: Prettier форматирует файлы в коммите, Stylelint проверяет CSS.
 
    ```sh
@@ -293,7 +295,7 @@ git pull --no-rebase --no-edit https://github.com/tachisis/questroom-table v1.2.
 | `npm run lint:css` / `lint:css:fix` | проверить / исправить CSS в `.css` и `.svelte` (Stylelint, правила проекта — в `stylelint/`) |
 | `npm run check` | проверить типы TypeScript в `.ts` и `.svelte` (`svelte-check`) |
 | `npm run check:secrets` | после сборки проверить, что в `dist/` нет секретных ключей и тестовых паролей |
-| `npm run backup` | копия рабочей базы и файлов в `~/Backups/questroom-table`, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
+| `npm run backup` | копия рабочей базы и файлов в папку `BACKUP_FOLDER` из `src/game/game.ts`, нужны Docker и `npx supabase login` ([docs/backup.md](docs/backup.md)) |
 | `npm run update` | забрать новый релиз Questroom Table в отдельную ветку копии сайта ([«Обновления копии»](#обновления-копии)) |
 | `npm run gen:types` | заново сгенерировать типы базы в `src/lib/supabase/database.types.ts` |
 

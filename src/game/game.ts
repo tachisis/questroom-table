@@ -43,6 +43,10 @@ export const GAME: Game = {
 // not start or build the site with it on a computer, `npm run backup` copies this project.
 export const PRODUCTION_SUPABASE_URL = 'https://ftcwnhuicqzqsddccbsx.supabase.co'
 
+// Where `npm run backup` puts the copies: a full path or one from the home folder («~/…»), outside the repository.
+// The variable BACKUP_DIR of the terminal wins over it
+export const BACKUP_FOLDER = '~/Projects/questroom/backups'
+
 // The repository with the code of this very site: AGPL-3.0 (LICENSE, section 13) requires to offer it to everyone who
 // uses the site. For another game put the address of your own copy here.
 export const SOURCE_URL = 'https://github.com/tachisis/questroom-table'
