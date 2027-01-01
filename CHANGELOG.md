@@ -12,7 +12,7 @@
 
 ### Изменено
 
-- Папку для копий `npm run backup` можно задать для своего компьютера строкой `BACKUP_DIR` в `.env.local`.
+- Папка, куда `npm run backup` складывает копии, задаётся в `src/game/game.ts` (`BACKUP_FOLDER`).
 
 ### Исправлено
 

@@ -14,8 +14,7 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
-import { parseEnv } from 'node:util'
-import { PRODUCTION_SUPABASE_URL } from '../src/game/game.ts'
+import { BACKUP_FOLDER, PRODUCTION_SUPABASE_URL } from '../src/game/game.ts'
 import { SUPABASE_CLI } from './tools.ts'
 
 const BUCKETS = ['location-maps', 'location-photos', 'scene-photos', 'portraits', 'world-images', 'handout-images']
@@ -44,12 +43,8 @@ if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0)
 
 // Only this user may read the copy: it holds emails and password hashes
 process.umask(0o077)
-// BACKUP_DIR from the shell, or from .env.local: a setting of one computer, which git ignores. Only this name is read
-const LOCAL_ENV = join(import.meta.dirname, '..', '.env.local')
-const configured =
-  process.env.BACKUP_DIR || (existsSync(LOCAL_ENV) ? parseEnv(readFileSync(LOCAL_ENV, 'utf8')).BACKUP_DIR : '')
-// The shell does not expand «~» in a file
-const folder = (configured || '~/Backups/questroom-table').replace(/^~(?=$|[\\/])/, () => homedir())
+// The shell does not expand «~» in a value from a file
+const folder = (process.env.BACKUP_DIR || BACKUP_FOLDER).replace(/^~(?=$|[\\/])/, () => homedir())
 // One folder per project, so a copy of another project never pushes out the copies of this one
 const root = join(resolve(folder), ref)
 // The repository is public. Checked before the folder is made, so the links are resolved on the part that exists
