@@ -1,0 +1,172 @@
+# One-off check of the project on Windows. Lives only in this branch and is removed after the run: never merge it.
+name: Windows once
+on:
+  push:
+    branches: [claude/project-thread-kgxw8h]
+    paths: [.github/workflows/windows-once.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Fake project: nothing here may reach a real database
+      VITE_SUPABASE_URL: https://windowscheck.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fake
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: environment
+        continue-on-error: true
+        run: |
+          cmd //c ver
+          git --version
+          echo "autocrlf=$(git config core.autocrlf)"
+          docker info --format 'docker OSType={{.OSType}}' || echo 'no docker daemon'
+          wsl --status | tr -d '\0' || true
+      - name: npm-ci
+        id: install
+        continue-on-error: true
+        run: npm ci
+      - name: format-check
+        id: format
+        continue-on-error: true
+        run: npm run format:check
+      - name: lint-css
+        id: lint
+        continue-on-error: true
+        run: npm run lint:css
+      - name: types
+        id: types
+        continue-on-error: true
+        run: npm run check
+      - name: build
+        id: build
+        continue-on-error: true
+        run: npm run build -- --mode test && npm run check:secrets
+      - name: storybook-build
+        id: storybook
+        continue-on-error: true
+        run: npm run build-storybook
+      - name: dev-server
+        id: dev
+        continue-on-error: true
+        run: |
+          npm run dev -- --port 5180 --strictPort > dev.log 2>&1 &
+          code=000
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5180/questroom-table/) && break
+            sleep 1
+          done
+          cat dev.log
+          echo "HTTP $code"
+          test "$code" = 200
+      - name: spawn-of-local-tools
+        id: spawn
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/probe.cjs" <<'JS'
+          const { spawnSync } = require('node:child_process')
+          let failed = false
+          for (const name of ['supabase', 'vite', 'playwright', 'git', 'docker']) {
+            const { status, error } = spawnSync(name, ['--version'], { encoding: 'utf8' })
+            console.log(name, error ? `ERROR ${error.code}` : `exit ${status}`)
+            if (error) failed = true
+          }
+          process.exit(failed ? 1 : 0)
+          JS
+          npm exec -c "node \"$RUNNER_TEMP/probe.cjs\""
+      - name: dev-local
+        id: devlocal
+        continue-on-error: true
+        timeout-minutes: 8
+        run: npm run dev:local
+      - name: test-local
+        id: testlocal
+        continue-on-error: true
+        timeout-minutes: 8
+        run: npm run test:local -- tests/errors.spec.ts
+      - name: backup
+        id: backup
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          sed -i "s#^export const PRODUCTION_SUPABASE_URL = .*#export const PRODUCTION_SUPABASE_URL = 'https://windowscheck.supabase.co'#" src/game/game.ts
+          grep -q windowscheck src/game/game.ts
+          status=0
+          BACKUP_DIR="$RUNNER_TEMP/backups" npm run backup || status=$?
+          git checkout -- src/game/game.ts
+          exit $status
+      - name: pre-commit-hook
+        id: hook
+        continue-on-error: true
+        run: |
+          git config user.name check
+          git config user.email check@example.invalid
+          echo "hooksPath=$(git config core.hooksPath)"
+          printf 'export const probe = "a";\n' > src/probe.ts
+          git add src/probe.ts
+          git commit -m probe
+          git show HEAD:src/probe.ts
+          git show HEAD:src/probe.ts | grep -qx "export const probe = 'a'"
+          git reset -q --hard HEAD~1
+      - name: readme-npx-supabase
+        id: npx
+        continue-on-error: true
+        shell: cmd
+        run: |
+          cd /d %RUNNER_TEMP%
+          npx -y supabase@3.7.0 --version
+      - name: folder-with-spaces-and-cyrillic
+        id: cyrillic
+        continue-on-error: true
+        run: |
+          target="$RUNNER_TEMP/Моя игра"
+          git clone -q . "$target"
+          cd "$target"
+          npm ci && npm run build -- --mode test
+      - name: update-a-copy
+        id: update
+        continue-on-error: true
+        run: |
+          # Stand-in for the published repository: v1.2.0 is PR 90, v1.3.0 adds a migration on top of it
+          upstream="$RUNNER_TEMP/upstream"
+          copy="$RUNNER_TEMP/copy"
+          git clone -q . "$upstream"
+          git -C "$upstream" fetch -q "$PWD" refs/remotes/origin/claude/project-thread-jgmo5c
+          git -C "$upstream" switch -q -C release FETCH_HEAD
+          git -C "$upstream" tag v1.2.0
+          echo '-- probe' > "$upstream/supabase/migrations/20270101000000_probe.sql"
+          git -C "$upstream" add -A
+          git -C "$upstream" -c user.name=check -c user.email=check@example.invalid commit -q -m next
+          git -C "$upstream" tag v1.3.0
+          git clone -q "$upstream" "$copy"
+          cd "$copy"
+          git config user.name check
+          git config user.email check@example.invalid
+          git switch -q -C main v1.1.0
+          git branch --unset-upstream || true
+          sed -i "s/name: '[^']*'/name: 'Моя игра'/" src/game/game.ts
+          git commit -qam 'my game'
+          # README, the first update of a copy made before 1.2.0
+          git switch -c update-v1.2.0
+          git pull --no-rebase --no-edit "$upstream" v1.2.0
+          git switch -q main
+          git merge -q --no-edit update-v1.2.0
+          UPSTREAM_URL="$upstream" npm run update
+          git branch --show-current
+          grep -q 'Моя игра' src/game/game.ts
+      - name: summary
+        if: always()
+        run: |
+          echo "::notice title=results::install=${{ steps.install.outcome }} format=${{ steps.format.outcome }} lint=${{ steps.lint.outcome }} types=${{ steps.types.outcome }} build=${{ steps.build.outcome }} storybook=${{ steps.storybook.outcome }} dev=${{ steps.dev.outcome }} spawn=${{ steps.spawn.outcome }} devlocal=${{ steps.devlocal.outcome }} testlocal=${{ steps.testlocal.outcome }} backup=${{ steps.backup.outcome }} hook=${{ steps.hook.outcome }} npx=${{ steps.npx.outcome }} cyrillic=${{ steps.cyrillic.outcome }} update=${{ steps.update.outcome }}"
