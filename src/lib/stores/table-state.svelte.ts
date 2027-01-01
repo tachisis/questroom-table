@@ -12,7 +12,6 @@ let failed = $state(false)
 // A scene this page has just started: until the table is read again, «waiting» would not be true
 let isAwaitingScene = $state(false)
 let startedScene = $state<{ id: string; title: string } | null>(null)
-let latestRead: Promise<void> = Promise.resolve()
 
 // ponytail: fixed delay, no backoff; one row read every 5 s while the server is down is cheap
 const RETRY_DELAY_MS = 5000
@@ -24,12 +23,7 @@ const EMPTY_TABLE: TableState = {
   updated_at: new Date(0).toISOString(),
 }
 
-function reloadTableState(): Promise<void> {
-  latestRead = readTableState()
-  return latestRead
-}
-
-async function readTableState() {
+async function reloadTableState() {
   clearTimeout(retryTimer)
   const currentRead = ++readVersion
   try {
