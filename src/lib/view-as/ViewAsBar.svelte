@@ -25,7 +25,7 @@ The bar over the whole site in a tab «Глазами игрока»: whose eyes
 </script>
 
 <section class="view-as-bar" aria-label="Просмотр глазами игрока" data-testid="view-as-bar" data-profile-id={playerId}>
-  <span class="view-as-bar-icon"><Icon name="eye" /></span>
+  <span class="view-as-bar-icon"><Icon name="glasses" /></span>
   <label for="view-as-player">Глазами игрока</label>
   <span class="view-as-bar-player">
     <SelectField

@@ -2,7 +2,7 @@
 @component
 Stroke icons on a 24 × 24 grid. Size, stroke width and color come from the parent: the defaults sit in `:where()`, so a parent rule such as `.secondary-button svg` wins over them.
 
-**Use for:** every icon of the interface. A new one is added to `ICON_PATHS`, not drawn inline.
+**Use for:** every icon of the interface. A new one is added to `ICON_PATHS`, not drawn inline. One icon means one action: `eye` shows or hides for the players, `glasses` opens the site as a player sees it.
 
 **Not for:** the icon of a participant (ProfileIcon).
 -->
@@ -27,6 +27,8 @@ Stroke icons on a 24 × 24 grid. Size, stroke width and color come from the pare
     eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
     'eye-off':
       'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.4M6.6 7.6C4.3 9.2 3 12 3 12s3.5 6 9 6c1.5 0 2.8-.4 4-1',
+    glasses:
+      'M10 14.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM21 14.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM10 14c1.2-.9 2.8-.9 4 0M3 14l2-7.5h2M21 14l-2-7.5h-2',
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
     sync: 'M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5',
     retry: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',

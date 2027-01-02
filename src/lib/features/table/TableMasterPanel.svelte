@@ -154,7 +154,7 @@
                 data-profile-id={player.id}
                 onclick={() => openViewAs(player.id)}
               >
-                <Icon name="eye" />{player.name}
+                <Icon name="glasses" />{player.name}
               </SecondaryButton>
             {/each}
           </div>

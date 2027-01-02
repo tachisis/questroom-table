@@ -32,7 +32,7 @@
     </span>
   </button>
   <span class="players-card-view">
-    <IconButton icon="eye" label="Глазами игрока: {player.name}" data-testid="players-view-as" onclick={onview} />
+    <IconButton icon="glasses" label="Глазами игрока: {player.name}" data-testid="players-view-as" onclick={onview} />
   </span>
 </div>
 
