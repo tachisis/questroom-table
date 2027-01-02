@@ -265,6 +265,24 @@ test('скрытое мастером фото пропадает у игрок�
 
   await asMaster.locator(`[data-photo-id="${photoId}"] [data-testid="master-panel-photo-visibility"]`).click()
   await expect(playerThumb).toBeVisible()
+
+  // The eye on the thumbnail: one press, and the photo does not open for anyone
+  const masterThumb = asMaster.locator(`[data-testid="photo-thumb"][data-photo-id="${photoId}"]`)
+  const eye = asMaster.getByTestId('photo-thumb-visibility')
+  await expect(asPlayer.getByTestId('photo-thumb-visibility')).toHaveCount(0)
+  await asMaster.keyboard.press('Escape')
+  await asPlayer.keyboard.press('Escape')
+
+  await eye.click()
+  await expect(masterThumb).toHaveAttribute('data-hidden', 'true')
+  await expect(eye).toHaveAttribute('aria-pressed', 'false')
+  await expect(playerThumb).toHaveCount(0)
+
+  await eye.click()
+  await expect(masterThumb).toHaveAttribute('data-hidden', 'false')
+  await expect(playerThumb).toBeVisible()
+  await expect(asMaster.getByTestId('photo-viewer')).toHaveCount(0)
+  await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
 })
 
 test('NPC на столе: игрок видит «Неизвестного», а имя — после того как мастер его открыл', async ({
