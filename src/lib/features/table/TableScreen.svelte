@@ -20,9 +20,11 @@
   import BlockTitle from '../../ui/BlockTitle.svelte'
   import ConfirmButton from '../../ui/ConfirmButton.svelte'
   import ConnectionWait from '../../ui/ConnectionWait.svelte'
+  import CornerLoader from '../../ui/CornerLoader.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
+  import NoticeBox from '../../ui/NoticeBox.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import RulesDialog from '../materials/RulesDialog.svelte'
@@ -114,11 +116,15 @@
   })
 
   const sceneActive = $derived(tableState.activeSceneId !== null)
-  // Whether there is a scene has never been read: neither «Ждём мастера» nor «Загружаем сцену…» would be true
+  // Whether there is a scene has never been read, and there is no connection to read it with
   const isUnknown = $derived(offline && !tableState.loaded)
+  const isLoading = $derived(gameTable.isSceneLoading)
+  const isFailed = $derived(!offline && gameTable.isSceneFailed)
   const data = $derived(
     gameTable.activeScene && gameTable.activeScene.scene.id === tableState.activeSceneId ? gameTable.activeScene : null,
   )
+  // Empty until it is known
+  const sceneTitle = $derived(data?.scene.title ?? tableState.titleOf(tableState.activeSceneId ?? '') ?? '')
   const selectedMapId = $derived(data?.scene.selected_map_id ?? tableState.activeMapId)
   // RLS gives a player only an open map
   const selectedMap = $derived(data?.maps.find((map) => map.id === selectedMapId))
@@ -332,7 +338,7 @@
 <section
   class="table-screen"
   data-testid="table-screen"
-  data-scene-state={sceneActive ? 'active' : 'waiting'}
+  data-scene-state={isFailed ? 'failed' : isLoading ? 'loading' : sceneActive ? 'active' : 'waiting'}
   aria-label="Игровой стол"
 >
   {#if profileId}
@@ -353,7 +359,10 @@
                 </b>{/if}
             </span>
           </FieldLabel>
-          <BlockTitle data-testid="scene-title">{data?.scene.title ?? 'Загружаем сцену…'}</BlockTitle>
+          <BlockTitle data-testid="scene-title">{sceneTitle || '\u00a0'}</BlockTitle>
+        {:else if isLoading}
+          <FieldLabel as="p"><span>Сцена</span></FieldLabel>
+          <BlockTitle data-testid="scene-title">{'\u00a0'}</BlockTitle>
         {:else}
           <FieldLabel as="p"><span>Сцена · <b>не начата</b></span></FieldLabel>
           <BlockTitle>{isMaster ? 'Сцена не запущена' : 'Ждём мастера'}</BlockTitle>
@@ -394,6 +403,25 @@
       {#if isUnknown || (offline && sceneActive && !data)}
         <div class="table-view" data-testid="table-connection-wait">
           <div class="table-view-empty is-message"><ConnectionWait /></div>
+        </div>
+      {:else if isFailed}
+        <div class="table-view" data-testid="table-load-error">
+          <div class="table-view-empty is-message">
+            <NoticeBox role="alert">
+              Не удалось загрузить сцену
+              {#snippet actions()}
+                <SecondaryButton data-testid="table-load-retry" onclick={gameTable.retryScene}>
+                  <Icon name="retry" />Повторить
+                </SecondaryButton>
+              {/snippet}
+            </NoticeBox>
+          </div>
+        </div>
+      {:else if isLoading}
+        <div class="table-view" data-testid="table-loading">
+          <div class="table-view-empty is-message">
+            <CornerLoader>Идёт загрузка…</CornerLoader>
+          </div>
         </div>
       {:else if !sceneActive}
         {#if profileId}<TableWaitingView {isMaster} {profileId} />{/if}
