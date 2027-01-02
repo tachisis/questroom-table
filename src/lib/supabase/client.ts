@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { isConnectionKnownLost, reportConnectionDoubt, reportRequestFailure, reportServerAnswer } from './connection.ts'
 import type { Database } from './database.types.ts'
 import { toAppError } from './errors.ts'
+import { toViewingRequest } from '../view-as/view-as.ts'
 
 // Requests that hang longer than this count as "no connection" (state 7)
 const TIMEOUT_MS = 10000
@@ -89,11 +90,12 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
           reportConnectionDoubt(toAppError(error, 0))
           throw error
         }
+        const request = toViewingRequest(url, init)
         const timeout = AbortSignal.timeout(TIMEOUT_MS)
         // ponytail: AbortSignal.any needs Safari 17.4+; older browsers keep the caller's signal and lose the timeout
         const signal = !init.signal ? timeout : AbortSignal.any ? AbortSignal.any([timeout, init.signal]) : init.signal
         try {
-          const response = await fetch(url, { ...init, signal })
+          const response = await fetch(url, { ...request, signal })
           if (response.status >= 500) reportConnectionDoubt()
           else reportServerAnswer()
           return response

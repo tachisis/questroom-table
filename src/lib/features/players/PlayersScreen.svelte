@@ -21,6 +21,7 @@
   import MaterialsListState from '../materials/MaterialsListState.svelte'
   import '../materials/materials.css'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
+  import { openViewAs } from '../../view-as/view-as.ts'
   import { MAX_PLAYERS } from './player-form.ts'
   import PlayersCard from './PlayersCard.svelte'
   import PlayersCreated from './PlayersCreated.svelte'
@@ -146,6 +147,7 @@
               data-profile-id={player.id}
               data-status={presence.online.includes(player.id) ? 'online' : 'offline'}
               onclick={() => openPlayer(player)}
+              onview={() => openViewAs(player.id)}
             />
           {/each}
         </div>

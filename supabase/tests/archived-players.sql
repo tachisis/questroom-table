@@ -170,7 +170,7 @@ begin
       'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_drawn_map', 'save_handout', 'save_location',
       'save_phone_contact', 'save_scene_editor_npc', 'send_phone_message', 'set_handout_access', 'set_handout_owner', 'set_location_access', 'set_location_map_access', 'set_location_photo_access',
       'set_npc_ambush', 'set_npc_stat', 'set_phone_contact', 'show_handout_on_table', 'show_location_photo', 'show_own_handout', 'show_scene_photo',
-      'start_scene', 'stop_handout_show', 'transfer_handout', 'update_player'
+      'restrict_viewing_request', 'start_scene', 'stop_handout_show', 'transfer_handout', 'update_player'
     );
   assert v_unknown is null, 'functions not checked for a removed player: ' || v_unknown;
 end;

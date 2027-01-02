@@ -19,7 +19,7 @@
 <main
   class="app compact-layout"
   data-testid="compact-layout"
-  style:height={visible.current && `${visible.current.height}px`}
+  style:height={visible.current && `calc(${visible.current.height}px - var(--view-as-height))`}
   style:top={visible.current && `${visible.current.top}px`}
 >
   <div class="scene-image" aria-hidden="true"></div>
@@ -40,7 +40,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    height: 100dvh;
+    height: calc(100dvh - var(--view-as-height));
     min-height: 0;
 
     :global(.scene-image) {

@@ -16,6 +16,7 @@
   import PhoneHeader from './PhoneHeader.svelte'
   import { formatDay } from '../table/format.ts'
   import { conversationTitle, partyName } from './phone-names.ts'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   const NEAR_BOTTOM_PX = 40
   const NEAR_TOP_PX = 80
@@ -43,7 +44,7 @@
   // A name typed before the window changed its size is still there
   let namingContact = $state(phone.contactNameDraft !== undefined)
   let feedHeight = $state(0)
-  const locked = $derived(chat?.data?.locked ?? (phone.isViewing ? 'view' : null))
+  const locked = $derived(chat?.data?.locked ?? (phone.isViewing || isViewingAsPlayer ? 'view' : null))
   const canDelete = $derived(phone.profileId === 'master' && !phone.isViewing)
   const items = $derived<(PhoneMessage | PendingPhoneMessage)[]>([
     ...(chat?.data?.messages ?? []),

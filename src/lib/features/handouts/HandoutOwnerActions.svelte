@@ -16,6 +16,7 @@
   import { ChangeQueue } from '../materials/change-queue.svelte.ts'
   import MaterialsRecipients from '../materials/MaterialsRecipients.svelte'
   import { activeOnly, describeViewers } from '../materials/recipients.ts'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   interface Props {
     handout: Handout
@@ -26,7 +27,8 @@
   let { handout, isMaster, picker = $bindable(null) }: Props = $props()
 
   const changes = new ChangeQueue(handouts.reload)
-  const busy = $derived(changes.isSaving(handout.id))
+  const isSaving = $derived(changes.isSaving(handout.id))
+  const busy = $derived(isSaving || isViewingAsPlayer)
   const viewers = $derived(activeOnly(handout.viewers))
 
   function save(change: (id: string) => Promise<void>) {
@@ -41,7 +43,7 @@
     save((id) => (isMaster ? setHandoutOwner(supabase, id, profileId) : transferHandout(supabase, id, profileId)))
 </script>
 
-<div class="handout-owner-actions" data-testid="handout-owner-actions" aria-busy={busy}>
+<div class="handout-owner-actions" data-testid="handout-owner-actions" aria-busy={isSaving}>
   {#if picker && handout.owner}
     <MaterialsRecipients
       title={picker === 'show' ? 'Кому показать' : 'Кому передать'}

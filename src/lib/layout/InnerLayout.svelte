@@ -58,7 +58,7 @@
   class:is-compact={!!compact}
   class:is-replaced={isReplaced}
   inert={isReplaced}
-  style:height={compact && visible.current && `${visible.current.height}px`}
+  style:height={compact && visible.current && `calc(${visible.current.height}px - var(--view-as-height))`}
   style:top={compact && visible.current && `${visible.current.top}px`}
 >
   <div class="scene-image" aria-hidden="true"></div>
@@ -155,7 +155,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    height: 100dvh;
+    height: calc(100dvh - var(--view-as-height));
     min-height: 0;
     container: compact-view / size;
 

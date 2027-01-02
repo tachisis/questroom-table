@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../supabase/database.types.ts'
 import { toAppError } from '../supabase/errors.ts'
 import { openChannel } from '../supabase/realtime.ts'
+import { signalRecipient } from '../view-as/view-as.ts'
 import { deleteSceneEditorNpc, removeSceneEditorAsset, uploadSceneEditorAsset } from './scene-editor.ts'
 type Client = SupabaseClient<Database>
 export type CharacterSecret = { body: string; visibility: 'master' | 'all' | 'selected'; readers: string[] }
@@ -49,7 +50,12 @@ export function watchCharacters(client: Client, profile: string, refresh: () => 
       channel
         .on(
           'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'character_refresh', filter: 'recipient=eq.' + profile },
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'character_refresh',
+            filter: 'recipient=eq.' + signalRecipient(profile),
+          },
           refresh,
         )
         // The server starts to listen to the table later than SUBSCRIBED: a change in between gives no signal,

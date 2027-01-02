@@ -12,6 +12,7 @@ import {
 import type { ProfileId } from '../repositories/profiles.ts'
 import { supabase } from '../supabase/client.ts'
 import { MaterialsFeed } from './materials-feed.svelte.ts'
+import { isViewingAsPlayer } from '../view-as/view-as.ts'
 
 interface HandoutsData {
   handouts: Handout[]
@@ -108,7 +109,7 @@ export const handouts = {
 
   // The player has it before their eyes. Called from an effect: in a tab behind the others it waits for the return.
   markSeen(handout: Handout) {
-    if (!isPageVisible) return
+    if (!isPageVisible || isViewingAsPlayer) return
     const key = receiptKeyOf(handout)
     // Untracked: a failed save makes it new again and must not repeat itself at once
     if (untrack(() => isMaster || !handout.isUnseen || seenKeys.has(key))) return

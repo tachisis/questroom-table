@@ -27,6 +27,7 @@ import { openChannel } from '../supabase/realtime.ts'
 import { isWriteRefused, toAppError } from '../supabase/errors.ts'
 import { profiles } from './profiles.svelte.ts'
 import { createReloader, type Reloader } from './reloader.ts'
+import { isViewingAsPlayer, signalRecipient } from '../view-as/view-as.ts'
 
 const PAGE_SIZE = 50
 const MARK_READ_RETRY_MS = 5000
@@ -129,7 +130,8 @@ function isGone(error: unknown) {
 function noteIncoming(ids: string[], silent: boolean) {
   const fresh = ids.filter((id) => !seenIncomingIds.has(id))
   for (const id of fresh) seenIncomingIds.add(id)
-  if (fresh.length && !silent) incomingCount += 1
+  // The master's own tab sounds already, and a message to the player is not news to the master
+  if (fresh.length && !silent && !isViewingAsPlayer) incomingCount += 1
 }
 
 function reloadAll() {
@@ -181,7 +183,12 @@ export function initPhone(currentProfileId: ProfileId) {
       channel
         .on(
           'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'phone_refresh', filter: `recipient=eq.${currentProfileId}` },
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'phone_refresh',
+            filter: `recipient=eq.${signalRecipient(currentProfileId)}`,
+          },
           reloadAll,
         )
         // SUBSCRIBED comes a few seconds before the server starts to listen to the table: a message sent in between
@@ -394,7 +401,7 @@ function loadOlder() {
 // Only what the participant really sees: the conversation is open and the browser tab is visible
 function markChatRead() {
   clearTimeout(markRetryTimer)
-  if (!chat?.data || isViewing() || document.visibilityState !== 'visible') return
+  if (!chat?.data || isViewing() || isViewingAsPlayer || document.visibilityState !== 'visible') return
   const last = chat.data.messages.findLast((message) => !message.outgoing)
   if (!last || last.id === markedMessageId) return
   const { self, peer } = chat

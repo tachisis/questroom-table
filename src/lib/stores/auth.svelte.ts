@@ -6,6 +6,7 @@ import { openChannel } from '../supabase/realtime.ts'
 import { profiles, setProfiles } from './profiles.svelte.ts'
 import { forgetLastRead } from './last-read.ts'
 import { createReloader } from './reloader.ts'
+import { isViewingAsPlayer, leaveViewAs, viewedPlayerId } from '../view-as/view-as.ts'
 
 export type AuthStatus = 'checking' | 'signed-out' | 'signed-in'
 
@@ -42,6 +43,8 @@ function handleSignedOut() {
   clearProfile()
   connectionError = null
   verified = false
+  // The next one to sign in here may be anybody
+  if (isViewingAsPlayer) leaveViewAs()
 }
 
 function isConnectionError(error: AppError) {
@@ -102,7 +105,9 @@ export function initAuth() {
   // A saved session opens the section at once; getSession may wait for a token refresh over the network
   const hasSession = hasStoredSession()
   status = hasSession ? 'signed-in' : 'checking'
-  profileId = hasSession ? localStorage.getItem(PROFILE_STORAGE_KEY) : null
+  const savedProfileId = hasSession ? localStorage.getItem(PROFILE_STORAGE_KEY) : null
+  // Only the master looks as a player; whoever else has opened this address waits for the check of the session
+  profileId = !viewedPlayerId ? savedProfileId : savedProfileId === 'master' ? viewedPlayerId : null
 
   void (async () => {
     try {
@@ -167,8 +172,10 @@ export async function verifySession(): Promise<void> {
     const matchedProfileId = list.find((profile) => profile.email === email && !profile.isArchived)?.id
     if (!matchedProfileId) return await endSession()
 
-    if (profileId && profileId !== matchedProfileId) forgetLastRead()
-    profileId = matchedProfileId
+    if (viewedPlayerId && (matchedProfileId !== 'master' || !profiles.isActive(viewedPlayerId))) return leaveViewAs()
+    const shownProfileId = viewedPlayerId ?? matchedProfileId
+    if (profileId && profileId !== shownProfileId) forgetLastRead()
+    profileId = shownProfileId
     localStorage.setItem(PROFILE_STORAGE_KEY, matchedProfileId)
     if (connectionError) reconnections += 1
     connectionError = null
@@ -234,6 +241,7 @@ export function initProfileList(currentProfileId: ProfileId): () => void {
     () => listProfiles(supabase),
     (list) => {
       setProfiles(list)
+      if (isViewingAsPlayer && !profiles.isActive(currentProfileId)) return leaveViewAs()
       const checked = profiles.isActive(currentProfileId) ? checkSessionExists() : signOut()
       checked.catch(console.error)
     },
@@ -294,7 +302,7 @@ export const auth = {
   },
   // Something that has waited may be sent: its author is signed in, and the connection is there
   canSendAs(id: ProfileId) {
-    return profileId === id && connectionError === null
+    return profileId === id && connectionError === null && !isViewingAsPlayer
   },
   get reconnections() {
     return reconnections

@@ -1,0 +1,175 @@
+import type { Page } from '@playwright/test'
+import { clientFor, expect, test } from './fixtures.ts'
+import { OTHER_PLAYER_ID, PLAYER_ID, PLAYER_NAME } from './test-profiles.ts'
+
+// «Глазами игрока» (docs/view-as-player.md): the master sees the site as a player does and changes nothing.
+// The rights themselves are in supabase/tests/view-as-player.sql.
+
+test.describe.configure({ timeout: 90_000 })
+
+let cleanup: (() => PromiseLike<{ error: unknown }>)[] = []
+
+// Every step runs even if an earlier one fails: a scene left active breaks the next runs
+test.afterEach(async () => {
+  const errors: unknown[] = []
+  for (const step of cleanup.reverse()) {
+    const { error } = await step()
+    if (error) errors.push(error)
+  }
+  cleanup = []
+  if (errors.length) throw new AggregateError(errors, 'e2e cleanup failed, remove e2e-* rows by hand')
+})
+
+const bar = (page: Page) => page.getByTestId('view-as-bar')
+const table = (page: Page) => page.getByTestId('table-screen')
+const cardOf = (page: Page, id: string) => page.locator(`[data-testid="players-card"][data-profile-id="${id}"]`)
+const viewButtonOf = (page: Page, id: string) =>
+  page
+    .getByTestId('players-cards')
+    .locator('> *')
+    .filter({ has: cardOf(page, id) })
+    .getByTestId('players-view-as')
+
+async function openFromPlayers(asMaster: Page, id: string): Promise<Page> {
+  await asMaster.goto('./#/players')
+  const [view] = await Promise.all([asMaster.waitForEvent('popup'), viewButtonOf(asMaster, id).click()])
+  await expect(bar(view)).toHaveAttribute('data-profile-id', id)
+  await expect(table(view)).toBeVisible()
+  return view
+}
+
+test('мастер открывает вкладку игрока, меняет игрока и закрывает её, не выходя сам', async ({ asMaster }) => {
+  const view = await openFromPlayers(asMaster, PLAYER_ID)
+  await expect(view.getByTestId('header-profile')).toHaveText(PLAYER_NAME)
+  await expect(view.getByTestId('header-players-link')).toHaveCount(0)
+  await expect(view.getByTestId('master-panel-toggle')).toHaveCount(0)
+  await expect(view.getByTestId('roll-button')).toBeDisabled()
+  await expect(view.getByTestId('character-notes')).toHaveJSProperty('readOnly', true)
+  // The player does not look online because of it
+  await expect(cardOf(asMaster, PLAYER_ID)).toHaveAttribute('data-status', 'offline')
+
+  await view.getByTestId('header-materials-link').click()
+  await view.getByTestId('view-as-select').selectOption(OTHER_PLAYER_ID)
+  await expect(bar(view)).toHaveAttribute('data-profile-id', OTHER_PLAYER_ID)
+  await expect(view).toHaveURL(/#\/materials$/)
+  // An address of the master only
+  await view.evaluate(() => (window.location.hash = '#/players'))
+  await expect(table(view)).toBeVisible()
+
+  await Promise.all([view.waitForEvent('close'), view.getByTestId('logout-button').click()])
+  await asMaster.reload()
+  await expect(cardOf(asMaster, PLAYER_ID)).toBeVisible()
+
+  const second = await openFromPlayers(asMaster, PLAYER_ID)
+  await Promise.all([second.waitForEvent('close'), second.getByTestId('view-as-close').click()])
+})
+
+test('чужая сцена не видна, своя появляется сама, на просьбу о броске не ответить', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}`
+  const { data: locationId, error } = await master.rpc('save_location', {
+    p_id: null,
+    p_title: title,
+    p_description: '',
+    p_notes: '',
+  })
+  if (error) throw error
+  cleanup.push(() => master.from('locations').delete().eq('id', locationId))
+  const { data: scene, error: sceneError } = await master
+    .from('scenes')
+    .insert({ title, location_id: locationId, player_ids: [OTHER_PLAYER_ID] })
+    .select('id')
+    .single()
+  if (sceneError) throw sceneError
+  cleanup.push(() => master.rpc('delete_scene', { p_scene_id: scene.id }))
+  cleanup.push(() => master.rpc('complete_active_scene'))
+  await master.rpc('start_scene', { p_scene_id: scene.id }).throwOnError()
+  await expect(table(asMaster)).toHaveAttribute('data-scene-state', 'active')
+
+  await asMaster.getByTestId('master-panel-toggle').click()
+  const [view] = await Promise.all([
+    asMaster.waitForEvent('popup'),
+    asMaster.locator(`[data-testid="master-panel-view-as"][data-profile-id="${PLAYER_ID}"]`).click(),
+  ])
+  await expect(table(view)).toHaveAttribute('data-scene-state', 'waiting')
+  await expect(asMaster.getByTestId('scene-title')).toHaveText(title)
+
+  await master.from('scenes').update({ player_ids: null }).eq('id', scene.id).throwOnError()
+  await expect(table(view)).toHaveAttribute('data-scene-state', 'active')
+  await expect(view.getByTestId('scene-title')).toHaveText(title)
+
+  await master.rpc('request_rolls', { p_profile_ids: [PLAYER_ID], p_label: title, p_stat: undefined }).throwOnError()
+  cleanup.push(() => master.from('roll_requests').delete().eq('label', title))
+  await expect(view.getByTestId('roll-request-roll')).toBeDisabled()
+})
+
+test('непрочитанное остаётся непрочитанным, новое приходит само, ответить нельзя', async ({ asMaster }) => {
+  const view = await openFromPlayers(asMaster, PLAYER_ID)
+  const master = await clientFor(asMaster)
+  const text = `e2e-${Date.now()}`
+  const send = async (body: string) => {
+    const id = crypto.randomUUID()
+    cleanup.push(() => master.rpc('delete_phone_message', { p_id: id }))
+    await master
+      .rpc('send_phone_message', { p_self: 'anon', p_recipients: [{ id, to: `player:${PLAYER_ID}` }], p_body: body })
+      .throwOnError()
+    return id
+  }
+  const writes: string[] = []
+  view.on('request', (request) => {
+    if (/mark_phone_thread_read|mark_handout_seen/.test(request.url())) writes.push(request.url())
+  })
+
+  const first = await send(text)
+  await expect(view.getByTestId('character-phone-count')).toBeVisible()
+  await view.getByTestId('character-phone-open').click()
+  await view.getByTestId('phone-dialog').getByText(text).first().click()
+  await expect(view.getByTestId('phone-chat-lock')).toBeVisible()
+  const second = await send(`${text} ещё`)
+  await expect(view.getByTestId('phone-feed')).toContainText(`${text} ещё`)
+
+  const { data } = await master.from('phone_messages').select('id, read_at').in('id', [first, second]).throwOnError()
+  expect(data?.map(({ read_at }) => read_at)).toEqual([null, null])
+  expect(writes).toEqual([])
+})
+
+test('то, что ждёт отправки в этом браузере, не показывается и не отправляется', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const note = `questroom.note.${PLAYER_ID}.card.character:${PLAYER_ID}`
+  const roll = `questroom.roll.${PLAYER_ID}.00000000-0000-4000-8000-00000000000e`
+  await asMaster.evaluate(
+    ([noteKey, rollKey]) => {
+      localStorage.setItem(noteKey, JSON.stringify({ value: 'e2e черновик', known: [''] }))
+      const waiting = { id: rollKey.split('.').at(-1), createdAt: new Date().toISOString(), value: 20, label: null }
+      localStorage.setItem(rollKey, JSON.stringify({ ...waiting, requestId: null, sceneId: null }))
+    },
+    [note, roll],
+  )
+  const view = await openFromPlayers(asMaster, PLAYER_ID)
+  await expect(view.getByTestId('character-notes')).toHaveAttribute('aria-busy', 'false')
+  await expect(view.getByTestId('character-notes')).not.toHaveValue('e2e черновик')
+  await expect(view.locator('[data-roll-id="00000000-0000-4000-8000-00000000000e"]')).toHaveCount(0)
+  const kept = await view.evaluate((keys) => keys.map((key) => localStorage.getItem(key) !== null), [note, roll])
+  expect(kept).toEqual([true, true])
+})
+
+test('игроку такой адрес открывает его собственный сайт', async ({ asPlayer }) => {
+  await asPlayer.goto(`./?view-as=${OTHER_PLAYER_ID}#/table`)
+  await expect(table(asPlayer)).toBeVisible()
+  await expect(asPlayer).not.toHaveURL(/view-as/)
+  await expect(asPlayer.getByTestId('header-profile')).toHaveText(PLAYER_NAME)
+  await expect(bar(asPlayer)).toHaveCount(0)
+})
+
+test('на смартфоне плашка остаётся над видом игрока', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  await expect(table(asMaster)).toBeVisible()
+  await asMaster.setViewportSize({ width: 390, height: 780 })
+  await asMaster.goto(`./?view-as=${PLAYER_ID}#/table`)
+  await expect(asMaster.getByTestId('compact-player')).toBeVisible()
+  const barBox = (await bar(asMaster).boundingBox())!
+  const layout = (await asMaster.getByTestId('compact-layout').boundingBox())!
+  expect(layout.y).toBe(barBox.height)
+  expect(layout.y + layout.height).toBe(780)
+})

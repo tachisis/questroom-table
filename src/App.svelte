@@ -30,6 +30,8 @@
   import { disposePlayerNotes } from './lib/features/table/player-notes.ts'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
+  import { closeViewAs, isViewingAsPlayer, switchViewAs, viewedPlayerId } from './lib/view-as/view-as.ts'
+  import ViewAsBar from './lib/view-as/ViewAsBar.svelte'
 
   onMount(() => {
     const unsubscribeAuth = initAuth()
@@ -77,6 +79,8 @@
 
   // Through the leave guard: the scene editor asks about unsaved edits before the session ends
   function logout() {
+    // The session belongs to the master and to their other tabs
+    if (isViewingAsPlayer) return closeViewAs()
     router.confirmLeave(async () => {
       router.replaceRoute('table')
       try {
@@ -138,7 +142,7 @@
   $effect(() => {
     const id = presentProfileId
     void auth.reconnections
-    if (!id) return
+    if (!id || isViewingAsPlayer) return
     untrack(() => {
       rollOutbox.open(id)
       void rollOutbox.sendAll()
@@ -187,6 +191,14 @@
 </script>
 
 <svelte:document onvisibilitychange={refreshWhenVisible} />
+
+<svelte:head>
+  {#if viewedPlayerId}<title>Глазами игрока: {profiles.nameOf(viewedPlayerId)}</title>{/if}
+</svelte:head>
+
+{#if viewedPlayerId && auth.profileId && !isAbout}
+  <ViewAsBar players={profiles.players} playerId={viewedPlayerId} onselect={switchViewAs} onclose={closeViewAs} />
+{/if}
 
 {#if isAbout}
   <AboutScreen />

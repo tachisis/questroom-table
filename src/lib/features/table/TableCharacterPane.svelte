@@ -27,6 +27,7 @@
   import { characterDisplayName } from '../characters/display-name.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
   import TableStatReason from './TableStatReason.svelte'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   interface Props {
     isMaster: boolean
@@ -375,7 +376,7 @@
             size="fill"
             data-testid="character-notes"
             data-editable="true"
-            readonly={!notesLoaded}
+            readonly={!notesLoaded || isViewingAsPlayer}
             aria-busy={!notesLoaded}
             placeholder={notesLoaded
               ? undefined

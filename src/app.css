@@ -93,6 +93,9 @@
   --font-mono: 'IBM Plex Mono', monospace;
   --font-text: 'IBM Plex Sans', system-ui, sans-serif;
 
+  /* height of the bar «Глазами игрока» over the page; ViewAsBar sets it */
+  --view-as-height: 0px;
+
   /* corner radii */
   --radius-l: 14px;
   --radius-m: 10px;
@@ -126,9 +129,10 @@ html {
   position: relative;
   width: 100%;
   min-width: 1280px;
-  height: 100vh;
-  min-height: 720px;
+  height: calc(100vh - var(--view-as-height));
+  min-height: calc(720px - var(--view-as-height));
   overflow: hidden;
+  margin-top: var(--view-as-height);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-text);
