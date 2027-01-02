@@ -123,6 +123,10 @@
     /* A choice of players that opens under the buttons lies over the block */
     position: relative;
     z-index: 2;
+  }
+
+  /* On a smartphone the row keeps the height of any header */
+  &:not(.materials-pane) > .materials-head {
     min-height: 40px;
   }
 }
@@ -148,7 +152,7 @@
   display: flex;
   gap: 8px;
 
-  .tab-button:not(.is-section) {
+  .tab-button {
     padding: 0 14px;
   }
 
