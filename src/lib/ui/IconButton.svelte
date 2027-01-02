@@ -1,8 +1,8 @@
 <!--
 @component
-Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, alert keeps the frame with a red icon for deleting over a picture, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work. `caption` is a short word beside the icon of a medium button, such as the state of what the switch controls; `label` stays the name.
+Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, alert keeps the frame with a red icon for deleting over a picture, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work.
 
-**Use for:** close, edit, back, send and show/hide where an icon is enough, or an icon with a one-word `caption`.
+**Use for:** close, edit, back, send and show/hide where an icon is enough.
 
 **Not for:** an action that needs words (SecondaryButton, PrimaryButton); showing to players on a touch screen (RevealButton).
 -->
@@ -18,27 +18,14 @@ Button with one icon. `label` is required: it is the only name a screen reader g
     tone?: 'default' | 'plain' | 'danger' | 'alert' | 'primary'
     lit?: boolean
     pulse?: boolean
-    /** A short word beside the icon; the medium button grows to fit it, the large one stays round */
-    caption?: string
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
-  let {
-    icon,
-    label,
-    size = 'medium',
-    tone = 'default',
-    lit,
-    pulse = false,
-    caption,
-    type = 'button',
-    ...rest
-  }: Props = $props()
+  let { icon, label, size = 'medium', tone = 'default', lit, pulse = false, type = 'button', ...rest }: Props = $props()
 </script>
 
 <button
   class="icon-button"
   class:is-pulsing={pulse}
-  class:has-caption={caption}
   data-size={size}
   data-tone={tone}
   data-lit={lit}
@@ -48,7 +35,6 @@ Button with one icon. `label` is required: it is the only name a screen reader g
   {...rest}
 >
   <Icon name={icon} />
-  {#if caption}<span class="icon-button-caption">{caption}</span>{/if}
 </button>
 
 <style>
@@ -69,20 +55,6 @@ Button with one icon. `label` is required: it is the only name a screen reader g
     transition:
       box-shadow 0.2s,
       color 0.2s;
-  }
-
-  .icon-button.has-caption {
-    width: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-  }
-
-  .icon-button-caption {
-    font: 500 11px/1 var(--font-mono);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
   }
 
   /* the hit area reaches 44 px */

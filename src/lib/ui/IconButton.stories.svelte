@@ -27,10 +27,6 @@
 <Story name="Удаление поверх картинки" args={{ icon: 'trash', label: 'Удалить фото', tone: 'alert' }} />
 <Story name="Переключатель включён" args={{ icon: 'eye', label: 'Скрыть от игроков', lit: true }} />
 <Story name="Переключатель выключен" args={{ icon: 'eye-off', label: 'Открыть игрокам', lit: false }} />
-<Story
-  name="Переключатель с подписью"
-  args={{ icon: 'eye-off', label: 'Скрыто. Открыть игрокам', caption: 'Скрыто', lit: false }}
-/>
 <Story name="С пульсом" args={{ icon: 'cursor', label: 'Выбирать элементы', size: 'large', lit: false, pulse: true }} />
 <Story name="Главная" args={{ icon: 'send', label: 'Отправить', size: 'large', tone: 'primary' }} />
 <Story

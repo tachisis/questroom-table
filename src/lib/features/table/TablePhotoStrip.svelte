@@ -85,8 +85,7 @@
             <span class="photo-strip-eye">
               <IconButton
                 icon={photo.hidden ? 'eye-off' : 'eye'}
-                label={photo.hidden ? `Скрыто. Показать игрокам: ${caption}` : `Скрыть от игроков: ${caption}`}
-                caption={photo.hidden ? 'Скрыто' : undefined}
+                label={photo.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
                 lit={!photo.hidden}
                 aria-pressed={!photo.hidden}
                 disabled={offline}
