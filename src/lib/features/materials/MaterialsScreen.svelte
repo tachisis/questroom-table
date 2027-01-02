@@ -52,6 +52,7 @@
   <div class="materials-tabs" role="tablist" aria-label="Разделы материалов">
     {#each shownTabs as item (item.id)}
       <TabButton
+        variant={isCompact ? 'chip' : 'section'}
         role="tab"
         selected={tab === item.id}
         aria-selected={tab === item.id}

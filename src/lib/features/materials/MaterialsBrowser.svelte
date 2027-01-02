@@ -12,6 +12,7 @@
   import MaterialsCard from './MaterialsCard.svelte'
   import MaterialsList, { isConcealed, type MaterialsItem } from './MaterialsList.svelte'
   import MaterialsListState from './MaterialsListState.svelte'
+  import MaterialsPane from './MaterialsPane.svelte'
   import MaterialsTool from './MaterialsTool.svelte'
   import type { MaterialsPanel } from './panel.svelte.ts'
 
@@ -125,49 +126,48 @@
   </PrimaryButton>
 {/snippet}
 
-<div class="materials-pane" bind:this={main}>
-  <span class="iridescent-border" aria-hidden="true"></span>
-  <header class="materials-head">
-    {@render tabs()}
-    {#if isReading}
-      <div class="materials-tools">
-        {#if isViewing}{@render tools?.()}{/if}
-        {#if isMaster && isViewing && current}
-          {#if onaccess && isCompact}
-            <RevealButton
-              isOpen={current.isOpen}
-              busy={panel.isSaving(current.id)}
-              testId="materials-access"
-              onpress={() => toggleAccess(current)}
-            />
-          {:else if onaccess}
-            <MaterialsTool
-              icon={current.isOpen ? 'eye' : 'eye-off'}
-              label={current.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}
-              lit={current.isOpen}
-              title={current.isOpen ? 'Открыта игрокам' : 'Скрыта от игроков'}
-              text={accessText}
-              hint={current.isOpen ? 'Нажми, чтобы скрыть' : 'Нажми, чтобы открыть'}
-              busy={panel.isSaving(current.id)}
-              testId="materials-access"
-              onpress={() => toggleAccess(current)}
-            />
-          {/if}
-          {#if canEdit}
-            <IconButton
-              icon="edit"
-              label="Редактировать"
-              data-testid="materials-edit"
-              onclick={() => panel.edit(current.id)}
-            />
-          {/if}
+{#snippet headTools()}
+  {#if isReading}
+    <div class="materials-tools">
+      {#if isViewing}{@render tools?.()}{/if}
+      {#if isMaster && isViewing && current}
+        {#if onaccess && isCompact}
+          <RevealButton
+            isOpen={current.isOpen}
+            busy={panel.isSaving(current.id)}
+            testId="materials-access"
+            onpress={() => toggleAccess(current)}
+          />
+        {:else if onaccess}
+          <MaterialsTool
+            icon={current.isOpen ? 'eye' : 'eye-off'}
+            label={current.isOpen ? 'Скрыть от игроков' : 'Открыть игрокам'}
+            lit={current.isOpen}
+            title={current.isOpen ? 'Открыта игрокам' : 'Скрыта от игроков'}
+            text={accessText}
+            hint={current.isOpen ? 'Нажми, чтобы скрыть' : 'Нажми, чтобы открыть'}
+            busy={panel.isSaving(current.id)}
+            testId="materials-access"
+            onpress={() => toggleAccess(current)}
+          />
         {/if}
-        <IconButton icon="close" label="Закрыть" data-testid="materials-close" onclick={panel.close} />
-      </div>
-    {:else if canEdit && items.length}
-      {@render addButton()}
-    {/if}
-  </header>
+        {#if canEdit}
+          <IconButton
+            icon="edit"
+            label="Редактировать"
+            data-testid="materials-edit"
+            onclick={() => panel.edit(current.id)}
+          />
+        {/if}
+      {/if}
+      <IconButton icon="close" label="Закрыть" data-testid="materials-close" onclick={panel.close} />
+    </div>
+  {:else if canEdit && items.length}
+    {@render addButton()}
+  {/if}
+{/snippet}
+
+<MaterialsPane {tabs} tools={headTools} bind:element={main}>
   {#if panel.error}
     <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-view-message">
       {panel.error}
@@ -213,7 +213,7 @@
       </div>
     {/if}
   </MaterialsListState>
-</div>
+</MaterialsPane>
 
 {#if isReading && items.length}
   <MaterialsList
