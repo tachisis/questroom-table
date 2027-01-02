@@ -17,11 +17,13 @@ The bar over the whole site in a tab «Глазами игрока»: whose eyes
     players: Pick<Profile, 'id' | 'name'>[]
     /** Whose eyes these are */
     playerId: ProfileId
+    /** On the table stands a scene of the editor, not the one everybody sees */
+    isPreview?: boolean
     onselect: (id: ProfileId) => void
     onclose: () => void
   }
 
-  let { players, playerId, onselect, onclose }: Props = $props()
+  let { players, playerId, isPreview = false, onselect, onclose }: Props = $props()
 </script>
 
 <section class="view-as-bar" aria-label="Просмотр глазами игрока" data-testid="view-as-bar" data-profile-id={playerId}>
@@ -40,6 +42,7 @@ The bar over the whole site in a tab «Глазами игрока»: whose eyes
       {/each}
     </SelectField>
   </span>
+  {#if isPreview}<span class="view-as-bar-scene" data-testid="view-as-scene">сцена из редактора ·</span>{/if}
   <span class="view-as-bar-note">только просмотр</span>
   <span class="view-as-bar-close">
     <SecondaryButton data-testid="view-as-close" onclick={onclose}>Закрыть</SecondaryButton>
@@ -85,6 +88,7 @@ The bar over the whole site in a tab «Глазами игрока»: whose eyes
     width: 160px;
   }
 
+  .view-as-bar-scene,
   .view-as-bar-note {
     color: var(--cyan-text);
   }
@@ -109,7 +113,8 @@ The bar over the whole site in a tab «Глазами игрока»: whose eyes
       }
     }
 
-    .view-as-bar-icon {
+    .view-as-bar-icon,
+    .view-as-bar-scene {
       display: none;
     }
 

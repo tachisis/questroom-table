@@ -14,7 +14,7 @@
 | `stores/` | реактивное состояние сессии, списка участников, Presence, стола и телефона: `auth.svelte.ts`, `profiles.svelte.ts`, `presence.svelte.ts`, `table-state.svelte.ts`, `game-table.svelte.ts`, `table-map.svelte.ts`, `phone.svelte.ts`, `handouts.svelte.ts` (находки: один список на все разделы, его запускает `App`); данные вкладки «Материалов» — класс `MaterialsFeed` (`materials-feed.svelte.ts`); общая перечитка — `reloader.ts` | `supabase/`, `repositories/` |
 | `router/` | реактивный адрес раздела в `router.svelte.ts` | — |
 | `viewport/` | размер окна | — |
-| `view-as/` | просмотр [«Глазами игрока»](view-as-player.md): чьими глазами открыта вкладка (`view-as.ts`) и плашка над сайтом (`ViewAsBar`) | `supabase/errors.ts`, `ui/` |
+| `view-as/` | просмотр [«Глазами игрока»](view-as-player.md): чьими глазами открыта вкладка (`view-as.ts`), плашка над сайтом (`ViewAsBar`) и кнопки игроков (`ViewAsPicker`) | `supabase/errors.ts`, `ui/` |
 
 Edge Function — `supabase/functions/<имя>/index.ts`. Она нужна только там, где без секретного ключа не обойтись; всё остальное делают функции базы с проверкой роли. Секретный ключ за пределы функции не выходит.
 

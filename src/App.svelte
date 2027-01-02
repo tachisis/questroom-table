@@ -30,7 +30,13 @@
   import { disposePlayerNotes } from './lib/features/table/player-notes.ts'
   import TableScreen from './lib/features/table/TableScreen.svelte'
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
-  import { closeViewAs, isViewingAsPlayer, switchViewAs, viewedPlayerId } from './lib/view-as/view-as.ts'
+  import {
+    closeViewAs,
+    isViewingAsPlayer,
+    previewedSceneId,
+    switchViewAs,
+    viewedPlayerId,
+  } from './lib/view-as/view-as.ts'
   import ViewAsBar from './lib/view-as/ViewAsBar.svelte'
   import ViewAsNotice from './lib/view-as/ViewAsNotice.svelte'
 
@@ -204,7 +210,13 @@
 </svelte:head>
 
 {#if viewedPlayerId && auth.profileId && !isAbout}
-  <ViewAsBar players={profiles.players} playerId={viewedPlayerId} onselect={switchViewAs} onclose={closeViewAs} />
+  <ViewAsBar
+    players={profiles.players}
+    playerId={viewedPlayerId}
+    isPreview={previewedSceneId !== null}
+    onselect={switchViewAs}
+    onclose={closeViewAs}
+  />
 {/if}
 
 {#if isAbout}

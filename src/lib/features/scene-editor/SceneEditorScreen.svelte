@@ -30,6 +30,7 @@
   import { router } from '../../router/router.svelte.ts'
   import { readFile, recall, startKeeping } from '../../stores/last-read.ts'
   import { supabase } from '../../supabase/client.ts'
+  import { openViewAs } from '../../view-as/view-as.ts'
   import {
     addSceneEditorSceneNpc,
     copySceneEditorScene,
@@ -2030,11 +2031,13 @@
     bind:copyLocationId
     locations={locationOptions}
     showTableLink={selectedTab === 'scenes' && selectedScene?.status === 'active'}
+    showViewAs={selectedTab === 'scenes' && !!selectedScene && !isNewDraft}
     showDiscardDraft={isNewDraft}
     showDiscardChanges={!isNewDraft && isDirty && !saving && (saveError || !canSave || conflicts.length > 0)}
     onSave={saveOverConflicts}
     onDelete={requestDelete}
     onStart={startSelectedScene}
+    onViewAs={(id) => openViewAs(id, selectedScene?.status === 'ready' ? selectedScene.id : null)}
     onRestore={restoreSelectedScene}
     onCopy={copySelectedScene}
     onCreateLocation={() => void openLocationInMaterials('new')}

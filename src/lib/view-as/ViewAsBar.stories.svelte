@@ -22,3 +22,5 @@
 </script>
 
 <Story name="Обычная" />
+
+<Story name="Сцена из редактора" args={{ isPreview: true }} />

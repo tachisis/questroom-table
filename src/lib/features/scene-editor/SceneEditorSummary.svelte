@@ -17,6 +17,8 @@
     SummaryUsage,
   } from './types.ts'
   import { SCENE_STATUS_LABELS } from './format.ts'
+  import { profiles } from '../../stores/profiles.svelte.ts'
+  import ViewAsPicker from '../../view-as/ViewAsPicker.svelte'
 
   interface Props {
     heading: string
@@ -36,12 +38,15 @@
     copyLocationId: string
     locations: LocationOption[]
     showTableLink: boolean
+    // A saved scene that is ready or on the table
+    showViewAs: boolean
     // A draft has nothing to delete yet: cancelling it stands in the same place
     showDiscardDraft: boolean
     showDiscardChanges: boolean
     onSave: () => void
     onDelete: () => void
     onStart: () => void
+    onViewAs: (profileId: string) => void
     onRestore: () => void
     onCopy: () => void
     onCreateLocation: () => void
@@ -64,11 +69,13 @@
     copyLocationId = $bindable(),
     locations,
     showTableLink,
+    showViewAs,
     showDiscardDraft,
     showDiscardChanges,
     onSave,
     onDelete,
     onStart,
+    onViewAs,
     onRestore,
     onCopy,
     onCreateLocation,
@@ -198,6 +205,13 @@
       </p>
     {/if}
 
+    {#if showViewAs && profiles.players.length}
+      <ViewAsPicker
+        players={profiles.players}
+        hint={status === 'ready' ? 'Как сцену увидят после запуска, в новой вкладке' : undefined}
+        onselect={onViewAs}
+      />
+    {/if}
     {#if action}
       <div class="scene-editor-summary-launch">
         <PrimaryButton

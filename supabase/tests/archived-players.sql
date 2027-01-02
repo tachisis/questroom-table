@@ -164,7 +164,7 @@ begin
       'alias', 'archive_player', 'can_delete_questroom_asset', 'can_insert_questroom_asset', 'can_read_dossier',
       'can_read_questroom_asset', 'can_see_handout', 'can_see_location_map', 'can_see_location_photo', 'can_see_scene_npc', 'can_see_table_state', 'complete_active_scene',
       'copy_scene', 'create_player', 'current_profile_id', 'delete_handout', 'delete_phone_message', 'delete_scene',
-      'end_player_sessions', 'is_character_secret_reader', 'is_handout_owner', 'is_location_open', 'is_master', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
+      'end_player_sessions', 'is_character_secret_reader', 'is_handout_owner', 'is_location_open', 'is_master', 'is_scene_on_table', 'list_character_dossiers', 'list_phone_contacts', 'list_phone_messages',
       'list_phone_threads', 'list_scene_npcs', 'list_unread_phone_messages', 'mark_handout_seen', 'mark_phone_thread_read',
       'move_rule_section', 'move_scene_photo_to_location', 'place_map_token', 'player_auth_user', 'plays_in', 'point_at_map', 'read_character_secrets', 'record_roll',
       'request_rolls', 'restore_player', 'restore_scene', 'reveal_hidden_roll', 'save_character_dossier', 'save_drawn_map', 'save_handout', 'save_location',

@@ -30,6 +30,19 @@ const viewButtonOf = (page: Page, id: string) =>
     .filter({ has: cardOf(page, id) })
     .getByTestId('players-view-as')
 
+// The tab may be gone before the click is reported as done: that it has closed is what counts
+async function closeBy(view: Page, button: string) {
+  await Promise.all([
+    view.waitForEvent('close'),
+    view
+      .getByTestId(button)
+      .click()
+      .catch((error: unknown) => {
+        if (!view.isClosed()) throw error
+      }),
+  ])
+}
+
 async function openFromPlayers(asMaster: Page, id: string): Promise<Page> {
   await asMaster.goto('./#/players')
   const [view] = await Promise.all([asMaster.waitForEvent('popup'), viewButtonOf(asMaster, id).click()])
@@ -56,12 +69,12 @@ test('мастер открывает вкладку игрока, меняет 
   await view.evaluate(() => (window.location.hash = '#/players'))
   await expect(table(view)).toBeVisible()
 
-  await Promise.all([view.waitForEvent('close'), view.getByTestId('logout-button').click()])
+  await closeBy(view, 'logout-button')
   await asMaster.reload()
   await expect(cardOf(asMaster, PLAYER_ID)).toBeVisible()
 
   const second = await openFromPlayers(asMaster, PLAYER_ID)
-  await Promise.all([second.waitForEvent('close'), second.getByTestId('view-as-close').click()])
+  await closeBy(second, 'view-as-close')
 })
 
 test('чужая сцена не видна, своя появляется сама, на просьбу о броске не ответить', async ({ asMaster }) => {
@@ -90,7 +103,7 @@ test('чужая сцена не видна, своя появляется са�
   await asMaster.getByTestId('master-panel-toggle').click()
   const [view] = await Promise.all([
     asMaster.waitForEvent('popup'),
-    asMaster.locator(`[data-testid="master-panel-view-as"][data-profile-id="${PLAYER_ID}"]`).click(),
+    asMaster.locator(`[data-testid="view-as-player"][data-profile-id="${PLAYER_ID}"]`).click(),
   ])
   await expect(table(view)).toHaveAttribute('data-scene-state', 'waiting')
   await expect(asMaster.getByTestId('scene-title')).toHaveText(title)
@@ -102,6 +115,66 @@ test('чужая сцена не видна, своя появляется са�
   await master.rpc('request_rolls', { p_profile_ids: [PLAYER_ID], p_label: title, p_stat: undefined }).throwOnError()
   cleanup.push(() => master.from('roll_requests').delete().eq('label', title))
   await expect(view.getByTestId('roll-request-roll')).toBeDisabled()
+})
+
+test('сцену из редактора видно глазами игрока до запуска, а на столе ничего не меняется', async ({ asMaster }) => {
+  await asMaster.goto('./#/table')
+  const master = await clientFor(asMaster)
+  const title = `e2e-${Date.now()}`
+  const { data: location } = await master.from('locations').insert({ title }).select('id').single().throwOnError()
+  cleanup.push(() => master.from('locations').delete().eq('id', location!.id))
+  const { data: npcs } = await master
+    .from('npcs')
+    .insert([
+      { name: `${title}-1`, occupation: '' },
+      { name: `${title}-2`, occupation: '' },
+    ])
+    .select('id')
+    .throwOnError()
+  const npcIds = npcs!.map(({ id }) => id)
+  cleanup.push(() => master.from('npcs').delete().in('id', npcIds))
+  const { data: scene } = await master
+    .from('scenes')
+    .insert({ title, location_id: location!.id, scene_line_text: title, player_ids: [PLAYER_ID] })
+    .select('id')
+    .single()
+    .throwOnError()
+  const sceneId = scene!.id
+  cleanup.push(() => master.rpc('delete_scene', { p_scene_id: sceneId }))
+  await master.from('scene_npcs').insert({ scene_id: sceneId, npc_id: npcIds[0] }).throwOnError()
+  await master.rpc('set_npc_ambush', { p_scene_id: sceneId, p_npc_id: npcIds[1], p_ambush: true }).throwOnError()
+
+  await asMaster.goto('./#/scene-editor')
+  await asMaster.locator(`[data-testid="scene-editor-list-item"][data-entry-id="${sceneId}"]`).click()
+  const [view] = await Promise.all([
+    asMaster.waitForEvent('popup'),
+    asMaster
+      .getByTestId('scene-editor-summary')
+      .locator(`[data-testid="view-as-player"][data-profile-id="${PLAYER_ID}"]`)
+      .click(),
+  ])
+  await expect(view.getByTestId('view-as-scene')).toBeVisible()
+  await expect(table(view)).toHaveAttribute('data-scene-state', 'active')
+  await expect(view.getByTestId('scene-title')).toHaveText(title)
+  await expect(view.getByTestId('npc-strip-item')).toHaveCount(1)
+  await expect(view.locator(`[data-testid="npc-strip-item"][data-npc-id="${npcIds[0]}"]`)).toBeVisible()
+
+  // What is changed in the editor comes by itself
+  await master
+    .from('scenes')
+    .update({ title: `${title}-new` })
+    .eq('id', sceneId)
+    .throwOnError()
+  await expect(view.getByTestId('scene-title')).toHaveText(`${title}-new`)
+
+  // Another player looks at the same scene, and does not play in it
+  await view.getByTestId('view-as-select').selectOption(OTHER_PLAYER_ID)
+  await expect(bar(view)).toHaveAttribute('data-profile-id', OTHER_PLAYER_ID)
+  await expect(table(view)).toHaveAttribute('data-scene-state', 'waiting')
+
+  const { data: state } = await master.from('table_state').select('active_scene_id').single().throwOnError()
+  expect(state!.active_scene_id).toBeNull()
+  await expect(asMaster.getByTestId('scene-editor-entity-status')).toHaveAttribute('data-entity-status', 'ready')
 })
 
 test('непрочитанное остаётся непрочитанным, новое приходит само, ответить нельзя', async ({ asMaster }) => {

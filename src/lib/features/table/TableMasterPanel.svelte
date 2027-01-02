@@ -20,7 +20,6 @@
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PlayerPicker from '../../ui/PlayerPicker.svelte'
-  import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import SavedMark from '../../ui/SavedMark.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import StepButton from '../../ui/StepButton.svelte'
@@ -34,6 +33,7 @@
   import { activeIn, outsidersOf, outsidersWarning, toPlayerList } from './scene-players.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
   import { openViewAs } from '../../view-as/view-as.ts'
+  import ViewAsPicker from '../../view-as/ViewAsPicker.svelte'
 
   interface Props {
     panel: MasterPanelState
@@ -144,21 +144,7 @@
       </section>
 
       {#if profiles.players.length}
-        <section class="master-panel-section">
-          <FieldLabel as="p"><span>Глазами игрока</span></FieldLabel>
-          <div class="master-panel-view-as" role="group" aria-label="Открыть сайт глазами игрока">
-            {#each profiles.players as player (player.id)}
-              <SecondaryButton
-                title="Открыть в новой вкладке, только просмотр"
-                data-testid="master-panel-view-as"
-                data-profile-id={player.id}
-                onclick={() => openViewAs(player.id)}
-              >
-                <Icon name="glasses" />{player.name}
-              </SecondaryButton>
-            {/each}
-          </div>
-        </section>
+        <ViewAsPicker players={profiles.players} onselect={(id) => openViewAs(id)} />
       {/if}
 
       <section class="master-panel-section">
@@ -420,12 +406,6 @@
 
   .master-panel-body.is-offline {
     opacity: 0.45;
-  }
-
-  .master-panel-view-as {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
   }
 
   .master-panel-section {

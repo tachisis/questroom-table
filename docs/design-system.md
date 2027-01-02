@@ -189,7 +189,8 @@ Dec 12, 2026 · @Olga · значения сверены с кодом Dec 14, 2
 | Внешняя раскладка | [OuterLayout.svelte](../src/lib/layout/OuterLayout.svelte) | анимированная сцена экрана входа | обычная, переход, маленькое окно |
 | Внутренняя раскладка | [InnerLayout.svelte](../src/lib/layout/InnerLayout.svelte) | статичная сцена, шапка и бегущая строка внутренних страниц | обычная, маленькое окно |
 | Раскладка смартфона | [CompactLayout.svelte](../src/lib/layout/CompactLayout.svelte) | статичная сцена и колонка до 560 px, высота следует за клавиатурой, см. [smartphone.md](smartphone.md) | обычная, нет связи |
-| Плашка «Глазами игрока» | [ViewAsBar.svelte](../src/lib/view-as/ViewAsBar.svelte) | над всем сайтом во вкладке просмотра: чьими глазами, выбор другого игрока, «Закрыть», см. [view-as-player.md](view-as-player.md) | обычная, узкое окно |
+| Плашка «Глазами игрока» | [ViewAsBar.svelte](../src/lib/view-as/ViewAsBar.svelte) | над всем сайтом во вкладке просмотра: чьими глазами, выбор другого игрока, «Закрыть», см. [view-as-player.md](view-as-player.md) | обычная, сцена из редактора, узкое окно |
+| Выбор «Глазами игрока» | [ViewAsPicker.svelte](../src/lib/view-as/ViewAsPicker.svelte) | заголовок и по кнопке с очками на игрока: панель мастера, сводка редактора сцен | обычный |
 | Сообщение вместо просмотра | [ViewAsNotice.svelte](../src/lib/view-as/ViewAsNotice.svelte) | вместо сайта во вкладке просмотра, когда показать его глазами игрока нельзя | игрока нет в игре, нет миграции |
 | Полоска «Нет связи» | [ConnectionStrip.svelte](../src/lib/ui/ConnectionStrip.svelte) | что работает без связи, что нет и когда заработает; место задаёт родитель | одна строка 22 px под шапкой, лишнее обрезано и видно в подсказке; на смартфоне в несколько строк (`wrap`) |
 | «Ждём сеть» | [ConnectionWait.svelte](../src/lib/ui/ConnectionWait.svelte) | вместо кнопки «Повторить», пока нет сети: сайт продолжит сам | одно |
