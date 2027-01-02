@@ -1,11 +1,13 @@
 <script lang="ts">
   // The strip of photos under the map: first those of the scene, then those of its location. Hidden photos reach only
-  // the master and look dimmed there; the mark of a location photo is for the master as well.
+  // the master and look dimmed there; the eye that opens or hides a photo and the mark of a location photo are for
+  // the master as well.
   import HiddenFileInput from '../../ui/HiddenFileInput.svelte'
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import HorizontalScroller from '../../ui/HorizontalScroller.svelte'
   import { gameTable } from '../../stores/game-table.svelte.ts'
   import Icon from '../../ui/Icon.svelte'
+  import IconButton from '../../ui/IconButton.svelte'
   import type { TablePhoto } from '../../repositories/game-table.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
 
@@ -46,42 +48,54 @@
         {@const url = assets.url(photo.bucket, photo.storage_path)}
         {@const caption = photo.caption || `Фото ${index + 1}`}
         {@const isMarked = isMaster && photo.source === 'location'}
-        <button
-          type="button"
-          class="photo-strip-item"
-          class:is-open={photo.id === openPhotoId}
-          class:is-hidden={photo.hidden}
-          aria-label="Открыть фото: {caption}{isMarked ? ', фото локации' : ''}"
-          aria-pressed={photo.id === openPhotoId}
-          data-testid="photo-thumb"
-          data-photo-id={photo.id}
-          data-photo-source={isMaster ? photo.source : undefined}
-          data-hidden={photo.hidden}
-          onclick={() => onopen(photo.id)}
-        >
-          {#if url}<img src={url} alt="" />{/if}
-          <span class="photo-strip-caption">{caption}</span>
-          {#if photo.hidden}
-            <span class="photo-strip-hidden">
-              <Icon name="eye-off" />
-              Скрыто
-            </span>
-          {:else if isMaster && photo.id === shownPhotoId}
-            <span class="photo-strip-hidden" data-testid="photo-thumb-shown">
-              <Icon name="screen" />
-              {gameTable.activeScene?.scene.player_ids ? 'У участников' : 'У всех'}
+        <div class="photo-strip-photo">
+          <button
+            type="button"
+            class="photo-strip-item"
+            class:is-open={photo.id === openPhotoId}
+            class:is-hidden={photo.hidden}
+            aria-label="Открыть фото: {caption}{isMarked ? ', фото локации' : ''}"
+            aria-pressed={photo.id === openPhotoId}
+            data-testid="photo-thumb"
+            data-photo-id={photo.id}
+            data-photo-source={isMaster ? photo.source : undefined}
+            data-hidden={photo.hidden}
+            onclick={() => onopen(photo.id)}
+          >
+            {#if url}<img src={url} alt="" />{/if}
+            <span class="photo-strip-caption">{caption}</span>
+            {#if isMaster && !photo.hidden && photo.id === shownPhotoId}
+              <span class="photo-strip-shown" data-testid="photo-thumb-shown">
+                <Icon name="screen" />
+                {gameTable.activeScene?.scene.player_ids ? 'У участников' : 'У всех'}
+              </span>
+            {/if}
+            {#if isMarked}
+              <span
+                class="photo-strip-location"
+                title="Фото локации: есть во всех её сценах"
+                data-testid="photo-thumb-location"
+              >
+                <Icon name="place" />
+              </span>
+            {/if}
+          </button>
+          {#if isMaster}
+            <!-- Beside the thumbnail, not inside it: a press on the eye does not open the photo -->
+            <span class="photo-strip-eye">
+              <IconButton
+                icon={photo.hidden ? 'eye-off' : 'eye'}
+                label={photo.hidden ? `Скрыто. Показать игрокам: ${caption}` : `Скрыть от игроков: ${caption}`}
+                caption={photo.hidden ? 'Скрыто' : undefined}
+                lit={!photo.hidden}
+                aria-pressed={!photo.hidden}
+                disabled={offline}
+                data-testid="photo-thumb-visibility"
+                onclick={() => void gameTable.setPhotoHidden(photo.id, !photo.hidden)}
+              />
             </span>
           {/if}
-          {#if isMarked}
-            <span
-              class="photo-strip-location"
-              title="Фото локации: есть во всех её сценах"
-              data-testid="photo-thumb-location"
-            >
-              <Icon name="place" />
-            </span>
-          {/if}
-        </button>
+        </div>
       {:else}
         {#if !isMaster}
           <p class="photo-strip-empty">Фото пока нет.</p>
@@ -127,11 +141,22 @@
     padding-bottom: 6px;
   }
 
+  .photo-strip-photo {
+    position: relative;
+    flex: none;
+  }
+
+  .photo-strip-eye {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+  }
+
   .photo-strip-item {
     position: relative;
     width: 156px;
     height: 100px;
-    flex: none;
+    display: block;
     overflow: hidden;
     margin: 0;
     padding: 0;
@@ -194,9 +219,9 @@
     white-space: nowrap;
   }
 
-  .photo-strip-hidden {
+  .photo-strip-shown {
     position: absolute;
-    top: 8px;
+    top: 44px;
     left: 8px;
     display: flex;
     align-items: center;
