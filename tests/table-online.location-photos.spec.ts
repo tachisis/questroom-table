@@ -123,6 +123,7 @@ test('фото из идущей сцены: выбор до загрузки, �
 
   await input.setInputFiles(images[0])
   await asMaster.getByTestId('photo-target-scene').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(1)
   await expect(thumbs(asPlayer)).toHaveCount(1)
 
@@ -133,6 +134,7 @@ test('фото из идущей сцены: выбор до загрузки, �
   // Two files, one question. The first replaces the current showing.
   await input.setInputFiles(images)
   await asMaster.getByTestId('photo-target-location').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(3)
   await expect(asMaster.getByTestId('photo-add')).toBeEnabled()
   expect(await thumbs(asMaster).evaluateAll((items) => items.map((item) => item.dataset.photoSource))).toEqual([
@@ -196,8 +198,9 @@ test('первое фото с галочкой остаётся в ленте �
   await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
   for (const page of [asMaster, asPlayer]) await expect(page.getByTestId('map-empty')).toBeVisible()
   await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
-  await asMaster.getByTestId('photo-target-skip-showing').click()
+  await asMaster.getByTestId('photo-target-show').click()
   await asMaster.getByTestId('photo-target-location').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(asMaster.getByTestId('photo-add')).toBeEnabled()
   for (const page of [asMaster, asPlayer]) {
     await expect(thumbs(page)).toHaveCount(1)
@@ -351,6 +354,7 @@ test('скрыть фото, пока оно переносится в лока�
   await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
   await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
   await asMaster.getByTestId('photo-target-scene').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(1)
   const id = (await thumbs(asMaster).getAttribute('data-photo-id'))!
 
