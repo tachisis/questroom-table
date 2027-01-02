@@ -42,8 +42,12 @@
     }
   }
 
-  .materials-pane {
+  .materials-pane,
+  .materials-body {
     gap: 12px;
+  }
+
+  .materials-pane {
     padding: 12px;
   }
 
@@ -107,6 +111,30 @@
   }
 }
 
+/* A tab: the row of sections and buttons above its block. On a smartphone the section itself is the pane. */
+.materials-section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  > .materials-head {
+    /* A choice of players that opens under the buttons lies over the block */
+    position: relative;
+    z-index: 2;
+    min-height: 40px;
+  }
+}
+
+.materials-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .materials-head {
   flex: none;
   display: flex;
@@ -120,8 +148,13 @@
   display: flex;
   gap: 8px;
 
-  .tab-button {
+  .tab-button:not(.is-section) {
     padding: 0 14px;
+  }
+
+  &:has(.is-section) {
+    gap: 28px;
+    margin-left: 16px;
   }
 }
 

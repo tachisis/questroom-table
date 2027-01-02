@@ -35,6 +35,15 @@
     </div>
   {/snippet}
 </Story>
+<Story name="Разделы страницы">
+  {#snippet template()}
+    <div style="display: flex; gap: 28px" role="tablist">
+      <TabButton variant="section" role="tab" selected aria-selected>Локации</TabButton>
+      <TabButton variant="section" role="tab" aria-selected={false} count={2}>Находки</TabButton>
+      <TabButton variant="section" role="tab" aria-selected={false}>Мир</TabButton>
+    </div>
+  {/snippet}
+</Story>
 <Story name="Длинная подпись">
   {#snippet template()}
     <div style="width: 72px; display: grid"><TabButton title="Александра">Александра</TabButton></div>
