@@ -148,7 +148,7 @@
   .photo-strip-eye {
     position: absolute;
     top: 6px;
-    left: 6px;
+    right: 6px;
   }
 
   .photo-strip-item {
@@ -242,7 +242,7 @@
   .photo-strip-location {
     position: absolute;
     top: 8px;
-    right: 8px;
+    left: 8px;
     display: grid;
     padding: 4px;
     background: color-mix(in srgb, var(--bg) 90%, transparent);
