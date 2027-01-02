@@ -1,6 +1,6 @@
 <!--
 @component
-Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, alert keeps the frame with a red icon for deleting over a picture, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work. `caption` is a short word beside the icon, such as the state of what the switch controls; `label` stays the name.
+Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, alert keeps the frame with a red icon for deleting over a picture, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work. `caption` is a short word beside the icon of a medium button, such as the state of what the switch controls; `label` stays the name.
 
 **Use for:** close, edit, back, send and show/hide where an icon is enough, or an icon with a one-word `caption`.
 
@@ -18,7 +18,7 @@ Button with one icon. `label` is required: it is the only name a screen reader g
     tone?: 'default' | 'plain' | 'danger' | 'alert' | 'primary'
     lit?: boolean
     pulse?: boolean
-    /** A short word beside the icon; the button grows to fit it */
+    /** A short word beside the icon; the medium button grows to fit it, the large one stays round */
     caption?: string
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
 
