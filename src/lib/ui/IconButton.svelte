@@ -1,6 +1,6 @@
 <!--
 @component
-Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work.
+Button with one icon. `label` is required: it is the only name a screen reader gets. `size`: medium is a 32 px square, large a 44 px circle. `tone`: default has a frame, plain and danger are the icon alone, alert keeps the frame with a red icon for deleting over a picture, primary is filled with red. `lit` is a switch that is on (cyan) or off (muted), such as the eye of what players see. `pulse` is a soft ring that reminds of the button. `aria-disabled` instead of `disabled` keeps the button pressable, so that it can explain why it does not work.
 
 **Use for:** close, edit, back, send and show/hide where an icon is enough.
 
@@ -15,7 +15,7 @@ Button with one icon. `label` is required: it is the only name a screen reader g
     icon: IconName
     label: string
     size?: 'medium' | 'large'
-    tone?: 'default' | 'plain' | 'danger' | 'primary'
+    tone?: 'default' | 'plain' | 'danger' | 'alert' | 'primary'
     lit?: boolean
     pulse?: boolean
   } & Omit<HTMLButtonAttributes, 'class' | 'aria-label'>
@@ -85,7 +85,8 @@ Button with one icon. `label` is required: it is the only name a screen reader g
     box-shadow: none;
   }
 
-  .icon-button[data-tone='danger'] {
+  .icon-button[data-tone='danger'],
+  .icon-button[data-tone='alert'] {
     color: var(--red-text);
   }
 

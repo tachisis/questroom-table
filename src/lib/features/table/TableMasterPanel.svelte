@@ -15,11 +15,14 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
+  import MapTile from '../../ui/MapTile.svelte'
+  import NpcPicker from '../../ui/NpcPicker.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import PlayerPicker from '../../ui/PlayerPicker.svelte'
   import SavedMark from '../../ui/SavedMark.svelte'
   import StatusMessage from '../../ui/StatusMessage.svelte'
+  import StepButton from '../../ui/StepButton.svelte'
   import TabButton from '../../ui/TabButton.svelte'
   import TextArea from '../../ui/TextArea.svelte'
   import TextInput from '../../ui/TextInput.svelte'
@@ -65,13 +68,6 @@
   const npcsOnTable = $derived(gameTable.npcs.filter((npc) => data.npcIdsOnTable.includes(npc.id)))
   const selectedMap = $derived(data.maps.find((map) => map.id === data.scene.selected_map_id))
   const visiblePhotoCount = $derived(data.photos.filter((photo) => !photo.hidden).length)
-  let npcMenuOpen = $state(false)
-  let npcMenu = $state<HTMLElement>()
-
-  function closeNpcMenuOutside(event: PointerEvent) {
-    if (npcMenuOpen && npcMenu && !npcMenu.contains(event.target as Node)) npcMenuOpen = false
-  }
-
   // Stats tab
   const playerIds = $derived(gameTable.players.map((player) => player.id))
   const recipients = $derived(playerIds.filter((id) => !panel.excluded.includes(id)))
@@ -94,8 +90,6 @@
     return () => void notes.flush()
   })
 </script>
-
-<svelte:window onpointerdown={closeNpcMenuOutside} />
 
 <div class="master-panel" role="dialog" aria-label="Панель мастера" data-testid="master-panel" data-tab={tab}>
   <div class="master-panel-header">
@@ -158,19 +152,15 @@
             {#each data.maps as map, index (map.id)}
               {@const selected = map.id === data.scene.selected_map_id}
               {@const mapUrl = assets.url('location-maps', map.storage_path)}
-              <button
-                type="button"
-                role="radio"
-                class="master-panel-map"
-                class:is-selected={selected}
-                aria-checked={selected}
+              <MapTile
+                number={String(index + 1).padStart(2, '0')}
+                label={map.label || `Карта ${index + 1}`}
+                url={mapUrl}
+                {selected}
                 data-testid="master-panel-map"
                 data-map-id={map.id}
                 onclick={() => !selected && void gameTable.selectMap(map.id)}
-              >
-                {#if mapUrl}<img src={mapUrl} alt="" />{/if}
-                <i>{String(index + 1).padStart(2, '0')}</i><span>{map.label || `Карта ${index + 1}`}</span>
-              </button>
+              />
             {/each}
           </div>
         {/if}
@@ -184,18 +174,15 @@
               <span class="master-panel-name">
                 <b>{label}</b><i>На столе · {hidden ? 'скрыта от игроков' : seenBy}</i>
               </span>
-              <button
-                type="button"
-                class="master-panel-eye"
-                class:is-hidden={hidden}
+              <IconButton
+                icon={hidden ? 'eye-off' : 'eye'}
+                label="Показывать игрокам карту на столе: {label}"
+                lit={!hidden}
                 aria-pressed={!hidden}
-                aria-label="Показывать игрокам карту на столе: {label}"
                 title={hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
                 data-testid="master-panel-map-visibility"
                 onclick={() => void gameTable.setMapOpen(id, hidden)}
-              >
-                <Icon name={hidden ? 'eye-off' : 'eye'} />
-              </button>
+              />
             </div>
           </div>
         {/if}
@@ -229,47 +216,20 @@
             {/each}
           </PillList>
         {/if}
-        <div class="master-panel-multiselect" bind:this={npcMenu}>
-          <button
-            type="button"
-            class="master-panel-multiselect-button"
-            class:is-open={npcMenuOpen}
-            aria-haspopup="listbox"
-            aria-expanded={npcMenuOpen}
-            onclick={() => (npcMenuOpen = !npcMenuOpen)}
-            data-testid="master-panel-npc-menu"
-          >
-            <Icon name="person" />
-            <span>Выбрать NPC…</span>
-            <i class="master-panel-chevron" class:is-up={npcMenuOpen}><Icon name="chevron" /></i>
-          </button>
-          {#if npcMenuOpen}
-            <div class="master-panel-options" role="listbox" aria-multiselectable="true" aria-label="NPC сцены">
-              {#each gameTable.npcs as npc (npc.id)}
-                {@const onTable = data.npcIdsOnTable.includes(npc.id)}
-                {@const portrait = assets.url('portraits', npc.portrait_path)}
-                <button
-                  type="button"
-                  role="option"
-                  class="master-panel-option"
-                  class:is-selected={onTable}
-                  aria-selected={onTable}
-                  data-testid="master-panel-npc-option"
-                  data-npc-id={npc.id}
-                  onclick={() => void gameTable.setNpcOnTable(npc.id, !onTable)}
-                >
-                  <i class="master-panel-checkbox" aria-hidden="true">
-                    <Icon name="check" />
-                  </i>
-                  {#if portrait}<img src={portrait} alt="" />{:else}<span class="master-panel-avatar"></span>{/if}
-                  <span class="master-panel-name"><b>{characterDisplayName(npc)}</b><i>{npc.occupation}</i></span>
-                </button>
-              {:else}
-                <p class="master-panel-note">NPC пока нет. Заведи их в редакторе сцен.</p>
-              {/each}
-            </div>
-          {/if}
-        </div>
+        <NpcPicker
+          npcs={gameTable.npcs.map((npc) => ({
+            id: npc.id,
+            name: characterDisplayName(npc),
+            occupation: npc.occupation,
+            portraitUrl: assets.url('portraits', npc.portrait_path),
+            selected: data.npcIdsOnTable.includes(npc.id),
+          }))}
+          label="Выбрать NPC…"
+          emptyText="NPC пока нет. Заведи их в редакторе сцен."
+          buttonTestId="master-panel-npc-menu"
+          optionTestId="master-panel-npc-option"
+          onchange={(id, onTable) => void gameTable.setNpcOnTable(id, onTable)}
+        />
       </section>
 
       <section class="master-panel-section">
@@ -292,18 +252,15 @@
                   {photo.source === 'location' ? 'Локация · ' : ''}{photo.hidden ? 'скрыто от игроков' : seenBy}
                 </i>
               </span>
-              <button
-                type="button"
-                class="master-panel-eye"
-                class:is-hidden={photo.hidden}
+              <IconButton
+                icon={photo.hidden ? 'eye-off' : 'eye'}
+                label="Показывать игрокам: {caption}"
+                lit={!photo.hidden}
                 aria-pressed={!photo.hidden}
-                aria-label="Показывать игрокам: {caption}"
                 title={photo.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
                 data-testid="master-panel-photo-visibility"
                 onclick={() => void gameTable.setPhotoHidden(photo.id, !photo.hidden)}
-              >
-                <Icon name={photo.hidden ? 'eye-off' : 'eye'} />
-              </button>
+              />
             </div>
           {:else}
             <p class="master-panel-note">Фото пока нет</p>
@@ -327,30 +284,24 @@
           {#each STAT_KEYS as stat (stat)}
             <div class="master-panel-stat">
               <span>{GAME.statLabels[stat]}</span>
-              <button
-                type="button"
-                class="master-panel-step"
+              <StepButton
+                size="wide"
+                delta={-1}
                 disabled={!recipients.length}
-                aria-label="{GAME.statLabels[stat]} минус 1 выбранным"
+                label="{GAME.statLabels[stat]} минус 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
-                data-delta="-1"
                 onclick={() => void adjustSelected(stat, GAME.statLabels[stat], -1)}
-              >
-                −1
-              </button>
-              <button
-                type="button"
-                class="master-panel-step"
+              />
+              <StepButton
+                size="wide"
+                delta={1}
                 disabled={!recipients.length}
-                aria-label="{GAME.statLabels[stat]} плюс 1 выбранным"
+                label="{GAME.statLabels[stat]} плюс 1 выбранным"
                 data-testid="master-panel-stat-step"
                 data-stat={stat}
-                data-delta="1"
                 onclick={() => void adjustSelected(stat, GAME.statLabels[stat], 1)}
-              >
-                +1
-              </button>
+              />
             </div>
           {/each}
         </div>
@@ -376,7 +327,7 @@
             Заметки к сцене · <b>{data.scene.title}</b>
           </span><SavedMark visible={notes.saved.visible} waiting={(offline || notes.delayed) && notes.unsent} />
         </FieldLabel>
-        <label class="table-visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
+        <label class="visually-hidden" for="master-panel-scene-notes">Заметки мастера к сцене</label>
         <TextArea
           id="master-panel-scene-notes"
           size="fill"
@@ -481,77 +432,6 @@
     gap: 8px;
   }
 
-  .master-panel-map {
-    position: relative;
-    height: 64px;
-    display: flex;
-    overflow: hidden;
-    align-items: flex-end;
-    padding: 8px;
-    border: 0;
-    border-radius: 0;
-    background:
-      linear-gradient(color-mix(in srgb, var(--cyan) 8%, transparent) 1px, transparent 1px) 0 0 / 12px 12px,
-      linear-gradient(90deg, color-mix(in srgb, var(--cyan) 8%, transparent) 1px, transparent 1px) 0 0 / 12px 12px,
-      var(--bg);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 500 11px/1.2 var(--font-mono);
-    letter-spacing: 0.1em;
-    text-align: left;
-    text-transform: uppercase;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-
-    img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0.45;
-    }
-
-    span {
-      position: relative;
-    }
-
-    i {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      color: var(--text-muted);
-      font-style: normal;
-    }
-  }
-
-  .master-panel-map:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
-  }
-
-  .master-panel-map.is-selected {
-    box-shadow:
-      inset 0 0 0 2px var(--red),
-      0 0 14px color-mix(in srgb, var(--red-glow) 40%, transparent);
-    color: var(--text-strong);
-
-    i {
-      color: var(--red-text);
-    }
-  }
-
-  .master-panel-option,
-  .master-panel-row {
-    img {
-      background: var(--surface-disabled);
-      object-fit: cover;
-      object-position: 50% 20%;
-    }
-  }
-
   .master-panel-avatar {
     display: block;
     flex: none;
@@ -565,127 +445,6 @@
     font: 500 11px/1.4 var(--font-mono);
     letter-spacing: 0.1em;
     text-transform: uppercase;
-  }
-
-  .master-panel-multiselect {
-    position: relative;
-  }
-
-  .master-panel-multiselect-button {
-    width: 100%;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-s);
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 400 13px/1 var(--font-text);
-    text-align: left;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-
-    span {
-      flex: 1;
-    }
-
-    .master-panel-chevron {
-      display: flex;
-      color: var(--text-muted);
-      transition: transform 0.2s;
-
-      :global(.icon) {
-        width: 14px;
-        height: 14px;
-      }
-    }
-
-    .master-panel-chevron.is-up {
-      transform: rotate(180deg);
-    }
-  }
-
-  .master-panel-multiselect-button.is-open {
-    box-shadow: inset 0 0 0 1px var(--cyan);
-    color: var(--text-strong);
-  }
-
-  .master-panel-multiselect-button:focus-visible {
-    box-shadow:
-      inset 0 0 0 1px var(--cyan),
-      0 0 0 3px color-mix(in srgb, var(--cyan) 15%, transparent);
-    outline: none;
-  }
-
-  .master-panel-options {
-    position: absolute;
-    z-index: 4;
-    top: calc(100% + 4px);
-    right: 0;
-    left: 0;
-    max-height: 240px;
-    display: flex;
-    overflow-y: auto;
-    flex-direction: column;
-    padding: 4px;
-    background: var(--surface-disabled);
-    box-shadow:
-      inset 0 0 0 1px var(--line),
-      0 16px 40px color-mix(in srgb, var(--bg) 90%, transparent);
-  }
-
-  .master-panel-option {
-    min-height: 44px;
-    flex: none;
-    display: grid;
-    grid-template-columns: 16px 32px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    padding: 6px 8px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    text-align: left;
-
-    img,
-    .master-panel-avatar {
-      width: 32px;
-      height: 32px;
-    }
-  }
-
-  .master-panel-option:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: -2px;
-  }
-
-  .master-panel-checkbox {
-    width: 16px;
-    height: 16px;
-    display: grid;
-    place-items: center;
-    box-shadow: inset 0 0 0 1px var(--text-muted);
-    color: transparent;
-
-    :global(.icon) {
-      width: 12px;
-      height: 12px;
-      stroke-width: 3;
-    }
-  }
-
-  .master-panel-option.is-selected {
-    .master-panel-checkbox {
-      background: var(--red);
-      box-shadow: none;
-      color: var(--bg);
-    }
   }
 
   .master-panel-name {
@@ -738,6 +497,12 @@
         opacity 0.2s,
         filter 0.2s;
     }
+
+    img {
+      background: var(--surface-disabled);
+      object-fit: cover;
+      object-position: 50% 20%;
+    }
   }
 
   .master-panel-row.is-hidden {
@@ -749,45 +514,6 @@
     .master-panel-name b {
       color: var(--text-muted);
     }
-  }
-
-  .master-panel-eye {
-    position: relative;
-    width: 32px;
-    height: 32px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--cyan-text);
-    cursor: pointer;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-
-    :global(.icon) {
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  .master-panel-eye::after {
-    position: absolute;
-    inset: -6px;
-    content: '';
-  }
-
-  .master-panel-eye.is-hidden {
-    color: var(--text-muted);
-  }
-
-  .master-panel-eye:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
   }
 
   .master-panel-stat {
@@ -805,32 +531,6 @@
     }
   }
 
-  .master-panel-step {
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--text-2);
-    cursor: pointer;
-    font: 500 13px/1 var(--font-mono);
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-  }
-
-  .master-panel-step:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
-  }
-
-  .master-panel-step:disabled {
-    color: var(--text-muted);
-    cursor: default;
-    opacity: 0.4;
-  }
-
   .master-panel-done {
     margin: 0;
     color: var(--cyan-text);
@@ -841,31 +541,5 @@
 
   .master-panel-done.is-empty {
     color: var(--text-muted);
-  }
-
-  @media (hover: hover) {
-    .master-panel-map:hover:not(.is-selected) {
-      box-shadow:
-        inset 0 0 0 1px var(--cyan),
-        0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
-    }
-
-    .master-panel-multiselect-button:hover {
-      box-shadow: inset 0 0 0 1px var(--cyan);
-      color: var(--text-strong);
-    }
-
-    .master-panel-option:hover {
-      background: color-mix(in srgb, var(--cyan) 8%, transparent);
-    }
-
-    .master-panel-eye:hover,
-    .master-panel-step:hover:not(:disabled) {
-      box-shadow:
-        inset 0 0 0 1px var(--cyan),
-        0 0 10px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
-    }
   }
 </style>

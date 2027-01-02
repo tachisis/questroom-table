@@ -36,3 +36,7 @@
   name="Недоступен"
   args={{ label: 'Добавить фотографию', helperText: 'JPG, PNG или WebP · до 50 КБ', disabled: true }}
 />
+<Story
+  name="Ошибка"
+  args={{ label: 'Добавить фотографию', errorMessage: 'Не удалось загрузить изображение. Попробуй ещё раз.' }}
+/>

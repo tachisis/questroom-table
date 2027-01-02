@@ -17,7 +17,7 @@
   import ProfileIcon from '../../ui/ProfileIcon.svelte'
   import { PROFILE_ICONS } from '../../ui/profile-icons.ts'
   import { LeaveGuard } from '../materials/leave-guard.svelte.ts'
-  import MaterialsLeaveDialog from '../materials/MaterialsLeaveDialog.svelte'
+  import LeaveDialog from '../../ui/LeaveDialog.svelte'
   import MaterialsListState from '../materials/MaterialsListState.svelte'
   import '../materials/materials.css'
   import { TableAssetUrls } from '../table/table-assets.svelte.ts'
@@ -216,7 +216,13 @@
       />
     {/if}
   {/key}
-  {#if guard.pending}<MaterialsLeaveDialog {guard} />{/if}
+  {#if guard.pending}<LeaveDialog
+      text="Тексты в форме изменились. Сохранить их?"
+      saving={guard.saving}
+      onsave={() => void guard.save()}
+      ondiscard={() => guard.discard()}
+      onstay={() => guard.stay()}
+    />{/if}
 </section>
 
 <style>

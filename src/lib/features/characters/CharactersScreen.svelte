@@ -34,7 +34,7 @@
   import { characterDisplayName } from './display-name.ts'
   import { takeRequestedCharacter } from './requested-character.ts'
   import { LeaveGuard } from '../materials/leave-guard.svelte.ts'
-  import MaterialsLeaveDialog from '../materials/MaterialsLeaveDialog.svelte'
+  import LeaveDialog from '../../ui/LeaveDialog.svelte'
   import { isWindowTooSmall } from '../../viewport/viewport.svelte.ts'
   import { useCompactSteps } from '../compact/compact-nav.svelte.ts'
   import CharactersForm from './CharactersForm.svelte'
@@ -546,6 +546,12 @@
     </aside>
   {/if}
   {#if guard.pending}
-    <MaterialsLeaveDialog {guard} text="Правки в досье не сохранены. Сохранить их?" />
+    <LeaveDialog
+      text="Правки в досье не сохранены. Сохранить их?"
+      saving={guard.saving}
+      onsave={() => void guard.save()}
+      ondiscard={() => guard.discard()}
+      onstay={() => guard.stay()}
+    />
   {/if}
 </section>

@@ -44,3 +44,19 @@
     </PillList>
   {/snippet}
 </Story>
+<Story name="С переключателем засады">
+  {#snippet template()}
+    <PillList>
+      {#each [false, true] as pressed (pressed)}
+        <Pill
+          tone="selected"
+          avatar={{ letter: 'И' }}
+          toggle={{ icon: 'mask', label: 'Спрятать в засаду: Имя NPC', pressed, onclick: () => {} }}
+          remove={{ label: 'Убрать со стола: Имя NPC', onclick: () => {} }}
+        >
+          Имя NPC
+        </Pill>
+      {/each}
+    </PillList>
+  {/snippet}
+</Story>

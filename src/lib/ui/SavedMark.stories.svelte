@@ -13,4 +13,5 @@
 </script>
 
 <Story name="Сохранено" />
+<Story name="Ждёт отправки" args={{ visible: false, waiting: true }} />
 <Story name="Скрыта" args={{ visible: false }} />

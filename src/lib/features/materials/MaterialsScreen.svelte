@@ -11,7 +11,7 @@
   import MaterialsArticles from './MaterialsArticles.svelte'
   import MaterialsErrand from './MaterialsErrand.svelte'
   import MaterialsHandouts from './MaterialsHandouts.svelte'
-  import MaterialsLeaveDialog from './MaterialsLeaveDialog.svelte'
+  import LeaveDialog from '../../ui/LeaveDialog.svelte'
   import MaterialsLocations from './MaterialsLocations.svelte'
   import MaterialsRules from './MaterialsRules.svelte'
   import './materials.css'
@@ -68,7 +68,7 @@
 {/snippet}
 
 <section class="materials-screen" aria-labelledby="materials-heading" data-testid="materials-screen" data-tab={tab}>
-  <h1 class="materials-visually-hidden" id="materials-heading">Материалы</h1>
+  <h1 class="visually-hidden" id="materials-heading">Материалы</h1>
   {#if isMaster}<MaterialsErrand />{/if}
   {#if tab === 'locations'}
     <MaterialsLocations {isMaster} {guard} {assets} {tabs} />
@@ -79,5 +79,11 @@
   {:else}
     <MaterialsRules isMaster={isMaster && !isCompact} {guard} {tabs} />
   {/if}
-  {#if guard.pending}<MaterialsLeaveDialog {guard} />{/if}
+  {#if guard.pending}<LeaveDialog
+      text="Тексты в форме изменились. Сохранить их?"
+      saving={guard.saving}
+      onsave={() => void guard.save()}
+      ondiscard={() => guard.discard()}
+      onstay={() => guard.stay()}
+    />{/if}
 </section>

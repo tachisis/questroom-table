@@ -19,6 +19,7 @@
   import TabButton from '../../ui/TabButton.svelte'
   import SavedMark from '../../ui/SavedMark.svelte'
   import TextArea from '../../ui/TextArea.svelte'
+  import StepButton from '../../ui/StepButton.svelte'
   import TextInput from '../../ui/TextInput.svelte'
   import { createCardNotes, getPlayerNotes } from './player-notes.ts'
   import { formatDelta, summarizeStatChanges } from './stat-changes.ts'
@@ -165,7 +166,7 @@
             </TabButton>
           {/each}
         </div>
-        <label class="table-visually-hidden" for="character-pane-npc">NPC мастера</label>
+        <label class="visually-hidden" for="character-pane-npc">NPC мастера</label>
         <div class="character-pane-npc">
           <SelectField
             id="character-pane-npc"
@@ -304,28 +305,20 @@
                       onselect={(dot) => clickDot(stat, dot, value)}
                     />
                     <div class="character-stat-steps">
-                      <button
-                        type="button"
-                        class="character-stat-step"
-                        aria-label="Уменьшить: {GAME.statLabels[stat]}"
+                      <StepButton
+                        delta={-1}
+                        label="Уменьшить: {GAME.statLabels[stat]}"
                         data-testid="character-stat-step"
-                        data-delta="-1"
                         disabled={offline || value <= 1}
                         onclick={() => changeStat(stat, value - 1)}
-                      >
-                        <Icon name="minus" />
-                      </button>
-                      <button
-                        type="button"
-                        class="character-stat-step"
-                        aria-label="Увеличить: {GAME.statLabels[stat]}"
+                      />
+                      <StepButton
+                        delta={1}
+                        label="Увеличить: {GAME.statLabels[stat]}"
                         data-testid="character-stat-step"
-                        data-delta="1"
                         disabled={offline || value >= 10}
                         onclick={() => changeStat(stat, value + 1)}
-                      >
-                        <Icon name="plus" />
-                      </button>
+                      />
                     </div>
                   {:else}
                     <StatDots {value} label={GAME.statLabels[stat]} size={compact ? 'medium' : 'small'} />
@@ -352,7 +345,7 @@
             </div>
           {:else if !isMaster}
             <!-- For a screen reader: on the screen the change stands in its row, and the reason above it -->
-            <div class="table-visually-hidden" aria-live="polite">
+            <div class="visually-hidden" aria-live="polite">
               {#each changes as change (change.stat)}
                 <p data-testid="character-stat-change" data-stat={change.stat}>
                   {GAME.statLabels[change.stat]}
@@ -376,7 +369,7 @@
             />{/if}
         </div>
         {#if notesEditable}
-          <label class="table-visually-hidden" for={notesId}>Заметки</label>
+          <label class="visually-hidden" for={notesId}>Заметки</label>
           <TextArea
             id={notesId}
             size="fill"
@@ -580,48 +573,6 @@
     gap: 3px;
   }
 
-  .character-stat-step {
-    position: relative;
-    width: 20px;
-    height: 20px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-xs);
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--text-2);
-    cursor: pointer;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-
-    :global(.icon) {
-      width: 12px;
-      height: 12px;
-      stroke-width: 2;
-    }
-  }
-
-  .character-stat-step::after {
-    position: absolute;
-    inset: -8px -2px;
-    content: '';
-  }
-
-  .character-stat-step:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
-  }
-
-  .character-stat-step:disabled {
-    color: var(--text-muted);
-    cursor: default;
-    opacity: 0.4;
-  }
-
   .character-notes {
     min-height: 120px;
     flex: 1;
@@ -636,14 +587,5 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-  }
-
-  @media (hover: hover) {
-    .character-stat-step:hover:not(:disabled) {
-      box-shadow:
-        inset 0 0 0 1px var(--cyan),
-        0 0 10px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
-    }
   }
 </style>

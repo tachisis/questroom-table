@@ -218,20 +218,7 @@
             disabled={locked}
             aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>
-              {#if show}<path d="M4 4l16 16"></path>{/if}
-            </svg>
+            <Icon name={show ? 'eye-off' : 'eye'} />
           </button>
         </div>
       </div>
@@ -528,6 +515,12 @@
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
+
+    :global(.icon) {
+      width: 20px;
+      height: 20px;
+      stroke-width: 1.6;
+    }
   }
 
   .password-toggle:focus-visible {

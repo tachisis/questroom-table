@@ -554,7 +554,7 @@ test('новую сцену создаёт только кнопка, дальш
   // What is left to save goes with the switch, without questions
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
   await expect(asMaster.getByTestId('scene-editor-workspace')).toHaveAttribute('data-tab', 'npcs')
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toHaveCount(0)
+  await expect(asMaster.getByTestId('leave-dialog')).toHaveCount(0)
   expect(state.sceneInserts).toBe(1)
   expect(state.scenes[0]).toMatchObject({ title: 'Новая сцена', scene_line_text: 'Строка' })
 })
@@ -619,8 +619,8 @@ test('название, стёртое во время сохранения, н�
   await asMaster.getByTestId('scene-editor-title-input').fill('')
   await asMaster.getByTestId('header-materials-link').click()
   finishSave()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-discard').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-discard').click()
   await expect(asMaster.getByTestId('scene-editor-title-input')).toHaveValue('Сцена 1')
   expect(state.scenes[0].scene_line_text).toBe('Строка')
 })
@@ -784,22 +784,22 @@ test('несохранённые правки защищены вопросом 
   await asMaster.getByTestId('scene-editor-notes-input').fill('Важная заметка без названия')
 
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-cancel').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeHidden()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-stay').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeHidden()
   await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveValue('Важная заметка без названия')
 
   // Discard button asks confirmation too
   await asMaster.getByTestId('scene-editor-discard-button').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-cancel').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-stay').click()
   await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveValue('Важная заметка без названия')
 
   // Leaving route via header link asks confirmation; discarding stays in the editor, the next click leaves
   await asMaster.locator('a[href="#/table"]').first().click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-discard').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeHidden()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-discard').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeHidden()
   await expect(asMaster.getByTestId('scene-editor-workspace')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   await asMaster.locator('a[href="#/table"]').first().click()
@@ -824,7 +824,7 @@ test('«Открыть досье» дожидается начатого сох
   await readStarted
   await asMaster.getByTestId('scene-editor-open-dossier').click()
   await expect(asMaster).toHaveURL(/#\/characters$/)
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toHaveCount(0)
+  await expect(asMaster.getByTestId('leave-dialog')).toHaveCount(0)
   expect(state.npcPatches).toHaveLength(1)
 })
 
@@ -924,7 +924,7 @@ test('при смене локации выбирается её первая к
   await expect(pier).toHaveAttribute('aria-checked', 'false')
 
   await asMaster.getByTestId('scene-editor-tab-npcs').click()
-  await asMaster.getByTestId('scene-editor-confirm-discard').click()
+  await asMaster.getByTestId('leave-dialog-discard').click()
   await asMaster.getByTestId('scene-editor-create-button').click()
   await expect(asMaster.getByTestId('scene-editor-summary-composition')).not.toContainText('карт')
   await expect(asMaster.getByTestId('scene-editor-summary-preview')).toHaveCount(0)
@@ -1030,7 +1030,7 @@ test('новый NPC сохраняется один раз, без повтор
   await asMaster.waitForTimeout(1000)
   expect(npcWrites).toBe(1)
   await asMaster.getByTestId('scene-editor-tab-scenes').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeHidden()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeHidden()
 })
 
 test('«Выйти» с несохранёнными правками спрашивает, а не закрывает сессию', async ({ asMaster }) => {
@@ -1042,8 +1042,8 @@ test('«Выйти» с несохранёнными правками спраш
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
 
   await asMaster.getByTestId('logout-button').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-cancel').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-stay').click()
   await expect(asMaster.getByTestId('scene-editor-notes-input')).toHaveValue('Заметка без названия')
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
 })
@@ -1059,15 +1059,15 @@ test('«Назад» с несохранёнными правками спраш
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
 
   await asMaster.goBack()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-cancel').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-stay').click()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
 
   // The table entry is still behind the editor: a second Back asks again, discarding stays in the editor
   await asMaster.goBack()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
-  await asMaster.getByTestId('scene-editor-confirm-discard').click()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeHidden()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
+  await asMaster.getByTestId('leave-dialog-discard').click()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeHidden()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
 
   // Nothing is unsaved now: Back leaves without asking
@@ -1094,7 +1094,7 @@ test('«Назад» на запись из прошлой загрузки ст
   await asMaster.getByTestId('scene-editor-notes-input').fill('Заметка без названия')
 
   await asMaster.goBack()
-  await expect(asMaster.getByTestId('scene-editor-confirm-overlay')).toBeVisible()
+  await expect(asMaster.getByTestId('leave-dialog')).toBeVisible()
   await expect(asMaster).toHaveURL(/#\/scene-editor$/)
   expect(beforeUnloadDialogs).toBe(0)
 })

@@ -12,7 +12,7 @@
     argTypes: {
       icon: { control: 'select', options: Object.keys(ICON_PATHS) },
       size: { control: 'inline-radio', options: ['medium', 'large'] },
-      tone: { control: 'inline-radio', options: ['default', 'plain', 'danger', 'primary'] },
+      tone: { control: 'inline-radio', options: ['default', 'plain', 'danger', 'alert', 'primary'] },
     },
     args: { icon: 'close', label: 'Закрыть', size: 'medium', tone: 'default', disabled: false },
   })
@@ -24,6 +24,7 @@
 <Story name="Круглая, 44 px" args={{ size: 'large' }} />
 <Story name="Без рамки" args={{ icon: 'left', label: 'Назад', size: 'large', tone: 'plain' }} />
 <Story name="Удаление" args={{ icon: 'trash', label: 'Удалить', tone: 'danger' }} />
+<Story name="Удаление поверх картинки" args={{ icon: 'trash', label: 'Удалить фото', tone: 'alert' }} />
 <Story name="Переключатель включён" args={{ icon: 'eye', label: 'Скрыть от игроков', lit: true }} />
 <Story name="Переключатель выключен" args={{ icon: 'eye-off', label: 'Открыть игрокам', lit: false }} />
 <Story name="С пульсом" args={{ icon: 'cursor', label: 'Выбирать элементы', size: 'large', lit: false, pulse: true }} />

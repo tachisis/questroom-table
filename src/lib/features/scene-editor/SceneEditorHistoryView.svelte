@@ -4,6 +4,7 @@
   import StatusMessage from '../../ui/StatusMessage.svelte'
   import Icon from '../../ui/Icon.svelte'
   import NoticeBox from '../../ui/NoticeBox.svelte'
+  import MapTile from '../../ui/MapTile.svelte'
   import Pill from '../../ui/Pill.svelte'
   import PillList from '../../ui/PillList.svelte'
   import type { NpcOption, PhotoItem } from './types.ts'
@@ -55,10 +56,7 @@
       </div>
       {#if finalMap}
         <div class="scene-editor-maps">
-          <div class="scene-editor-map-tile is-selected" data-testid="scene-editor-history-map">
-            {#if finalMap.previewUrl}<img src={finalMap.previewUrl} alt="" />{/if}
-            <span>{finalMap.label}</span>
-          </div>
+          <MapTile label={finalMap.label} url={finalMap.previewUrl} selected data-testid="scene-editor-history-map" />
         </div>
       {:else}
         <StatusMessage>Карты в конце сцены не было.</StatusMessage>

@@ -208,7 +208,7 @@ test('неудачное сохранение оставляет находку 
   await expect(asMaster.getByTestId('materials-form-error')).toBeVisible()
   await expect(asMaster.getByTestId('materials-body-input')).toHaveValue('Текст')
   await asMaster.getByTestId('materials-tab-world').click()
-  await asMaster.getByTestId('materials-leave-stay').click()
+  await asMaster.getByTestId('leave-dialog-stay').click()
   await asMaster.getByTestId('materials-save').click()
   await expect(asMaster.getByTestId('materials-save')).toHaveAttribute('data-save-state', 'saved')
   expect(ids[0]).toBe(ids[1])

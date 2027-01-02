@@ -23,6 +23,7 @@
   import NoticeBox from '../../ui/NoticeBox.svelte'
   import ConnectionWait from '../../ui/ConnectionWait.svelte'
   import DialogPanel from '../../ui/DialogPanel.svelte'
+  import LeaveDialog from '../../ui/LeaveDialog.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
   import SecondaryButton from '../../ui/SecondaryButton.svelte'
   import { SavedNotice } from '../../ui/saved-notice.svelte.ts'
@@ -2093,65 +2094,25 @@
   {/if}
 
   {#if pendingAction}
-    <div
-      class="scene-editor-confirm-overlay"
-      data-testid="scene-editor-confirm-overlay"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="scene-editor-confirm-title"
-      aria-describedby="scene-editor-confirm-text"
-    >
-      <DialogPanel err={saveError} class="scene-editor-confirm-panel">
-        <button
-          class="scene-editor-confirm-close"
-          data-testid="scene-editor-confirm-cancel"
-          type="button"
-          aria-label="Остаться в редакторе"
-          title="Остаться"
-          disabled={confirmSaving}
-          onclick={cancelPendingAction}
-        >
-          <Icon name="close" />
-        </button>
-        <h2 id="scene-editor-confirm-title" class="dialog-title">Изменения не сохранены</h2>
-        <p id="scene-editor-confirm-text" class="dialog-text">
-          {#if imageUploadBusy}
-            Дождись, пока загрузится изображение.
-          {:else if saveError}
-            Последнее сохранение не прошло. Сохранить ещё раз или отменить правки?
-          {:else if saving}
-            Изменения ещё сохраняются. Дождаться сохранения и перейти?
-          {:else if pendingAction.type === 'leave'}
-            Сохранить правки, прежде чем уйти из редактора?
-          {:else}
-            Сохранить правки, прежде чем переключиться?
-          {/if}
-        </p>
-        {#if pendingChanges.length}
-          <ul class="scene-editor-confirm-list" data-testid="scene-editor-confirm-list">
-            {#each pendingChanges as change (change)}<li>{change}</li>{/each}
-          </ul>
-        {/if}
-        <div class="scene-editor-confirm-actions">
-          <PrimaryButton
-            data-testid="scene-editor-confirm-save"
-            size="medium"
-            loading={confirmSaving}
-            disabled={confirmSaving || imageUploadBusy}
-            onclick={confirmSaveAndProceed}
-          >
-            <span>Сохранить</span>
-          </PrimaryButton>
-          <SecondaryButton
-            data-testid="scene-editor-confirm-discard"
-            disabled={confirmSaving || saving || imageUploadBusy}
-            onclick={confirmDiscardAndProceed}
-          >
-            Отменить изменения
-          </SecondaryButton>
-        </div>
-      </DialogPanel>
-    </div>
+    <LeaveDialog
+      text={imageUploadBusy
+        ? 'Дождись, пока загрузится изображение.'
+        : saveError
+          ? 'Последнее сохранение не прошло. Сохранить ещё раз или отменить правки?'
+          : saving
+            ? 'Изменения ещё сохраняются. Дождаться сохранения и перейти?'
+            : pendingAction.type === 'leave'
+              ? 'Сохранить правки, прежде чем уйти из редактора?'
+              : 'Сохранить правки, прежде чем переключиться?'}
+      changes={pendingChanges}
+      error={saveError}
+      saving={confirmSaving}
+      saveDisabled={imageUploadBusy}
+      discardDisabled={saving || imageUploadBusy}
+      onsave={confirmSaveAndProceed}
+      ondiscard={confirmDiscardAndProceed}
+      onstay={cancelPendingAction}
+    />
   {/if}
 </section>
 
@@ -2202,72 +2163,11 @@
       align-items: stretch;
       text-align: left;
     }
-
-    :global(.scene-editor-confirm-panel .dialog-title) {
-      padding-right: 40px;
-      text-align: left;
-    }
-  }
-
-  .scene-editor-confirm-close {
-    position: absolute;
-    z-index: 2;
-    top: 16px;
-    right: 16px;
-    width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-s);
-    background: color-mix(in srgb, var(--bg) 80%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-2) 25%, transparent);
-    color: var(--text);
-    cursor: pointer;
-    transition:
-      box-shadow 0.2s,
-      color 0.2s;
-  }
-
-  .scene-editor-confirm-close::after {
-    position: absolute;
-    inset: -6px;
-    content: '';
-  }
-
-  .scene-editor-confirm-close:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 2px;
-  }
-
-  .scene-editor-confirm-list {
-    margin: 0;
-    padding: 12px;
-    background: var(--surface-input);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--text);
-    font: 400 13px/1.6 var(--font-mono);
-    list-style: none;
-
-    li::before {
-      color: var(--text-muted);
-      content: '— ';
-    }
   }
 
   .scene-editor-confirm-actions {
     display: flex;
     align-items: center;
     gap: 12px;
-  }
-
-  @media (hover: hover) {
-    .scene-editor-confirm-close:hover:not(:disabled) {
-      box-shadow:
-        inset 0 0 0 1px var(--cyan),
-        0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent);
-      color: var(--text-strong);
-    }
   }
 </style>

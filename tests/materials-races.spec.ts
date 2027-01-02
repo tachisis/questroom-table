@@ -287,11 +287,11 @@ test('A small window keeps the open form, its text and its question', async ({ a
   await expect(page.getByTestId('materials-description-input')).toHaveValue('Недописанное')
 
   await listItem(page, 1).click()
-  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  await expect(page.getByTestId('leave-dialog')).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
-  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  await expect(page.getByTestId('leave-dialog')).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  await expect(page.getByTestId('leave-dialog')).toBeVisible()
 })
 
 test('The browser asks before a reload only when the form has unsaved text', async ({ asMaster: page }) => {
@@ -505,11 +505,11 @@ test('An erased title keeps the old one on the server, and leaving during a save
   await page.getByTestId('materials-title-input').fill('')
   await page.getByTestId('header-characters-link').click()
   gate.open()
-  await expect(page.getByTestId('materials-leave-dialog')).toBeVisible()
+  await expect(page.getByTestId('leave-dialog')).toBeVisible()
   expect(state.locations[0]).toMatchObject({ description: 'Описание', locations: { title: 'Локация 1' } })
   // Nothing to save without the title: the form stays and says so
-  await page.getByTestId('materials-leave-save').click()
-  await expect(page.getByTestId('materials-leave-dialog')).toHaveCount(0)
+  await page.getByTestId('leave-dialog-save').click()
+  await expect(page.getByTestId('leave-dialog')).toHaveCount(0)
   await expect(page.getByTestId('materials-form-missing')).toBeVisible()
   await page.getByTestId('materials-title-input').fill('Новое название')
   await page.getByTestId('header-characters-link').click()
@@ -539,7 +539,7 @@ test('A refused text is not sent again until it changes, and leaving asks', asyn
   await page.waitForTimeout(300)
   expect(state.calls).toEqual(['texts'])
   await page.getByTestId('materials-cancel').click()
-  await page.getByTestId('materials-leave-stay').click()
+  await page.getByTestId('leave-dialog-stay').click()
   state.failTexts = false
   await saveButton(page).click()
   await expect(saveButton(page)).toHaveAttribute('data-save-state', 'saved')
@@ -557,7 +557,7 @@ test('A new location is made only by the button; «Отмена» and leaving cr
   await page.waitForTimeout(900)
   expect(state.calls).toEqual([])
   await page.getByTestId('header-characters-link').click()
-  await page.getByTestId('materials-leave-stay').click()
+  await page.getByTestId('leave-dialog-stay').click()
   await page.getByTestId('materials-cancel').click()
   await expect(page.getByTestId('materials-form')).toHaveCount(0)
   await page.waitForTimeout(500)
