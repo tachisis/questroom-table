@@ -39,6 +39,7 @@ import {
   startTableScene,
   type ActiveSceneData,
   type HiddenRoll,
+  type PhotoShow,
   type PhotoSource,
   type ReadyScene,
   type RollLabel,
@@ -1078,17 +1079,17 @@ export const gameTable = {
     )
   },
 
-  // Only uploads from the table grant immediate access to location photos.
-  async addPhoto(file: File, { source, sceneId, locationId }: PhotoTarget, showImmediately: boolean): Promise<boolean> {
+  // Only uploads from the table grant immediate access to location photos. A new one is closed to players.
+  async addPhoto(file: File, { source, sceneId, locationId }: PhotoTarget, show: PhotoShow): Promise<boolean> {
     const photos = (sceneData?.photos ?? []).filter((photo) => photo.source === source)
     return write(async () => {
       if (source === 'location') {
         const photo = await addLocationPhoto(supabase, locationId, file, photos)
-        if (showImmediately && activeSceneId === sceneId) await showLocationPhoto(supabase, photo.id)
-        else await setLocationPhotoOpen(supabase, photo.id, true)
+        if (show === 'open' && activeSceneId === sceneId) await showLocationPhoto(supabase, photo.id)
+        else if (show !== 'hidden') await setLocationPhotoOpen(supabase, photo.id, true)
       } else {
-        const id = await createScenePhoto(supabase, sceneId, file, photos)
-        if (showImmediately && activeSceneId === sceneId) await showScenePhoto(supabase, id)
+        const id = await createScenePhoto(supabase, sceneId, file, photos, show === 'hidden')
+        if (show === 'open' && activeSceneId === sceneId) await showScenePhoto(supabase, id)
       }
     }, reloaders.scene)
   },

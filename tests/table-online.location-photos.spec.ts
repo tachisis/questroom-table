@@ -198,7 +198,7 @@ test('первое фото с галочкой остаётся в ленте �
   await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
   for (const page of [asMaster, asPlayer]) await expect(page.getByTestId('map-empty')).toBeVisible()
   await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
-  await asMaster.getByTestId('photo-target-show').click()
+  await asMaster.getByTestId('photo-target-show-feed').click()
   await asMaster.getByTestId('photo-target-location').click()
   await asMaster.getByTestId('photo-target-submit').click()
   await expect(asMaster.getByTestId('photo-add')).toBeEnabled()
@@ -346,6 +346,26 @@ test('фото локации в редакторе сцен: перенос, с
   await expect(photo.first()).toHaveAttribute('data-of-location', 'true')
   await expect(photo.first().locator('img')).toBeVisible()
 })
+
+for (const source of ['scene', 'location']) {
+  test(`фото, добавленное скрытым, игрок не получает: ${source}`, async ({ asMaster, asPlayer }) => {
+    await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+    const master = await clientFor(asMaster)
+    const location = await addLocation(master, 1)
+    await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
+    await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
+    await asMaster.getByTestId(`photo-target-${source}`).click()
+    await asMaster.getByTestId('photo-target-show-hidden').click()
+    await asMaster.getByTestId('photo-target-submit').click()
+    await expect(thumbs(asMaster)).toHaveAttribute('data-hidden', 'true')
+    await expect(thumbs(asPlayer)).toHaveCount(0)
+    await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
+
+    await asMaster.getByTestId('photo-thumb-visibility').click()
+    await expect(thumbs(asPlayer)).toHaveCount(1)
+    await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
+  })
+}
 
 test('скрыть фото, пока оно переносится в локацию, нельзя молча', async ({ asMaster }) => {
   await asMaster.goto('./#/table')
