@@ -162,6 +162,38 @@ test('игроку такой адрес открывает его собств�
   await expect(bar(asPlayer)).toHaveCount(0)
 })
 
+test('без игрока или без миграции вместо сайта стоит сообщение', async ({ asMaster }) => {
+  const notice = asMaster.getByTestId('view-as-notice')
+  await asMaster.goto('./?view-as=nobody_here#/table')
+  await expect(notice).toHaveAttribute('data-problem', 'no-player')
+  await expect(table(asMaster)).toHaveCount(0)
+  await expect(bar(asMaster)).toHaveCount(0)
+
+  // A database without the migration answers as to the master
+  await asMaster.route('**/rest/v1/rpc/current_profile_id', (route) => route.fulfill({ json: 'master' }))
+  await asMaster.goto(`./?view-as=${PLAYER_ID}#/table`)
+  await expect(notice).toHaveAttribute('data-problem', 'not-applied')
+  await expect(table(asMaster)).toHaveCount(0)
+
+  await asMaster.getByTestId('view-as-notice-close').click()
+  await expect(asMaster).not.toHaveURL(/view-as/)
+  await expect(table(asMaster)).toBeVisible()
+})
+
+test('игрока убрали во время просмотра: вместо его стола сообщение', async ({ asMaster }) => {
+  const view = await openFromPlayers(asMaster, PLAYER_ID)
+  // The list of the server as it would be after «Убрать из игры»
+  await view.route('**/rest/v1/profiles?*', async (route) => {
+    const response = await route.fetch()
+    const list = (await response.json()) as { id: string; archived_at: string | null }[]
+    const json = list.map((row) => (row.id === PLAYER_ID ? { ...row, archived_at: new Date().toISOString() } : row))
+    await route.fulfill({ response, json })
+  })
+  await view.evaluate(() => window.dispatchEvent(new Event('offline')))
+  await expect(view.getByTestId('view-as-notice')).toHaveAttribute('data-problem', 'no-player')
+  await expect(table(view)).toHaveCount(0)
+})
+
 test('на смартфоне плашка остаётся над видом игрока', async ({ asMaster }) => {
   await asMaster.goto('./#/table')
   await expect(table(asMaster)).toBeVisible()

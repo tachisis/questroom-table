@@ -18,6 +18,13 @@ export interface Profile {
   isArchived?: boolean
 }
 
+// Who the database takes this request for; null: nobody in the game
+export async function getCurrentProfileId(client: SupabaseClient<Database>): Promise<ProfileId | null> {
+  const { data, error, status } = await client.rpc('current_profile_id')
+  if (error) throw toAppError(error, status)
+  return data
+}
+
 // Everyone in the order of the lists. The grant covers only these columns: never select `auth_user_id`.
 export async function listProfiles(client: SupabaseClient<Database>): Promise<Profile[]> {
   const { data, error, status } = await client

@@ -32,6 +32,7 @@
   import TableSceneLine from './lib/features/table/TableSceneLine.svelte'
   import { closeViewAs, isViewingAsPlayer, switchViewAs, viewedPlayerId } from './lib/view-as/view-as.ts'
   import ViewAsBar from './lib/view-as/ViewAsBar.svelte'
+  import ViewAsNotice from './lib/view-as/ViewAsNotice.svelte'
 
   onMount(() => {
     const unsubscribeAuth = initAuth()
@@ -125,10 +126,16 @@
     return disposePlayerNotes
   })
 
+  // Nothing is shown as the player's until the database has confirmed whose answers it gives
+  const isViewUnchecked = $derived(
+    isViewingAsPlayer && auth.status === 'signed-in' && !auth.profileId && !auth.viewProblem && !auth.connectionError,
+  )
+
   // A lost connection leaves the section open with everything that has been read: a strip says what works
   const isConnectionLost = $derived(auth.connectionError !== null)
   const connectionNotice = $derived.by(() => {
     if (!isConnectionLost) return undefined
+    if (isViewingAsPlayer) return 'Что загрузилось, можно смотреть. Остальное появится, когда связь вернётся.'
     const isTable = router.route === 'table' && compactProfileId !== 'master'
     if (!isTable || (compactPlayerId && compactNav.tab !== 'roll'))
       return 'Что загрузилось, можно читать. Сохранить и отправить получится, когда связь вернётся.'
@@ -202,13 +209,17 @@
 
 {#if isAbout}
   <AboutScreen />
-{:else if auth.status === 'checking'}
+{:else if auth.status === 'checking' || isViewUnchecked}
   <main class="app" aria-hidden="true">
     <div class="scene-image"></div>
     <div class="scene-layer vignette"></div>
   </main>
 {:else if auth.status === 'signed-out' || auth.entryPending}
   <LoginScreen />
+{:else if auth.viewProblem}
+  <CompactLayout>
+    <ViewAsNotice problem={auth.viewProblem} onclose={closeViewAs} />
+  </CompactLayout>
 {:else}
   {#if compactProfileId && !compactSection}
     <CompactLayout {connectionNotice}>

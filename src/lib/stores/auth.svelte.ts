@@ -1,4 +1,4 @@
-import { listProfiles, type ProfileId } from '../repositories/profiles.ts'
+import { getCurrentProfileId, listProfiles, type ProfileId } from '../repositories/profiles.ts'
 import { onConnectionDoubt } from '../supabase/connection.ts'
 import { forgetRefreshFailure, hasStoredSession, isServerReachable, supabase } from '../supabase/client.ts'
 import { AppError, isSessionOver, toAppError } from '../supabase/errors.ts'
@@ -6,7 +6,7 @@ import { openChannel } from '../supabase/realtime.ts'
 import { profiles, setProfiles } from './profiles.svelte.ts'
 import { forgetLastRead } from './last-read.ts'
 import { createReloader } from './reloader.ts'
-import { isViewingAsPlayer, leaveViewAs, viewedPlayerId } from '../view-as/view-as.ts'
+import { isViewingAsPlayer, leaveViewAs, viewedPlayerId, type ViewProblem } from '../view-as/view-as.ts'
 
 export type AuthStatus = 'checking' | 'signed-out' | 'signed-in'
 
@@ -16,6 +16,7 @@ let status = $state<AuthStatus>('checking')
 let profileId = $state<ProfileId | null>(null)
 let connectionError = $state<AppError | null>(null)
 let entryPending = $state(false)
+let viewProblem = $state<ViewProblem | null>(null)
 // The server has answered to this session since the page was opened
 let verified = $state(false)
 let checking = false
@@ -105,9 +106,8 @@ export function initAuth() {
   // A saved session opens the section at once; getSession may wait for a token refresh over the network
   const hasSession = hasStoredSession()
   status = hasSession ? 'signed-in' : 'checking'
-  const savedProfileId = hasSession ? localStorage.getItem(PROFILE_STORAGE_KEY) : null
-  // Only the master looks as a player; whoever else has opened this address waits for the check of the session
-  profileId = !viewedPlayerId ? savedProfileId : savedProfileId === 'master' ? viewedPlayerId : null
+  // A tab «Глазами игрока» waits for the check: until then nobody knows that the answers are the player's
+  profileId = hasSession && !isViewingAsPlayer ? localStorage.getItem(PROFILE_STORAGE_KEY) : null
 
   void (async () => {
     try {
@@ -172,7 +172,14 @@ export async function verifySession(): Promise<void> {
     const matchedProfileId = list.find((profile) => profile.email === email && !profile.isArchived)?.id
     if (!matchedProfileId) return await endSession()
 
-    if (viewedPlayerId && (matchedProfileId !== 'master' || !profiles.isActive(viewedPlayerId))) return leaveViewAs()
+    if (viewedPlayerId) {
+      // Only the master looks as a player
+      if (matchedProfileId !== 'master') return leaveViewAs()
+      if (!profiles.isActive(viewedPlayerId)) return stopView('no-player')
+      const answeredAs = await getCurrentProfileId(supabase)
+      if (version !== verificationVersion) return
+      if (answeredAs !== viewedPlayerId) return stopView('not-applied')
+    }
     const shownProfileId = viewedPlayerId ?? matchedProfileId
     if (profileId && profileId !== shownProfileId) forgetLastRead()
     profileId = shownProfileId
@@ -185,6 +192,14 @@ export async function verifySession(): Promise<void> {
     if (version !== verificationVersion) return
     waitForConnection(toAppError(error))
   }
+}
+
+// Nothing of the site stays behind the notice: with the rights of the master it would look like the player's
+function stopView(problem: ViewProblem) {
+  viewProblem = problem
+  profileId = null
+  connectionError = null
+  forgetLastRead()
 }
 
 async function endSession() {
@@ -241,7 +256,7 @@ export function initProfileList(currentProfileId: ProfileId): () => void {
     () => listProfiles(supabase),
     (list) => {
       setProfiles(list)
-      if (isViewingAsPlayer && !profiles.isActive(currentProfileId)) return leaveViewAs()
+      if (isViewingAsPlayer && !profiles.isActive(currentProfileId)) return stopView('no-player')
       const checked = profiles.isActive(currentProfileId) ? checkSessionExists() : signOut()
       checked.catch(console.error)
     },
@@ -306,6 +321,10 @@ export const auth = {
   },
   get reconnections() {
     return reconnections
+  },
+  // Instead of the site in a tab «Глазами игрока»
+  get viewProblem() {
+    return viewProblem
   },
   get entryPending() {
     return entryPending

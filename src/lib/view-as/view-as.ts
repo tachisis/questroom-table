@@ -16,6 +16,10 @@ function readViewedPlayer(): ProfileId | null {
 export const viewedPlayerId = readViewedPlayer()
 export const isViewingAsPlayer = viewedPlayerId !== null
 
+// Why the tab shows a notice instead of the site: the player is not in the game, or the database does not know the
+// header and would answer the master with everything
+export type ViewProblem = 'no-player' | 'not-applied'
+
 // Realtime knows only who has signed in, and the master gets a signal of every change
 export const signalRecipient = (profileId: ProfileId): ProfileId => (isViewingAsPlayer ? 'master' : profileId)
 
