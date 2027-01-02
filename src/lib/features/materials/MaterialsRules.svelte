@@ -18,6 +18,7 @@
   import { describeError } from './describe-error.ts'
   import type { LeaveGuard } from './leave-guard.svelte.ts'
   import MaterialsListState from './MaterialsListState.svelte'
+  import MaterialsPane from './MaterialsPane.svelte'
   import MaterialsSaveActions from './MaterialsSaveActions.svelte'
   import MaterialsTextFields from './MaterialsTextFields.svelte'
   import RulesText from './RulesText.svelte'
@@ -140,12 +141,11 @@
   {#if isDraftLast}<div {@attach (node) => node.scrollIntoView({ block: 'nearest' })}>{@render sectionForm()}</div>{/if}
 {/snippet}
 
-<div class="materials-pane">
-  <span class="iridescent-border" aria-hidden="true"></span>
-  <header class="materials-head">
-    {@render tabs()}
-    {#if isMaster && (sections.length || draft)}{@render addButton()}{/if}
-  </header>
+{#snippet headTools()}
+  {#if isMaster && (sections.length || draft)}{@render addButton()}{/if}
+{/snippet}
+
+<MaterialsPane {tabs} tools={headTools}>
   {#if error}
     <StatusMessage tone="error" icon="alert" role="alert" data-testid="materials-view-message">{error}</StatusMessage>
   {/if}
@@ -168,7 +168,7 @@
       ending={newSectionForm}
     />
   </MaterialsListState>
-</div>
+</MaterialsPane>
 
 <style>
   .materials-rules-form {
