@@ -317,9 +317,6 @@
           {:else}
             <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
           {/if}
-          {#if photo.hidden}
-            <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Скрыто</span>
-          {/if}
           <div class="scene-editor-scene-form-photo-tools">
             <IconButton
               icon={photo.hidden ? 'eye-off' : 'eye'}
@@ -331,7 +328,7 @@
               onclick={() => onTogglePhoto(photo.id, !photo.hidden)}
             />
             <IconButton
-              icon="place"
+              icon="swap"
               label="Перенести в локацию: {photo.caption || 'фото'}"
               title="Перенести в локацию: фото будет во всех её сценах"
               data-testid="scene-editor-photo-move"
@@ -400,9 +397,6 @@
               <img src={photo.previewUrl} alt="" />
             {:else}
               <span class="scene-editor-photo-missing" aria-hidden="true">///</span>
-            {/if}
-            {#if photo.hidden}
-              <span class="scene-editor-hidden-badge"><Icon name="eye-off" />Скрыто</span>
             {/if}
             {#if photo.caption}<p class="scene-editor-photo-caption">{photo.caption}</p>{/if}
             <div class="scene-editor-scene-form-photo-tools">

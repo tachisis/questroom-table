@@ -18,6 +18,7 @@ Stroke icons on a 24 × 24 grid. Size, stroke width and color come from the pare
     down: 'M6 9l6 6 6-6',
     left: 'M15 6l-6 6 6 6',
     right: 'M9 6l6 6-6 6',
+    swap: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
     'arrow-right': 'M5 12h14M13 6l6 6-6 6',
     close: 'M6 6l12 12M18 6L6 18',
     'close-small': 'M7 7l10 10M17 7L7 17',
