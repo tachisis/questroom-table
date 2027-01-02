@@ -23,9 +23,9 @@
   let show = $state<PhotoShow>('open')
 
   const shows: { value: PhotoShow; label: string }[] = $derived([
-    { value: 'open', label: count > 1 ? 'Первое фото крупно у всех' : 'Крупно у всех' },
-    { value: 'feed', label: 'Только в ленте под картой' },
-    { value: 'hidden', label: 'Пока ничего: фото скрыто' },
+    { value: 'open', label: count > 1 ? 'Открыть первое для всех на столе' : 'Открыть для всех на столе' },
+    { value: 'feed', label: 'Показать только в ленте «Фото»' },
+    { value: 'hidden', label: 'Скрыть от всех' },
   ])
 </script>
 
