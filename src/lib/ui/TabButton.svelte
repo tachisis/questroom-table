@@ -97,7 +97,7 @@ Tab or toggle chip, 32 px; `count` adds a number. The parent sets `role` and `ar
     border-radius: 0;
     background: none;
     box-shadow: none;
-    color: var(--text-muted);
+    color: var(--text-2);
     font: 500 17px/1.2 var(--font-display);
     text-shadow: 0 0 8px var(--bg);
     transition: color 0.25s;
