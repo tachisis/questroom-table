@@ -93,6 +93,8 @@ let isMaster = $state(false)
 let activeSceneId = $state<string | null>(null)
 let sceneData = $state<ActiveSceneData | null>(null)
 let sceneLoaded = $state(false)
+// The scene on the table could not be read, and there is nothing of it to show
+let sceneFailed = $state(false)
 let npcs = $state<TableNpc[]>([])
 let characters = $state<TableCharacter[]>([])
 let characterNotes = $state<Map<string, string>>(new Map())
@@ -197,6 +199,8 @@ function createReloader<T>(
   apply: (value: T) => void,
   keepAs: string | (() => string | null),
   onError?: () => void,
+  // True: the failure is already on the screen
+  isShown?: () => boolean,
 ): Reloader {
   return createStoreReloader(
     read,
@@ -204,7 +208,7 @@ function createReloader<T>(
     (error) => {
       onError?.()
       // The strip under the header says it already
-      if (auth.connectionError && toAppError(error).kind === 'network') console.error(error)
+      if (isShown?.() || (auth.connectionError && toAppError(error).kind === 'network')) console.error(error)
       else showError(error, describeReadError(error))
     },
     typeof keepAs === 'string' ? () => `table:${keepAs}` : keepAs,
@@ -452,6 +456,7 @@ function openGameTable(currentProfileId: ProfileId) {
   activeSceneId = null
   sceneData = null
   sceneLoaded = false
+  sceneFailed = false
   npcs = []
   characters = []
   characterNotes = new Map()
@@ -490,8 +495,14 @@ function openGameTable(currentProfileId: ProfileId) {
         if (sceneId !== activeSceneId) return
         sceneData = data && withPendingPlayers(withPendingMaps(withPendingNpcs(data)))
         sceneLoaded = true
+        sceneFailed = false
       },
       () => activeSceneId && `scene:${activeSceneId}`,
+      () => {
+        sceneFailed = activeSceneId !== null && sceneData === null
+      },
+      // The stage of the table says it
+      () => sceneFailed,
     ),
     npcs: isMaster
       ? createReloader(
@@ -640,6 +651,7 @@ export function syncActiveScene(sceneId: string | null) {
     activeSceneId = sceneId
     sceneData = null
     sceneLoaded = sceneId === null
+    sceneFailed = false
     sceneNotes = null
     sceneNotesLoadFailed = false
     if (sceneId === null) void reloaders.readyScenes.reload()
@@ -654,6 +666,19 @@ export const gameTable = {
   },
   get sceneLoaded() {
     return sceneLoaded
+  },
+  // The stage shows the loader: it is not known yet whether a scene is on the table, or its data has not come
+  get isSceneLoading() {
+    const id = tableState.activeSceneId
+    return tableState.loading || (id !== null && sceneData?.scene.id !== id)
+  },
+  get isSceneFailed() {
+    return tableState.failed || (sceneFailed && this.isSceneLoading)
+  },
+  retryScene() {
+    if (tableState.failed) tableState.retry()
+    sceneFailed = false
+    void reloaders.scene.reload()
   },
   get npcs() {
     return npcs
@@ -855,7 +880,12 @@ export const gameTable = {
   },
 
   async startScene(sceneId: string): Promise<boolean> {
-    return write(() => startTableScene(supabase, sceneId), reloaders.readyScenes)
+    const title = readyScenes.find((item) => item.scene.id === sceneId)?.scene.title ?? ''
+    return write(async () => {
+      await startTableScene(supabase, sceneId)
+      // The loader at once, without waiting for the event
+      tableState.expectScene(sceneId, title)
+    }, reloaders.readyScenes)
   },
 
   async completeScene(): Promise<boolean> {

@@ -8,6 +8,10 @@ let state = $state<TableState | null>(null)
 let reader: ProfileId | null = null
 let readVersion = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
+let failed = $state(false)
+// A scene this page has just started: until the table is read again, «waiting» would not be true
+let isAwaitingScene = $state(false)
+let startedScene = $state<{ id: string; title: string } | null>(null)
 
 // ponytail: fixed delay, no backoff; one row read every 5 s while the server is down is cheap
 const RETRY_DELAY_MS = 5000
@@ -25,6 +29,8 @@ async function reloadTableState() {
   try {
     const row = await getTableState(supabase)
     if (currentRead !== readVersion) return
+    failed = false
+    isAwaitingScene = false
     if (!row && state?.active_scene_id) forgetScene(state.active_scene_id)
     const nextState = row ?? { ...EMPTY_TABLE, updated_at: state?.updated_at ?? EMPTY_TABLE.updated_at }
     if (state && Date.parse(nextState.updated_at) < Date.parse(state.updated_at)) return
@@ -34,6 +40,7 @@ async function reloadTableState() {
   } catch (error) {
     if (currentRead !== readVersion) return
     console.error(error)
+    failed = true
     // Without a retry a failed read keeps the table stale until the next event or reconnect
     retryTimer = setTimeout(() => void reloadTableState(), RETRY_DELAY_MS)
   }
@@ -42,7 +49,12 @@ async function reloadTableState() {
 // Runs in every section, not only on the table: a player taken out of the scene forgets it wherever they are, and a
 // roll from a smartphone knows its scene
 export function initTableState(profileId: ProfileId) {
-  if (reader !== profileId) state = null
+  if (reader !== profileId) {
+    state = null
+    failed = false
+    isAwaitingScene = false
+    startedScene = null
+  }
   reader = profileId
   const closeChannel = openChannel(supabase, 'questroom-table-state', {
     listen: (channel) => {
@@ -67,8 +79,30 @@ export function initTableState(profileId: ProfileId) {
 
 export const tableState = {
   refresh: () => void reloadTableState(),
+  expectScene(id: string, title: string) {
+    startedScene = { id, title }
+    isAwaitingScene = true
+    failed = false
+    void reloadTableState()
+  },
+  // «Повторить»: the loader comes back while the table is read again
+  retry() {
+    failed = false
+    void reloadTableState()
+  },
   get loaded() {
     return state !== null
+  },
+  // Not known yet whether a scene is on the table
+  get loading() {
+    return state === null || isAwaitingScene
+  },
+  get failed() {
+    return failed && (state === null || isAwaitingScene)
+  },
+  // The title of a scene started here, known before the scene is read
+  titleOf(sceneId: string): string | undefined {
+    return startedScene?.id === sceneId ? startedScene.title : undefined
   },
   get activeSceneId() {
     return state?.active_scene_id ?? null

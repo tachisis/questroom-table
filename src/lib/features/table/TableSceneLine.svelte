@@ -44,6 +44,8 @@
   <span class="scene-line-tag"><b aria-hidden="true"></b>Сцена</span>
   {#if !tableState.loaded && auth.connectionError}
     <p class="scene-line-text is-muted">Текст сцены загрузится, когда связь вернётся.</p>
+  {:else if gameTable.isSceneLoading}
+    <p class="scene-line-text"></p>
   {:else if !sceneId}
     <p class="scene-line-text is-muted">
       {isMaster ? 'Сцена не запущена. Текст сцены появится после запуска.' : 'Мастер готовит сцену…'}
