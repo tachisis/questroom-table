@@ -5,6 +5,7 @@
   import FieldLabel from '../../ui/FieldLabel.svelte'
   import Icon from '../../ui/Icon.svelte'
   import PrimaryButton from '../../ui/PrimaryButton.svelte'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   interface Props {
     request: RollRequest
@@ -27,7 +28,12 @@
   <FieldLabel as="p" tone="alert"><span>Мастер просит бросок</span></FieldLabel>
   <p title={request.label}>{request.label}</p>
   {#if onroll}
-    <PrimaryButton size={folded ? 'small' : 'medium'} onclick={onroll} data-testid="roll-request-roll">
+    <PrimaryButton
+      size={folded ? 'small' : 'medium'}
+      disabled={isViewingAsPlayer}
+      onclick={onroll}
+      data-testid="roll-request-roll"
+    >
       <Icon name="d20" />Бросить d20
     </PrimaryButton>
   {/if}

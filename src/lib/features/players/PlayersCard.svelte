@@ -1,7 +1,9 @@
 <script lang="ts">
-  // Card of a player: the portrait of the character or the icon, the name, and whether the player is on the site
+  // Card of a player: the portrait of the character or the icon, the name, and whether the player is on the site.
+  // «Глазами игрока» stands on it as a button of its own
   import type { HTMLButtonAttributes } from 'svelte/elements'
   import type { Player } from '../../repositories/players.ts'
+  import IconButton from '../../ui/IconButton.svelte'
   import ProfileIcon from '../../ui/ProfileIcon.svelte'
 
   type Props = {
@@ -9,26 +11,42 @@
     portraitUrl?: string | null
     online?: boolean
     selected?: boolean
+    onview: () => void
   } & Omit<HTMLButtonAttributes, 'class'>
 
-  let { player, portraitUrl = null, online = false, selected = false, ...rest }: Props = $props()
+  let { player, portraitUrl = null, online = false, selected = false, onview, ...rest }: Props = $props()
 </script>
 
-<button class="players-card" class:is-selected={selected} type="button" aria-pressed={selected} {...rest}>
-  {#if portraitUrl}
-    <img src={portraitUrl} alt="" />
-    <span class="players-card-icon"><ProfileIcon icon={player.icon} svg={player.iconSvg} /></span>
-  {:else}
-    <span class="players-card-blank"><ProfileIcon icon={player.icon} svg={player.iconSvg} /></span>
-  {/if}
-  <span class="players-card-status" class:is-online={online}>{online ? 'В сети' : 'Не в сети'}</span>
-  <span class="players-card-title">
-    {player.name}
-    <span class="players-card-character">{player.characterName || 'Карточка не заполнена'}</span>
+<div class="players-card-place">
+  <button class="players-card" class:is-selected={selected} type="button" aria-pressed={selected} {...rest}>
+    {#if portraitUrl}
+      <img src={portraitUrl} alt="" />
+      <span class="players-card-icon"><ProfileIcon icon={player.icon} svg={player.iconSvg} /></span>
+    {:else}
+      <span class="players-card-blank"><ProfileIcon icon={player.icon} svg={player.iconSvg} /></span>
+    {/if}
+    <span class="players-card-status" class:is-online={online}>{online ? 'В сети' : 'Не в сети'}</span>
+    <span class="players-card-title">
+      {player.name}
+      <span class="players-card-character">{player.characterName || 'Карточка не заполнена'}</span>
+    </span>
+  </button>
+  <span class="players-card-view">
+    <IconButton icon="glasses" label="Глазами игрока: {player.name}" data-testid="players-view-as" onclick={onview} />
   </span>
-</button>
+</div>
 
 <style>
+  .players-card-place {
+    position: relative;
+  }
+
+  .players-card-view {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+  }
+
   .players-card {
     position: relative;
     display: block;
@@ -138,7 +156,7 @@
   .players-card-title {
     position: absolute;
     inset: auto 0 0;
-    padding: 40px 16px 14px;
+    padding: 40px 56px 14px 16px;
     background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 70%);
     color: var(--text-strong);
     font: 500 18px/1.2 var(--font-display);

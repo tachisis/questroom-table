@@ -19,6 +19,7 @@
   import { clampPoint, MAX_ZOOM, MIN_ZOOM, type MapView } from './map-view.svelte.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
   import TableMapToken from './TableMapToken.svelte'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   interface Props {
     map: TableMap
@@ -154,8 +155,8 @@
     if (!canPlaceInAmbush && !people.some((person) => unconfirmedAmbushes.has(person.key))) placeInAmbush = false
   })
   const offline = $derived(auth.connectionError !== null)
-  const canMove = (person: Person) => !offline && (isMaster || person.own)
-  const canPoint = $derived(!hiddenFromPlayers && !offline)
+  const canMove = (person: Person) => !offline && !isViewingAsPlayer && (isMaster || person.own)
+  const canPoint = $derived(!hiddenFromPlayers && !offline && !isViewingAsPlayer)
 
   // «Look here» from the master moves the view, from a player it waits at the edge
   const seenPointIds = new Set<string>()
@@ -384,7 +385,7 @@
 
   // Pointer presses are handled above; a click without one comes from the keyboard or a screen reader
   function clickToken(event: MouseEvent, person: Person, fromTray: boolean) {
-    if (event.detail === 0) pickToken(person, fromTray)
+    if (event.detail === 0 && !isViewingAsPlayer) pickToken(person, fromTray)
   }
 
   function controlToken(event: KeyboardEvent, person: Person, at: MapPoint) {

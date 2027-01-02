@@ -20,6 +20,7 @@
   import { ROLL_MARK_LABELS, rollMark } from './dice.ts'
   import { formatRollLabel, formatRollTime } from './format.ts'
   import { ownRoll } from './own-roll.svelte.ts'
+  import { isViewingAsPlayer } from '../../view-as/view-as.ts'
 
   interface Props {
     profileId: ProfileId
@@ -71,9 +72,13 @@
   {#if request}
     {#if !requestElsewhere}<TableRollRequest {request} />{/if}
   {:else}
-    <TableRollLabelField emptyLabel="На что бросаешь?" draft={ownRoll.labelDraft} disabled={busy} />
+    <TableRollLabelField
+      emptyLabel="На что бросаешь?"
+      draft={ownRoll.labelDraft}
+      disabled={busy || isViewingAsPlayer}
+    />
   {/if}
-  <PrimaryButton disabled={busy} onclick={() => ownRoll.start(request)} data-testid="roll-button">
+  <PrimaryButton disabled={busy || isViewingAsPlayer} onclick={() => ownRoll.start(request)} data-testid="roll-button">
     {#if !request}<Icon name="d20" />{/if}
     <span class="rolls-button-text">
       {busy ? 'Бросок…' : request ? `Бросить: ${request.label}` : 'Бросить d20'}

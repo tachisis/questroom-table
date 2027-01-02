@@ -17,6 +17,7 @@
 - [Телефон персонажа](docs/phone.md)
 - [Вид игрока для смартфона](docs/smartphone.md)
 - [Раздел «Игроки»](docs/players.md)
+- [Просмотр «Глазами игрока»](docs/view-as-player.md)
 - [Материалы: локации](docs/materials.md)
 - [Материалы: находки и вещи](docs/finds.md)
 - [Материалы: мир и правила](docs/world-and-rules.md)

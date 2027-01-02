@@ -1,8 +1,9 @@
 import type { ProfileId } from '../repositories/profiles.ts'
-import { getTableState, type TableState } from '../repositories/table-state.ts'
+import { getPreviewedTableState, getTableState, type TableState } from '../repositories/table-state.ts'
 import { supabase } from '../supabase/client.ts'
 import { openChannel } from '../supabase/realtime.ts'
 import { forgetScene } from './last-read.ts'
+import { previewedSceneId } from '../view-as/view-as.ts'
 
 let state = $state<TableState | null>(null)
 let reader: ProfileId | null = null
@@ -27,7 +28,7 @@ async function reloadTableState() {
   clearTimeout(retryTimer)
   const currentRead = ++readVersion
   try {
-    const row = await getTableState(supabase)
+    const row = await (previewedSceneId ? getPreviewedTableState(supabase, previewedSceneId) : getTableState(supabase))
     if (currentRead !== readVersion) return
     failed = false
     isAwaitingScene = false
@@ -59,7 +60,9 @@ export function initTableState(profileId: ProfileId) {
   const closeChannel = openChannel(supabase, 'questroom-table-state', {
     listen: (channel) => {
       // The row itself says nothing to a player who has just been taken out of the scene: they may not read it any more
-      for (const table of ['table_state', 'materials_refresh'] as const) {
+      // A scene that has not started changes nothing of table_state
+      const tables = previewedSceneId ? ['scenes'] : ['table_state', 'materials_refresh']
+      for (const table of tables) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => void reloadTableState())
       }
     },

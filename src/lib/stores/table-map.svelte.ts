@@ -16,6 +16,7 @@ import { toAppError } from '../supabase/errors.ts'
 import { auth } from './auth.svelte.ts'
 import { gameTable, OFFLINE_ACTION } from './game-table.svelte.ts'
 import { createReloader, type Reloader } from './reloader.ts'
+import { signalRecipient } from '../view-as/view-as.ts'
 
 const POINT_VISIBLE_MS = 4000
 // supabase.removeChannel is async: see game-table.svelte.ts
@@ -136,7 +137,7 @@ export function initTableMap(currentProfileId: ProfileId) {
     },
   })
   // Private and the participant's own: only the database writes to it, see point_at_map
-  const closePoints = openChannel(supabase, `questroom-table-map:${currentProfileId}`, {
+  const closePoints = openChannel(supabase, `questroom-table-map:${signalRecipient(currentProfileId)}`, {
     params: { config: { private: true } },
     listen: (channel) => channel.on('broadcast', { event: 'point' }, ({ payload }) => receivePoint(payload)),
   })

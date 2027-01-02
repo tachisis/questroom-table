@@ -32,6 +32,8 @@
   import TableHandouts from './TableHandouts.svelte'
   import { activeIn, outsidersOf, outsidersWarning, toPlayerList } from './scene-players.ts'
   import type { TableAssetUrls } from './table-assets.svelte.ts'
+  import { openViewAs } from '../../view-as/view-as.ts'
+  import ViewAsPicker from '../../view-as/ViewAsPicker.svelte'
 
   interface Props {
     panel: MasterPanelState
@@ -140,6 +142,10 @@
           </StatusMessage>
         {/if}
       </section>
+
+      {#if profiles.players.length}
+        <ViewAsPicker players={profiles.players} onselect={(id) => openViewAs(id)} />
+      {/if}
 
       <section class="master-panel-section">
         <FieldLabel as="p">
