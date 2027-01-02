@@ -123,6 +123,7 @@ test('фото из идущей сцены: выбор до загрузки, �
 
   await input.setInputFiles(images[0])
   await asMaster.getByTestId('photo-target-scene').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(1)
   await expect(thumbs(asPlayer)).toHaveCount(1)
 
@@ -133,6 +134,7 @@ test('фото из идущей сцены: выбор до загрузки, �
   // Two files, one question. The first replaces the current showing.
   await input.setInputFiles(images)
   await asMaster.getByTestId('photo-target-location').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(3)
   await expect(asMaster.getByTestId('photo-add')).toBeEnabled()
   expect(await thumbs(asMaster).evaluateAll((items) => items.map((item) => item.dataset.photoSource))).toEqual([
@@ -186,7 +188,7 @@ test('фото из идущей сцены: выбор до загрузки, �
   await expect(thumb(asPlayer, own)).toBeVisible()
 })
 
-test('первое фото с галочкой остаётся в ленте до перезагрузки, закрытие переживает уход со стола', async ({
+test('первое фото, показанное только в ленте, остаётся там до перезагрузки, закрытие переживает уход со стола', async ({
   asMaster,
   asPlayer,
 }) => {
@@ -196,8 +198,9 @@ test('первое фото с галочкой остаётся в ленте �
   await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
   for (const page of [asMaster, asPlayer]) await expect(page.getByTestId('map-empty')).toBeVisible()
   await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
-  await asMaster.getByTestId('photo-target-skip-showing').click()
+  await asMaster.getByTestId('photo-target-show-feed').click()
   await asMaster.getByTestId('photo-target-location').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(asMaster.getByTestId('photo-add')).toBeEnabled()
   for (const page of [asMaster, asPlayer]) {
     await expect(thumbs(page)).toHaveCount(1)
@@ -344,6 +347,26 @@ test('фото локации в редакторе сцен: перенос, с
   await expect(photo.first().locator('img')).toBeVisible()
 })
 
+for (const source of ['scene', 'location']) {
+  test(`фото, добавленное скрытым, игрок не получает: ${source}`, async ({ asMaster, asPlayer }) => {
+    await Promise.all([asMaster.goto('./#/table'), asPlayer.goto('./#/table')])
+    const master = await clientFor(asMaster)
+    const location = await addLocation(master, 1)
+    await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
+    await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
+    await asMaster.getByTestId(`photo-target-${source}`).click()
+    await asMaster.getByTestId('photo-target-show-hidden').click()
+    await asMaster.getByTestId('photo-target-submit').click()
+    await expect(thumbs(asMaster)).toHaveAttribute('data-hidden', 'true')
+    await expect(thumbs(asPlayer)).toHaveCount(0)
+    await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
+
+    await asMaster.getByTestId('photo-thumb-visibility').click()
+    await expect(thumbs(asPlayer)).toHaveCount(1)
+    await expect(asPlayer.getByTestId('photo-viewer')).toHaveCount(0)
+  })
+}
+
 test('скрыть фото, пока оно переносится в локацию, нельзя молча', async ({ asMaster }) => {
   await asMaster.goto('./#/table')
   const master = await clientFor(asMaster)
@@ -351,6 +374,7 @@ test('скрыть фото, пока оно переносится в лока�
   await run(master.rpc('start_scene', { p_scene_id: location.sceneIds[0] }))
   await asMaster.getByTestId('photo-add-input').setInputFiles(await drawImage(asMaster, 'darkslategray'))
   await asMaster.getByTestId('photo-target-scene').click()
+  await asMaster.getByTestId('photo-target-submit').click()
   await expect(thumbs(asMaster)).toHaveCount(1)
   const id = (await thumbs(asMaster).getAttribute('data-photo-id'))!
 

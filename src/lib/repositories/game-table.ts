@@ -26,6 +26,9 @@ export type PhotoSource = 'scene' | 'location'
 export type TableNpc = Tables<'npcs'> & { alias: string }
 export type TableCharacter = Tables<'characters'> & { alias: string }
 export type TableRoll = Tables<'rolls'>
+// What the players get of a photo added from the table: open large, only in the strip, or nothing yet
+export type PhotoShow = 'open' | 'feed' | 'hidden'
+
 export type HiddenRoll = Tables<'hidden_rolls'>
 export type RollRequest = Tables<'roll_requests'>
 export interface StatChange extends Tables<'stat_changes'> {
@@ -331,6 +334,7 @@ export async function createScenePhoto(
   sceneId: string,
   file: File,
   photos: TablePhoto[],
+  hidden: boolean,
 ): Promise<string> {
   const photoId = crypto.randomUUID()
   const extension = file.type === 'image/webp' ? 'webp' : 'jpg'
@@ -347,7 +351,7 @@ export async function createScenePhoto(
         scene_id: sceneId,
         storage_path: path,
         caption: '',
-        hidden: false,
+        hidden,
         sort_order: nextOrder(photos),
       }),
     )

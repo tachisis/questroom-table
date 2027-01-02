@@ -12,6 +12,7 @@
     type PhotoTarget,
     type TableShowing,
   } from '../../stores/game-table.svelte.ts'
+  import type { PhotoShow } from '../../repositories/game-table.ts'
   import { handouts } from '../../stores/handouts.svelte.ts'
   import { phone } from '../../stores/phone.svelte.ts'
   import { profiles } from '../../stores/profiles.svelte.ts'
@@ -306,7 +307,7 @@
     }
   }
 
-  async function addPhotos(source: PhotoTarget['source'], showFirst: boolean) {
+  async function addPhotos(source: PhotoTarget['source'], show: PhotoShow) {
     if (!chosenPhotos) return
     const { files, target } = chosenPhotos
     chosenPhotos = null
@@ -314,8 +315,9 @@
     for (const file of files) {
       try {
         const prepared = await prepareImage(file, PHOTO_IMAGE_LIMIT)
-        if (!(await gameTable.addPhoto(prepared, { source, ...target }, showFirst))) break
-        showFirst = false
+        if (!(await gameTable.addPhoto(prepared, { source, ...target }, show))) break
+        // One photo is open at a time: the rest go to the strip
+        if (show === 'open') show = 'feed'
       } catch (error) {
         // A file that is not a picture does not stop the others
         if (error instanceof ImageProcessingError) gameTable.showMessage(error.message)
