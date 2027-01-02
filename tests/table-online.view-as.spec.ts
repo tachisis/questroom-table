@@ -168,6 +168,9 @@ test('без игрока или без миграции вместо сайта
   await expect(notice).toHaveAttribute('data-problem', 'no-player')
   await expect(table(asMaster)).toHaveCount(0)
   await expect(bar(asMaster)).toHaveCount(0)
+  await asMaster.setViewportSize({ width: 390, height: 780 })
+  await expect.poll(async () => (await notice.boundingBox())!.width).toBeLessThan(390)
+  await asMaster.setViewportSize({ width: 1280, height: 800 })
 
   // A database without the migration answers as to the master
   await asMaster.route('**/rest/v1/rpc/current_profile_id', (route) => route.fulfill({ json: 'master' }))

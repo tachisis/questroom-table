@@ -21,7 +21,12 @@ Instead of the whole site in a tab «Глазами игрока» that cannot s
 </script>
 
 <div class="view-as-notice">
-  <DialogPanel data-testid="view-as-notice" data-problem={problem} aria-labelledby="view-as-notice-title">
+  <DialogPanel
+    class="view-as-notice-panel"
+    data-testid="view-as-notice"
+    data-problem={problem}
+    aria-labelledby="view-as-notice-title"
+  >
     {#if problem === 'no-player'}
       <h2 id="view-as-notice-title" class="dialog-title">Этого игрока нет в игре</h2>
       <p class="dialog-text">Его убрали из игры или адрес неверный. Посмотреть на сайт его глазами нельзя.</p>
@@ -40,8 +45,14 @@ Instead of the whole site in a tab «Глазами игрока» that cannot s
   .view-as-notice {
     box-sizing: border-box;
     height: 100%;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 16px;
+  }
+
+  :global(.view-as-notice-panel) {
+    width: min(468px, 100%);
+    text-align: center;
   }
 </style>
